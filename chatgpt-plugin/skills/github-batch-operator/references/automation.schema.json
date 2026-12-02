@@ -7,7 +7,8 @@
     "branch",
     "task",
     "checkpoint",
-    "targetUnits"
+    "targetUnits",
+    "scheduleAuthorized"
   ],
   "properties": {
     "repository": {
@@ -29,7 +30,8 @@
     "targetUnits": {
       "type": "integer",
       "minimum": 1,
-      "default": 16
+      "default": 16,
+      "description": "Cel adaptacyjny, nie limit wykonania."
     },
     "hardLimit": {
       "type": [
@@ -39,7 +41,8 @@
       "minimum": 1
     },
     "scheduleAuthorized": {
-      "const": true
+      "const": true,
+      "description": "Deklaracja konfiguracji; nie zastępuje niezależnej zgody użytkownika."
     }
   }
 }
