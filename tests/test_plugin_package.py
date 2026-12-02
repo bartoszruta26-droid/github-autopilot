@@ -69,6 +69,22 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("Domyślnie VERBOSE 2", guide)
         self.assertIn("Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu", skill)
 
+    def test_dynamic_integration_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "integrations.md").read_text(encoding="utf-8")
+        evaluation = (REFS / "evaluation.md").read_text(encoding="utf-8")
+        self.assertIn("references/integrations.md", skill)
+        for name in ("GitHub", "Superpowers", "Context7", "Replit", "Plugin Creator"):
+            self.assertIn(name, skill)
+            self.assertIn(name, guide)
+        for policy in ("UNKNOWN", "NOT_INSTALLED", "NOT_CONNECTED", "UNAVAILABLE",
+                       "AVAILABLE", "bez tworzenia dodatkowych przebiegów",
+                       "nie według sztywnej listy nazw", "Nie wysyłaj prywatnych danych",
+                       "jawnego polecenia użytkownika"):
+            self.assertIn(policy, guide)
+        for number in range(73, 83):
+            self.assertIn(f"E{number}:", evaluation)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
