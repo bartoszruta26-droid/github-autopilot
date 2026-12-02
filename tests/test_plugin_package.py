@@ -113,6 +113,22 @@ class PluginPackageTests(unittest.TestCase):
             with self.subTest(tasks=tasks), self.assertRaises(ValueError):
                 validate_dependencies(tasks)
 
+    def test_checkpoint_graph_rejects_malformed_input(self):
+        from autopilot.checkpoint import validate_dependencies
+        cases = [
+            None,
+            {},
+            [None],
+            [{"id": "", "dependsOn": []}],
+            [{"id": "A", "dependsOn": "B"}],
+            [{"id": "A", "dependsOn": [None]}],
+            [{"id": "A", "dependsOn": ["B", "B"]}, {"id": "B", "dependsOn": []}],
+            [{"id": [], "dependsOn": []}],
+        ]
+        for tasks in cases:
+            with self.subTest(tasks=tasks), self.assertRaises(ValueError):
+                validate_dependencies(tasks)
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
