@@ -34,3 +34,6 @@ Jedna sesja = jeden ciągły przebieg. Wykonuj dokładnie jedno zadanie naraz: w
 
 ## Kontynuacja 0.18
 Utrzymuj najwyżej jedno zadanie ACTIVE. Po odczycie wybierz konkretną operację zmieniającą stan lub weryfikację. Nie powtarzaj odczytu bez zmiany SHA lub uzasadnionej niepewności. Po trzech operacjach bez nowych dowodów zmień strategię albo oznacz konkretną blokadę. Zadanie VERIFY oczekujące na zewnętrzny wynik nie jest DONE.
+
+## Adaptacyjna liczba zadań
+Stosuj cel początkowy 9, jeżeli brak zapisanego wyniku. Po przebiegu z co najmniej N zweryfikowanymi wartościowymi zadaniami, bez regresji i interwencji, zwiększ następny cel o 1. Przy potwierdzonym przeciążeniu lub regresji zmniejsz cel o 1, minimum 1. Przy przejściowym błędzie usuniętym, awarii zewnętrznej, braku danych lub wyczerpaniu kolejki przed celem zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz N, wynik, przyczynę i następny cel w autoryzowanym checkpointcie; bez trwałego zapisu nie zakładaj pamięci między sesjami. Cel nie jest limitem.
