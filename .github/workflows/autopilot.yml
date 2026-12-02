@@ -1,16 +1,14 @@
-name: GitHub AutoPilot
+name: GitHub AutoPilot CI
 
 on:
   pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: '17 * * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-autopilot-hourly
+  group: github-autopilot-ci-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
