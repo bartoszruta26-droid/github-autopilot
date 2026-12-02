@@ -56,6 +56,19 @@ class PluginPackageTests(unittest.TestCase):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
         self.assertIn("MOBILE-VERBOSE", readme)
 
+    def test_verbosity_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        description = manifest["extensions"]["com.openai"]["interface"]["longDescription"]
+        for level in range(4):
+            for source in (skill, guide, readme, description):
+                self.assertIn(f"VERBOSE {level}", source)
+        self.assertIn("Domyślnie VERBOSE 2", skill)
+        self.assertIn("Domyślnie VERBOSE 2", guide)
+        self.assertIn("Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu", skill)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
