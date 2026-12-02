@@ -69,3 +69,16 @@ class InitializationTests(unittest.TestCase):
     def test_skill_aliases_are_not_duplicate_candidates(self):
         p = startup_plan({}, suggested=["@GitHub AutoPilot", "github_autopilot", "AutoPilot"])
         self.assertEqual(p["suggested"], [])
+
+    def test_explicit_core_invocation_banner(self):
+        plan = startup_plan({})
+        self.assertEqual(plan["invocation"], "@GitHub @Superpowers @Replit @Context7")
+        self.assertEqual([x["name"] for x in plan["core"]],
+                         ["GitHub", "Superpowers", "Replit", "Context7"])
+
+    def test_banner_is_not_activation_evidence(self):
+        plan = startup_plan({}, suggested=["Plugin Creator", "QA"])
+        self.assertFalse(plan["repositoryReady"])
+        self.assertTrue(all(x["status"] == "UNKNOWN" for x in plan["core"]))
+        self.assertNotIn("Plugin Creator", plan["invocation"])
+        self.assertNotIn("QA", plan["invocation"])
