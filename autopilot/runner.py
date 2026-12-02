@@ -1,0 +1,133 @@
+"""Bounded GitHub AutoPilot runner: explicit executor, checkpoint and evidence."""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+def stamp():
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True, capture_output=True).stdout.strip()
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+        temp = f.name
+    os.replace(temp, path)
+
+
+def verify_repo(repo):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("Repository must have owner/name format")
+    return repo
+
+
+def changes(cwd):
+    return sorted(line[3:] for line in git(cwd, "status", "--porcelain", "--untracked-files=all").splitlines() if len(line) > 3)
+
+
+def invoke(prompt, cwd):
+    exe = os.environ.get("AUTOPILOT_EXECUTOR", "")
+    if not exe:
+        raise RuntimeError("AUTOPILOT_EXECUTOR not configured; no AI work performed")
+    if not Path(exe).is_absolute():
+        raise ValueError("Executor must be an absolute path")
+    p = subprocess.run([exe], input=prompt, cwd=cwd, text=True, capture_output=True, timeout=600, check=True)
+    result = json.loads(p.stdout)
+    if not isinstance(result, dict) or not isinstance(result.get("summary"), str) or not isinstance(result.get("changed"), bool):
+        raise ValueError("Executor response must be JSON with summary:string and changed:boolean")
+    return result
+
+
+def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
+    verify_repo(repo)
+    if not 1 <= passes <= 8 or not 1 <= cycles <= 8 or not 1 <= launches <= 8 or passes * cycles * launches > 16:
+        raise ValueError("Bounded runner requires 1–16 launches")
+    if not task.strip() or len(task) > 4000:
+        raise ValueError("Task must contain 1–4000 characters")
+    worktree = Path(worktree).resolve()
+    if changes(worktree):
+        raise RuntimeError("Refusing to start with dirty worktree")
+    start = git(worktree, "rev-parse", "HEAD")
+    state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state")))
+    report_path, checkpoint_path = state / "report.json", state / "checkpoint.json"
+    total = passes * cycles * launches
+    report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
+                  base_sha=start, planned=total, committed=0, dry_run=dry_run, status="running", results=[])
+    write_json(report_path, report)
+    try:
+        for p in range(1, passes + 1):
+            for c in range(1, cycles + 1):
+                for l in range(1, launches + 1):
+                    head = git(worktree, "rev-parse", "HEAD")
+                    prompt = (f"Repository: {repo}\nTask: {task}\nPass {p}; cycle {c}; launch {l}; HEAD {head}\n"
+                              "Make one small useful change. Never modify .github, credentials, permissions, "
+                              "billing or deployments. Never push, create a PR or invent test results. "
+                              "Return JSON with summary:string, changed:boolean and tests:string.")
+                    if dry_run:
+                        entry = dict(pass_number=p, cycle=c, launch=l, status="dry-run", files=[], sha=None, tests="not-run")
+                    else:
+                        response = invoke(prompt, worktree)
+                        files = changes(worktree)
+                        if bool(files) != response["changed"]:
+                            raise RuntimeError("Reported changes do not match git status")
+                        if any(f.startswith((".github/", ".git/")) or f == ".gitignore" for f in files):
+                            raise RuntimeError("Executor modified protected configuration")
+                        sha = None
+                        if files:
+                            git(worktree, "add", "--", *files)
+                            git(worktree, "diff", "--cached", "--check")
+                            summary = response["summary"].replace("\n", " ")[:65]
+                            git(worktree, "commit", "-m", f"autopilot: {summary}")
+                            sha = git(worktree, "rev-parse", "HEAD")
+                            report["committed"] += 1
+                        entry = dict(pass_number=p, cycle=c, launch=l,
+                                     status="committed" if sha else "no-change",
+                                     summary=response["summary"], files=files, sha=sha,
+                                     tests=str(response.get("tests", "not-run")))
+                    report["results"].append(entry)
+                    write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start, head_sha=git(worktree, "rev-parse", "HEAD"),
+                                                     pass_number=p, cycle=c, launch=l, recorded_at=stamp()))
+                    write_json(report_path, report)
+        report["status"] = "completed" if dry_run or report["committed"] == total else "partial"
+    except Exception as exc:
+        report["status"] = "failed"
+        report["error"] = f"{type(exc).__name__}: {exc}"
+        if changes(worktree):
+            report["warning"] = "Dirty worktree retained for inspection (no automatic reset)"
+    report["finished_at"] = stamp()
+    report["head_sha"] = git(worktree, "rev-parse", "HEAD")
+    write_json(report_path, report)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--task", required=True)
+    parser.add_argument("--passes", type=int, default=2)
+    parser.add_argument("--cycles", type=int, default=2)
+    parser.add_argument("--launches", type=int, default=2)
+    parser.add_argument("--worktree", type=Path, default=Path.cwd())
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    result = run(args.worktree, args.repo, args.task, args.passes, args.cycles, args.launches, args.dry_run)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0 if result["status"] == "completed" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
