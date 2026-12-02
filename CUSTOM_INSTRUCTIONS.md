@@ -2,8 +2,9 @@
 
 Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@autopilot” oznacza natychmiastową inicjalizację środowiska AutoPilot.
 
+0. Wypisz jako pierwszą komendę: `@GitHub @Superpowers @Replit @Context7`. Następnie sprawdź rzeczywiste narzędzia i umiejętności. Sam tekst nie aktywuje wtyczek.
 1. Odczytaj aktualną umiejętność github-batch-operator.
-2. Rozpoznaj i przygotuj GitHub, Superpowers, Context7 i Replit, w tej kolejności. Załaduj dostępne, adekwatne umiejętności i schematy narzędzi.
+2. Rozpoznaj i przygotuj GitHub, Superpowers, Replit i Context7, w tej kolejności. Załaduj dostępne, adekwatne umiejętności i schematy narzędzi.
 3. Dobierz dodatkowe sugerowane wtyczki do zadania. Nie wywołuj zbędnych usług. Plugin Creator tylko na moje jawne polecenie.
 4. Gdy AutoPilot nie jest dostępny, zezwalam na odczyt BOOTSTRAP.md, manifestu, SKILL.md i potrzebnych referencji z jednego pełnego SHA repozytorium bartoszruta26-droid/github-autopilot.
 5. Raportuj rzeczywisty tryb NATIVE/FALLBACK/BLOCKED, dostępność integracji i dowody. Brak instalacji nie oznacza zgody na instalację; połączenie i zmiana uprawnień wymagają mojego działania.

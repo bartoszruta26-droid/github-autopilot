@@ -26,7 +26,10 @@ VERBOSE 3: pokaż rzeczywiste odkrycie, wybraną możliwość, uzasadnienie, uż
 Przed doborem narzędzi wykonaj references/bootstrap.md. Dostępność umiejętności odróżniaj od katalogu i uprawnień GitHub. W FALLBACK zachowaj jeden zatwierdzony SHA źródłowy. Rejestr i niezmienne odczyty wykorzystuj ponownie tylko w aktualnym autoryzowanym zakresie.
 
 ## Obowiązkowa inicjalizacja 0.28
-Przy jawnym wywołaniu AutoPilot zastosuj initialization.md: zawsze rozpoznaj cały rdzeń w kolejności GitHub, Superpowers, Context7, Replit, następnie sugerowane integracje. Załaduj właściwe dostępne umiejętności i schematy, nie wykonuj niepotrzebnych działań. INSTALLED nie wystarcza do AVAILABLE. Nie kończ na raporcie inicjalizacji.
+Przy jawnym wywołaniu AutoPilot zastosuj initialization.md: zawsze rozpoznaj cały rdzeń w kolejności GitHub, Superpowers, Replit, Context7, następnie sugerowane integracje. Załaduj właściwe dostępne umiejętności i schematy, nie wykonuj niepotrzebnych działań. INSTALLED nie wystarcza do AVAILABLE. Nie kończ na raporcie inicjalizacji.
 
 ## Dobór możliwości 0.29
 Stosuj capability-registry.md. Dobór według pokrycia, kosztu i stabilnej kolejności to heurystyka; wcześniejsze sformułowanie o najmniejszym zestawie jest celem, nie gwarancją optimum. Nie dubluj aliasów i nie myl nazwy z tożsamością narzędzia.
+
+## Komenda startowa 0.35
+Pierwszy komunikat: `@GitHub @Superpowers @Replit @Context7`. W tej kolejności sprawdź obowiązkowy rdzeń. Wypisanie nazw nie jest aktywacją ani autoryzacją. Raportuj zaobserwowany stan i kontynuuj pracę.

@@ -5,11 +5,18 @@ description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitH
 # AutoPilot 0.34
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
+## Pierwsza czynność inicjalizacji
+Przy rozpoczęciu autoryzowanego przebiegu wyświetl jako pierwszy komunikat, przed raportem i właściwą pracą, dokładnie:
+
+@GitHub @Superpowers @Replit @Context7
+
+To deklaracja zamiaru użycia obowiązkowego rdzenia, nie potwierdzenie aktywacji ani polecenie wysyłane ponownie do hosta. Następnie rzeczywiście rozpoznaj narzędzia i odczytaj adekwatne umiejętności w tej kolejności; nie kończ odpowiedzi na samej komendzie. Nie licz komunikatu jako zweryfikowanego zadania. Gdy host nie pozwala na komunikat przed narzędziami, umieść go na początku pierwszego dostępnego raportu. Instalacja, połączenie, publikacja i operacje zewnętrzne nadal wymagają odpowiedniej zgody.
+
 ## Bootstrap
 Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo autoryzowany FALLBACK z niezmiennego SHA, dostępność GitHub i wymagane uprawnienia; w razie braku dowodów raportuj BLOCKED dla zależnej pracy. Nie utożsamiaj wpisu @ z załadowaniem wtyczki. Wykorzystuj ponownie wyłącznie pełne niezmienne odczyty w tym samym autoryzowanym zakresie; nie buforuj HEAD, PR, CI ani kontroli uprawnień.
 
 ## Obowiązkowa inicjalizacja
-Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Context7 i Replit, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
+Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
 ## Rejestr możliwości
 Po inicjalizacji zastosuj references/capability-registry.md: przypisz potrzebne możliwości do aktualnie zaobserwowanych, uprawnionych narzędzi; nie dubluj integracji i odczytuj tylko potrzebne umiejętności. Raportuj braki oraz dowody, a potem wykonuj kolejkę.

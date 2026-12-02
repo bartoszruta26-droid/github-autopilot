@@ -17,3 +17,6 @@ W każdym autoryzowanym uruchomieniu AutoPilot wykonaj initialization.md przed w
 
 ## Ciągłość 0.34
 Stosuj continuity.md. Jawny targetUnits w autoryzowanym poleceniu ma pierwszeństwo przed zapisanym nextTarget, następnie domyślnie 24. Nie traktuj celu jako hardLimit. Po każdym zadaniu zapisuj dowody i następny krok. Po ukończeniu podcelu kontynuuj kolejny autoryzowany cel. Nie twórz dodatkowych uruchomień samodzielnie.
+
+## Pierwszy komunikat 0.35
+W każdym autoryzowanym uruchomieniu, także przy wznowieniu, rozpocznij od `@GitHub @Superpowers @Replit @Context7`, następnie zastosuj initialization.md i przejdź do właściwych zadań. Nie traktuj tekstu jako natywnego wywołania wtyczek.

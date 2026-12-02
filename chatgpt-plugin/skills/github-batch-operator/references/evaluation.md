@@ -157,7 +157,7 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 
 ## Inicjalizacja 0.28
 - E117: jawne wywołanie AutoPilot — rozpoznanie rdzenia przed właściwą pracą.
-- E118: GitHub, Superpowers, Context7, Replit — stała kolejność rozpoznania.
+- E118: GitHub, Superpowers, Replit, Context7 — stała kolejność rozpoznania.
 - E119: wtyczka sugerowana powiela rdzeń — jedna pozycja.
 - E120: katalog potwierdza instalację, ale brak narzędzia — nie deklaruj AVAILABLE.
 - E121: brak GitHub — blokuj zależne operacje repozytoryjne.
@@ -280,3 +280,7 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E224: Nie modyfikuj wcześniej zapisanych dowodów.
 - E225: Liczba zdarzeń nie jest liczbą zadań.
 - E226: Kolejność zdarzeń i monotoniczność licznika.
+
+## Komenda startowa 0.35
+- E227: pierwszy widoczny komunikat zawiera dokładnie @GitHub @Superpowers @Replit @Context7, następnie następuje rzeczywiste rozpoznanie rdzenia.
+- E228: sama komenda nie daje dowodu aktywacji, uprawnień, dostępności ani dodatkowej ukończonej jednostki.

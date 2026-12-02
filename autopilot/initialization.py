@@ -1,6 +1,7 @@
 """Pure integration initialization plan, not a host activation API."""
 
-CORE = ("GitHub", "Superpowers", "Context7", "Replit")
+CORE = ("GitHub", "Superpowers", "Replit", "Context7")
+INVOCATION = " ".join("@" + name for name in CORE)
 STATUSES = frozenset({"AVAILABLE", "INSTALLED", "NOT_INSTALLED", "NOT_CONNECTED",
                       "UNAVAILABLE", "UNKNOWN"})
 
@@ -54,5 +55,5 @@ def startup_plan(observed, suggested=(), *, creator_requested=False):
         if normalized == "plugin creator" and not creator_requested:
             continue
         candidates.append(entry(name.strip()))
-    return {"core": core, "suggested": candidates,
+    return {"invocation": INVOCATION, "core": core, "suggested": candidates,
             "repositoryReady": states.get("github") == "AVAILABLE"}
