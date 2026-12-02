@@ -399,6 +399,30 @@ class ResumeQueueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_checkpoint(bad)
 
+    def test_file_checkpoint_round_trip_and_target_persistence(self):
+        import tempfile
+        from autopilot.checkpoint import save_checkpoint_file, load_checkpoint_file, advance_revision
+        with tempfile.TemporaryDirectory() as root:
+            file_path = Path(root) / "checkpoint.json"
+            save_checkpoint_file(self.checkpoint, file_path)
+            recovered = load_checkpoint_file(file_path)
+            self.assertEqual(recovered["adaptation"]["nextTarget"], 14)
+            self.assertEqual(recovered["checkpointRevision"], 0)
+            next_snapshot = advance_revision(recovered, expected_revision=0)
+            save_checkpoint_file(next_snapshot, file_path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(file_path)["checkpointRevision"], 1)
+
+    def test_file_checkpoint_stale_revision_is_rejected(self):
+        import tempfile
+        from autopilot.checkpoint import save_checkpoint_file, advance_revision
+        with tempfile.TemporaryDirectory() as root:
+            file_path = Path(root) / "checkpoint.json"
+            save_checkpoint_file(self.checkpoint, file_path)
+            newer = advance_revision(self.checkpoint, 0)
+            save_checkpoint_file(newer, file_path, expected_revision=0)
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(newer, file_path, expected_revision=0)
+
     def test_checkpoint_schema_contains_optional_resume_fields(self):
         schema = json.loads((REFS / "checkpoint.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["properties"]["checkpointRevision"]["minimum"], 0)
