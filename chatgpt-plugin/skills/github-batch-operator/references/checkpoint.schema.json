@@ -68,6 +68,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "operationKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "commitSha": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
           }
         },
         "allOf": [
@@ -141,6 +153,10 @@
           ]
         }
       }
+    },
+    "checkpointRevision": {
+      "type": "integer",
+      "minimum": 0
     }
   }
 }
