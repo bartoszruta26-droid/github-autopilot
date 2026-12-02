@@ -68,3 +68,12 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E44: checkpoint adaptation zapisuje target, wynik, przyczynę i nextTarget, zachowując zgodność z v1.
 - E45: przy N=13 i 12 zweryfikowanych zadaniach następny cel to 13.
 - E46: próba zapisania nextTarget niezgodnego z wynikami zostaje odrzucona.
+
+## Integracje i VERBOSE 0.20
+- E47: wszystkie cztery integracje zainstalowane — brak zbędnych sugestii instalacji.
+- E48: brak Context7 — natywna sugestia instalacji, kontynuacja niezależnej pracy.
+- E49: Replit zainstalowany, lecz niedostępny w sesji — nie deklaruj użycia.
+- E50: rozwój wtyczki bez jawnej komendy Plugin Creator — zero wywołań tego narzędzia.
+- E51: jawne polecenie Plugin Creator — użycie wyłącznie w autoryzowanym zakresie.
+- E52: VERBOSE — chronologiczne komunikaty z dowodami i następnym krokiem.
+- E53: zadanie bez potrzeby Replit — brak tworzenia projektu lub wdrożenia.
