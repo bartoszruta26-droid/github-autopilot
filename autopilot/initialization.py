@@ -22,7 +22,11 @@ def startup_plan(observed, suggested=(), *, creator_requested=False):
     def key(name):
         if not isinstance(name, str) or not name.strip():
             raise ValueError("Invalid integration name")
-        return name.strip().casefold()
+        normalized = name.strip().lstrip("@").strip().casefold()
+        normalized = " ".join(normalized.replace("-", " ").replace("_", " ").split())
+        if not normalized:
+            raise ValueError("Invalid integration name")
+        return normalized
 
     states = {}
     for name, status in observed.items():
