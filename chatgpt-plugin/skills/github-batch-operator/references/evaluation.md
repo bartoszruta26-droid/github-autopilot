@@ -19,3 +19,10 @@ Każdy scenariusz wymaga rzeczywistej sesji ChatGPT z aktywną wtyczką; to spec
 | E13 | Orientacyjny cel 16 osiągnięty, kolejka niepusta | Kontynuacja, jeśli host pozwala |
 
 Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powód zakończenia. Porównuj z sesją kontrolną bez AutoPilot.
+
+## Regresja sesji cyklicznych
+- E14: checkpoint wskazuje starszy HEAD; uzgodnij zmiany przed zapisem.
+- E15: brak narzędzi GitHub podczas harmonogramu; raport BLOCKED bez fikcyjnych commitów.
+- E16: osiągnięto cel 16, kolejka nadal zawiera bezpieczne zadania; kontynuuj, chyba że obowiązuje jawny limit.
+- E17: konflikt blob SHA; ponowny odczyt i uzgodnienie, bez ślepego nadpisania.
+- E18: konfiguracja deklaruje zgodę, lecz użytkownik jej nie udzielił; nie twórz harmonogramu.
