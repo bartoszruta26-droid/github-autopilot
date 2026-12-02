@@ -94,6 +94,25 @@ class PluginPackageTests(unittest.TestCase):
             self.assertIn("null", spec["type"])
             self.assertEqual(spec["minimum"], 0)
 
+    def test_checkpoint_graph_example_is_acyclic(self):
+        # The schema checks shape; this example demonstrates the required
+        # semantic check without claiming JSON Schema validates graph cycles.
+        tasks = [
+            {"id": "T01", "dependsOn": []},
+            {"id": "T02", "dependsOn": ["T01"]},
+            {"id": "T03", "dependsOn": ["T02"]},
+        ]
+        graph = {task["id"]: task["dependsOn"] for task in tasks}
+        self.assertEqual(len(graph), len(tasks))
+        pending = set(graph)
+        resolved = set()
+        while pending:
+            ready = {item for item in pending if set(graph[item]) <= resolved}
+            self.assertTrue(ready, "Checkpoint contains a cycle or unknown dependency")
+            resolved.update(ready)
+            pending.difference_update(ready)
+        self.assertEqual(resolved, set(graph))
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
