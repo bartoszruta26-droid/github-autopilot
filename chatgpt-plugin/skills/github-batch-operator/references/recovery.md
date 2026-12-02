@@ -9,3 +9,6 @@ Jeżeli nie ma gotowego zadania, sprawdź zależności i wybierz niezależne zad
 - Timeout, 5xx lub niejednoznaczna odpowiedź: najpierw sprawdź historię i treść docelową; jeśli zapis już nastąpił, zweryfikuj go zamiast tworzyć duplikat.
 - Nieznana przyczyna: zachowaj komunikat i ostatni potwierdzony stan; nie deklaruj limitu hosta bez dowodu.
 Po odzyskaniu stanu dokończ bieżące zadanie przed wyborem następnego. Nie uruchamiaj drugiego przebiegu.
+
+## Kontrolowane oczekiwanie i cofnięcie
+Przy przejściowej awarii ponów odczyt po 5, 15 i 30 sekundach, jeśli środowisko umożliwia rzeczywiste oczekiwanie. Respektuj Retry-After. Nie deklaruj odczekania bez wykonania. Przed ponowieniem niejednoznacznego zapisu sprawdź stan repozytorium. Przy regresji wróć do ostatniego zweryfikowanego zadania, sprawdź diff i napraw zmianę osobnym commitem; nie resetuj ani nie nadpisuj historii. Zmniejsz następny cel o jeden tylko przy potwierdzonym przeciążeniu lub regresji, nie przy samej awarii GitHub.

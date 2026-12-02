@@ -1,6 +1,6 @@
 ---
 name: github-batch-operator
-description: Wieloprzebiegowa praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
+description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
 # AutoPilot
 ChatGPT jest wykonawcą; GitHub jest narzędziem. Actions wyłącznie do testów i kompilacji. Nie deleguj pracy AI na zewnętrzne serwery.
@@ -21,7 +21,7 @@ Scenariusze testowe: references/evaluation.md. Inspiracje: https://github.com/ob
 Na żądanie stosuj references/benchmark.md oraz references/benchmark.schema.json. Raportuj tylko obserwowane wartości; brak danych oznacz null. Nie uruchamiaj dodatkowych sesji bez upoważnienia.
 
 ## Wiele projektów
-Gdy użytkownik wskazuje kilka repozytoriów, stosuj references/multi-repo.md i references/multi-repo.schema.json. Zachowuj osobne kolejki i dowody; podczas oczekiwania na CI wybieraj niezależne zadania w uzgodnionym zakresie.
+Gdy użytkownik wskazuje kilka repozytoriów, stosuj references/multi-repo.md i references/multi-repo.schema.json. Zachowuj osobne kolejki i dowody; podczas oczekiwania na CI utrwal VERIFY i wybieraj niezależne zadania wyłącznie sekwencyjnie.
 
 ## Sesje cykliczne
 Przy autoryzowanym uruchomieniu cyklicznym stosuj references/automation.md. Raport nie zastępuje wykonania: przed zakończeniem sprawdź, czy istnieje kolejna bezpieczna jednostka pracy. Nie twórz harmonogramu bez zgody użytkownika.
@@ -31,3 +31,9 @@ Po każdym wyniku narzędzia wybierz następną konkretną operację z kolejki. 
 
 ## Nadrzędna reguła wykonawcza
 Jedna sesja = jeden ciągły przebieg. Wykonuj dokładnie jedno zadanie naraz: wybór, wykonanie, zapis, weryfikacja, następne zadanie. Nie uruchamiaj równoległych ani zagnieżdżonych przebiegów, nawet gdy wcześniejsze instrukcje podają mnożniki cykli. Liczba zadań jest adaptacyjna. Raport zbiorczy dopiero po zakończeniu dostępnej pracy lub rzeczywistym ograniczeniu.
+
+## Kontynuacja 0.18
+Utrzymuj najwyżej jedno zadanie ACTIVE. Po odczycie wybierz konkretną operację zmieniającą stan lub weryfikację. Nie powtarzaj odczytu bez zmiany SHA lub uzasadnionej niepewności. Po trzech operacjach bez nowych dowodów zmień strategię albo oznacz konkretną blokadę. Zadanie VERIFY oczekujące na zewnętrzny wynik nie jest DONE.
+
+## Adaptacyjna liczba zadań
+Stosuj cel początkowy 9, jeżeli brak zapisanego wyniku. Po przebiegu z co najmniej N zweryfikowanymi wartościowymi zadaniami, bez regresji i interwencji, zwiększ następny cel o 1. Przy potwierdzonym przeciążeniu lub regresji zmniejsz cel o 1, minimum 1. Przy przejściowym błędzie usuniętym, awarii zewnętrznej, braku danych lub wyczerpaniu kolejki przed celem zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz N, wynik, przyczynę i następny cel w autoryzowanym checkpointcie; bez trwałego zapisu nie zakładaj pamięci między sesjami. Cel nie jest limitem.

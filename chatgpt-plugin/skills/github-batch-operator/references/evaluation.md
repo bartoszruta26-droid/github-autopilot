@@ -47,3 +47,15 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E30: DONE zawiera powtórzony dowód dla dwóch kryteriów; nie uznawaj zadania za zaliczone.
 - E31: DONE zależy od zadania READY; odrzuć niespójny checkpoint.
 - E32: po pierwszym poprawnym commicie i weryfikacji pozostaje READY; kontynuuj w tym samym przebiegu.
+
+## Regresja 0.18
+- E33: oczekujące CI pozostaje VERIFY, nigdy DONE.
+- E34: tylko jedno zadanie ACTIVE, również między repozytoriami.
+- E35: trzy operacje bez nowych dowodów wymagają zmiany strategii.
+
+## Adaptacja obciążenia
+- E36: N=9, dziewięć zweryfikowanych zadań bez regresji i interwencji; następny cel 10.
+- E37: N=9, potwierdzone przeciążenie; następny cel 8.
+- E38: N=1, regresja; następny cel pozostaje 1, napraw ostatnie zadanie.
+- E39: awaria zewnętrzna lub brak dowodów; zachowaj N.
+- E40: timeout zapisu; sprawdź stan przed ponowieniem, bez duplikacji.
