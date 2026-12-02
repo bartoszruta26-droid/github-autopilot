@@ -30,14 +30,16 @@
           "priority": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100
+            "maximum": 100,
+            "description": "100 = najwyższy priorytet; 0 = najniższy"
           },
           "checkpoint": {
             "type": "string",
             "minLength": 1
           }
         }
-      }
+      },
+      "uniqueItems": true
     }
   }
 }
