@@ -1,0 +1,50 @@
+"""Pure developer-side bootstrap decisions; no discovery or authorization side effects."""
+import re
+
+_VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+_SHA = re.compile(r"[a-f0-9]{40}")
+_REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+
+
+def bootstrap_mode(*, native_version=None, fallback_version=None, fallback_sha=None,
+                   github_available=False, repo_access=False, fallback_authorized=False):
+    """Classify independently observed evidence, not names or catalog entries.
+
+    The caller must actually read the installed skill or the approved source at
+    the immutable commit, and check repository access for the requested action.
+    These inputs do not grant rights and are not an automatic host integration.
+    """
+    for flag in (github_available, repo_access, fallback_authorized):
+        if type(flag) is not bool:
+            raise ValueError("Availability and authorization flags must be booleans")
+    for version in (native_version, fallback_version):
+        if version is not None and (not isinstance(version, str) or not _VERSION.fullmatch(version)):
+            raise ValueError("Expected observed semantic version")
+    if fallback_sha is not None and (not isinstance(fallback_sha, str) or not _SHA.fullmatch(fallback_sha)):
+        raise ValueError("Expected immutable fallback commit SHA")
+    def result(mode, reason, version=None, sha=None):
+        return {"mode": mode, "reason": reason, "version": version, "sourceSha": sha}
+    if not github_available:
+        return result("BLOCKED", "GITHUB_UNAVAILABLE")
+    if not repo_access:
+        return result("BLOCKED", "REPOSITORY_ACCESS_UNCONFIRMED")
+    if native_version is not None:
+        return result("NATIVE", "SKILL_OBSERVED", native_version)
+    if fallback_authorized and fallback_version is not None and fallback_sha is not None:
+        return result("FALLBACK", "PINNED_SOURCE_OBSERVED", fallback_version, fallback_sha)
+    return result("BLOCKED", "NO_VERIFIED_INSTRUCTION_SOURCE")
+
+
+def immutable_read_key(repository, commit_sha, path):
+    """Key for already-authorized immutable file content, never HEAD/CI/PR state."""
+    if not isinstance(repository, str) or not _REPO.fullmatch(repository):
+        raise ValueError("Invalid repository")
+    if any(part in (".", "..") for part in repository.split("/")):
+        raise ValueError("Invalid repository")
+    if not isinstance(commit_sha, str) or not _SHA.fullmatch(commit_sha):
+        raise ValueError("A full immutable commit SHA is required")
+    if (not isinstance(path, str) or not path or "\\" in path or
+            any(ord(c) < 32 or ord(c) == 127 for c in path) or
+            any(part in ("", ".", "..") for part in path.split("/"))):
+        raise ValueError("Expected normalized relative file path")
+    return (repository.lower(), commit_sha, path)

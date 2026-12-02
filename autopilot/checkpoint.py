@@ -4,6 +4,7 @@ The JSON Schema checks document structure; this function rejects graph defects
 that cannot be expressed as ordinary JSON Schema constraints.
 """
 
+from collections import deque
 from copy import deepcopy
 import json
 import os
@@ -39,14 +40,23 @@ def validate_dependencies(tasks):
         if missing:
             raise ValueError(f"Unknown dependencies for {key}: {sorted(missing)}")
 
-    pending = set(graph)
+    # Kahn's algorithm: each node and edge is processed once.
+    dependents = {key: [] for key in graph}
+    remaining = {key: len(deps) for key, deps in graph.items()}
+    for key, deps in graph.items():
+        for dep in deps:
+            dependents[dep].append(key)
+    ready = deque(key for key, count in remaining.items() if count == 0)
     resolved = set()
-    while pending:
-        ready = {key for key in pending if graph[key] <= resolved}
-        if not ready:
-            raise ValueError("Dependency cycle")
-        resolved.update(ready)
-        pending.difference_update(ready)
+    while ready:
+        key = ready.popleft()
+        resolved.add(key)
+        for dependent in dependents[key]:
+            remaining[dependent] -= 1
+            if remaining[dependent] == 0:
+                ready.append(dependent)
+    if len(resolved) != len(graph):
+        raise ValueError("Dependency cycle")
     return resolved
 
 
