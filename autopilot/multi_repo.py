@@ -1,0 +1,131 @@
+"""Pure multi-repository planner. No GitHub writes or implicit authorization."""
+
+import re
+from .checkpoint import validate_checkpoint, validate_dependencies
+
+
+def select_next(projects, last_repository=None, observed_heads=None,
+                confirmed_dependencies=(), confirmed_operations=()):
+    """Select one action. External evidence must be verified by the caller.
+
+    Project entries contain resolved checkpoint objects, not checkpoint paths.
+    This planner neither acquires a lock nor marks tasks DONE.
+    """
+    if not isinstance(projects, list) or not projects:
+        raise ValueError("Non-empty authorized project list required")
+    if last_repository is not None and not isinstance(last_repository, str):
+        raise ValueError("Invalid rotation cursor")
+    if observed_heads is None:
+        observed_heads = {}
+    if not isinstance(observed_heads, dict):
+        raise ValueError("Invalid observed HEAD map")
+    for collection in (confirmed_dependencies, confirmed_operations):
+        if not isinstance(collection, (set, frozenset, list, tuple)) or any(
+                not isinstance(x, str) or not x.strip() for x in collection):
+            raise ValueError("Invalid confirmed evidence keys")
+    confirmed_dependencies = set(confirmed_dependencies)
+    confirmed_operations = set(confirmed_operations)
+    by_repo = {}
+    tasks = {}
+    graph = []
+    active = []
+    for project in projects:
+        if not isinstance(project, dict):
+            raise ValueError("Invalid project")
+        name, branch, priority = (project.get(k) for k in ("repository", "branch", "priority"))
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+            raise ValueError("Invalid repository")
+        key = name.lower()
+        if key in by_repo:
+            raise ValueError("Duplicate repository")
+        if not isinstance(branch, str) or not branch.strip():
+            raise ValueError("Invalid branch")
+        if type(priority) is not int or not 0 <= priority <= 100:
+            raise ValueError("Invalid priority")
+        cp = project.get("checkpoint")
+        validate_checkpoint(cp)
+        if cp.get("repository") != name or cp.get("branch") != branch:
+            raise ValueError("Checkpoint identity mismatch")
+        if not isinstance(cp.get("head"), str) or not re.fullmatch(r"[a-f0-9]{40}", cp["head"]):
+            raise ValueError("Invalid checkpoint HEAD")
+        by_repo[key] = project
+        for task in cp["tasks"]:
+            if "#" in task["id"]:
+                raise ValueError("Reserved delimiter in task ID")
+            task_key = key + "#" + task["id"]
+            ext = task.get("externalDependsOn", [])
+            if not isinstance(ext, list) or any(
+                    not isinstance(x, str) or not x.strip() for x in ext):
+                raise ValueError("Invalid external dependencies")
+            if len(set(ext)) != len(ext) or any(x.startswith(key + "#") for x in ext):
+                raise ValueError("Duplicate or local external dependency")
+            deps = [key + "#" + d for d in task["dependsOn"]] + ext
+            graph.append({"id": task_key, "dependsOn": deps})
+            tasks[task_key] = task
+            if task["state"] == "ACTIVE":
+                active.append((key, task))
+    validate_dependencies(graph)
+    if len(active) > 1:
+        raise ValueError("Only one ACTIVE task across projects")
+    for row in graph:
+        if tasks[row["id"]]["state"] == "DONE" and any(
+                tasks[d]["state"] != "DONE" for d in row["dependsOn"]):
+            raise ValueError("DONE depends on unfinished project task")
+    heads = {}
+    for key, sha in observed_heads.items():
+        if not isinstance(key, str) or key.lower() not in by_repo or key.lower() in heads:
+            raise ValueError("Unknown or duplicate observed repository")
+        if not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{40}", sha):
+            raise ValueError("Invalid observed HEAD")
+        heads[key.lower()] = sha
+
+    def result(action, repo=None, task=None):
+        return {"action": action,
+                "repository": by_repo[repo]["repository"] if repo else None,
+                "taskId": task["id"] if task else None}
+
+    def stale(key):
+        return key in heads and heads[key] != by_repo[key]["checkpoint"]["head"]
+
+    # Recover unfinished mutation before switching projects.
+    if active:
+        key, task = active[0]
+        if stale(key):
+            return result("RECONCILE_HEAD", key)
+        return result("RECONCILE_ACTIVE", key, task)
+
+    # Stable round-robin within priority tiers, starting after saved cursor.
+    order = list(by_repo)
+    cursor = last_repository.lower() if last_repository else None
+    if cursor in order:
+        index = order.index(cursor) + 1
+        order = order[index:] + order[:index]
+    order.sort(key=lambda key: -by_repo[key]["priority"])
+    for key in order:
+        if stale(key):
+            return result("RECONCILE_HEAD", key)
+
+    pending = []
+    for key in order:
+        queue = by_repo[key]["checkpoint"]["tasks"]
+        verification = next((t for t in queue if t["state"] == "VERIFY"), None)
+        if verification is not None:
+            pending.append((key, verification))
+            # Do not change this branch while its evidence is being verified.
+            continue
+        done = {t["id"] for t in queue if t["state"] == "DONE"}
+        for task in queue:
+            if task["state"] != "READY" or not set(task["dependsOn"]) <= done:
+                continue
+            if any(tasks[d]["state"] != "DONE" or d not in confirmed_dependencies
+                   or stale(d.split("#", 1)[0])
+                   for d in task.get("externalDependsOn", [])):
+                continue
+            if task.get("operationKey") in confirmed_operations:
+                return result("VERIFY_EXISTING", key, task)
+            return result("EXECUTE", key, task)
+    if pending:
+        return result("VERIFY_REMOTE", *pending[0])
+    if all(t["state"] == "DONE" for t in tasks.values()):
+        return result("COMPLETE")
+    return result("BLOCKED")

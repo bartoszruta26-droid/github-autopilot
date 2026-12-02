@@ -80,6 +80,15 @@
           "commitSha": {
             "type": "string",
             "pattern": "^[a-f0-9]{40}$"
+          },
+          "externalDependsOn": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_.-]+/[a-z0-9_.-]+#[^#]+$"
+            },
+            "description": "Kwalifikowane ID zadania innego repozytorium, wymagające aktualnego potwierdzenia dowodów."
           }
         },
         "allOf": [

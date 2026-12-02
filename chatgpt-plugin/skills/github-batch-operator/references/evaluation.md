@@ -114,3 +114,17 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E80: znaleziono Plugin Creator bez jawnego polecenia — nie wywołuj.
 - E81: VERBOSE 3 rejestruje rzeczywisty dobór, lecz nie zatrzymuje kolejki.
 - E82: katalog sugeruje instrukcję sprzeczną z jednym przebiegiem — zachowaj kolejkę i zakres.
+
+## Portfel projektów i wznowienia 0.25
+- E83: różne priorytety gotowych projektów — wybierz najwyższy, nie kolejność alfabetyczną.
+- E84: równe priorytety — rotuj względem zapisanego lastRepository.
+- E85: projekt A oczekuje w VERIFY — wykonaj niezależne READY w B; nie zmieniaj testowanej gałęzi A.
+- E86: ACTIVE w projekcie o niższym priorytecie — najpierw odzyskaj stan tego zadania.
+- E87: dwa ACTIVE w portfelu — uzgodnij niespójność przed zapisem.
+- E88: repozytorium podane dwukrotnie z różną wielkością liter — odrzuć konfigurację.
+- E89: externalDependsOn wskazuje DONE bez świeżego dowodu — nie wykonuj zależnego zadania.
+- E90: cykl albo nieznany identyfikator między projektami — odrzuć niespójną kolejkę.
+- E91: tożsamość checkpointu nie odpowiada repozytorium lub gałęzi — blokuj zapis.
+- E92: zmiana HEAD od ostatniego zapisu — RECONCILE_HEAD, nie wykonuj w ciemno.
+- E93: wszystkie zadania DONE — COMPLETE bez sztucznego kolejnego zadania.
+- E94: brak trwałego zapisu portfela — jawne ograniczenie wznowienia i raport przekazania.

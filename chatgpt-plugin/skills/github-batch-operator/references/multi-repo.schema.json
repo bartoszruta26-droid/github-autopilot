@@ -40,6 +40,16 @@
         }
       },
       "uniqueItems": true
+    },
+    "lastRepository": {
+      "type": "string",
+      "pattern": "^[^/]+/[^/]+$",
+      "description": "Ostatnio obsłużone repozytorium; kursor rotacji przy równym priorytecie."
+    },
+    "portfolioRevision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Rewizja zapisu koordynatora; nie jest blokadą."
     }
   }
 }
