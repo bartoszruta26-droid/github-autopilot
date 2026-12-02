@@ -9,3 +9,6 @@ Grupuj niezależne odczyty, pobieraj tylko potrzebne zakresy i zachowuj SHA odcz
 
 ## Mapa i zakres 0.30
 Przy nieznanej strukturze lub zmianach wieloplikowych zastosuj repo-map.md. Najpierw metadane drzewa z jednego pełnego SHA, następnie tylko potrzebne odczyty. Ustal zależności z rzeczywistego kodu, nie z nazw plików. Przy prostym zadaniu ogranicz odczyty do wskazanych ścieżek.
+
+## Selekcja kontekstu 0.31
+Po mapie zastosuj context-selection.md: zarezerwuj wymagane źródła, dobierz opcjonalne w budżecie, blokuj zależne operacje przy brakujących dowodach. Zachowaj pochodzenie streszczeń.

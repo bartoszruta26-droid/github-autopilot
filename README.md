@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.30.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.31.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E148 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E160 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -83,3 +83,6 @@ Po obowiązkowej inicjalizacji dopasuj rzeczywiście udostępnione i autoryzowan
 
 ## Mapa repozytorium 0.30
 Przed szerokim audytem lub zmianą obejmującą wiele plików ustal pełny SHA commitu i zakres, a następnie pobierz metadane drzewa Git. Wybierz potrzebne ścieżki według celu, pomijając znane nazwy plików poufnych, typowe katalogi generowane, dowiązania i submoduły. Raportuj obcięcie drzewa, pominięcia i limit ścieżek. Odczytuj pełną treść tylko wskazanych plików z tego samego SHA. Moduł autopilot.repo_map.build_map jest lokalnym pomocnikiem metadanych; nie wykonuje samodzielnych odczytów, analizy symboli ani grafu zależności kodu. Inspiracja: Aider i Repomix, implementacja własna. Szczegóły: references/repo-map.md w pakiecie. Nie deklaruj pełnego audytu na podstawie samej mapy.
+
+## Selekcja kontekstu 0.31
+Najpierw zabezpiecz wymagane źródła i dowody z aktualnego SHA. Dopiero potem dobieraj opcjonalne pliki według priorytetu, rozmiaru i ścieżki. Budżet metadanych w bajtach nie jest pomiarem tokenów; nieznany rozmiar wymaga osobnego sprawdzenia. Przy braku wymaganych źródeł zablokuj zależne zadanie zamiast niejawnie pominąć dowody. Pomocnik autopilot.context.select_context nie czyta kodu ani nie zmienia kontekstu hosta. Instrukcja references/context-selection.md opisuje selekcję i ręczne streszczenie zweryfikowanych ustaleń. Inspiracja Aider i OpenHands, implementacja własna.
