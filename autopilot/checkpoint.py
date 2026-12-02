@@ -5,7 +5,11 @@ that cannot be expressed as ordinary JSON Schema constraints.
 """
 
 from copy import deepcopy
+import json
+import os
+from pathlib import Path
 import re
+import tempfile
 
 
 def validate_dependencies(tasks):
@@ -195,3 +199,50 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
     if len(done) == len(tasks):
         return {"action": "COMPLETE", "taskId": None}
     return {"action": "BLOCKED", "taskId": None}
+
+def load_checkpoint_file(path):
+    """Load and validate a durable JSON snapshot from local disk."""
+    with Path(path).open("r", encoding="utf-8") as handle:
+        checkpoint = json.load(handle)
+    validate_checkpoint(checkpoint)
+    return checkpoint
+
+
+def save_checkpoint_file(checkpoint, path, expected_revision=None):
+    """Atomically replace a local checkpoint, rejecting stale revisions.
+
+    A revision check is not a cross-process lock. For GitHub use blob-SHA CAS.
+    """
+    validate_checkpoint(checkpoint)
+    if expected_revision is not None and (
+        type(expected_revision) is not int or expected_revision < 0
+    ):
+        raise ValueError("Invalid expected revision")
+    path = Path(path)
+    if path.exists():
+        previous = load_checkpoint_file(path)
+        if expected_revision is None:
+            raise ValueError("An existing checkpoint needs expected_revision")
+        current = previous.get("checkpointRevision", 0)
+        if current != expected_revision:
+            raise ValueError("Stale checkpoint revision")
+        if checkpoint.get("checkpointRevision", 0) != current + 1:
+            raise ValueError("Checkpoint revision must increase by one")
+    else:
+        if expected_revision not in (None, 0) or checkpoint.get("checkpointRevision", 0) != 0:
+            raise ValueError("New checkpoint must begin at revision zero")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            json.dump(checkpoint, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+    return checkpoint
