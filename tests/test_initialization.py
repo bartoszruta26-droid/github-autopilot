@@ -60,3 +60,12 @@ class InitializationTests(unittest.TestCase):
         p = startup_plan({"GitHub": "AVAILABLE", "Replit": "AVAILABLE"})
         self.assertNotIn("authorized", p)
         self.assertFalse(any("invoke" in x for x in p["core"]))
+
+    def test_reserved_aliases_cannot_bypass_creator_gate(self):
+        for name in ("plugin-creator", "Plugin_Creator", "@Plugin Creator"):
+            with self.subTest(name=name):
+                self.assertEqual(startup_plan({}, suggested=[name])["suggested"], [])
+
+    def test_skill_aliases_are_not_duplicate_candidates(self):
+        p = startup_plan({}, suggested=["@GitHub AutoPilot", "github_autopilot", "AutoPilot"])
+        self.assertEqual(p["suggested"], [])
