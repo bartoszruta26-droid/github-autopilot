@@ -47,3 +47,8 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E30: DONE zawiera powtórzony dowód dla dwóch kryteriów; nie uznawaj zadania za zaliczone.
 - E31: DONE zależy od zadania READY; odrzuć niespójny checkpoint.
 - E32: po pierwszym poprawnym commicie i weryfikacji pozostaje READY; kontynuuj w tym samym przebiegu.
+
+## Regresja 0.18
+- E33: oczekujące CI pozostaje VERIFY, nigdy DONE.
+- E34: tylko jedno zadanie ACTIVE, również między repozytoriami.
+- E35: trzy operacje bez nowych dowodów wymagają zmiany strategii.
