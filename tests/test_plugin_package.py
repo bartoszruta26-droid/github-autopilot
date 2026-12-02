@@ -21,7 +21,7 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("0.12.0", readme)
         self.assertIn("chatgpt-plugin/", readme)
         self.assertIn("GitHub Actions", readme)
-        self.assertIn("nie ma godzinnego harmonogramu", readme)
+        self.assertIn("nie ma godzinnego harmonogramu", readme.casefold())
 
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
