@@ -29,6 +29,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
     tasks = {}
     graph = []
     active = []
+    operation_keys = set()
     for project in projects:
         if not isinstance(project, dict):
             raise ValueError("Invalid project")
@@ -52,6 +53,11 @@ def select_next(projects, last_repository=None, observed_heads=None,
         for task in cp["tasks"]:
             if "#" in task["id"]:
                 raise ValueError("Reserved delimiter in task ID")
+            operation_key = task.get("operationKey")
+            if operation_key is not None:
+                if operation_key in operation_keys:
+                    raise ValueError("Duplicate operationKey across projects")
+                operation_keys.add(operation_key)
             task_key = key + "#" + task["id"]
             ext = task.get("externalDependsOn", [])
             if not isinstance(ext, list) or any(
@@ -68,9 +74,9 @@ def select_next(projects, last_repository=None, observed_heads=None,
     if len(active) > 1:
         raise ValueError("Only one ACTIVE task across projects")
     for row in graph:
-        if tasks[row["id"]]["state"] == "DONE" and any(
+        if tasks[row["id"]]["state"] in {"ACTIVE", "VERIFY", "DONE"} and any(
                 tasks[d]["state"] != "DONE" for d in row["dependsOn"]):
-            raise ValueError("DONE depends on unfinished project task")
+            raise ValueError("Started task depends on unfinished project task")
     heads = {}
     for key, sha in observed_heads.items():
         if not isinstance(key, str) or key.lower() not in by_repo or key.lower() in heads:

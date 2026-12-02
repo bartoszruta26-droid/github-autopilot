@@ -81,6 +81,17 @@ def validate_checkpoint(checkpoint):
     """
     if not isinstance(checkpoint, dict):
         raise ValueError("Checkpoint must be an object")
+    # Legacy partial checkpoints are accepted, but explicit identity must be valid.
+    if "version" in checkpoint and (type(checkpoint["version"]) is not int or checkpoint["version"] != 1):
+        raise ValueError("Unsupported checkpoint version")
+    for field, pattern in (("repository", r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"),
+                           ("head", r"[a-f0-9]{40}")):
+        if field in checkpoint and (not isinstance(checkpoint[field], str) or
+                                    not re.fullmatch(pattern, checkpoint[field])):
+            raise ValueError(f"Invalid checkpoint {field}")
+    if "branch" in checkpoint and (not isinstance(checkpoint["branch"], str) or
+                                   not checkpoint["branch"].strip()):
+        raise ValueError("Invalid checkpoint branch")
     tasks = checkpoint.get("tasks")
     validate_dependencies(tasks)
     task_by_id = {task["id"]: task for task in tasks}
@@ -90,6 +101,18 @@ def validate_checkpoint(checkpoint):
     if type(revision) is not int or revision < 0:
         raise ValueError("checkpointRevision must be a non-negative integer")
     for task in tasks:
+        if "externalDependsOn" in task:
+            external = task["externalDependsOn"]
+            if not isinstance(external, list) or any(
+                    not isinstance(dep, str) or not re.fullmatch(
+                        r"[a-z0-9_.-]+/[a-z0-9_.-]+#[^#]+", dep) or
+                    not dep.split("#", 1)[1].strip() for dep in external):
+                raise ValueError("Invalid external dependencies")
+            if len(external) != len(set(external)):
+                raise ValueError("Duplicate external dependency")
+            repository = checkpoint.get("repository")
+            if repository and any(dep.startswith(repository.lower() + "#") for dep in external):
+                raise ValueError("Local dependency cannot be external")
         key = task.get("operationKey")
         if "operationKey" in task:
             if not isinstance(key, str) or not key.strip():
@@ -126,10 +149,10 @@ def validate_checkpoint(checkpoint):
                 raise ValueError("DONE needs evidence for every acceptance criterion")
             if len(evidence) != len(set(evidence)):
                 raise ValueError("DONE needs distinct evidence entries")
+        if state in {"ACTIVE", "VERIFY", "DONE"}:
             for dep in task["dependsOn"]:
-                dependency = task_by_id[dep]
-                if dependency.get("state") != "DONE":
-                    raise ValueError(f"DONE task depends on unfinished task: {dep}")
+                if task_by_id[dep].get("state") != "DONE":
+                    raise ValueError(f"{state} task depends on unfinished task: {dep}")
     adaptation = checkpoint.get("adaptation")
     if "adaptation" in checkpoint:
         if not isinstance(adaptation, dict):
@@ -201,10 +224,19 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
         return {"action": "COMPLETE", "taskId": None}
     return {"action": "BLOCKED", "taskId": None}
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def load_checkpoint_file(path):
     """Load and validate a durable JSON snapshot from local disk."""
     with Path(path).open("r", encoding="utf-8") as handle:
-        checkpoint = json.load(handle)
+        checkpoint = json.load(handle, object_pairs_hook=_unique_json_object)
     validate_checkpoint(checkpoint)
     return checkpoint
 
@@ -222,6 +254,9 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
     path = Path(path)
     if path.exists():
         previous = load_checkpoint_file(path)
+        for field in ("version", "repository", "branch"):
+            if previous.get(field) != checkpoint.get(field):
+                raise ValueError(f"Checkpoint identity changed: {field}")
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)
