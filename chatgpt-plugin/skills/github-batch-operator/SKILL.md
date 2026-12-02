@@ -19,3 +19,6 @@ Scenariusze testowe: references/evaluation.md. Inspiracje: https://github.com/ob
 
 ## Pomiary
 Na żądanie stosuj references/benchmark.md oraz references/benchmark.schema.json. Raportuj tylko obserwowane wartości; brak danych oznacz null. Nie uruchamiaj dodatkowych sesji bez upoważnienia.
+
+## Wiele projektów
+Gdy użytkownik wskazuje kilka repozytoriów, stosuj references/multi-repo.md i references/multi-repo.schema.json. Zachowuj osobne kolejki i dowody; podczas oczekiwania na CI wybieraj niezależne zadania w uzgodnionym zakresie.
