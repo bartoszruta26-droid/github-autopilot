@@ -53,10 +53,16 @@ def validate_checkpoint(checkpoint):
         raise ValueError("Checkpoint must be an object")
     tasks = checkpoint.get("tasks")
     validate_dependencies(tasks)
+    task_by_id = {task["id"]: task for task in tasks}
+    active_count = 0
     for task in tasks:
         state = task.get("state")
         if not isinstance(state, str) or state not in {"READY", "ACTIVE", "VERIFY", "DONE", "BLOCKED"}:
             raise ValueError("Unknown task state")
+        if state == "ACTIVE":
+            active_count += 1
+            if active_count > 1:
+                raise ValueError("Only one task may be ACTIVE")
         acceptance = task.get("acceptance")
         evidence = task.get("evidence")
         if not isinstance(acceptance, list) or not acceptance or any(
@@ -73,7 +79,7 @@ def validate_checkpoint(checkpoint):
             if len(evidence) != len(set(evidence)):
                 raise ValueError("DONE needs distinct evidence entries")
             for dep in task["dependsOn"]:
-                dependency = next(item for item in tasks if item["id"] == dep)
-                if dependency["state"] != "DONE":
+                dependency = task_by_id[dep]
+                if dependency.get("state") != "DONE":
                     raise ValueError(f"DONE task depends on unfinished task: {dep}")
     return True
