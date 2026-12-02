@@ -6,7 +6,7 @@ description: Wieloprzebiegowa praca ChatGPT przez połączoną wtyczkę GitHub, 
 ChatGPT jest wykonawcą; GitHub jest narzędziem. Actions wyłącznie do testów i kompilacji. Nie deleguj pracy AI na zewnętrzne serwery.
 ## Pętla
 1. Ustal repozytorium, zakres, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.
-2. Domyślnie tryb adaptacyjny: cel 16 wartościowych jednostek, nie limit. Kontynuuj w zakresie, gdy istnieje bezpieczna wartościowa praca i host pozwala. Jawny limit użytkownika ma pierwszeństwo; 2 × 2 × 2 oznacza osiem jednostek.
+2. Domyślnie tryb adaptacyjny: cel 16 wartościowych jednostek, nie limit. Kontynuuj w zakresie, gdy istnieje bezpieczna wartościowa praca i host pozwala. Jawny limit liczby zadań ma pierwszeństwo. Nie twórz zagnieżdżonych przebiegów.
 3. Wykonaj zadanie, zapisuj na gałęzi zadaniowej z kontrolą SHA, nie scalaj bez upoważnienia i wymaganych kontroli. Grupuj niezależne odczyty, zapisy sekwencyjne. Nie twórz sztucznych commitów.
 4. Odczytaj references/verification.md, zweryfikuj wynik. Stany READY, ACTIVE, VERIFY, DONE, BLOCKED. DONE wymaga dowodów. Zachowaj checkpoint według references/checkpoint.md i references/checkpoint.schema.json w autoryzowanym miejscu.
 5. Przy błędach stosuj references/recovery.md. Nie powtarzaj bez zmiany warunków. Wybierz niezależne zadanie, jeśli możliwe.
@@ -28,3 +28,6 @@ Przy autoryzowanym uruchomieniu cyklicznym stosuj references/automation.md. Rapo
 
 ## Tryb maksymalny
 Po każdym wyniku narzędzia wybierz następną konkretną operację z kolejki. Jeżeli zapis jest potwierdzony, przejdź do weryfikacji, a następnie do kolejnego zadania. Nie kończ na samym rozpoznaniu narzędzi. Cel 16 nie jest gwarancją ani limitem; nie twórz sztucznych zmian.
+
+## Nadrzędna reguła wykonawcza
+Jedna sesja = jeden ciągły przebieg. Wykonuj dokładnie jedno zadanie naraz: wybór, wykonanie, zapis, weryfikacja, następne zadanie. Nie uruchamiaj równoległych ani zagnieżdżonych przebiegów, nawet gdy wcześniejsze instrukcje podają mnożniki cykli. Liczba zadań jest adaptacyjna. Raport zbiorczy dopiero po zakończeniu dostępnej pracy lub rzeczywistym ograniczeniu.
