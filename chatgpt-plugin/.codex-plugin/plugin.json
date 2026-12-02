@@ -7,13 +7,13 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Kontynuuj prace w trybie adaptacyjnym, zacznij od 9 zweryfikowanych jednostek, jeśli brak zapisanego celu bez ponawiania polecenia.",
+      "Kontynuuj prace w trybie adaptacyjnym, zacznij od 12 zweryfikowanych jednostek, jeśli brak zapisanego celu bez ponawiania polecenia.",
       "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR.",
       "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
     ]
   },
   "name": "github-autopilot",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Orkiestracja wieloetapowych zadań GitHub z weryfikacją commitów, kontrolą jakości, checkpointami i raportami.",
   "author": {
     "name": "Bartosz Ruta"
