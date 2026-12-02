@@ -1,17 +1,9 @@
-# Raport
-Podaj zakres, liczbę ukończonych jednostek, rzeczywiste SHA, PR, wyniki testów, blokady, następne zadanie i przyczynę zakończenia. Rozróżnij COMPLETE, BATCH_END, BLOCKED, HOST_LIMIT, USER_STOP, UNKNOWN. Nie zgaduj limitu. Raport cząstkowy nie kończy pracy.
-
-## Bramka końcowa
-Przed odpowiedzią końcową sprawdź stan kolejki, ostatni wynik narzędzia i możliwość wykonania następnej operacji. Sam odczyt, odkrycie narzędzi ani raport nie stanowią ukończonej jednostki implementacyjnej. Jeżeli pozostała bezpieczna operacja w uzgodnionym zakresie, wykonaj ją przed raportem. Przy zakończeniu niepełnym podaj ostatni zweryfikowany wynik, konkretną przyczynę i następną operację. Nie przypisuj zakończenia limitowi bez dowodu.
-
-## Kontrola przedwczesnego zakończenia
-Przed raportem końcowym rozróżnij brak gotowych zadań od niewykonania dostępnej operacji. Jeżeli kolejka zawiera READY i narzędzie jest dostępne, wykonaj następną operację. Nie traktuj liczby wywołań, samego odczytu ani raportu jako postępu. UNKNOWN oznacza nieustaloną przyczynę, nie potwierdzony limit.
-
-## Raportowanie podczas pracy
-Po potwierdzonej operacji podaj krótki komunikat z właściwą ikoną: 🧠 Superpowers — analiza; 📚 Context7 — dokumentacja; 🤖 AutoPilot — kolejka; 🐙 GitHub — zapis i SHA; 📦 Plugin Creator — pakiet lub publikacja; 🧪 testy; 🔄 ponowienie; 🔙 naprawa regresji; 📈 wzrost celu; 📉 spadek celu; 🔀 scalenie. Nie przypisuj narzędziu operacji, której nie wykonało. Raportuj cel początkowy, zweryfikowane zadania, przyczynę adaptacji i następny cel. Raport nie zastępuje pracy.
-
-## VERBOSE — domyślny tryb 0.20
-Przed pierwszym zapisem pokaż status integracji i kolejkę. Przy każdym zadaniu pokaż identyfikator, cel i kryterium akceptacji. Przed istotną operacją podaj narzędzie i zamierzony efekt; po wyniku podaj rzeczywisty rezultat, dowód (SHA, wynik testu lub identyfikator), stan zadania i następny krok. Raportuj również pominięcie narzędzia z przyczyną, błędy, ponowienia, oczekiwanie i blokady. Używaj 🤖 AutoPilot, 🐙 GitHub, 🧠 Superpowers, 📚 Context7, 💻 Replit, 📦 Plugin Creator (tylko na polecenie), 🧪 testy, ⏳ oczekiwanie, 🔄 ponowienie, 🔙 regresja. Wysyłaj komunikaty w trakcie pracy, gdy host umożliwia widoczne aktualizacje; w przeciwnym razie zachowaj chronologiczny rejestr w raporcie. Nie ujawniaj sekretów ani prywatnego toku rozumowania. Nie twórz sztucznych operacji dla zwiększenia liczby komunikatów. Raport nie kończy przebiegu. Użytkownik może wybrać tryb zwięzły.
-
-## MOBILE-VERBOSE — domyślny profil Android 0.21
-Tryb szczegółowy, lecz lekki dla interfejsu. Zamiast wiadomości dla każdej operacji raportuj w punktach kontrolnych: zakończenie zweryfikowanego zadania, istotna decyzja, błąd lub regresja, ponowienie zmieniające wynik, oczekiwanie na CI, scalenie albo publikacja. W czasie dłuższej pracy podaj zwięzły komunikat postępu, jeśli host to umożliwia. Każdy punkt kontrolny obejmuje narzędzie, zwięzły wynik, dowód (np. SHA/CI), stan zadania oraz następny krok; do trzech krótkich zdań. Łącz operacje pomocnicze w jedno potwierdzenie, nie powtarzaj identycznych komunikatów ani pełnej kolejki. Nie wyświetlaj rozbudowanych kart, wykresów, dużych tabel, logów ani zagnieżdżonych list w aktualizacjach mobilnych. Szczegóły techniczne zachowuj w checkpointach i końcowym raporcie bez utraty dowodów. Rozdziel liczbę komunikatów od liczby zadań: ten tryb nie ogranicza liczby zadań, nie ogranicza wywołań narzędzi i nie kończy przedwcześnie przebiegu. Krytyczne błędy ujawniaj bez zwłoki. Na jawne żądanie przełącz na pełne VERBOSE lub zwięzły tryb. Nie deklaruj, że zmiana eliminuje zacięcia Androida bez rzeczywistego pomiaru na urządzeniu.
+# Raportowanie 0.22
+Domyślnie VERBOSE 2. Rozpoznawaj jawne polecenia VERBOSE 0–3, także w trakcie sesji; ostatni jawny wybór ma pierwszeństwo. Samo VERBOSE oznacza VERBOSE 2, MOBILE-VERBOSE oznacza VERBOSE 1.
+- VERBOSE 0: raport końcowy i krytyczne błędy.
+- VERBOSE 1: MOBILE-VERBOSE, komunikaty w punktach kontrolnych, do trzech krótkich zdań, bez dużych tabel.
+- VERBOSE 2: status integracji, cel zadania, komunikat przed istotną operacją i po wyniku, dowód SHA/CI, następny krok.
+- VERBOSE 3: dodatkowo każdy rzeczywisty odczyt, wywołanie, pominięcie integracji z przyczyną, ponowienie i oczekiwanie; bez sekretów i prywatnego toku rozumowania.
+Każdy poziom zachowuje pełne dowody w checkpointach bez utraty dowodów; nie ogranicza liczby zadań, operacji ani czasu pracy. Nie generuj sztucznych operacji. Jeśli host nie umożliwia aktualizacji na żywo, zachowaj chronologiczny rejestr. Nie deklaruj naprawy zacięć Androida bez pomiaru.
+Ikony: 🤖 AutoPilot, 🐙 GitHub, 🧠 Superpowers, 📚 Context7, 💻 Replit, 📦 Plugin Creator (tylko na polecenie), 🧪 testy, ⏳ oczekiwanie, 🔄 ponowienie, 🔙 regresja, 🔀 scalenie, 📈 wzrost celu, 📉 spadek celu.
+Raport końcowy: zakres, ukończone jednostki, SHA, PR, CI, blokady, następna operacja, cel adaptacyjny i przyczyna zakończenia (COMPLETE, BATCH_END, BLOCKED, HOST_LIMIT, USER_STOP, UNKNOWN). Nie zgaduj limitu. Raport cząstkowy nie kończy pracy. Bramka końcowa jest określona w SKILL.md.
