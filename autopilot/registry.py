@@ -1,0 +1,86 @@
+"""Deterministic capability router for observed, authorized integrations.
+
+Developer-side helper; it cannot discover or activate host tools on its own.
+"""
+from autopilot.initialization import STATUSES
+
+
+def _name(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid name")
+    key = " ".join(value.strip().lstrip("@").replace("-", " ").replace("_", " ").casefold().split())
+    if not key:
+        raise ValueError("Empty name")
+    return key
+
+
+def _capabilities(values):
+    if not isinstance(values, (list, tuple)) or any(
+            not isinstance(v, str) or not v or v != v.strip() for v in values):
+        raise ValueError("Expected capability identifiers")
+    return set(values)
+
+
+def select_capabilities(required, candidates, *, session, creator_requested=False):
+    """Greedy coverage, then cost and normalized name; no side effects.
+
+    AVAILABLE, a current session, nonblank evidence and explicit authorization
+    are necessary, not proof by themselves. The caller must independently verify
+    that evidence and authorization cover each advertised capability.
+    """
+    if not isinstance(session, str) or not session.strip():
+        raise ValueError("Session identity required")
+    if type(creator_requested) is not bool or not isinstance(candidates, (list, tuple)):
+        raise ValueError("Invalid routing request")
+    missing = _capabilities(required)
+    seen, eligible, excluded = set(), [], []
+    for item in candidates:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid registry entry")
+        name = item.get("name")
+        key = _name(name)
+        if key in seen:
+            raise ValueError("Duplicate integration alias")
+        seen.add(key)
+        caps = _capabilities(item.get("capabilities"))
+        status = item.get("status")
+        if not isinstance(status, str) or status not in STATUSES:
+            raise ValueError("Invalid status")
+        cost = item.get("cost")
+        if type(cost) is not int or cost < 0 or type(item.get("authorized")) is not bool:
+            raise ValueError("Invalid cost or authorization")
+        evidence = item.get("evidence")
+        if not isinstance(evidence, str) or not isinstance(item.get("session"), str):
+            raise ValueError("Invalid observation")
+        reason = None
+        if status != "AVAILABLE":
+            reason = status
+        elif item["session"] != session:
+            reason = "STALE_SESSION"
+        elif not evidence.strip():
+            reason = "NO_EVIDENCE"
+        elif not item["authorized"]:
+            reason = "NOT_AUTHORIZED"
+        elif key == "plugin creator" and not creator_requested:
+            reason = "CREATOR_NOT_REQUESTED"
+        if reason:
+            excluded.append({"name": name, "reason": reason})
+            continue
+        if key != "github":
+            caps.discard("repo.write")
+        if key != "plugin creator" or not creator_requested:
+            caps.discard("plugin.update")
+        eligible.append((key, name, caps, cost))
+    selected, coverage = [], {}
+    while missing:
+        ranked = sorted(eligible, key=lambda x: (-len(x[2] & missing), x[3], x[0]))
+        if not ranked or not (ranked[0][2] & missing):
+            break
+        chosen = ranked[0]
+        covered = chosen[2] & missing
+        selected.append(chosen[1])
+        coverage[chosen[1]] = sorted(covered)
+        missing -= covered
+        eligible.remove(chosen)
+    return {"selected": selected, "coverage": coverage, "missing": sorted(missing),
+            "excluded": sorted(excluded, key=lambda x: _name(x["name"]))}
