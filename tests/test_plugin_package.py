@@ -14,7 +14,14 @@ class PluginPackageTests(unittest.TestCase):
         for key in ("name", "version", "description", "author"):
             self.assertEqual(a[key], b[key])
         self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
-        self.assertEqual(a["version"], "0.11.0")
+        self.assertEqual(a["version"], "0.12.0")
+
+    def test_repository_readme_consistent_with_chatgpt_plugin(self):
+        readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn("0.12.0", readme)
+        self.assertIn("chatgpt-plugin/", readme)
+        self.assertIn("GitHub Actions", readme)
+        self.assertIn("nie ma godzinnego harmonogramu", readme)
 
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
