@@ -7,7 +7,8 @@ OLD="b"*40
 def run(**kw):
     return {"id":101,"head_sha":SHA,"run_attempt":1,"status":"completed","conclusion":"success",**kw}
 def job(name="unit", **kw):
-    return {"id":201,"name":name,"status":"completed","conclusion":"success",**kw}
+    return {"id":201,"name":name,"status":"completed","conclusion":"success",
+            "run_id":101,"run_attempt":1,"head_sha":SHA,**kw}
 def failed(cause="TEST_FAILURE"):
     return diagnose_ci(SHA,run(conclusion="failure"),[job(conclusion="failure")],
                        required_jobs=["unit"],failure_cause=cause)
@@ -48,6 +49,23 @@ class DiagnosticsTests(unittest.TestCase):
     def test_diagnosis_provenance(self):
         d=self.diagnose(run(),[job()])
         self.assertEqual((d["headSha"],d["runId"],d["runAttempt"],d["requiredJobIds"]),(SHA,101,1,[201]))
+
+    def test_job_from_different_run_rejected(self):
+        self.assertEqual(self.diagnose(run(),[job(run_id=999)])["state"],"INCOMPLETE")
+
+    def test_job_from_old_attempt_rejected(self):
+        self.assertEqual(self.diagnose(run(run_attempt=2),[job(run_attempt=1)])["state"],"INCOMPLETE")
+
+    def test_job_from_different_head_rejected(self):
+        self.assertEqual(self.diagnose(run(),[job(head_sha=OLD)])["state"],"INCOMPLETE")
+
+    def test_missing_job_provenance_not_pass(self):
+        j=job()
+        del j["run_id"]
+        self.assertEqual(self.diagnose(run(),[j])["state"],"INCOMPLETE")
+
+    def test_job_with_matching_new_attempt(self):
+        self.assertEqual(self.diagnose(run(run_attempt=2),[job(run_attempt=2)])["state"],"PASS")
 
 class RepairTests(unittest.TestCase):
     def test_stale_or_missing_ci_observe(self):
