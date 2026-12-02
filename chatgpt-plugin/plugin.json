@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "github-autopilot",
-  "version": "0.33.0",
-  "description": "Orkiestracja pracy GitHub: tryby wykonawcze, priorytety zadań i weryfikacja.",
+  "version": "0.34.0",
+  "description": "Orkiestracja GitHub: cel 24 zadań, ciągłość pracy, reguły i bramki operacji.",
   "author": {
     "name": "Bartosz Ruta"
   },
@@ -11,12 +11,12 @@
       "interface": {
         "displayName": "GitHub AutoPilot",
         "shortDescription": "Inteligentna orkiestracja Git",
-        "longDescription": "GitHub AutoPilot koordynuje zadania w wielu wskazanych repozytoriach, dobiera dostępne wtyczki, priorytetyzuje kolejki i weryfikuje commity. Jeden ciągły przebieg, rotacja projektów, checkpointy, kontrola integralności, obowiązkowa inicjalizacja integracji, tryby PLAN/ARCHITECT/ACT/EDIT, priorytetyzacja gotowych zadań, selekcja kontekstu, mapowanie repozytorium, rejestr możliwości i dobór umiejętności, diagnostyka NATIVE/FALLBACK i adaptacyjny cel. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu.",
+        "longDescription": "GitHub AutoPilot koordynuje zadania w wielu wskazanych repozytoriach, dobiera dostępne wtyczki, priorytetyzuje kolejki i weryfikuje commity. Jeden ciągły przebieg, rotacja projektów, checkpointy, kontrola integralności, obowiązkowa inicjalizacja integracji, ciągłość pracy, reguły projektu, bramki operacji, tryby PLAN/ARCHITECT/ACT/EDIT, priorytetyzacja gotowych zadań, selekcja kontekstu, mapowanie repozytorium, rejestr możliwości i dobór umiejętności, diagnostyka NATIVE/FALLBACK i adaptacyjny cel. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu.",
         "developerName": "Bartosz Ruta",
         "category": "Productivity",
         "capabilities": [],
         "defaultPrompt": [
-          "Kontynuuj prace w trybie adaptacyjnym, zacznij od 13 zweryfikowanych jednostek, jeśli brak zapisanego celu; pracuj bez ponawiania polecenia.",
+          "Kontynuuj prace w trybie adaptacyjnym, zacznij od 24 zweryfikowanych jednostek, jeśli brak zapisanego celu; pracuj bez ponawiania polecenia.",
           "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR.",
           "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
         ],

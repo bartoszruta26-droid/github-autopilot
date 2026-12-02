@@ -185,10 +185,10 @@ def validate_checkpoint(checkpoint):
     return True
 
 def restored_target(checkpoint):
-    """Restore the verified target, or the original 13-unit default."""
+    """Restore the verified target, or the 24-unit default."""
     validate_checkpoint(checkpoint)
     adaptation = checkpoint.get("adaptation")
-    return adaptation["nextTarget"] if adaptation is not None else 13
+    return adaptation["nextTarget"] if adaptation is not None else 24
 
 
 def advance_revision(checkpoint, expected_revision):

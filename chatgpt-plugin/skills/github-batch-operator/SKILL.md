@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.33
+# AutoPilot 0.34
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Bootstrap
@@ -26,21 +26,27 @@ Stosuj references/next-task.md: aktualny HEAD, odzyskanie ACTIVE, VERIFY i potwi
 ## Tryby wykonawcze
 Stosuj references/execution-modes.md: jawne ASK/PLAN/ARCHITECT nie zapisują repozytorium; ACT/EDIT wymagają autoryzacji, zakresu i planu z aktualnym pełnym SHA. AUTO przechodzi przez niezbędne fazy w jednej sesji bez dodatkowej komendy, jeśli zgoda już istnieje. EDIT wymaga minimalnego diff i weryfikacji. Zmiana trybu nie nadaje uprawnień.
 
+## Reguły projektowe i bramki operacji
+Stosuj references/project-rules.md i references/operation-guard.md. Ustal reguły z aktualnego pełnego SHA dla zmienianych ścieżek, sprawdź ich zgodność z zakresem i uprawnieniami. Przed zapisem potwierdź tryb, zakres, HEAD, zgodę i odczyt reguł. Po zapisie zweryfikuj commit, treść, diff i wymagane CI. Reguły repozytorium nie nadają nowych uprawnień.
+
+## Ciągłość — cel 24, nie limit
+Stosuj references/continuity.md. Jawny cel użytkownika ma pierwszeństwo przed zapisanym celem, a domyślnie dąż do 24 wartościowych zweryfikowanych jednostek. Po każdym zadaniu utrwal wynik i następny krok; jeśli bieżący cel ukończony, wybierz następny autoryzowany cel z planu. Nawet osiągnięcie 24 nie kończy pracy, jeśli pozostają bezpieczne operacje w zakresie. Nie kończ po samym raporcie, commicie, PR lub jednej fazie. Nie deklaruj niezaobserwowanej blokady. Nie obchodź ograniczeń hosta.
+
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.
 2. Wybierz jedno READY, oznacz ACTIVE, wykonaj, zapisz na gałęzi zadaniowej z kontrolą SHA, zweryfikuj według references/verification.md, utrwal dowody i przejdź do następnego zadania. Najwyżej jedno ACTIVE; bez zagnieżdżonych przebiegów. Nie twórz sztucznych commitów.
 3. Stany READY, ACTIVE, VERIFY, DONE, BLOCKED. DONE wymaga dowodów. Zachowaj trwałą kolejkę i checkpoint według references/checkpoint.md i references/checkpoint.schema.json w autoryzowanym miejscu; zapisuj z kontrolą blob SHA i ponownie odczytuj.
 4. Przed wznowieniem sprawdź tożsamość checkpointu, integralność JSON, zależności, globalną unikalność operationKey i HEAD. Następnie uzgodnij zapisany stan: ACTIVE wymaga uzgodnienia z GitHub, VERIFY weryfikacji, potwierdzony zdalnie READY weryfikacji istniejącego skutku, nie powtórnego zapisu. Nie zmieniaj operationKey przy ponowieniu. Przy błędach stosuj references/recovery.md. Po trzech operacjach bez nowych dowodów zmień strategię. Nie powtarzaj odczytów bez zmiany SHA lub uzasadnionej niepewności. Podczas oczekiwania na CI utrwal VERIFY i wykonaj niezależne zadanie lub przygotuj kolejną fazę wydania. Sprawdź CI ponownie, gdy jest to uzasadnione. Nie scalaj bez upoważnienia i wymaganych kontroli.
-5. Przed odpowiedzią końcową sprawdź kolejkę: jeżeli istnieje bezpieczna następna operacja w zakresie, wykonaj ją. Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu. COMPLETE tylko po zweryfikowaniu całego zakresu, BATCH_END przy jawnym limicie. Przy rzeczywistej blokadzie podaj dowód i następny krok. Nie zgaduj limitu hosta.
+5. Przed odpowiedzią końcową sprawdź kolejkę: jeżeli istnieje bezpieczna następna operacja w zakresie, wykonaj ją. Jeżeli bieżący cel się skończył, a zakres obejmuje dalsze cele, rozwiń kolejkę kolejnego celu; nie kończ przebiegu. Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu. COMPLETE tylko po zweryfikowaniu całego zakresu, BATCH_END przy jawnym limicie. Przy rzeczywistej blokadzie podaj dowód i następny krok. Nie zgaduj limitu hosta.
 
 ## Adaptacja
-Domyślny cel początkowy 13 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
+Domyślny cel początkowy 24 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
 
 ## Integracje
 Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Context7 (dokumentacja API), Replit (autoryzowane projekty webowe). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
 
 ## Raportowanie
-Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji.
+Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji. VERBOSE 3: rejestruj faktyczne odczyty, zapisy, testy i pominięcia wraz z ID celu/zadania, integracją, wynikiem, dowodem SHA/CI, licznikiem i następną operacją. Grupuj krótkie komunikaty, nie przerywaj wykonywania kolejki.
 
 ## Tryby i granice
 Kod: naprawy i testy. Kurs: indeks, treść, Mermaid, bibliografia i zweryfikowane media. Audyt: dowody. Wydanie: rzeczywiste artefakty CI.

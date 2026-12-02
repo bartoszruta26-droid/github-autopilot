@@ -18,3 +18,6 @@ Przy wyborze następnego zadania zastosuj next-task.md. Odzyskanie i dowody maj�
 
 ## Tryby 0.33
 Zastosuj execution-modes.md. Jawny tryb tylko do odczytu nie zapisuje checkpointu. W AUTO przygotuj plan i wymagany projekt, a następnie wykonuj autoryzowane zadania w jednym przebiegu. Przed mutacją potwierdź HEAD planu, zakres i zgodę.
+
+## Ciągłość 0.34
+Stosuj continuity.md: cel 24 nie jest limitem, wybierz następny autoryzowany cel po ukończeniu bieżącego. Ustal konkretne kryteria, unikaj sztucznego dzielenia zadań. Przed zapisem zastosuj project-rules.md i operation-guard.md.

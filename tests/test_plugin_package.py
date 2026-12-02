@@ -32,9 +32,9 @@ class PluginPackageTests(unittest.TestCase):
         for content in (skill, readme, prompts):
             self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|12|16)\b")
         self.assertNotIn("wieloprzebiegowy", prompts)
-        self.assertIn("13 zweryfikowanych jednostek", prompts)
-        self.assertIn("cel początkowy 13", skill)
-        self.assertIn("cel adaptacyjny to 13", readme)
+        self.assertIn("24 zweryfikowanych jednostek", prompts)
+        self.assertIn("cel początkowy 24", skill)
+        self.assertIn("cel adaptacyjny to 24", readme)
         self.assertNotRegex(skill + readme + prompts, r"(?i)cel (?:początkowy |adaptacyjny to )?(?:9|12|16)\\b")
 
     def test_android_responsive_reporting_contract(self):
@@ -308,7 +308,7 @@ class PluginPackageTests(unittest.TestCase):
             {"repository", "branch", "task", "checkpoint", "targetUnits", "scheduleAuthorized"},
         )
         self.assertEqual(schema["properties"]["scheduleAuthorized"]["const"], True)
-        self.assertEqual(schema["properties"]["targetUnits"]["default"], 13)
+        self.assertEqual(schema["properties"]["targetUnits"]["default"], 24)
         self.assertEqual(schema["properties"]["targetUnits"]["minimum"], 1)
         self.assertEqual(schema["properties"]["hardLimit"]["minimum"], 1)
         self.assertIn("null", schema["properties"]["hardLimit"]["type"])
@@ -382,7 +382,7 @@ class ResumeQueueTests(unittest.TestCase):
         legacy = {"tasks": [{"id": "old", "dependsOn": [],
                    "state": "READY", "acceptance": ["done"], "evidence": []}]}
         self.assertEqual(plan_resume(legacy)["action"], "EXECUTE")
-        self.assertEqual(restored_target(legacy), 13)
+        self.assertEqual(restored_target(legacy), 24)
 
     def test_revision_guard_is_monotonic_and_does_not_mutate_input(self):
         from autopilot.checkpoint import advance_revision

@@ -4,13 +4,16 @@ Uruchomienia cykliczne wymagają autoryzowanej automatyzacji ChatGPT. Nie zakła
 ## Konfiguracja
 Stosuj automation.schema.json. Wymagaj niezależnego potwierdzenia zgody użytkownika; pole konfiguracji nie jest dowodem autoryzacji. Cel targetUnits nie jest limitem; hardLimit ma pierwszeństwo. Przed zapisem ponownie odczytaj blob SHA. Przy konflikcie uzgodnij stan, nie nadpisuj cudzych zmian. Brak atomowej blokady oznacza brak gwarancji wyłączności sesji.
 
-Cel początkowy 13 stosuj jawnie przy braku zapisanego celu; adnotacja default schematu nie uzupełnia danych. W konfiguracji wymagane jest targetUnits.
+Cel początkowy 24 stosuj jawnie przy braku zapisanego celu; adnotacja default schematu nie uzupełnia danych. W konfiguracji wymagane jest targetUnits.
 
 ## Wznowienie kolejnej sesji 0.23
-W każdej autoryzowanej sesji odczytaj ten sam trwały checkpoint, aktualny HEAD i ostatni commit; nie przyjmuj, że pamięć rozmowy jest aktualnym źródłem prawdy. Zachowuj stałe operationKey przez wznowienia, niezależnie od nowego identyfikatora sesji. Do zweryfikowania skutku poprzedniej próby użyj aktualnej historii i zawartości, nie samego komunikatu o powodzeniu. Ostatnie potwierdzone adaptation.nextTarget jest bazą następnego przebiegu (domyślnie 13). Nie zapisuj ponownie DONE; w VERIFY weryfikuj CI. Po konflikcie blob SHA wczytaj nowszy stan i uzgodnij kolejkę przed zapisem; nie używaj checkpointRevision jako blokady między procesami. Brak trwałego pliku oznacz jako brak gwarancji wznowienia, nie ukrywaj tego w raporcie.
+W każdej autoryzowanej sesji odczytaj ten sam trwały checkpoint, aktualny HEAD i ostatni commit; nie przyjmuj, że pamięć rozmowy jest aktualnym źródłem prawdy. Zachowuj stałe operationKey przez wznowienia, niezależnie od nowego identyfikatora sesji. Do zweryfikowania skutku poprzedniej próby użyj aktualnej historii i zawartości, nie samego komunikatu o powodzeniu. Ostatnie potwierdzone adaptation.nextTarget jest bazą następnego przebiegu (domyślnie 24). Nie zapisuj ponownie DONE; w VERIFY weryfikuj CI. Po konflikcie blob SHA wczytaj nowszy stan i uzgodnij kolejkę przed zapisem; nie używaj checkpointRevision jako blokady między procesami. Brak trwałego pliku oznacz jako brak gwarancji wznowienia, nie ukrywaj tego w raporcie.
 
 ## Bootstrap w harmonogramie 0.27
 Każde uruchomienie wymaga odrębnego sprawdzenia dostępności. Jeżeli wtyczka nie jest udostępniona, a użytkownik zezwolił na źródło zastępcze, zastosuj references/bootstrap.md i odczytaj instrukcje z jednego pełnego SHA. Nie zakładaj natywnego użycia na podstawie wzmianki @ w zapisanym poleceniu. Nie zmieniaj harmonogramu ani nie uruchamiaj go bez autoryzacji.
 
 ## Inicjalizacja 0.28
 W każdym autoryzowanym uruchomieniu AutoPilot wykonaj initialization.md przed właściwym zadaniem. Zachowaj statusy i dowody; nie zakładaj, że katalog, umiejętności i uprawnienia z poprzedniej sesji są nadal dostępne.
+
+## Ciągłość 0.34
+Stosuj continuity.md. Jawny targetUnits w autoryzowanym poleceniu ma pierwszeństwo przed zapisanym nextTarget, następnie domyślnie 24. Nie traktuj celu jako hardLimit. Po każdym zadaniu zapisuj dowody i następny krok. Po ukończeniu podcelu kontynuuj kolejny autoryzowany cel. Nie twórz dodatkowych uruchomień samodzielnie.

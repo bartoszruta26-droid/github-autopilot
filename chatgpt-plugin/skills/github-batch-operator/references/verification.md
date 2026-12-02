@@ -5,3 +5,6 @@ Weryfikuj zapis przez odczyt z dokładnego SHA commitu, a CI przez zgodność he
 
 ## Dowody przyrostowe
 Zachowuj zwięzły rejestr: ścieżka, commit, kryterium, wynik testu. Ponownie weryfikuj tylko dowody dotknięte zmianą; końcowe CI musi dotyczyć aktualnego HEAD.
+
+## Bramki 0.34
+Stosuj operation-guard.md: przed zapisem zakres i reguły z aktualnego SHA, po zapisie odczyt treści i diff oraz wymagane CI tego commitu. Nie kończ całego przebiegu po jednym zweryfikowanym zadaniu; zastosuj continuity.md.

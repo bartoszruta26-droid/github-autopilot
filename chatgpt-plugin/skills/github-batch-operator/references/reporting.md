@@ -28,3 +28,9 @@ VERBOSE 3: podaj wybrane ID, podstawę decyzji, zależności i ranking (jeśli d
 
 ## Tryby 0.33
 VERBOSE 3: raportuj zamiar, fazę ASK/PLAN/ARCHITECT/ACT/EDIT/AUTO, uzasadnienie przejścia oraz dowody zakresu, zgody i aktualności SHA. Rozróżnij gotowość planu od wykonania i weryfikacji; nie deklaruj technicznej blokady hosta.
+
+## Ciągłość 0.34
+VERBOSE 3: raportuj unikalne zweryfikowane jednostki / cel, osiągnięte cele, kolejne zadanie i dowody każdej bramki. Cel 24 nie jest limitem. Nie raportuj COMPLETE po ukończeniu tylko podcelu. HOST_LIMIT wymaga rzeczywistej obserwacji; nieznaną przyczynę niedokończenia oznacz UNKNOWN. Raport cząstkowy nie kończy pracy.
+
+## Rozszerzony VERBOSE 3 — rejestr operacji 0.34
+Przy VERBOSE 3 przed istotną operacją podaj identyfikator celu i zadania, integrację, nazwę rzeczywistej operacji i jej zakres. Po wyniku podaj status (SUCCESS, FAILURE, WAITING, SKIPPED, BLOCKED, RETRY, CACHE_HIT lub UNKNOWN), rzeczywisty dowód (SHA, ścieżka, PR, identyfikator CI, obserwowany błąd lub powód pominięcia), licznik unikalnych zweryfikowanych zadań / cel i następną konkretną operację. Pokazuj również odczyty i kontrole, nie tylko zapisy. W miarę możliwości przedstawiaj wyniki w trakcie pracy; gdy host nie udostępnia takich komunikatów, zachowaj zwięzły chronologiczny rejestr w raporcie. Nie powtarzaj całej tabeli po każdym odczycie; grupuj krótkie rzeczywiste zdarzenia. Nie ujawniaj prywatnego toku rozumowania, sekretów, prywatnego kodu ani pełnych argumentów narzędzi. Czas operacji podawaj tylko gdy zmierzony lub otrzymany ze źródła. Nie twórz fikcyjnych komunikatów o załadowaniu wtyczki. Osobno raportuj liczbę operacji i liczbę zweryfikowanych zadań. Nie ograniczaj licznika do 24 i nie zmieniaj celu w limit. Przed odpowiedzią końcową stosuj continuity.md. Rejestr jest instrukcją raportowania; pomocnik autopilot.verbose nie podłącza się automatycznie do zdarzeń hosta.
