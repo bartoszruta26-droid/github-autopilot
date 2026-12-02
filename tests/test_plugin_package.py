@@ -36,6 +36,34 @@ class PluginPackageTests(unittest.TestCase):
             with self.subTest(path=path):
                 json.loads(path.read_text(encoding="utf-8"))
 
+    def test_checkpoint_schema_contract(self):
+        schema = json.loads((REFS / "checkpoint.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema["properties"]["version"]["const"], 1)
+        self.assertEqual(
+            set(schema["required"]), {"version", "repository", "branch", "head", "tasks"}
+        )
+        task = schema["properties"]["tasks"]["items"]
+        self.assertEqual(
+            set(task["required"]), {"id", "state", "dependsOn", "acceptance", "evidence"}
+        )
+        self.assertEqual(
+            set(task["properties"]["state"]["enum"]),
+            {"READY", "ACTIVE", "VERIFY", "DONE", "BLOCKED"},
+        )
+        self.assertTrue(task["properties"]["dependsOn"]["uniqueItems"])
+        done_rules = task["allOf"]
+        self.assertTrue(
+            any(
+                rule.get("if", {}).get("properties", {}).get("state", {}).get("const")
+                == "DONE"
+                and rule.get("then", {}).get("properties", {})
+                .get("evidence", {})
+                .get("minItems", 0) >= 1
+                for rule in done_rules
+            )
+        )
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
