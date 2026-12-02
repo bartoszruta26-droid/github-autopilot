@@ -80,6 +80,20 @@ class PluginPackageTests(unittest.TestCase):
         self.assertEqual(item["properties"]["priority"]["minimum"], 0)
         self.assertEqual(item["properties"]["priority"]["maximum"], 100)
 
+    def test_benchmark_schema_contract(self):
+        schema = json.loads((REFS / "benchmark.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(set(schema["properties"]["group"]["enum"]), {"A", "B"})
+        self.assertEqual(
+            set(schema["properties"]["termination"]["enum"]),
+            {"COMPLETE", "BATCH_END", "BLOCKED", "HOST_LIMIT", "USER_STOP", "UNKNOWN"},
+        )
+        for field in ("reads", "writes", "verifiedUnits", "interventions", "regressions"):
+            spec = schema["properties"][field]
+            self.assertIn("null", spec["type"])
+            self.assertEqual(spec["minimum"], 0)
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
