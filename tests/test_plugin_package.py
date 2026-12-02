@@ -94,24 +94,24 @@ class PluginPackageTests(unittest.TestCase):
             self.assertIn("null", spec["type"])
             self.assertEqual(spec["minimum"], 0)
 
-    def test_checkpoint_graph_example_is_acyclic(self):
-        # The schema checks shape; this example demonstrates the required
-        # semantic check without claiming JSON Schema validates graph cycles.
-        tasks = [
-            {"id": "T01", "dependsOn": []},
-            {"id": "T02", "dependsOn": ["T01"]},
-            {"id": "T03", "dependsOn": ["T02"]},
+    def test_checkpoint_graph(self):
+        from autopilot.checkpoint import validate_dependencies
+        self.assertEqual(validate_dependencies([
+            {"id": "A", "dependsOn": []},
+            {"id": "B", "dependsOn": ["A"]},
+        ]), {"A", "B"})
+
+    def test_checkpoint_graph_rejects_invalid_dependencies(self):
+        from autopilot.checkpoint import validate_dependencies
+        cases = [
+            [{"id": "A", "dependsOn": []}, {"id": "A", "dependsOn": []}],
+            [{"id": "A", "dependsOn": ["missing"]}],
+            [{"id": "A", "dependsOn": ["A"]}],
+            [{"id": "A", "dependsOn": ["B"]}, {"id": "B", "dependsOn": ["A"]}],
         ]
-        graph = {task["id"]: task["dependsOn"] for task in tasks}
-        self.assertEqual(len(graph), len(tasks))
-        pending = set(graph)
-        resolved = set()
-        while pending:
-            ready = {item for item in pending if set(graph[item]) <= resolved}
-            self.assertTrue(ready, "Checkpoint contains a cycle or unknown dependency")
-            resolved.update(ready)
-            pending.difference_update(ready)
-        self.assertEqual(resolved, set(graph))
+        for tasks in cases:
+            with self.subTest(tasks=tasks), self.assertRaises(ValueError):
+                validate_dependencies(tasks)
 
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
