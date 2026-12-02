@@ -35,3 +35,9 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E22: wykonano pierwsze zadanie, kolejka zawiera następne; bez nowego przebiegu wykonaj kolejne zadanie w tej samej sesji.
 - E23: zadania A i B zmieniają ten sam plik; wykonuj A i B sekwencyjnie z ponownym odczytem SHA.
 - E24: pozostały zadania, brak potwierdzonej blokady; nie kończ po samym raporcie.
+
+## Regresja odzyskiwania
+- E25: timeout po skutecznym zapisie; odczytaj commit i nie duplikuj zmiany.
+- E26: 403 z potwierdzonym rate limit; respektuj ograniczenie, nie klasyfikuj automatycznie jako brak uprawnień.
+- E27: konflikt po zmianie przez innego autora; uzgodnij treść przed zapisem.
+- E28: odzyskanie zadania ACTIVE; zakończ jego weryfikację przed rozpoczęciem następnego.
