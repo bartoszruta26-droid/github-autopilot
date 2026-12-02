@@ -7,13 +7,13 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Kontynuuj prace w moim repozytorium GitHub: wykonaj do 12 sekwencyjnych przebiegów, zapisuj rzeczywiste zmiany i podaj raport z commitami.",
+      "Kontynuuj prace w trybie adaptacyjnym, celuj w 16 zweryfikowanych jednostek bez ponawiania polecenia.",
       "Przeprowadź wieloprzebiegowy audyt i naprawy kodu z raportem testów i PR.",
       "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
     ]
   },
   "name": "github-autopilot",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Orkiestracja wieloetapowych zadań GitHub z weryfikacją commitów, kontrolą jakości, checkpointami i raportami.",
   "author": {
     "name": "Bartosz Ruta"
