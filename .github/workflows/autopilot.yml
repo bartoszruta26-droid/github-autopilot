@@ -35,6 +35,8 @@ jobs:
             --repo bartoszruta26-droid/github-autopilot \
             --task "Validate orchestration" \
             --passes 2 --cycles 2 --launches 2 --dry-run
+      - name: Build separate public draft (not submission ready)
+        run: python publication/prepare_public.py --output .autopilot-state/github-autopilot-public-DRAFT.zip
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
