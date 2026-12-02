@@ -92,3 +92,13 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E62: awaria Context7 nie blokuje niezależnych zadań.
 - E63: Replit tylko w autoryzowanym zakresie.
 - E64: Plugin Creator wyłącznie na jawne polecenie; MOBILE-VERBOSE zachowany.
+
+## Wznowienia i deduplikacja 0.23
+- E65: READY z uprzednio potwierdzonym `operationKey` — VERIFY_EXISTING, nigdy automatyczny DONE lub drugi zapis.
+- E66: ACTIVE po przerwaniu — RECONCILE_ACTIVE przed kolejnym zapisem.
+- E67: VERIFY po przerwaniu — VERIFY_REMOTE, bez ponownego wykonania pracy.
+- E68: zapisany HEAD różni się od aktualnego — RECONCILE_HEAD przed mutacją.
+- E69: stabilny operationKey powtórzony na dwóch zadaniach — checkpoint odrzucony.
+- E70: zapisana adaptation.nextTarget=14 — następna sesja wznawia cel 14, bez zapisu domyślnie 13.
+- E71: jednoczesne zapisy stanu — kontrola GitHub blob SHA i uzgodnienie konfliktu, nie ślepe nadpisanie.
+- E72: błędny, niepotwierdzony wynik wcześniejszej operacji — brak fikcyjnego DONE, sprawdzenie zdalnej historii i dowodów.

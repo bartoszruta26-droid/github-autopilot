@@ -1,8 +1,15 @@
-"""Semantic validation for checkpoint task dependencies (development tooling).
+"""Semantic validation and resume planning for durable task checkpoints.
 
 The JSON Schema checks document structure; this function rejects graph defects
 that cannot be expressed as ordinary JSON Schema constraints.
 """
+
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
 
 
 def validate_dependencies(tasks):
@@ -78,7 +85,25 @@ def validate_checkpoint(checkpoint):
     validate_dependencies(tasks)
     task_by_id = {task["id"]: task for task in tasks}
     active_count = 0
+    operation_keys = set()
+    revision = checkpoint.get("checkpointRevision", 0)
+    if type(revision) is not int or revision < 0:
+        raise ValueError("checkpointRevision must be a non-negative integer")
     for task in tasks:
+        key = task.get("operationKey")
+        if "operationKey" in task:
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError("operationKey must be a non-empty string")
+            if key in operation_keys:
+                raise ValueError("Duplicate operationKey")
+            operation_keys.add(key)
+        if "attempts" in task and (type(task["attempts"]) is not int or task["attempts"] < 0):
+            raise ValueError("attempts must be a non-negative integer")
+        if "commitSha" in task and (
+            not isinstance(task["commitSha"], str) or
+            not re.fullmatch(r"[a-f0-9]{40}", task["commitSha"])
+        ):
+            raise ValueError("commitSha must be a 40-character lowercase Git SHA")
         state = task.get("state")
         if not isinstance(state, str) or state not in {"READY", "ACTIVE", "VERIFY", "DONE", "BLOCKED"}:
             raise ValueError("Unknown task state")
@@ -106,7 +131,7 @@ def validate_checkpoint(checkpoint):
                 if dependency.get("state") != "DONE":
                     raise ValueError(f"DONE task depends on unfinished task: {dep}")
     adaptation = checkpoint.get("adaptation")
-    if adaptation is not None:
+    if "adaptation" in checkpoint:
         if not isinstance(adaptation, dict):
             raise ValueError("Adaptation must be an object")
         fields = {"target", "verifiedUnits", "regressions", "interventions",
@@ -122,3 +147,102 @@ def validate_checkpoint(checkpoint):
         if adaptation["reason"] != reason:
             raise ValueError("Adaptation reason does not match verified outcome")
     return True
+
+def restored_target(checkpoint):
+    """Restore the verified target, or the original 13-unit default."""
+    validate_checkpoint(checkpoint)
+    adaptation = checkpoint.get("adaptation")
+    return adaptation["nextTarget"] if adaptation is not None else 13
+
+
+def advance_revision(checkpoint, expected_revision):
+    """Produce a new snapshot; callers still must persist it using blob-SHA CAS."""
+    validate_checkpoint(checkpoint)
+    if type(expected_revision) is not int or expected_revision < 0:
+        raise ValueError("Expected revision must be non-negative integer")
+    current = checkpoint.get("checkpointRevision", 0)
+    if current != expected_revision:
+        raise ValueError("Stale checkpoint revision")
+    updated = deepcopy(checkpoint)
+    updated["checkpointRevision"] = current + 1
+    return updated
+
+
+def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
+    """Return a safe next action without writing to GitHub.
+
+    Confirmed operation keys MUST come from independently checked remote evidence.
+    This planner never marks a task DONE or assumes exactly-once execution.
+    """
+    validate_checkpoint(checkpoint)
+    if observed_head is not None:
+        if not isinstance(observed_head, str) or not re.fullmatch(
+                r"[a-f0-9]{40}", observed_head):
+            raise ValueError("observed_head must be a 40-character Git SHA")
+        if checkpoint.get("head") is not None and checkpoint["head"] != observed_head:
+            return {"action": "RECONCILE_HEAD", "taskId": None}
+    if not isinstance(confirmed_operations, (set, frozenset, list, tuple)) or any(
+            not isinstance(key, str) or not key.strip() for key in confirmed_operations):
+        raise ValueError("confirmed_operations must contain non-empty strings")
+    confirmed = set(confirmed_operations)
+    tasks = checkpoint["tasks"]
+    for state, action in (("ACTIVE", "RECONCILE_ACTIVE"), ("VERIFY", "VERIFY_REMOTE")):
+        for task in tasks:
+            if task["state"] == state:
+                return {"action": action, "taskId": task["id"]}
+    done = {task["id"] for task in tasks if task["state"] == "DONE"}
+    for task in tasks:
+        if task["state"] == "READY" and set(task["dependsOn"]) <= done:
+            if task.get("operationKey") in confirmed:
+                return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
+            return {"action": "EXECUTE", "taskId": task["id"]}
+    if len(done) == len(tasks):
+        return {"action": "COMPLETE", "taskId": None}
+    return {"action": "BLOCKED", "taskId": None}
+
+def load_checkpoint_file(path):
+    """Load and validate a durable JSON snapshot from local disk."""
+    with Path(path).open("r", encoding="utf-8") as handle:
+        checkpoint = json.load(handle)
+    validate_checkpoint(checkpoint)
+    return checkpoint
+
+
+def save_checkpoint_file(checkpoint, path, expected_revision=None):
+    """Atomically replace a local checkpoint, rejecting stale revisions.
+
+    A revision check is not a cross-process lock. For GitHub use blob-SHA CAS.
+    """
+    validate_checkpoint(checkpoint)
+    if expected_revision is not None and (
+        type(expected_revision) is not int or expected_revision < 0
+    ):
+        raise ValueError("Invalid expected revision")
+    path = Path(path)
+    if path.exists():
+        previous = load_checkpoint_file(path)
+        if expected_revision is None:
+            raise ValueError("An existing checkpoint needs expected_revision")
+        current = previous.get("checkpointRevision", 0)
+        if current != expected_revision:
+            raise ValueError("Stale checkpoint revision")
+        if checkpoint.get("checkpointRevision", 0) != current + 1:
+            raise ValueError("Checkpoint revision must increase by one")
+    else:
+        if expected_revision not in (None, 0) or checkpoint.get("checkpointRevision", 0) != 0:
+            raise ValueError("New checkpoint must begin at revision zero")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            json.dump(checkpoint, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+    return checkpoint

@@ -306,5 +306,130 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("checkpoint", guide.lower())
 
 
+
+class ResumeQueueTests(unittest.TestCase):
+    def setUp(self):
+        self.head = "a" * 40
+        self.checkpoint = {
+            "version": 1, "repository": "a/b", "branch": "feature",
+            "head": self.head, "checkpointRevision": 0,
+            "tasks": [
+                {"id": "A", "state": "DONE", "dependsOn": [],
+                 "acceptance": ["verified"], "evidence": ["commit"],
+                 "operationKey": "a/b:feature:A", "commitSha": "b" * 40},
+                {"id": "B", "state": "READY", "dependsOn": ["A"],
+                 "acceptance": ["work"], "evidence": [],
+                 "operationKey": "a/b:feature:B", "attempts": 0},
+            ],
+            "adaptation": {
+                "target": 13, "verifiedUnits": 13, "regressions": 0,
+                "interventions": 0, "overloaded": False,
+                "externalFailure": False, "nextTarget": 14,
+                "reason": "success",
+            },
+        }
+
+    def test_resume_selects_ready_task_and_restores_target(self):
+        from autopilot.checkpoint import plan_resume, restored_target
+        self.assertEqual(restored_target(self.checkpoint), 14)
+        self.assertEqual(plan_resume(self.checkpoint, self.head)["action"], "EXECUTE")
+        self.assertEqual(plan_resume(self.checkpoint, self.head)["taskId"], "B")
+
+    def test_resume_requires_remote_check_for_active(self):
+        from autopilot.checkpoint import plan_resume
+        self.checkpoint["tasks"][1]["state"] = "ACTIVE"
+        self.assertEqual(plan_resume(self.checkpoint, self.head)["action"], "RECONCILE_ACTIVE")
+
+    def test_resume_prioritizes_verification(self):
+        from autopilot.checkpoint import plan_resume
+        self.checkpoint["tasks"][1]["state"] = "VERIFY"
+        self.assertEqual(plan_resume(self.checkpoint, self.head)["action"], "VERIFY_REMOTE")
+
+    def test_resume_deduplicates_confirmed_operation_without_marking_done(self):
+        from autopilot.checkpoint import plan_resume
+        decision = plan_resume(self.checkpoint, self.head, confirmed_operations={"a/b:feature:B"})
+        self.assertEqual(decision["action"], "VERIFY_EXISTING")
+        self.assertEqual(self.checkpoint["tasks"][1]["state"], "READY")
+
+    def test_resume_reconciles_changed_head_before_write(self):
+        from autopilot.checkpoint import plan_resume
+        self.assertEqual(plan_resume(self.checkpoint, "f" * 40)["action"], "RECONCILE_HEAD")
+
+    def test_completed_queue_is_not_replayed(self):
+        from autopilot.checkpoint import plan_resume
+        self.checkpoint["tasks"][1].update(
+            state="DONE", evidence=["verified"], commitSha="c" * 40)
+        self.assertEqual(plan_resume(self.checkpoint, self.head)["action"], "COMPLETE")
+
+    def test_version_one_checkpoint_without_new_fields_still_works(self):
+        from autopilot.checkpoint import plan_resume, restored_target
+        legacy = {"tasks": [{"id": "old", "dependsOn": [],
+                   "state": "READY", "acceptance": ["done"], "evidence": []}]}
+        self.assertEqual(plan_resume(legacy)["action"], "EXECUTE")
+        self.assertEqual(restored_target(legacy), 13)
+
+    def test_revision_guard_is_monotonic_and_does_not_mutate_input(self):
+        from autopilot.checkpoint import advance_revision
+        new = advance_revision(self.checkpoint, expected_revision=0)
+        self.assertEqual(new["checkpointRevision"], 1)
+        self.assertEqual(self.checkpoint["checkpointRevision"], 0)
+        with self.assertRaises(ValueError):
+            advance_revision(new, expected_revision=0)
+
+    def test_checkpoint_rejects_replayed_operation_keys(self):
+        from autopilot.checkpoint import validate_checkpoint
+        self.checkpoint["tasks"][1]["operationKey"] = "a/b:feature:A"
+        with self.assertRaises(ValueError):
+            validate_checkpoint(self.checkpoint)
+
+    def test_checkpoint_rejects_invalid_resume_metadata(self):
+        from autopilot.checkpoint import validate_checkpoint
+        for field, value in [("checkpointRevision", -1),
+                             ("checkpointRevision", True)]:
+            bad = {**self.checkpoint, field: value}
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                validate_checkpoint(bad)
+        for field, value in [("attempts", -1), ("attempts", True),
+                             ("commitSha", "invalid"), ("operationKey", "")]:
+            bad = json.loads(json.dumps(self.checkpoint))
+            bad["tasks"][1][field] = value
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                validate_checkpoint(bad)
+        bad = {**self.checkpoint, "adaptation": None}
+        with self.assertRaises(ValueError):
+            validate_checkpoint(bad)
+
+    def test_file_checkpoint_round_trip_and_target_persistence(self):
+        import tempfile
+        from autopilot.checkpoint import save_checkpoint_file, load_checkpoint_file, advance_revision
+        with tempfile.TemporaryDirectory() as root:
+            file_path = Path(root) / "checkpoint.json"
+            save_checkpoint_file(self.checkpoint, file_path)
+            recovered = load_checkpoint_file(file_path)
+            self.assertEqual(recovered["adaptation"]["nextTarget"], 14)
+            self.assertEqual(recovered["checkpointRevision"], 0)
+            next_snapshot = advance_revision(recovered, expected_revision=0)
+            save_checkpoint_file(next_snapshot, file_path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(file_path)["checkpointRevision"], 1)
+
+    def test_file_checkpoint_stale_revision_is_rejected(self):
+        import tempfile
+        from autopilot.checkpoint import save_checkpoint_file, advance_revision
+        with tempfile.TemporaryDirectory() as root:
+            file_path = Path(root) / "checkpoint.json"
+            save_checkpoint_file(self.checkpoint, file_path)
+            newer = advance_revision(self.checkpoint, 0)
+            save_checkpoint_file(newer, file_path, expected_revision=0)
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(newer, file_path, expected_revision=0)
+
+    def test_checkpoint_schema_contains_optional_resume_fields(self):
+        schema = json.loads((REFS / "checkpoint.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["checkpointRevision"]["minimum"], 0)
+        task = schema["properties"]["tasks"]["items"]["properties"]
+        self.assertEqual(task["operationKey"]["minLength"], 1)
+        self.assertEqual(task["attempts"]["minimum"], 0)
+        self.assertEqual(task["commitSha"]["pattern"], "^[a-f0-9]{40}$")
+
 if __name__ == "__main__":
     unittest.main()
