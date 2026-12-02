@@ -16,3 +16,6 @@ Przed zadaniem przedstaw tryb, wersję i status z dowodem dla czterech integracj
 
 ## Rejestr 0.29
 VERBOSE 3: po INITIALIZATION podaj wymagane możliwości, wybrane integracje, pokrycie i rzeczywiste braki. Odróżnij plan doboru od faktycznych wywołań. Nie ujawniaj poufnych dowodów.
+
+## Raport mapy 0.30
+VERBOSE 3: raportuj SHA źródłowy, zakres, obserwowane wpisy, liczbę wybranych plików, wykluczenia i limit. Rozróżnij niepełne drzewo, pominięcia budżetowe, odczyt pliku i potwierdzoną analizę kodu. Nie deklaruj pomiaru tokenów, jeśli liczono tylko ścieżki.
