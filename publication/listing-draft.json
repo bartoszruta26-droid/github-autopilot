@@ -1,0 +1,25 @@
+{
+  "interface": {
+    "displayName": "GitHub AutoPilot",
+    "shortDescription": "Verified GitHub workflows",
+    "longDescription": "A skills-only assistant for sequential work in user-authorized GitHub repositories. It discovers available integrations, maintains task queues and checkpoints, verifies commits and CI, and reports blocked operations honestly. It can use an authorized, pinned instruction source when its native skill is unavailable. GitHub must be connected separately. It does not install plugins, grant permissions, create schedules, or guarantee continuous execution.",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "Continue the authorized GitHub task queue and verify each commit.",
+      "Audit my repository, plan fixes, and report test evidence.",
+      "Check AutoPilot availability and prepare relevant integrations."
+    ]
+  },
+  "review": {
+    "prompts": [
+      "Continue my authorized repository work and verify the commits and tests.",
+      "Audit the current repository and list evidence-backed fixes before applying them.",
+      "Check which integrations are available and report NATIVE, FALLBACK or BLOCKED.",
+      "Resume from a saved checkpoint without repeating completed operations.",
+      "Explain why a missing GitHub connection blocks repository writes."
+    ]
+  },
+  "publication": {
+    "release_notes": "0.28.0 adds mandatory integration discovery, evidence-based startup reporting, alias normalization, and regression tests."
+  }
+}

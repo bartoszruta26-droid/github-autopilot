@@ -13,3 +13,6 @@ Model pomocniczy autopilot.bootstrap.bootstrap_mode klasyfikuje przekazane dowod
 - HEAD, PR, CI, stan uprawnień, checkpointy na ruchomych ref i wyniki wyszukiwania nie są niezmienne. Odczytaj je na nowo przed istotną operacją, gdy stan mógł się zmienić. Nie używaj cache do pomijania kontroli SHA przed zapisem ani końcowego CI.
 - Wyszukuj integracje raz na sesję dla danej potrzeby; ponawiaj przy zmianie warunków. Grupuj niezależne odczyty, jeśli narzędzie umożliwia ich wykonanie. Zapisy i weryfikacje wykonuj sekwencyjnie. Nie obniżaj standardu jakości w celu uzyskania większej liczby commitów.
 - VERBOSE 3 raportuje rzeczywisty ponownie użyty odczyt jako CACHE_HIT, nie jako nowe wywołanie GitHub. Nie deklaruj poprawy wydajności bez pomiarów A/B.
+
+## Bramka 0.28
+Po ustaleniu trybu wykonaj initialization.md przed właściwymi zadaniami. Raportuj odrębnie tryb Bootstrap i stan każdej integracji; NATIVE nie dowodzi dostępności wszystkich wtyczek. Nie traktuj inicjalizacji jako pozwolenia na wywołanie usług.

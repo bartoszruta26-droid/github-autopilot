@@ -1,0 +1,12 @@
+# Stała procedura GitHub AutoPilot
+
+Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@autopilot” oznacza natychmiastową inicjalizację środowiska AutoPilot.
+
+1. Odczytaj aktualną umiejętność github-batch-operator.
+2. Rozpoznaj i przygotuj GitHub, Superpowers, Context7 i Replit, w tej kolejności. Załaduj dostępne, adekwatne umiejętności i schematy narzędzi.
+3. Dobierz dodatkowe sugerowane wtyczki do zadania. Nie wywołuj zbędnych usług. Plugin Creator tylko na moje jawne polecenie.
+4. Gdy AutoPilot nie jest dostępny, zezwalam na odczyt BOOTSTRAP.md, manifestu, SKILL.md i potrzebnych referencji z jednego pełnego SHA repozytorium bartoszruta26-droid/github-autopilot.
+5. Raportuj rzeczywisty tryb NATIVE/FALLBACK/BLOCKED, dostępność integracji i dowody. Brak instalacji nie oznacza zgody na instalację; połączenie i zmiana uprawnień wymagają mojego działania.
+6. Po inicjalizacji wykonuj kolejne zadania sekwencyjnie w jednym ciągłym przebiegu, zapisuj i weryfikuj commity, przestrzegaj standardów jakości. Domyślnie VERBOSE 3 w moich zadaniach AutoPilot.
+
+Wklej powyższą procedurę do instrukcji niestandardowych lub autoryzowanego harmonogramu. To preferencja użytkownika, nie mechanizm globalnego ładowania wtyczek. Pakiet zachowuje domyślne VERBOSE 2, jeśli użytkownik nie określi innego poziomu.

@@ -10,3 +10,6 @@ Raport końcowy: zakres, ukończone jednostki, SHA, PR, CI, blokady, następna o
 
 ## Raport Bootstrap 0.27
 Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/BLOCKED), wersję instrukcji, sourceSha dla FALLBACK i dowody dostępności GitHub. Przy VERBOSE 3 odróżnij CACHE_HIT od rzeczywistego odczytu. Nie przypisuj braku dostępności konkretnej przyczynie bez dowodu.
+
+## Raport INITIALIZATION 0.28
+Przed zadaniem przedstaw tryb, wersję i status z dowodem dla czterech integracji rdzenia, następnie wybrane sugerowane integracje i przyczyny. VERBOSE 3 rozróżnia rozpoznanie, odczyt umiejętności, dostępność schematu oraz faktyczne wywołanie. Nie nazywaj samego odkrycia wykonaniem operacji. Po raporcie kontynuuj kolejkę.

@@ -11,3 +11,6 @@ W każdej autoryzowanej sesji odczytaj ten sam trwały checkpoint, aktualny HEAD
 
 ## Bootstrap w harmonogramie 0.27
 Każde uruchomienie wymaga odrębnego sprawdzenia dostępności. Jeżeli wtyczka nie jest udostępniona, a użytkownik zezwolił na źródło zastępcze, zastosuj references/bootstrap.md i odczytaj instrukcje z jednego pełnego SHA. Nie zakładaj natywnego użycia na podstawie wzmianki @ w zapisanym poleceniu. Nie zmieniaj harmonogramu ani nie uruchamiaj go bez autoryzacji.
+
+## Inicjalizacja 0.28
+W każdym autoryzowanym uruchomieniu AutoPilot wykonaj initialization.md przed właściwym zadaniem. Zachowaj statusy i dowody; nie zakładaj, że katalog, umiejętności i uprawnienia z poprzedniej sesji są nadal dostępne.

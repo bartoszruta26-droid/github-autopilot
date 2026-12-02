@@ -2,11 +2,14 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.27
+# AutoPilot 0.28
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Bootstrap
 Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo autoryzowany FALLBACK z niezmiennego SHA, dostępność GitHub i wymagane uprawnienia; w razie braku dowodów raportuj BLOCKED dla zależnej pracy. Nie utożsamiaj wpisu @ z załadowaniem wtyczki. Wykorzystuj ponownie wyłącznie pełne niezmienne odczyty w tym samym autoryzowanym zakresie; nie buforuj HEAD, PR, CI ani kontroli uprawnień.
+
+## Obowiązkowa inicjalizacja
+Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Context7 i Replit, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.
@@ -19,7 +22,7 @@ Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo
 Domyślny cel początkowy 13 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
 
 ## Integracje
-Odczytaj references/integrations.md. Stały rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Context7 (dokumentacja API), Replit (autoryzowane projekty webowe). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
+Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Context7 (dokumentacja API), Replit (autoryzowane projekty webowe). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
 
 ## Raportowanie
 Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji.

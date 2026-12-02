@@ -2,7 +2,7 @@
   "interface": {
     "displayName": "GitHub AutoPilot",
     "shortDescription": "Inteligentna orkiestracja Git",
-    "longDescription": "GitHub AutoPilot koordynuje zadania w wielu wskazanych repozytoriach, dobiera dostępne wtyczki, priorytetyzuje kolejki i weryfikuje commity. Jeden ciągły przebieg, rotacja projektów, checkpointy, kontrola integralności, diagnostyka NATIVE/FALLBACK i adaptacyjny cel. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu.",
+    "longDescription": "GitHub AutoPilot koordynuje zadania w wielu wskazanych repozytoriach, dobiera dostępne wtyczki, priorytetyzuje kolejki i weryfikuje commity. Jeden ciągły przebieg, rotacja projektów, checkpointy, kontrola integralności, obowiązkowa inicjalizacja integracji, diagnostyka NATIVE/FALLBACK i adaptacyjny cel. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu.",
     "developerName": "Bartosz Ruta",
     "category": "Productivity",
     "capabilities": [],
@@ -15,8 +15,8 @@
     "composerIcon": "./assets/logo.svg"
   },
   "name": "github-autopilot",
-  "version": "0.27.0",
-  "description": "Inteligentna orkiestracja pracy GitHub: Bootstrap, wiele projektów, niezawodne wznawianie i wydajne odczyty.",
+  "version": "0.28.0",
+  "description": "Orkiestracja pracy GitHub: obowiązkowa inicjalizacja integracji, Bootstrap, kolejki i weryfikacja.",
   "author": {
     "name": "Bartosz Ruta"
   },

@@ -1,0 +1,26 @@
+# Public release preparation — 0.28.0 (DRAFT, NOT SUBMISSION READY)
+
+The private installation remains unchanged until explicitly published. This is a separate public candidate overlay; no submission or change of audience is authorized by building it.
+
+## Confirmed technical scope
+Skills-only plugin; no own MCP server or backend. It relies on separately available GitHub tools and optional integrations. It does not grant GitHub permissions or install other plugins. The Python helpers are developer tooling, not automatic host code. Public repository and Apache-2.0 license were confirmed by GitHub API. The publisher identity in the existing manifest is not proof of verification.
+
+## Draft listing
+See listing-draft.json: English listing, Developer Tools category, three concise start prompts, five review prompts and release notes. The public candidate is separate from the private manifests and keeps existing author data pending verified identity. The public repository is a candidate website; GitHub Issues is a candidate support channel, subject to publisher confirmation and anonymous access/content checks. No unverified URL is placed in the manifest.
+
+## Missing before submission
+- Confirm verified individual or business publisher and public support arrangements.
+- Verify four public HTTPS pages: website, support, privacy policy and terms of service. The repository and issue tracker are possible website/support pages; privacy and terms are not confirmed. Draft policy only after the publisher confirms actual data collection, use, sharing, retention, deletion and support practices. Do not invent commitments.
+- Confirm country targeting and commerce declaration. No values are inferred.
+- Convert supplied logo.svg to a square PNG (at least 256 px and at most 5 MiB), check actual file and appearance on light/dark backgrounds. Supply it with --logo-png.
+- Confirm public-host access to separately connected GitHub and optional integrations; no fabricated MCP endpoint or private binding. If a concrete required MCP endpoint is needed, resolve it before submission.
+- Verify practical scenarios E01–E128, including new chats, Android, and scheduled sessions; run controlled A/B comparisons. Unit tests are not host integration evidence.
+- Complete public submission portal validation, domain/developer verification and attestations by the authorized publisher. Skills-only plugins do not require own-MCP review cases, a demo recording or reviewer credentials.
+- No public upload, review submission or publication has been performed.
+
+## Reproducible candidate
+Run from the repository root:
+
+    python publication/prepare_public.py --output .autopilot-state/github-autopilot-public-DRAFT.zip
+
+Optional: --logo-png path/to/verified-logo.png. This is a deliberately incomplete draft ZIP, never a submission-ready package. The script does not mutate private source, submit, or claim to verify URLs. Inspect the package and resolve every blocker before portal upload. The publisher must review legal terms independently.
