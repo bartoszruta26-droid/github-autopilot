@@ -177,6 +177,27 @@ class PluginPackageTests(unittest.TestCase):
             with self.subTest(item=item), self.assertRaises(ValueError):
                 validate_checkpoint(item)
 
+    def test_checkpoint_semantics_rejects_multiple_active_tasks(self):
+        from autopilot.checkpoint import validate_checkpoint
+        checkpoint = {"tasks": [
+            {"id": "A", "dependsOn": [], "state": "ACTIVE",
+             "acceptance": ["finish A"], "evidence": []},
+            {"id": "B", "dependsOn": [], "state": "ACTIVE",
+             "acceptance": ["finish B"], "evidence": []},
+        ]}
+        with self.assertRaises(ValueError):
+            validate_checkpoint(checkpoint)
+
+    def test_checkpoint_semantics_rejects_done_dep_without_state(self):
+        from autopilot.checkpoint import validate_checkpoint
+        checkpoint = {"tasks": [
+            {"id": "A", "dependsOn": [], "acceptance": ["finish A"], "evidence": []},
+            {"id": "B", "dependsOn": ["A"], "state": "DONE",
+             "acceptance": ["finish B"], "evidence": ["verified"]},
+        ]}
+        with self.assertRaises(ValueError):
+            validate_checkpoint(checkpoint)
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
