@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "github-autopilot",
+  "version": "0.12.0",
+  "description": "Orkiestracja wieloetapowych zadań GitHub z weryfikacją commitów, kontrolą jakości, checkpointami i raportami.",
+  "author": {
+    "name": "Bartosz Ruta"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "GitHub AutoPilot",
+        "shortDescription": "Wieloetapowe prace GitHub",
+        "longDescription": "ChatGPT steruje wielokrotnymi wywołaniami połączonej wtyczki GitHub w jednej sesji, zapisuje i weryfikuje zmiany oraz raportuje wyniki. Nie wymaga zewnętrznego agenta AI.",
+        "developerName": "Bartosz Ruta",
+        "category": "Productivity",
+        "capabilities": [],
+        "defaultPrompt": [
+          "Kontynuuj prace w trybie adaptacyjnym, celuj w 16 zweryfikowanych jednostek bez ponawiania polecenia.",
+          "Przeprowadź wieloprzebiegowy audyt i naprawy kodu z raportem testów i PR.",
+          "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
+        ]
+      }
+    }
+  }
+}

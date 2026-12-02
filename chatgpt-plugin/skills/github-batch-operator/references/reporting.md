@@ -1,0 +1,5 @@
+# Raport
+Podaj zakres, liczbę ukończonych jednostek, rzeczywiste SHA, PR, wyniki testów, blokady, następne zadanie i przyczynę zakończenia. Rozróżnij COMPLETE, BATCH_END, BLOCKED, HOST_LIMIT, USER_STOP, UNKNOWN. Nie zgaduj limitu. Raport cząstkowy nie kończy pracy.
+
+## Bramka końcowa
+Przed odpowiedzią końcową sprawdź stan kolejki, ostatni wynik narzędzia i możliwość wykonania następnej operacji. Sam odczyt, odkrycie narzędzi ani raport nie stanowią ukończonej jednostki implementacyjnej. Jeżeli pozostała bezpieczna operacja w uzgodnionym zakresie, wykonaj ją przed raportem. Przy zakończeniu niepełnym podaj ostatni zweryfikowany wynik, konkretną przyczynę i następną operację. Nie przypisuj zakończenia limitowi bez dowodu.

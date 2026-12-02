@@ -1,37 +1,40 @@
-# GitHub AutoPilot
+# GitHub AutoPilot — wtyczka ChatGPT
 
-Orkiestrator bezpiecznej, mierzalnej pracy na repozytoriach GitHub. Rozdziela instrukcje wtyczki ChatGPT od rzeczywistego wykonawcy GitHub Actions.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.12.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
-## Zaimplementowano
+## Jak działa
 
-- Dokładnie **2 przebiegi × 2 cykle × 2 uruchomienia = 8 etapów** w domyślnej sesji.
-- Możliwość skonfigurowania od 1 do 16 etapów.
-- Kontrolę czystości drzewa roboczego i SHA przed/po zmianach.
-- Osobny commit dla faktycznie zapisanych zmian i kontrolę `git diff --cached --check`.
-- Checkpoint po każdej operacji oraz raport `.autopilot-state/report.json`.
-- Testy jednostkowe oraz godzinny workflow w GitHub Actions z artefaktami raportów.
-- Bezpieczny tryb `--dry-run` bez modyfikowania repozytorium.
+1. ChatGPT odczytuje instrukcje `chatgpt-plugin/skills/github-batch-operator/SKILL.md` oraz odpowiednie moduły `references/`.
+2. W trakcie **jednej sesji**, za pomocą osobno połączonej wtyczki GitHub, wykonuje kolejne rzeczywiste odczyty, zapisy i weryfikacje zmian.
+3. Utrzymuje kolejkę zadań, kryteria akceptacji i checkpointy. Odróżnia potwierdzone commity i wyniki CI od deklaracji.
+4. Przed zakończeniem sprawdza niewykonaną kolejkę; raportuje powód przerwania i następny krok, jeśli zakres nie został ukończony.
+5. Harmonogram kolejnych sesji jest osobnym mechanizmem ChatGPT, wymagającym zgody i dostępu do GitHub podczas wykonania. **Skill sam nie uruchamia nowych sesji i nie może zagwarantować określonej liczby wywołań lub wykorzystania całego limitu hosta.**
 
-## Lokalne uruchomienie
+Domyślny **cel adaptacyjny to 16 zweryfikowanych jednostek**, a nie twardy limit. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
+
+## Instalacja i rozwój
+
+Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatgpt-plugin/`. `plugin.json` i `.codex-plugin/plugin.json` muszą mieć zgodne wersje i ustawienia. Wtyczka nie zastępuje oficjalnego połączenia GitHub, a jedynie steruje jego wywołaniami.
 
 ```bash
 python -m unittest discover -s tests -v
+```
+
+Scenariusze E01–E18 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+
+## Starszy prototyp — `autopilot/runner.py`
+
+Repozytorium zachowuje wcześniejszy lokalny prototyp Pythona, który obsługuje podział na etapy, raport i symulację:
+
+```bash
 python -m autopilot.runner --repo bartoszruta26-droid/github-autopilot \
-  --task "Sprawdź poprawność przebiegów" --passes 2 --cycles 2 --launches 2 --dry-run
+  --task "Validate orchestration" --passes 2 --cycles 2 --launches 2 --dry-run
 ```
 
-## Wykonywanie z AI
+Jego tryb rzeczywisty wymaga niezależnego programu wskazanego przez `AUTOPILOT_EXECUTOR`; **nie jest to mechanizm wykonywania zadań przez wtyczkę ChatGPT**. Nie dostarczono wykonawcy AI, a `--dry-run` nie zapisuje zmian w repozytoriach.
 
-Tryb rzeczywisty wymaga `AUTOPILOT_EXECUTOR`: absolutnej ścieżki do **zaufanego programu**, który przyjmuje instrukcję przez standardowe wejście, może edytować katalog roboczy i zwraca JSON, np.:
+GitHub Actions `.github/workflows/autopilot.yml` uruchamia testy i symulację tylko przy PR lub na żądanie. **Nie ma godzinnego harmonogramu wykonywania zadań.** CI nie uruchamia autonomicznego agenta AI i nie zastępuje sesji ChatGPT.
 
-```json
-{"summary": "Dodano kontrolę danych wejściowych", "changed": true, "tests": "python -m unittest: passed"}
-```
+## Weryfikacja wydania
 
-Program wykonawczy **nie jest jeszcze dostarczony ani uwierzytelniony**; runner nie pozwala udawać jego działania. Nie używa powłoki do interpolowania instrukcji, ale podłączony proces może wykonywać dowolne działania zgodnie ze swoimi uprawnieniami — dlatego powinien działać w izolowanym środowisku, z kontrolą budżetu i minimalnymi uprawnieniami. Runner blokuje modyfikacje `.github/`, nie wykonuje push ani merge.
-
-### Automatyczne wykonania
-
-Workflow `.github/workflows/autopilot.yml` jest zaplanowany na **17. minutę każdej godziny** i może zostać uruchomiony ręcznie. Uruchamia testy oraz osiem bezpiecznych etapów symulacyjnych i przekazuje raport jako artefakt GitHub Actions. Planowane uruchomienie przez GitHub nie gwarantuje wykonania dokładnie o wskazanej minucie.
-
-**Nie wykonuje samodzielnych zmian AI w obcych repozytoriach.** Do tego etapu potrzebny jest odrębny, uwierzytelniony wykonawca AI z ograniczonym dostępem do repozytoriów oraz osobny, sprawdzony przepływ tworzący gałęzie i PR. Nigdy nie wstawiaj kluczy API lub tokenów do repozytorium.
+Zalecane kryteria: zgodne manifesty; wszystkie odwołania do plików istnieją; testy jednostkowe zaliczone; GitHub Actions zakończony sukcesem dla ostatniego commitu; PR scalony do `main`; stan opublikowanej prywatnej wtyczki potwierdzony osobno przez Plugin Creator. **Publikacja, scalenie i praktyczna ewaluacja zachowania modelu to trzy różne kontrole.**

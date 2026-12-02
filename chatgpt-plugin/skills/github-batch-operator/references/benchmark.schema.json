@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pair",
+    "group",
+    "head",
+    "model",
+    "pluginVersion",
+    "seconds",
+    "reads",
+    "writes",
+    "verifiedUnits",
+    "interventions",
+    "regressions",
+    "termination"
+  ],
+  "properties": {
+    "pair": {
+      "type": "string",
+      "minLength": 1
+    },
+    "group": {
+      "enum": [
+        "A",
+        "B"
+      ]
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pluginVersion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "reads": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "writes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "verifiedUnits": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "interventions": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "regressions": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "termination": {
+      "enum": [
+        "COMPLETE",
+        "BATCH_END",
+        "BLOCKED",
+        "HOST_LIMIT",
+        "USER_STOP",
+        "UNKNOWN"
+      ]
+    }
+  }
+}

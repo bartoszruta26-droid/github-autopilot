@@ -1,0 +1,62 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "chatgpt-plugin"
+REFS = ROOT / "skills/github-batch-operator/references"
+
+
+class PluginPackageTests(unittest.TestCase):
+    def test_manifests(self):
+        a = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        b = json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        for key in ("name", "version", "description", "author"):
+            self.assertEqual(a[key], b[key])
+        self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
+        self.assertEqual(a["version"], "0.12.0")
+
+    def test_repository_readme_consistent_with_chatgpt_plugin(self):
+        readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn("0.12.0", readme)
+        self.assertIn("chatgpt-plugin/", readme)
+        self.assertIn("GitHub Actions", readme)
+        self.assertIn("nie ma godzinnego harmonogramu", readme.casefold())
+
+    def test_references(self):
+        skill = ROOT / "skills/github-batch-operator/SKILL.md"
+        refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
+        self.assertTrue(refs)
+        for ref in refs:
+            self.assertTrue((skill.parent / ref).is_file(), ref)
+
+    def test_json_documents(self):
+        for path in ROOT.rglob("*.json"):
+            with self.subTest(path=path):
+                json.loads(path.read_text(encoding="utf-8"))
+
+    def test_automation_schema_contract(self):
+        schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(
+            set(schema["required"]),
+            {"repository", "branch", "task", "checkpoint", "targetUnits", "scheduleAuthorized"},
+        )
+        self.assertEqual(schema["properties"]["scheduleAuthorized"]["const"], True)
+        self.assertEqual(schema["properties"]["targetUnits"]["default"], 16)
+        self.assertEqual(schema["properties"]["targetUnits"]["minimum"], 1)
+        self.assertEqual(schema["properties"]["hardLimit"]["minimum"], 1)
+        self.assertIn("null", schema["properties"]["hardLimit"]["type"])
+
+    def test_automation_references(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "automation.md").read_text(encoding="utf-8")
+        self.assertIn("references/automation.md", skill)
+        self.assertIn("automation.schema.json", guide)
+        self.assertIn("hardLimit", guide)
+        self.assertIn("checkpoint", guide.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
