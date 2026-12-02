@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.23.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.24.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E72 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E82 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -62,3 +62,6 @@ Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo 
 
 ## Trwała kolejka 0.23
 Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 13. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie pozostaje VERBOSE 2, a użytkownik może wybrać VERBOSE 0–3.
+
+## Dynamiczny dobór integracji 0.24
+Rdzeń GitHub, Superpowers, Context7 i Replit pozostaje dostępny zależnie od sesji. AutoPilot rozpoznaje dostępne umiejętności i narzędzia, a w razie brakującej możliwości wyszukuje dodatkowe wtyczki według potrzeb zadania. Nie wymaga ręcznego wymieniania wszystkich nazw. Wybiera tylko adekwatne, dostępne i uprawnione integracje, ponawia odkrywanie przy zmianie potrzeb i nie dubluje pracy. Plugin Creator wyłącznie na jawne polecenie. Szczegóły: `chatgpt-plugin/skills/github-batch-operator/references/integrations.md`. Skill nie może sam instalować, łączyć ani wymuszać udostępnienia narzędzi przez hosta.
