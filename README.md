@@ -40,10 +40,22 @@ GitHub Actions `.github/workflows/autopilot.yml` uruchamia testy i symulację pr
 Zalecane kryteria: zgodne manifesty; wszystkie odwołania do plików istnieją; testy jednostkowe zaliczone; GitHub Actions zakończony sukcesem dla ostatniego commitu; PR scalony do `main`; stan opublikowanej prywatnej wtyczki potwierdzony osobno przez Plugin Creator. **Publikacja, scalenie i praktyczna ewaluacja zachowania modelu to trzy różne kontrole.**
 
 ## Integracje 0.20
-Domyślnie VERBOSE oraz GitHub, Superpowers, Context7 i Replit zależnie od zadania i dostępności. Brakujące integracje: natywna sugestia instalacji, jeśli host ją udostępnia. Plugin Creator wyłącznie na jawne polecenie użytkownika.
+Integracje: GitHub, Superpowers, Context7 i Replit zależnie od zadania i dostępności. Brakujące integracje: natywna sugestia instalacji, jeśli host ją udostępnia. Plugin Creator wyłącznie na jawne polecenie użytkownika.
 
 ## Wydajność 0.21 — Android
-Domyślny profil **MOBILE-VERBOSE** zachowuje szczegółowość w punktach kontrolnych zamiast odświeżać interfejs po każdej drobnej operacji. Raportuje SHA, testy, błędy i kolejne zadania, nie zwiększa liczby wiadomości dla samego raportowania. Użytkownik może przełączyć na pełne VERBOSE. To ograniczenie obciążenia raportowaniem, a nie potwierdzona naprawa aplikacji ChatGPT na Androidzie. Wpływ na płynność wymaga pomiaru na rzeczywistym urządzeniu.
+Opcjonalny profil **MOBILE-VERBOSE** zachowuje szczegółowość w punktach kontrolnych zamiast odświeżać interfejs po każdej drobnej operacji. Raportuje SHA, testy, błędy i kolejne zadania, nie zwiększa liczby wiadomości dla samego raportowania. Użytkownik może przełączyć na pełne VERBOSE. To ograniczenie obciążenia raportowaniem, a nie potwierdzona naprawa aplikacji ChatGPT na Androidzie. Wpływ na płynność wymaga pomiaru na rzeczywistym urządzeniu.
 
 ## Integracje 0.22
 Rozpoznanie dostępności raz na sesję, ponawiane po zmianie warunków. UNKNOWN nie oznacza braku instalacji. Sugestie instalacji bez powtórzeń; dobór narzędzi według zadania i uprawnień.
+
+## Sterowanie raportowaniem
+
+| Polecenie | Komunikaty |
+|---|---|
+| `VERBOSE 0` | Raport końcowy i krytyczne błędy |
+| `VERBOSE 1` | MOBILE-VERBOSE: punkty kontrolne |
+| `VERBOSE 2` | Domyślny: istotne operacje i wyniki |
+| `VERBOSE 3` | Każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
+
+Przykład: `@GitHub AutoPilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 3.`
+Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 2; MOBILE-VERBOSE oznacza poziom 1. Aktualizacje na żywo zależą od hosta.
