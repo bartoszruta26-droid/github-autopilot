@@ -12,3 +12,6 @@ Po odzyskaniu stanu dokończ bieżące zadanie przed wyborem następnego. Nie ur
 
 ## Kontrolowane oczekiwanie i cofnięcie
 Przy przejściowej awarii ponów odczyt po 5, 15 i 30 sekundach, jeśli środowisko umożliwia rzeczywiste oczekiwanie. Respektuj Retry-After. Nie deklaruj odczekania bez wykonania. Przed ponowieniem niejednoznacznego zapisu sprawdź stan repozytorium. Przy regresji wróć do ostatniego zweryfikowanego zadania, sprawdź diff i napraw zmianę osobnym commitem; nie resetuj ani nie nadpisuj historii. Zmniejsz następny cel o jeden tylko przy potwierdzonym przeciążeniu lub regresji, nie przy samej awarii GitHub.
+
+## Ochrona przed duplikatami 0.23
+Operacja z niejednoznacznym wynikiem pozostaje ACTIVE lub VERIFY. Przed ponowieniem sprawdź aktualny HEAD, commit i oczekiwaną treść; dopiero gdy wykluczono istniejący skutek i ponownie odczytano blob SHA, rozważ ponowny zapis. Używaj stabilnego operationKey do wyszukiwania wcześniejszych dowodów, a nie jako automatycznego dowodu wykonania. Przy powtórzeniu wykrytym zdalnie przejdź do VERIFY_EXISTING i potwierdź kryteria akceptacji bez drugiego zapisu. Nie zmieniaj operationKey przy retriable błędzie. Nie udawaj transakcyjnej gwarancji exactly-once — repozytorium i checkpoint nie mają wspólnej atomowej blokady.
