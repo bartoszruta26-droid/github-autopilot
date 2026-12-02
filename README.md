@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.21.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.22.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E58 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E64 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -44,3 +44,6 @@ Domyślnie VERBOSE oraz GitHub, Superpowers, Context7 i Replit zależnie od zada
 
 ## Wydajność 0.21 — Android
 Domyślny profil **MOBILE-VERBOSE** zachowuje szczegółowość w punktach kontrolnych zamiast odświeżać interfejs po każdej drobnej operacji. Raportuje SHA, testy, błędy i kolejne zadania, nie zwiększa liczby wiadomości dla samego raportowania. Użytkownik może przełączyć na pełne VERBOSE. To ograniczenie obciążenia raportowaniem, a nie potwierdzona naprawa aplikacji ChatGPT na Androidzie. Wpływ na płynność wymaga pomiaru na rzeczywistym urządzeniu.
+
+## Integracje 0.22
+Rozpoznanie dostępności raz na sesję, ponawiane po zmianie warunków. UNKNOWN nie oznacza braku instalacji. Sugestie instalacji bez powtórzeń; dobór narzędzi według zadania i uprawnień.
