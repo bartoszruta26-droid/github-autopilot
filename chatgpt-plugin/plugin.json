@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "github-autopilot",
-  "version": "0.23.0",
-  "description": "Orkiestracja wieloetapowych zadań GitHub z weryfikacją commitów, kontrolą jakości, checkpointami i raportami.",
+  "version": "0.24.0",
+  "description": "Inteligentna orkiestracja pracy GitHub: dynamiczny dobór integracji, kolejka zadań, wznawianie i weryfikacja.",
   "author": {
     "name": "Bartosz Ruta"
   },
@@ -10,8 +10,8 @@
     "com.openai": {
       "interface": {
         "displayName": "GitHub AutoPilot",
-        "shortDescription": "Wieloetapowe prace GitHub",
-        "longDescription": "Sekwencyjna praca GitHub z trwałą kolejką, bezpiecznym wznawianiem i weryfikacją. VERBOSE 0–3 (domyślnie 2), bez ograniczania liczby zadań. Trwałość wymaga zapisu checkpointu.",
+        "shortDescription": "Inteligentna orkiestracja Git",
+        "longDescription": "GitHub AutoPilot dynamicznie dobiera dostępne wtyczki do zadań programistycznych, audytów i kursów. Zachowuje stały rdzeń integracji, kolejkę, adaptacyjny cel, weryfikację commitów i bezpieczne wznowienia. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu.",
         "developerName": "Bartosz Ruta",
         "category": "Productivity",
         "capabilities": [],
@@ -19,7 +19,9 @@
           "Kontynuuj prace w trybie adaptacyjnym, zacznij od 13 zweryfikowanych jednostek, jeśli brak zapisanego celu; pracuj bez ponawiania polecenia.",
           "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR.",
           "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
-        ]
+        ],
+        "logo": "./assets/logo.svg",
+        "composerIcon": "./assets/logo.svg"
       }
     }
   }
