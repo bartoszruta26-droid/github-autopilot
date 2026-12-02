@@ -84,3 +84,11 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E56: błąd krytyczny lub regresja — natychmiastowy komunikat mimo redukcji liczby aktualizacji.
 - E57: użytkownik żąda pełnego VERBOSE — szczegółowość zwiększona bez zmiany strategii wykonawczej.
 - E58: ograniczenie aktualizacji mobilnych nie ogranicza liczby zadań ani kontynuacji przebiegu; potwierdzić na urządzeniu Android, nie przez sam test CI.
+
+## Integracje 0.22
+- E59: UNKNOWN nie oznacza NOT_INSTALLED.
+- E60: sugestia instalacji najwyżej raz na sesję.
+- E61: brak GitHub blokuje zapisy repozytorium.
+- E62: awaria Context7 nie blokuje niezależnych zadań.
+- E63: Replit tylko w autoryzowanym zakresie.
+- E64: Plugin Creator wyłącznie na jawne polecenie; MOBILE-VERBOSE zachowany.
