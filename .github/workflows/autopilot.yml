@@ -1,0 +1,43 @@
+name: GitHub AutoPilot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-autopilot-hourly
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Run eight-stage validation
+        run: |
+          python -m autopilot.runner \
+            --repo bartoszruta26-droid/github-autopilot \
+            --task "Validate orchestration" \
+            --passes 2 --cycles 2 --launches 2 --dry-run
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autopilot-report-${{ github.run_id }}
+          path: .autopilot-state/
+          retention-days: 30
+          if-no-files-found: warn
