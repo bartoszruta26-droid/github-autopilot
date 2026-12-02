@@ -11,7 +11,7 @@
       "interface": {
         "displayName": "GitHub AutoPilot",
         "shortDescription": "Wieloetapowe prace GitHub",
-        "longDescription": "ChatGPT steruje wielokrotnymi wywołaniami połączonej wtyczki GitHub w jednej sesji, zapisuje i weryfikuje zmiany oraz raportuje wyniki. Nie wymaga zewnętrznego agenta AI.",
+        "longDescription": "Sekwencyjna praca GitHub z weryfikacją. Komendy: VERBOSE 0 — raport końcowy i błędy; VERBOSE 1 — mobilny; VERBOSE 2 — domyślny; VERBOSE 3 — wszystkie operacje. Poziom nie ogranicza pracy.",
         "developerName": "Bartosz Ruta",
         "category": "Productivity",
         "capabilities": [],
