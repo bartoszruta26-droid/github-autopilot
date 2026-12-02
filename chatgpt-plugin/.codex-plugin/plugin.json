@@ -7,7 +7,7 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Kontynuuj prace w trybie adaptacyjnym, zacznij od 12 zweryfikowanych jednostek, jeśli brak zapisanego celu bez ponawiania polecenia.",
+      "Kontynuuj prace w trybie adaptacyjnym, zacznij od 13 zweryfikowanych jednostek, jeśli brak zapisanego celu; pracuj bez ponawiania polecenia.",
       "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR.",
       "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
     ]
