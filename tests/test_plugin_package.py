@@ -14,11 +14,12 @@ class PluginPackageTests(unittest.TestCase):
         for key in ("name", "version", "description", "author"):
             self.assertEqual(a[key], b[key])
         self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
-        self.assertEqual(a["version"], "0.12.0")
+        self.assertRegex(a["version"], r"^\d+\.\d+\.\d+$")
 
     def test_repository_readme_consistent_with_chatgpt_plugin(self):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
-        self.assertIn("0.12.0", readme)
+        version = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))["version"]
+        self.assertIn(f"wersja {version}", readme)
         self.assertIn("chatgpt-plugin/", readme)
         self.assertIn("GitHub Actions", readme)
         self.assertIn("nie ma godzinnego harmonogramu", readme.casefold())
@@ -34,6 +35,128 @@ class PluginPackageTests(unittest.TestCase):
         for path in ROOT.rglob("*.json"):
             with self.subTest(path=path):
                 json.loads(path.read_text(encoding="utf-8"))
+
+    def test_checkpoint_schema_contract(self):
+        schema = json.loads((REFS / "checkpoint.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema["properties"]["version"]["const"], 1)
+        self.assertEqual(
+            set(schema["required"]), {"version", "repository", "branch", "head", "tasks"}
+        )
+        task = schema["properties"]["tasks"]["items"]
+        self.assertEqual(
+            set(task["required"]), {"id", "state", "dependsOn", "acceptance", "evidence"}
+        )
+        self.assertEqual(
+            set(task["properties"]["state"]["enum"]),
+            {"READY", "ACTIVE", "VERIFY", "DONE", "BLOCKED"},
+        )
+        self.assertTrue(task["properties"]["dependsOn"]["uniqueItems"])
+        done_rules = task["allOf"]
+        self.assertTrue(
+            any(
+                rule.get("if", {}).get("properties", {}).get("state", {}).get("const")
+                == "DONE"
+                and rule.get("then", {}).get("properties", {})
+                .get("evidence", {})
+                .get("minItems", 0) >= 1
+                for rule in done_rules
+            )
+        )
+
+    def test_multi_repo_schema_contract(self):
+        schema = json.loads((REFS / "multi-repo.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(schema["required"], ["projects"])
+        projects = schema["properties"]["projects"]
+        self.assertEqual(projects["minItems"], 1)
+        self.assertTrue(projects.get("uniqueItems", False))
+        item = projects["items"]
+        self.assertFalse(item["additionalProperties"])
+        self.assertEqual(
+            set(item["required"]), {"repository", "branch", "priority", "checkpoint"}
+        )
+        self.assertEqual(item["properties"]["priority"]["minimum"], 0)
+        self.assertEqual(item["properties"]["priority"]["maximum"], 100)
+
+    def test_benchmark_schema_contract(self):
+        schema = json.loads((REFS / "benchmark.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(set(schema["properties"]["group"]["enum"]), {"A", "B"})
+        self.assertEqual(
+            set(schema["properties"]["termination"]["enum"]),
+            {"COMPLETE", "BATCH_END", "BLOCKED", "HOST_LIMIT", "USER_STOP", "UNKNOWN"},
+        )
+        for field in ("reads", "writes", "verifiedUnits", "interventions", "regressions"):
+            spec = schema["properties"][field]
+            self.assertIn("null", spec["type"])
+            self.assertEqual(spec["minimum"], 0)
+
+    def test_checkpoint_graph(self):
+        from autopilot.checkpoint import validate_dependencies
+        self.assertEqual(validate_dependencies([
+            {"id": "A", "dependsOn": []},
+            {"id": "B", "dependsOn": ["A"]},
+        ]), {"A", "B"})
+
+    def test_checkpoint_graph_rejects_invalid_dependencies(self):
+        from autopilot.checkpoint import validate_dependencies
+        cases = [
+            [{"id": "A", "dependsOn": []}, {"id": "A", "dependsOn": []}],
+            [{"id": "A", "dependsOn": ["missing"]}],
+            [{"id": "A", "dependsOn": ["A"]}],
+            [{"id": "A", "dependsOn": ["B"]}, {"id": "B", "dependsOn": ["A"]}],
+        ]
+        for tasks in cases:
+            with self.subTest(tasks=tasks), self.assertRaises(ValueError):
+                validate_dependencies(tasks)
+
+    def test_checkpoint_graph_rejects_malformed_input(self):
+        from autopilot.checkpoint import validate_dependencies
+        cases = [
+            None,
+            {},
+            [None],
+            [{"id": "", "dependsOn": []}],
+            [{"id": "A", "dependsOn": "B"}],
+            [{"id": "A", "dependsOn": [None]}],
+            [{"id": "A", "dependsOn": ["B", "B"]}, {"id": "B", "dependsOn": []}],
+            [{"id": [], "dependsOn": []}],
+        ]
+        for tasks in cases:
+            with self.subTest(tasks=tasks), self.assertRaises(ValueError):
+                validate_dependencies(tasks)
+
+    def test_checkpoint_semantics(self):
+        from autopilot.checkpoint import validate_checkpoint
+        valid = {"tasks": [
+            {"id": "A", "dependsOn": [], "state": "DONE",
+             "acceptance": ["test succeeds", "commit exists"],
+             "evidence": ["CI green", "commit SHA"]},
+            {"id": "B", "dependsOn": ["A"], "state": "READY",
+             "acceptance": ["run checks"], "evidence": []},
+        ]}
+        self.assertTrue(validate_checkpoint(valid))
+
+    def test_checkpoint_semantics_rejects_unproven_done(self):
+        from autopilot.checkpoint import validate_checkpoint
+        cases = [
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "DONE",
+                        "acceptance": ["a", "b"], "evidence": ["only a"]}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "DONE",
+                        "acceptance": ["a"], "evidence": []}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "INVALID",
+                        "acceptance": ["a"], "evidence": []}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "READY",
+                        "acceptance": [], "evidence": []}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "READY",
+                        "acceptance": ["a"], "evidence": [None]}]},
+        ]
+        for item in cases:
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                validate_checkpoint(item)
 
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
