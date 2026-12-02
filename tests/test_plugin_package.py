@@ -382,7 +382,7 @@ class ResumeQueueTests(unittest.TestCase):
         legacy = {"tasks": [{"id": "old", "dependsOn": [],
                    "state": "READY", "acceptance": ["done"], "evidence": []}]}
         self.assertEqual(plan_resume(legacy)["action"], "EXECUTE")
-        self.assertEqual(restored_target(legacy), 13)
+        self.assertEqual(restored_target(legacy), 24)
 
     def test_revision_guard_is_monotonic_and_does_not_mutate_input(self):
         from autopilot.checkpoint import advance_revision
