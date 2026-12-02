@@ -59,3 +59,8 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E38: N=1, regresja; następny cel pozostaje 1, napraw ostatnie zadanie.
 - E39: awaria zewnętrzna lub brak dowodów; zachowaj N.
 - E40: timeout zapisu; sprawdź stan przed ponowieniem, bez duplikacji.
+
+## Regresja 0.19
+- E41: brak zapisanego celu — rozpocznij od 12; istniejący cel zachowaj.
+- E42: raport przypisuje działania wyłącznie faktycznie użytym narzędziom.
+- E43: dwanaście zweryfikowanych zadań bez regresji i interwencji — następny cel 13.
