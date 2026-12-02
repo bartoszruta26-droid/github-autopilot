@@ -6,3 +6,6 @@ Każde zadanie ma konkretną następną operację, kryterium akceptacji i zależ
 
 ## Efektywność odczytów
 Grupuj niezależne odczyty, pobieraj tylko potrzebne zakresy i zachowuj SHA odczytanych plików. Nie powtarzaj pełnego audytu bez zmiany HEAD. Przed zapisem sprawdź aktualność blob SHA.
+
+## Mapa i zakres 0.30
+Przy nieznanej strukturze lub zmianach wieloplikowych zastosuj repo-map.md. Najpierw metadane drzewa z jednego pełnego SHA, następnie tylko potrzebne odczyty. Ustal zależności z rzeczywistego kodu, nie z nazw plików. Przy prostym zadaniu ogranicz odczyty do wskazanych ścieżek.

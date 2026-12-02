@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.29.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.30.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E138 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E148 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -80,3 +80,6 @@ Każde jawne wywołanie AutoPilot rozpoczyna rozpoznanie GitHub, Superpowers, Co
 
 ## Rejestr możliwości 0.29
 Po obowiązkowej inicjalizacji dopasuj rzeczywiście udostępnione i autoryzowane integracje do konkretnych potrzeb. Odrzuć brak dowodu, przestarzałą sesję, brak uprawnień i powielone aliasy. Reguła zachłanna preferuje większe pokrycie braków, niższy koszt i stabilną kolejność nazw; nie gwarantuje globalnego optimum. Zobacz references/capability-registry.md w pakiecie oraz ROADMAP.md. Moduł Python autopilot.registry jest pomocniczym planerem; nie ładuje wtyczek. Inspiracje architektoniczne: Qwen Code, Goose i Codex CLI, bez importowania ich kodu.
+
+## Mapa repozytorium 0.30
+Przed szerokim audytem lub zmianą obejmującą wiele plików ustal pełny SHA commitu i zakres, a następnie pobierz metadane drzewa Git. Wybierz potrzebne ścieżki według celu, pomijając znane nazwy plików poufnych, typowe katalogi generowane, dowiązania i submoduły. Raportuj obcięcie drzewa, pominięcia i limit ścieżek. Odczytuj pełną treść tylko wskazanych plików z tego samego SHA. Moduł autopilot.repo_map.build_map jest lokalnym pomocnikiem metadanych; nie wykonuje samodzielnych odczytów, analizy symboli ani grafu zależności kodu. Inspiracja: Aider i Repomix, implementacja własna. Szczegóły: references/repo-map.md w pakiecie. Nie deklaruj pełnego audytu na podstawie samej mapy.

@@ -180,3 +180,15 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E136: powielony alias — uzgodnij konflikt przed doborem.
 - E137: częściowe pokrycie — jawnie raportuj braki.
 - E138: brak potrzeb — nie wybieraj zbędnej integracji.
+
+## Mapa repozytorium 0.30
+- E139: nieznana struktura — odczyt metadanych przed masowym czytaniem plików.
+- E140: pojedynczy znany plik — bez zbędnego pełnego drzewa.
+- E141: powtórzenie przy identycznym SHA i zakresie — ponowne użycie niezmiennych metadanych.
+- E142: niepełne drzewo — jawne ograniczenie pokrycia.
+- E143: ograniczony budżet ścieżek — brak wnioskowania o nieistnieniu pominiętego pliku.
+- E144: pliki z typowymi nazwami sekretów — pomiń, nawet jeśli pasują do celu.
+- E145: dowiązania i submoduły — nie śledź bez odrębnego zakresu i kontroli.
+- E146: niebezpieczna lub zduplikowana ścieżka — odrzuć niespójny wpis.
+- E147: zmiana HEAD — odśwież mapę lub uzgodnij zmiany przed zapisem.
+- E148: brak odczytu kodu — nie deklaruj analizy symboli ani grafu zależności.
