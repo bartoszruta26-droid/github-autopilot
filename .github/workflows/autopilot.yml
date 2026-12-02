@@ -9,6 +9,7 @@ on:
       - 'feat/0.20-verbose-integrations'
       - 'feat/0.21-android-responsive'
       - 'feat/0.22-smart-routing'
+      - 'feat/0.23-resumable-queue'
   pull_request:
   workflow_dispatch:
 
