@@ -43,6 +43,29 @@ def validate_dependencies(tasks):
     return resolved
 
 
+
+def next_adaptive_target(target, verified_units, regressions, interventions,
+                         overloaded, external_failure):
+    """Determine the next goal from verified task outcomes, not commit count."""
+    for name, value in (("target", target), ("verified_units", verified_units),
+                        ("regressions", regressions), ("interventions", interventions)):
+        if type(value) is not int or value < (1 if name == "target" else 0):
+            raise ValueError(f"{name} must be a non-negative integer (target >= 1)")
+    if type(overloaded) is not bool or type(external_failure) is not bool:
+        raise ValueError("Failure flags must be booleans")
+    if regressions:
+        return max(1, target - 1), "regression"
+    if overloaded:
+        return max(1, target - 1), "overload"
+    if external_failure:
+        return target, "external_failure"
+    if interventions:
+        return target, "intervention"
+    if verified_units >= target:
+        return target + 1, "success"
+    return target, "incomplete"
+
+
 def validate_checkpoint(checkpoint):
     """Validate checkpoint semantics that JSON Schema alone cannot enforce.
 
@@ -82,4 +105,20 @@ def validate_checkpoint(checkpoint):
                 dependency = task_by_id[dep]
                 if dependency.get("state") != "DONE":
                     raise ValueError(f"DONE task depends on unfinished task: {dep}")
+    adaptation = checkpoint.get("adaptation")
+    if adaptation is not None:
+        if not isinstance(adaptation, dict):
+            raise ValueError("Adaptation must be an object")
+        fields = {"target", "verifiedUnits", "regressions", "interventions",
+                  "overloaded", "externalFailure", "nextTarget", "reason"}
+        if set(adaptation) != fields:
+            raise ValueError("Adaptation needs complete recorded outcome")
+        expected, reason = next_adaptive_target(
+            adaptation["target"], adaptation["verifiedUnits"],
+            adaptation["regressions"], adaptation["interventions"],
+            adaptation["overloaded"], adaptation["externalFailure"])
+        if type(adaptation["nextTarget"]) is not int or adaptation["nextTarget"] != expected:
+            raise ValueError("Next target does not match verified outcome")
+        if adaptation["reason"] != reason:
+            raise ValueError("Adaptation reason does not match verified outcome")
     return True
