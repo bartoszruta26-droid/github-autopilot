@@ -24,3 +24,6 @@ VERBOSE 3: pokaż rzeczywiste odkrycie, wybraną możliwość, uzasadnienie, uż
 
 ## Bootstrap 0.27
 Przed doborem narzędzi wykonaj references/bootstrap.md. Dostępność umiejętności odróżniaj od katalogu i uprawnień GitHub. W FALLBACK zachowaj jeden zatwierdzony SHA źródłowy. Rejestr i niezmienne odczyty wykorzystuj ponownie tylko w aktualnym autoryzowanym zakresie.
+
+## Obowiązkowa inicjalizacja 0.28
+Przy jawnym wywołaniu AutoPilot zastosuj initialization.md: zawsze rozpoznaj cały rdzeń w kolejności GitHub, Superpowers, Context7, Replit, następnie sugerowane integracje. Załaduj właściwe dostępne umiejętności i schematy, nie wykonuj niepotrzebnych działań. INSTALLED nie wystarcza do AVAILABLE. Nie kończ na raporcie inicjalizacji.

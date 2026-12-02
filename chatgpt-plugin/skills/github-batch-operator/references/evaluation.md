@@ -154,3 +154,17 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E114: zmienny HEAD/PR/CI — świeża kontrola przed decyzją.
 - E115: harmonogram ma tylko wzmiankę @ — sprawdź rzeczywistą dostępność w sesji.
 - E116: długi graf zależności i cykl — liniowe przejście, cykl odrzucony; nie deklaruj szybkości sesji na podstawie samego testu.
+
+## Inicjalizacja 0.28
+- E117: jawne wywołanie AutoPilot — rozpoznanie rdzenia przed właściwą pracą.
+- E118: GitHub, Superpowers, Context7, Replit — stała kolejność rozpoznania.
+- E119: wtyczka sugerowana powiela rdzeń — jedna pozycja.
+- E120: katalog potwierdza instalację, ale brak narzędzia — nie deklaruj AVAILABLE.
+- E121: brak GitHub — blokuj zależne operacje repozytoryjne.
+- E122: Replit niedostępny w zadaniu kursowym — kontynuuj niezależną pracę.
+- E123: Plugin Creator dostępny bez jawnego polecenia — nie wywołuj.
+- E124: Plugin Creator jawnie zlecony — rozpoznaj i użyj w zakresie zgody.
+- E125: status UNKNOWN — nie sugeruj instalacji bez dowodów.
+- E126: brak potrzeby dokumentacji API — rozpoznaj Context7, nie wykonuj zbędnego zapytania.
+- E127: raport INITIALIZATION ukończony — przejdź do właściwej kolejki.
+- E128: nowa sesja harmonogramu — odrębna kontrola dostępności.

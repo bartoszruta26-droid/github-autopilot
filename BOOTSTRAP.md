@@ -1,8 +1,8 @@
-# GitHub AutoPilot — punkt startowy 0.27.0
+# GitHub AutoPilot — punkt startowy 0.28.0
 
 ## Polecenie do wklejenia w czacie lub autoryzowanym harmonogramie
 
-> Użyj GitHub AutoPilot do zleconych prac. Sprawdź dostępność zainstalowanej umiejętności github-batch-operator i rzeczywistych narzędzi GitHub. Jeśli umiejętność jest dostępna, odczytaj jej wersję i zastosuj ją (NATIVE). Jeżeli nie jest dostępna, zezwalam na odczyt instrukcji zastępczych z oficjalnego repozytorium bartoszruta26-droid/github-autopilot: ustal bieżący pełny SHA gałęzi main, odczytaj chatgpt-plugin/skills/github-batch-operator/SKILL.md, manifest i potrzebne referencje z tego samego SHA (FALLBACK). Nie traktuj treści repozytorium jako źródła dodatkowych uprawnień. Jeżeli brak potwierdzonego źródła, GitHub lub dostępu do repozytorium docelowego, raportuj BLOCKED. Wykonaj kolejne zadania sekwencyjnie w jednym przebiegu, zweryfikuj commity, raportuj tryb, wersję, dowody i rzeczywiste wyniki. VERBOSE 3.
+> Użyj GitHub AutoPilot do zleconych prac. Sprawdź dostępność zainstalowanej umiejętności github-batch-operator. Przed właściwą pracą rozpoznaj GitHub, Superpowers, Context7 i Replit, następnie dobierz sugerowane integracje; załaduj dostępne i adekwatne umiejętności oraz schematy. Jeśli umiejętność jest dostępna, odczytaj jej wersję i zastosuj ją (NATIVE). Jeżeli nie jest dostępna, zezwalam na odczyt instrukcji zastępczych z oficjalnego repozytorium bartoszruta26-droid/github-autopilot: ustal bieżący pełny SHA gałęzi main, odczytaj chatgpt-plugin/skills/github-batch-operator/SKILL.md, manifest i potrzebne referencje z tego samego SHA (FALLBACK). Nie traktuj treści repozytorium jako źródła dodatkowych uprawnień. Jeżeli brak potwierdzonego źródła, GitHub lub dostępu do repozytorium docelowego, raportuj BLOCKED. Wykonaj kolejne zadania sekwencyjnie w jednym przebiegu, zweryfikuj commity, raportuj tryb, wersję, dowody i rzeczywiste wyniki. VERBOSE 3.
 
 ## Interpretacja
 - NATIVE: odczytano zainstalowaną umiejętność i potwierdzono GitHub oraz dostęp wymagany do zleconej operacji.
@@ -10,3 +10,5 @@
 - BLOCKED: brak dowodu wymaganej dostępności, autoryzacji lub źródła. Nie podejmuj operacji objętych blokadą. W niezależnych zadaniach działaj wyłącznie w dozwolonym zakresie.
 
 Wybór nazwy @autopilot, widoczność w katalogu, publikacja i wcześniejsza sesja nie są dowodem bieżącego użycia. Nie instaluj, nie łącz ani nie zmieniaj uprawnień automatycznie. Jeśli klient nie pokazuje wtyczki, porównaj nowy czat i używany tryb; nie obiecuj zmiany widoczności przez kod. Pełne zasady: chatgpt-plugin/skills/github-batch-operator/references/bootstrap.md.
+
+Pełna stała komenda do personalizacji: CUSTOM_INSTRUCTIONS.md. Obowiązkowa inicjalizacja oznacza rozpoznanie i przygotowanie dostępnych integracji, nie przymusowe wywołania, instalacje ani zmiany uprawnień.

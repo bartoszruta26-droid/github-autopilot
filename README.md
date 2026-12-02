@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.27.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.28.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E116 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E128 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -74,3 +74,6 @@ Walidatory odrzucają niepoprawne zależności zewnętrzne, powielone klucze ope
 
 ## Bootstrap i wydajność 0.27
 Użyj [BOOTSTRAP.md](BOOTSTRAP.md) w zwykłym czacie lub autoryzowanym harmonogramie. NATIVE wymaga rzeczywistego odczytu zainstalowanej umiejętności; FALLBACK wymaga zgody, zatwierdzonego źródła i odczytu instrukcji z niezmiennego commitu. Przy braku GitHub, uprawnień lub potwierdzonego źródła zgłoś BLOCKED dla trybu AutoPilot. Nie udawaj natywnego użycia. Odczyty pełnych plików z niezmiennego SHA można wykorzystywać ponownie w tym samym autoryzowanym zakresie sesji; HEAD, CI, PR i uprawnienia są zmienne. Walidator grafu stosuje algorytm Kahna o złożoności O(V+E), zamiast wielokrotnie przeszukiwać wszystkie pozostałe wierzchołki. Moduł autopilot.bootstrap jest pomocniczym kodem lokalnym, nie mechanizmem załadowania wtyczki. Wydajność rzeczywistych sesji wymaga benchmarku A/B.
+
+## Inicjalizacja obowiązkowa 0.28
+Każde jawne wywołanie AutoPilot rozpoczyna rozpoznanie GitHub, Superpowers, Context7 i Replit, a następnie dobór sugerowanych integracji. Przed rozpoczęciem właściwego zadania załaduj dostępne, adekwatne umiejętności i schematy; nie wykonuj zbędnych operacji. Brak GitHub blokuje zależne prace repozytoryjne, a brak innych integracji tylko zależne od nich czynności. Nie deklaruj aktywacji na podstawie wpisu w katalogu. Zobacz [polecenie stałe](CUSTOM_INSTRUCTIONS.md), [inicjalizację](chatgpt-plugin/skills/github-batch-operator/references/initialization.md) oraz [przygotowanie publikacji](publication/README.md). Planer Python jest pomocniczy, nie ładuje wtyczek. Publikacja prywatna nie oznacza zatwierdzenia publicznego.
