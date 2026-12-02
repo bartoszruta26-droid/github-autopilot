@@ -3,13 +3,7 @@ name: GitHub AutoPilot CI
 on:
   push:
     branches:
-      - 'feat/0.17-sequential-reliability'
-      - 'feat/0.18-continuity'
-      - 'feat/0.19-consistency'
-      - 'feat/0.20-verbose-integrations'
-      - 'feat/0.21-android-responsive'
-      - 'feat/0.22-smart-routing'
-      - 'feat/0.23-resumable-queue'
+      - 'feat/**'
   pull_request:
   workflow_dispatch:
 
