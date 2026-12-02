@@ -37,6 +37,25 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("cel adaptacyjny to 13", readme)
         self.assertNotRegex(skill + readme + prompts, r"(?i)cel (?:początkowy |adaptacyjny to )?(?:9|12|16)\\b")
 
+    def test_android_responsive_reporting_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        self.assertIn("MOBILE-VERBOSE", guide)
+        self.assertIn("punktach kontrolnych", guide)
+        self.assertIn("bez utraty dowodów", guide)
+        self.assertIn("nie ogranicza liczby zadań", guide)
+        self.assertIn("references/reporting.md", skill)
+        self.assertIn("MOBILE-VERBOSE", skill)
+        self.assertIn("Plugin Creator", skill)
+
+    def test_android_responsive_evaluation(self):
+        evaluation = (REFS / "evaluation.md").read_text(encoding="utf-8")
+        for code in ("E54:", "E55:", "E56:", "E57:", "E58:"):
+            self.assertIn(code, evaluation)
+        self.assertIn("Android", evaluation)
+        readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        self.assertIn("MOBILE-VERBOSE", readme)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
