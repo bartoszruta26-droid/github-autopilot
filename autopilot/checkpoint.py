@@ -41,3 +41,32 @@ def validate_dependencies(tasks):
         resolved.update(ready)
         pending.difference_update(ready)
     return resolved
+
+
+def validate_checkpoint(checkpoint):
+    """Validate checkpoint semantics that JSON Schema alone cannot enforce.
+
+    This is auxiliary developer tooling, not ChatGPT plugin execution code.
+    Structural schema validation and GitHub HEAD verification are separate.
+    """
+    if not isinstance(checkpoint, dict):
+        raise ValueError("Checkpoint must be an object")
+    tasks = checkpoint.get("tasks")
+    validate_dependencies(tasks)
+    for task in tasks:
+        state = task.get("state")
+        if state not in {"READY", "ACTIVE", "VERIFY", "DONE", "BLOCKED"}:
+            raise ValueError("Unknown task state")
+        acceptance = task.get("acceptance")
+        evidence = task.get("evidence")
+        if not isinstance(acceptance, list) or not acceptance or any(
+            not isinstance(item, str) or not item.strip() for item in acceptance
+        ):
+            raise ValueError("Acceptance must contain non-empty criteria")
+        if not isinstance(evidence, list) or any(
+            not isinstance(item, str) or not item.strip() for item in evidence
+        ):
+            raise ValueError("Evidence must contain non-empty strings")
+        if state == "DONE" and len(evidence) < len(acceptance):
+            raise ValueError("DONE needs evidence for every acceptance criterion")
+    return True
