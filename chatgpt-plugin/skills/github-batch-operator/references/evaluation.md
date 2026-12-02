@@ -168,3 +168,15 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E126: brak potrzeby dokumentacji API — rozpoznaj Context7, nie wykonuj zbędnego zapytania.
 - E127: raport INITIALIZATION ukończony — przejdź do właściwej kolejki.
 - E128: nowa sesja harmonogramu — odrębna kontrola dostępności.
+
+## Rejestr 0.29
+- E129: kandydat pokrywa dwie potrzeby, drugi jedną — preferuj większe pokrycie.
+- E130: INSTALLED bez narzędzia — brak pokrycia.
+- E131: nieaktualna obserwacja — ponowna weryfikacja.
+- E132: brak uprawnienia lub dowodu — brak pokrycia.
+- E133: remis — koszt, potem stabilna kolejność.
+- E134: inny dostawca deklaruje repo.write — odrzuć tę możliwość.
+- E135: alias Plugin Creator bez jawnej zgody — nie wybieraj.
+- E136: powielony alias — uzgodnij konflikt przed doborem.
+- E137: częściowe pokrycie — jawnie raportuj braki.
+- E138: brak potrzeb — nie wybieraj zbędnej integracji.

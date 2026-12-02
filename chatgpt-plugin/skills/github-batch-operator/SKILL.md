@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.28
+# AutoPilot 0.29
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Bootstrap
@@ -10,6 +10,9 @@ Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo
 
 ## Obowiązkowa inicjalizacja
 Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Context7 i Replit, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
+
+## Rejestr możliwości
+Po inicjalizacji zastosuj references/capability-registry.md: przypisz potrzebne możliwości do aktualnie zaobserwowanych, uprawnionych narzędzi; nie dubluj integracji i odczytuj tylko potrzebne umiejętności. Raportuj braki oraz dowody, a potem wykonuj kolejkę.
 
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.

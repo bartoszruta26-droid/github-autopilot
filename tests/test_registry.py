@@ -1,0 +1,58 @@
+"""Capability routing must be grounded in current observations and permissions."""
+import unittest
+from autopilot.registry import select_capabilities
+
+def candidate(name, capabilities, *, status="AVAILABLE", evidence="observed tool",
+              authorized=True, cost=1, session="s1"):
+    return dict(name=name, capabilities=capabilities, status=status,
+                evidence=evidence, authorized=authorized, cost=cost, session=session)
+
+class RegistryTests(unittest.TestCase):
+    def route(self, required, items, **kwargs):
+        return select_capabilities(required, items, session="s1", **kwargs)
+
+    def test_select_provider_covering_more_needs(self):
+        items = [candidate("A", ["review"]), candidate("B", ["review", "test"])]
+        self.assertEqual(self.route(["review", "test"], items)["selected"], ["B"])
+
+    def test_unavailable_or_unauthorized_cannot_cover_need(self):
+        items = [candidate("A", ["review"], status="INSTALLED"),
+                 candidate("B", ["review"], authorized=False),
+                 candidate("C", ["review"], evidence="")]
+        self.assertEqual(self.route(["review"], items)["missing"], ["review"])
+
+    def test_stale_session_not_reused(self):
+        self.assertEqual(self.route(["review"], [candidate("A", ["review"], session="s0")])["missing"], ["review"])
+
+    def test_stable_cost_then_name_order(self):
+        items = [candidate("Z", ["test"], cost=2), candidate("B", ["test"]), candidate("A", ["test"])]
+        self.assertEqual(self.route(["test"], items)["selected"], ["A"])
+        self.assertEqual(self.route(["test"], list(reversed(items)))["selected"], ["A"])
+
+    def test_repository_write_only_github(self):
+        self.assertEqual(self.route(["repo.write"], [candidate("Other", ["repo.write"])])["missing"], ["repo.write"])
+        self.assertEqual(self.route(["repo.write"], [candidate("@GitHub", ["repo.write"])])["selected"], ["@GitHub"])
+
+    def test_creator_requires_explicit_request(self):
+        items = [candidate("Plugin_Creator", ["plugin.update"])]
+        self.assertEqual(self.route(["plugin.update"], items)["missing"], ["plugin.update"])
+        self.assertEqual(self.route(["plugin.update"], items, creator_requested=True)["selected"], ["Plugin_Creator"])
+
+    def test_duplicate_alias_rejected(self):
+        with self.assertRaises(ValueError):
+            self.route(["test"], [candidate("GitHub", ["test"]), candidate("@github", ["test"])])
+
+    def test_invalid_input_rejected(self):
+        for item in (candidate("A", ["test"], cost=-1),
+                     candidate("A", ["test"], authorized=1),
+                     candidate("A", "test"), candidate("A", ["test"], status="FAKE")):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.route(["test"], [item])
+
+    def test_partial_coverage_and_no_duplicate_provider(self):
+        p = self.route(["test", "review", "deploy"], [candidate("A", ["test", "review"])])
+        self.assertEqual(p["selected"], ["A"])
+        self.assertEqual(p["missing"], ["deploy"])
+
+    def test_empty_needs_no_selection(self):
+        self.assertEqual(self.route([], [candidate("A", ["test"])])["selected"], [])

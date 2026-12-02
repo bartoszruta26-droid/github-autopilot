@@ -13,3 +13,6 @@ Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/BLOC
 
 ## Raport INITIALIZATION 0.28
 Przed zadaniem przedstaw tryb, wersję i status z dowodem dla czterech integracji rdzenia, następnie wybrane sugerowane integracje i przyczyny. VERBOSE 3 rozróżnia rozpoznanie, odczyt umiejętności, dostępność schematu oraz faktyczne wywołanie. Nie nazywaj samego odkrycia wykonaniem operacji. Po raporcie kontynuuj kolejkę.
+
+## Rejestr 0.29
+VERBOSE 3: po INITIALIZATION podaj wymagane możliwości, wybrane integracje, pokrycie i rzeczywiste braki. Odróżnij plan doboru od faktycznych wywołań. Nie ujawniaj poufnych dowodów.

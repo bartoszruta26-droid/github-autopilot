@@ -9,3 +9,6 @@
 5. Po bramce przejdź do właściwej kolejki bez dodatkowego przebiegu i bez kończenia na raporcie inicjalizacji. Ponownie rozpoznaj integracje przy zmianie zadania, uprawnień lub sesji, nie przy każdym odczycie. Zmiana trybu raportowania nie zmienia zakresu zadań.
 
 Pomocniczy autopilot.initialization.startup_plan klasyfikuje przekazane obserwacje; nie przeprowadza rzeczywistej instalacji, odkrywania ani aktywacji. repositoryReady potwierdza jedynie dostępność GitHub w rejestrze, nie uprawnienia do konkretnej operacji. Wymagania nadrzędne i rzeczywiste ograniczenia hosta mają pierwszeństwo.
+
+## Rejestr 0.29
+Po sprawdzeniu rdzenia i sugerowanych integracji zastosuj capability-registry.md. Użyj bieżących dowodów i konkretnych uprawnień. Nie przenoś statusu AVAILABLE do innej sesji.

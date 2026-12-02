@@ -27,3 +27,6 @@ Przed doborem narzędzi wykonaj references/bootstrap.md. Dostępność umiejętn
 
 ## Obowiązkowa inicjalizacja 0.28
 Przy jawnym wywołaniu AutoPilot zastosuj initialization.md: zawsze rozpoznaj cały rdzeń w kolejności GitHub, Superpowers, Context7, Replit, następnie sugerowane integracje. Załaduj właściwe dostępne umiejętności i schematy, nie wykonuj niepotrzebnych działań. INSTALLED nie wystarcza do AVAILABLE. Nie kończ na raporcie inicjalizacji.
+
+## Dobór możliwości 0.29
+Stosuj capability-registry.md. Dobór według pokrycia, kosztu i stabilnej kolejności to heurystyka; wcześniejsze sformułowanie o najmniejszym zestawie jest celem, nie gwarancją optimum. Nie dubluj aliasów i nie myl nazwy z tożsamością narzędzia.
