@@ -16,8 +16,8 @@
         "category": "Productivity",
         "capabilities": [],
         "defaultPrompt": [
-          "Kontynuuj prace w trybie adaptacyjnym, celuj w 16 zweryfikowanych jednostek bez ponawiania polecenia.",
-          "Przeprowadź wieloprzebiegowy audyt i naprawy kodu z raportem testów i PR.",
+          "Kontynuuj prace w trybie adaptacyjnym, zacznij od 9 zweryfikowanych jednostek, jeśli brak zapisanego celu bez ponawiania polecenia.",
+          "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR.",
           "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
         ]
       }
