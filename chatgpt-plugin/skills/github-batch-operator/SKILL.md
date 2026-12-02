@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.23
+# AutoPilot 0.24
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Jeden ciągły przebieg
@@ -16,7 +16,7 @@ ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnyc
 Domyślny cel początkowy 13 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
 
 ## Integracje
-Rozpoznaj dostępność raz na sesję, ponów po zmianie warunków. AVAILABLE, NOT_INSTALLED, NOT_CONNECTED, UNAVAILABLE, UNKNOWN. UNKNOWN nie dowodzi braku instalacji. Dla potwierdzonego NOT_INSTALLED sugeruj instalację natywnie najwyżej raz na sesję. GitHub wymagany dla repozytorium; Superpowers do planowania, TDD i diagnostyki; Context7 do niepewnych API; Replit do autoryzowanych projektów webowych. Nie deleguj autonomicznej kolejki do Replit. Plugin Creator jest domyślnie wyłączony: tylko na jawne polecenie w bieżącym zakresie, także odczyt metadanych. Przy braku integracji blokuj tylko zależne zadania. Nie deklaruj użycia niedostępnych narzędzi.
+Odczytaj references/integrations.md. Stały rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Context7 (dokumentacja API), Replit (autoryzowane projekty webowe). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
 
 ## Raportowanie
 Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji.
