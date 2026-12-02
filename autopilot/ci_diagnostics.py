@@ -1,6 +1,6 @@
 """Evidence-bound CI diagnosis and advisory repair planning (original code).
 
-The caller must independently verify run/job identity, pagination, permissions
+The caller must independently verify workflow identity, pagination, permissions
 and any failure cause from actual observations. No network or execution.
 """
 import re
@@ -65,6 +65,11 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
     for job in jobs:
         js, jc = _status(job)
         jid = _positive(job.get("id"))
+        if (type(job.get("run_id")) is not int or job["run_id"] != result["runId"]
+                or type(job.get("run_attempt")) is not int
+                or job["run_attempt"] != result["runAttempt"]
+                or job.get("head_sha") != expected_head):
+            return finish("INCOMPLETE", "JOB_PROVENANCE_UNCONFIRMED")
         name = job.get("name")
         if not isinstance(name, str) or not name.strip() or jid in seen:
             raise ValueError("Invalid job identity")

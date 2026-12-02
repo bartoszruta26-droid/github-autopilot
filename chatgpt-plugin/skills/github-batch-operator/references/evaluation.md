@@ -311,3 +311,12 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E251: Trzy operacje bez postępu — zmień strategię.
 - E252: Niepotwierdzony zakres — REVIEW_SCOPE.
 - E253: Błędne obserwacje — odrzuć.
+
+## Integralność wyników CI i pakietu 0.35
+- E254: Job innego run ID — INCOMPLETE.
+- E255: Job starszej próby — INCOMPLETE.
+- E256: Job innego SHA — INCOMPLETE.
+- E257: Brak metadanych pochodzenia joba — INCOMPLETE.
+- E258: Job zgodnej nowej próby — dopuszczalny dowód.
+- E259: Komenda startowa występuje przed Bootstrap i we wszystkich ścieżkach inicjalizacji.
+- E260: Instrukcja diagnostyki CI jest powiązana z główną umiejętnością, weryfikacją i odzyskiwaniem.
