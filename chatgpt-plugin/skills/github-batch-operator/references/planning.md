@@ -15,3 +15,6 @@ Po mapie zastosuj context-selection.md: zarezerwuj wymagane źródła, dobierz o
 
 ## Ranking 0.32
 Przy wyborze następnego zadania zastosuj next-task.md. Odzyskanie i dowody mają pierwszeństwo przed rankingiem gotowych zadań. Priorytet, odblokowania, wpływ i nakład nie zastępują autoryzacji.
+
+## Tryby 0.33
+Zastosuj execution-modes.md. Jawny tryb tylko do odczytu nie zapisuje checkpointu. W AUTO przygotuj plan i wymagany projekt, a następnie wykonuj autoryzowane zadania w jednym przebiegu. Przed mutacją potwierdź HEAD planu, zakres i zgodę.
