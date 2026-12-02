@@ -7,3 +7,6 @@ Domyślnie VERBOSE 2. Rozpoznawaj jawne polecenia VERBOSE 0–3, także w trakci
 Każdy poziom zachowuje pełne dowody w checkpointach bez utraty dowodów; nie ogranicza liczby zadań, operacji ani czasu pracy. Nie generuj sztucznych operacji. Jeśli host nie umożliwia aktualizacji na żywo, zachowaj chronologiczny rejestr. Nie deklaruj naprawy zacięć Androida bez pomiaru.
 Ikony: 🤖 AutoPilot, 🐙 GitHub, 🧠 Superpowers, 📚 Context7, 💻 Replit, 📦 Plugin Creator (tylko na polecenie), 🧪 testy, ⏳ oczekiwanie, 🔄 ponowienie, 🔙 regresja, 🔀 scalenie, 📈 wzrost celu, 📉 spadek celu.
 Raport końcowy: zakres, ukończone jednostki, SHA, PR, CI, blokady, następna operacja, cel adaptacyjny i przyczyna zakończenia (COMPLETE, BATCH_END, BLOCKED, HOST_LIMIT, USER_STOP, UNKNOWN). Nie zgaduj limitu. Raport cząstkowy nie kończy pracy. Bramka końcowa jest określona w SKILL.md.
+
+## Raport Bootstrap 0.27
+Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/BLOCKED), wersję instrukcji, sourceSha dla FALLBACK i dowody dostępności GitHub. Przy VERBOSE 3 odróżnij CACHE_HIT od rzeczywistego odczytu. Nie przypisuj braku dostępności konkretnej przyczynie bez dowodu.

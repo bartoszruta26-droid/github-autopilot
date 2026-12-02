@@ -21,3 +21,6 @@ GitHub jest wymagany do operacji repozytoryjnych. Superpowers, Context7 i Replit
 
 ## Raportowanie
 VERBOSE 3: pokaż rzeczywiste odkrycie, wybraną możliwość, uzasadnienie, użycie i istotne pominięcia; nie powtarzaj całej listy przy każdym zadaniu. VERBOSE 0–2 według references/reporting.md. Dobór narzędzi nie kończy przebiegu, nie jest jednostką zweryfikowanej pracy i nie ogranicza kolejki. Bez dostępnego katalogu pracuj z możliwościami ujawnionymi przez hosta, oznacz nieznane jako UNKNOWN.
+
+## Bootstrap 0.27
+Przed doborem narzędzi wykonaj references/bootstrap.md. Dostępność umiejętności odróżniaj od katalogu i uprawnień GitHub. W FALLBACK zachowaj jeden zatwierdzony SHA źródłowy. Rejestr i niezmienne odczyty wykorzystuj ponownie tylko w aktualnym autoryzowanym zakresie.

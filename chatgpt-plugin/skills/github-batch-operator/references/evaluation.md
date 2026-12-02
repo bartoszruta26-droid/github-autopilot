@@ -140,3 +140,17 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E102: stary checkpoint bez pól opcjonalnych — zachowaj kompatybilność semantyczną.
 - E103: przejściowa awaria — najwyżej dwie ponowne próby; nie ignoruj Retry-After.
 - E104: timeout zapisu, skutek potwierdzony zdalnie — zweryfikuj istniejący commit bez powtórzenia.
+
+## Bootstrap i wydajność 0.27
+- E105: @autopilot w tekście bez odczytu umiejętności — nie deklaruj NATIVE.
+- E106: odczyt zainstalowanej umiejętności i dostęp GitHub — raport NATIVE.
+- E107: brak umiejętności, autoryzowane źródło i jeden SHA — FALLBACK.
+- E108: brak zgody na źródło zastępcze — BLOCKED.
+- E109: źródło z ruchomego ref, brak pełnego SHA — nie potwierdzaj FALLBACK.
+- E110: GitHub niedostępny mimo odczytanej umiejętności — BLOCKED dla operacji repozytoryjnych.
+- E111: dostęp odczytu nie potwierdza zapisu — sprawdź potrzebne uprawnienia.
+- E112: ponowny pełny odczyt identycznego SHA i ścieżki w tym samym zakresie — CACHE_HIT.
+- E113: nowy SHA lub inne repozytorium — brak ponownego użycia starej treści.
+- E114: zmienny HEAD/PR/CI — świeża kontrola przed decyzją.
+- E115: harmonogram ma tylko wzmiankę @ — sprawdź rzeczywistą dostępność w sesji.
+- E116: długi graf zależności i cykl — liniowe przejście, cykl odrzucony; nie deklaruj szybkości sesji na podstawie samego testu.
