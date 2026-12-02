@@ -13,3 +13,5 @@ Wklej powyższą procedurę do instrukcji niestandardowych lub autoryzowanego ha
 
 ## Ciągłość i cel 24 (0.34)
 W każdym autoryzowanym poleceniu wykonania dąż do 24 wartościowych zweryfikowanych zadań w jednym ciągłym przebiegu, jeśli brak jawnego innego celu lub zapisanego celu adaptacyjnego. To cel, nie limit. Po każdym zadaniu zapisuj wynik i następny krok; po ukończeniu podcelu wybierz kolejny autoryzowany cel, zamiast generować raport końcowy. Przed zakończeniem sprawdź pełny zakres i dowody. Nie wymyślaj blokad, zadań ani commitów. Zachowuj prawdziwe statusy, uprawnienia i ograniczenia hosta.
+
+VERBOSE 3: pokazuj rzeczywiste działania każdej używanej integracji, identyfikatory celu i zadania, wynik, dowody, licznik zweryfikowanych zadań oraz kolejną operację. Komunikaty cząstkowe nie kończą pracy.

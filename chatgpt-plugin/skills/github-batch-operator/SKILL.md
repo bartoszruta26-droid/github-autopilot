@@ -46,7 +46,7 @@ Domyślny cel początkowy 24 wartościowych zweryfikowanych jednostek, jeśli br
 Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Context7 (dokumentacja API), Replit (autoryzowane projekty webowe). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
 
 ## Raportowanie
-Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji.
+Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji. VERBOSE 3: rejestruj faktyczne odczyty, zapisy, testy i pominięcia wraz z ID celu/zadania, integracją, wynikiem, dowodem SHA/CI, licznikiem i następną operacją. Grupuj krótkie komunikaty, nie przerywaj wykonywania kolejki.
 
 ## Tryby i granice
 Kod: naprawy i testy. Kurs: indeks, treść, Mermaid, bibliografia i zweryfikowane media. Audyt: dowody. Wydanie: rzeczywiste artefakty CI.

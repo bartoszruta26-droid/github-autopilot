@@ -270,3 +270,13 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E216: Niezgodna treść lub diff — brak DONE.
 - E217: Testy niewymagane — uzasadnij.
 - E218: Błędne typy obserwacji — odrzuć.
+
+## Rozszerzony VERBOSE 3
+- E219: Rekord operacji zawiera dowód, licznik i następny krok.
+- E220: Licznik może przekroczyć cel.
+- E221: SUCCESS wymaga dowodu.
+- E222: SKIPPED nie oznacza użycia integracji.
+- E223: Niepoprawne liczniki i statusy — odrzuć.
+- E224: Nie modyfikuj wcześniej zapisanych dowodów.
+- E225: Liczba zdarzeń nie jest liczbą zadań.
+- E226: Kolejność zdarzeń i monotoniczność licznika.
