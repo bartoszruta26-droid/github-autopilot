@@ -22,3 +22,6 @@ Na żądanie stosuj references/benchmark.md oraz references/benchmark.schema.jso
 
 ## Wiele projektów
 Gdy użytkownik wskazuje kilka repozytoriów, stosuj references/multi-repo.md i references/multi-repo.schema.json. Zachowuj osobne kolejki i dowody; podczas oczekiwania na CI wybieraj niezależne zadania w uzgodnionym zakresie.
+
+## Sesje cykliczne
+Przy autoryzowanym uruchomieniu cyklicznym stosuj references/automation.md. Raport nie zastępuje wykonania: przed zakończeniem sprawdź, czy istnieje kolejna bezpieczna jednostka pracy. Nie twórz harmonogramu bez zgody użytkownika.
