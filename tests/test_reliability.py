@@ -1,0 +1,100 @@
+"""Regression tests for recovery and integrity boundaries."""
+import tempfile
+import unittest
+from pathlib import Path
+from copy import deepcopy
+
+from autopilot.checkpoint import validate_checkpoint, plan_resume, save_checkpoint_file, load_checkpoint_file
+from autopilot.multi_repo import select_next
+
+
+def task(name="one", **kwargs):
+    return {"id": name, "state": "READY", "dependsOn": [],
+            "acceptance": ["verified"], "evidence": [], **kwargs}
+
+
+def checkpoint(repo="o/a", tasks=None, **kwargs):
+    return {"version": 1, "repository": repo, "branch": "main",
+            "head": "a" * 40, "tasks": [task()] if tasks is None else tasks, **kwargs}
+
+
+def project(repo, tasks):
+    return {"repository": repo, "branch": "main", "priority": 50,
+            "checkpoint": checkpoint(repo, tasks)}
+
+
+class ReliabilityTests(unittest.TestCase):
+    def test_external_dependencies_must_be_well_formed(self):
+        for value in (None, "", {}, [""], ["bad"], ["O/B#one"],
+                      ["o/b#one", "o/b#one"], ["o/a#one"], ["o/b#one#two"]):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_checkpoint(checkpoint(tasks=[task(externalDependsOn=value)]))
+
+    def test_missing_external_dependency_field_remains_compatible(self):
+        self.assertEqual(plan_resume(checkpoint())["action"], "EXECUTE")
+
+    def test_malformed_external_dependency_cannot_allow_execution(self):
+        with self.assertRaises(ValueError):
+            plan_resume(checkpoint(tasks=[task(externalDependsOn=None)]))
+
+    def test_duplicate_operation_keys_across_repositories_rejected(self):
+        a = project("o/a", [task(operationKey="same")])
+        b = project("o/b", [task(operationKey="same")])
+        with self.assertRaises(ValueError):
+            select_next([a, b], confirmed_operations={"same"})
+
+    def test_distinct_global_keys_allow_verification(self):
+        a = project("o/a", [task(operationKey="o/a:main:one")])
+        b = project("o/b", [task(operationKey="o/b:main:one")])
+        self.assertEqual(select_next([a, b], confirmed_operations={"o/a:main:one"})["action"],
+                         "VERIFY_EXISTING")
+
+    def test_active_task_cannot_depend_on_unfinished_local_task(self):
+        with self.assertRaises(ValueError):
+            validate_checkpoint(checkpoint(tasks=[task("a"), task("b", state="ACTIVE", dependsOn=["a"])]))
+
+    def test_active_task_cannot_depend_on_unfinished_external_task(self):
+        a = project("o/a", [task()])
+        b = project("o/b", [task(state="ACTIVE", externalDependsOn=["o/a#one"])])
+        with self.assertRaises(ValueError):
+            select_next([a, b])
+
+    def test_verify_task_cannot_depend_on_unfinished_local_task(self):
+        with self.assertRaises(ValueError):
+            validate_checkpoint(checkpoint(tasks=[task("a"), task("b", state="VERIFY", dependsOn=["a"])]))
+
+    def test_explicit_malformed_identity_rejected(self):
+        for field, value in (("repository", "bad"), ("branch", ""), ("head", "wrong"), ("version", True)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate_checkpoint(checkpoint(**{field: value}))
+
+    def test_local_checkpoint_identity_cannot_change(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint()
+            save_checkpoint_file(original, path)
+            for field, value in (("repository", "o/b"), ("branch", "other")):
+                new = deepcopy(original)
+                new.update(checkpointRevision=1, **{field: value})
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    save_checkpoint_file(new, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_local_head_can_advance(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint()
+            save_checkpoint_file(original, path)
+            new = {**original, "head": "b" * 40, "checkpointRevision": 1}
+            save_checkpoint_file(new, path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path), new)
+
+    def test_duplicate_json_keys_rejected_on_disk(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            path.write_text('{"tasks": [], "tasks": []}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_checkpoint_file(path)
+
+if __name__ == "__main__":
+    unittest.main()
