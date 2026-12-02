@@ -77,3 +77,10 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E51: jawne polecenie Plugin Creator — użycie wyłącznie w autoryzowanym zakresie.
 - E52: VERBOSE — chronologiczne komunikaty z dowodami i następnym krokiem.
 - E53: zadanie bez potrzeby Replit — brak tworzenia projektu lub wdrożenia.
+
+## Regresja wydajności Android 0.21
+- E54: Android, długa kolejka — MOBILE-VERBOSE raportuje w punktach kontrolnych, nie przy każdym odczycie.
+- E55: seria drobnych odczytów GitHub — pojedynczy komunikat zbiorczy, zachowane SHA i dowody.
+- E56: błąd krytyczny lub regresja — natychmiastowy komunikat mimo redukcji liczby aktualizacji.
+- E57: użytkownik żąda pełnego VERBOSE — szczegółowość zwiększona bez zmiany strategii wykonawczej.
+- E58: ograniczenie aktualizacji mobilnych nie ogranicza liczby zadań ani kontynuacji przebiegu; potwierdzić na urządzeniu Android, nie przez sam test CI.
