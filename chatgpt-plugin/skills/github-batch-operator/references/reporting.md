@@ -6,3 +6,6 @@ Przed odpowiedzią końcową sprawdź stan kolejki, ostatni wynik narzędzia i m
 
 ## Kontrola przedwczesnego zakończenia
 Przed raportem końcowym rozróżnij brak gotowych zadań od niewykonania dostępnej operacji. Jeżeli kolejka zawiera READY i narzędzie jest dostępne, wykonaj następną operację. Nie traktuj liczby wywołań, samego odczytu ani raportu jako postępu. UNKNOWN oznacza nieustaloną przyczynę, nie potwierdzony limit.
+
+## Raportowanie podczas pracy
+Po potwierdzonej operacji podaj krótki komunikat z właściwą ikoną: 🧠 Superpowers — analiza; 📚 Context7 — dokumentacja; 🤖 AutoPilot — kolejka; 🐙 GitHub — zapis i SHA; 📦 Plugin Creator — pakiet lub publikacja; 🧪 testy; 🔄 ponowienie; 🔙 naprawa regresji; 📈 wzrost celu; 📉 spadek celu; 🔀 scalenie. Nie przypisuj narzędziu operacji, której nie wykonało. Raportuj cel początkowy, zweryfikowane zadania, przyczynę adaptacji i następny cel. Raport nie zastępuje pracy.
