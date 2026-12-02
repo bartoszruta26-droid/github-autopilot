@@ -14,11 +14,12 @@ class PluginPackageTests(unittest.TestCase):
         for key in ("name", "version", "description", "author"):
             self.assertEqual(a[key], b[key])
         self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
-        self.assertEqual(a["version"], "0.12.0")
+        self.assertRegex(a["version"], r"^\d+\.\d+\.\d+$")
 
     def test_repository_readme_consistent_with_chatgpt_plugin(self):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
-        self.assertIn("0.12.0", readme)
+        version = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))["version"]
+        self.assertIn(f"wersja {version}", readme)
         self.assertIn("chatgpt-plugin/", readme)
         self.assertIn("GitHub Actions", readme)
         self.assertIn("nie ma godzinnego harmonogramu", readme.casefold())
