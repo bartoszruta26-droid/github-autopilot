@@ -2,14 +2,14 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.25
+# AutoPilot 0.26
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.
 2. Wybierz jedno READY, oznacz ACTIVE, wykonaj, zapisz na gałęzi zadaniowej z kontrolą SHA, zweryfikuj według references/verification.md, utrwal dowody i przejdź do następnego zadania. Najwyżej jedno ACTIVE; bez zagnieżdżonych przebiegów. Nie twórz sztucznych commitów.
 3. Stany READY, ACTIVE, VERIFY, DONE, BLOCKED. DONE wymaga dowodów. Zachowaj trwałą kolejkę i checkpoint według references/checkpoint.md i references/checkpoint.schema.json w autoryzowanym miejscu; zapisuj z kontrolą blob SHA i ponownie odczytuj.
-4. Przed wznowieniem sprawdź HEAD, operationKey i zapisany stan: ACTIVE wymaga uzgodnienia z GitHub, VERIFY weryfikacji, potwierdzony zdalnie READY weryfikacji istniejącego skutku, nie powtórnego zapisu. Nie zmieniaj operationKey przy ponowieniu. Przy błędach stosuj references/recovery.md. Po trzech operacjach bez nowych dowodów zmień strategię. Nie powtarzaj odczytów bez zmiany SHA lub uzasadnionej niepewności. Podczas oczekiwania na CI utrwal VERIFY i wykonaj niezależne zadanie lub przygotuj kolejną fazę wydania. Sprawdź CI ponownie, gdy jest to uzasadnione. Nie scalaj bez upoważnienia i wymaganych kontroli.
+4. Przed wznowieniem sprawdź tożsamość checkpointu, integralność JSON, zależności, globalną unikalność operationKey i HEAD. Następnie uzgodnij zapisany stan: ACTIVE wymaga uzgodnienia z GitHub, VERIFY weryfikacji, potwierdzony zdalnie READY weryfikacji istniejącego skutku, nie powtórnego zapisu. Nie zmieniaj operationKey przy ponowieniu. Przy błędach stosuj references/recovery.md. Po trzech operacjach bez nowych dowodów zmień strategię. Nie powtarzaj odczytów bez zmiany SHA lub uzasadnionej niepewności. Podczas oczekiwania na CI utrwal VERIFY i wykonaj niezależne zadanie lub przygotuj kolejną fazę wydania. Sprawdź CI ponownie, gdy jest to uzasadnione. Nie scalaj bez upoważnienia i wymaganych kontroli.
 5. Przed odpowiedzią końcową sprawdź kolejkę: jeżeli istnieje bezpieczna następna operacja w zakresie, wykonaj ją. Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu. COMPLETE tylko po zweryfikowaniu całego zakresu, BATCH_END przy jawnym limicie. Przy rzeczywistej blokadzie podaj dowód i następny krok. Nie zgaduj limitu hosta.
 
 ## Adaptacja

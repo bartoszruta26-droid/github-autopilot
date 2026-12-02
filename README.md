@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.25.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.26.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E94 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E104 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -68,3 +68,6 @@ Rdzeń GitHub, Superpowers, Context7 i Replit pozostaje dostępny zależnie od s
 
 ## Portfel projektów 0.25
 Osobne kolejki i checkpointy dla jawnie wskazanych repozytoriów, globalnie jedno ACTIVE. Priorytety 0–100, rotacja równych priorytetów według zapisanego lastRepository, kontrola zależności między projektami oraz bezpieczne przełączenie przy oczekującym CI. Opcjonalne portfolioRevision i externalDependsOn nie naruszają zgodności wstecznej checkpointu v1. Planer `autopilot.multi_repo.select_next` jest lokalnym narzędziem deweloperskim, nie samodzielnym agentem wtyczki. Stan portfela i checkpointy wymagają autoryzowanego trwałego zapisu; brak atomowej blokady między sesjami. Zasady: `chatgpt-plugin/skills/github-batch-operator/references/multi-repo.md`.
+
+## Niezawodność 0.26
+Walidatory odrzucają niepoprawne zależności zewnętrzne, powielone klucze operacji między projektami oraz zadania ACTIVE/VERIFY z niedokończonymi zależnościami. Odczyt lokalnego checkpointu odrzuca zduplikowane klucze JSON, a zapis chroni tożsamość repozytorium, gałęzi i wersji. Starsze częściowe checkpointy nadal są akceptowane przez walidator semantyczny; przed realnym zapisem zdalnym potrzebny jest pełny schemat i aktualny HEAD. Ponowienia ograniczono do dwóch po pierwszej próbie, z odczytem kontrolnym przed zapisem. Nie jest to blokada globalna ani gwarancja bezbłędnej pracy modelu.

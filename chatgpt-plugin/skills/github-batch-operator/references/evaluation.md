@@ -128,3 +128,15 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E92: zmiana HEAD od ostatniego zapisu — RECONCILE_HEAD, nie wykonuj w ciemno.
 - E93: wszystkie zadania DONE — COMPLETE bez sztucznego kolejnego zadania.
 - E94: brak trwałego zapisu portfela — jawne ograniczenie wznowienia i raport przekazania.
+
+## Niezawodność 0.26
+- E95: identyczne operationKey w dwóch projektach — odrzuć portfel przed weryfikacją.
+- E96: externalDependsOn ma wartość null lub pusty ciąg — odrzuć dokument.
+- E97: zależność zewnętrzna nie jest kwalifikowanym ID — nie rozpoczynaj operacji.
+- E98: ACTIVE z lokalną zależnością READY — uzgodnij niespójny stan.
+- E99: VERIFY zależy od niedokończonego zadania innego projektu — zablokuj kontynuację.
+- E100: checkpoint o innej tożsamości repozytorium lub gałęzi — odrzuć zapis rewizji.
+- E101: powtórzony klucz w JSON — odrzuć niejednoznaczny snapshot.
+- E102: stary checkpoint bez pól opcjonalnych — zachowaj kompatybilność semantyczną.
+- E103: przejściowa awaria — najwyżej dwie ponowne próby; nie ignoruj Retry-After.
+- E104: timeout zapisu, skutek potwierdzony zdalnie — zweryfikuj istniejący commit bez powtórzenia.
