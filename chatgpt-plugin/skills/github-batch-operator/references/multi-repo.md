@@ -14,3 +14,6 @@ Wczytaj wyłącznie jawnie zlecone projekty z multi-repo.schema.json; odczytaj o
 
 ## Granice
 To koordynacja jednego ciągłego przebiegu, nie dodatkowy harmonogram, nie równoległa egzekucja i nie globalna blokada. Python jest pomocniczym kodem lokalnym; ChatGPT stosuje reguły przy użyciu dostępnych narzędzi. Nie uruchamiaj prac w innych repozytoriach na podstawie samej listy z pamięci. Priorytet, rotacja i przełączenie projektu nie są ukończonymi zadaniami.
+
+## Integralność portfela 0.26
+Przed planowaniem odrzuć powtarzające się operationKey we wszystkich checkpointach; dowód jednego projektu nie może potwierdzać zadania innego projektu. ACTIVE, VERIFY i DONE nie mogą zależeć od niedokończonych zadań w innych repozytoriach. Przy odzyskiwaniu nie uznawaj zgodności identyfikatora za świeży dowód. Błędne zależności lub tożsamość checkpointu wymagają uzgodnienia, nie automatycznego nadpisania.
