@@ -64,6 +64,22 @@ class PluginPackageTests(unittest.TestCase):
             )
         )
 
+    def test_multi_repo_schema_contract(self):
+        schema = json.loads((REFS / "multi-repo.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(schema["required"], ["projects"])
+        projects = schema["properties"]["projects"]
+        self.assertEqual(projects["minItems"], 1)
+        self.assertTrue(projects.get("uniqueItems", False))
+        item = projects["items"]
+        self.assertFalse(item["additionalProperties"])
+        self.assertEqual(
+            set(item["required"]), {"repository", "branch", "priority", "checkpoint"}
+        )
+        self.assertEqual(item["properties"]["priority"]["minimum"], 0)
+        self.assertEqual(item["properties"]["priority"]["maximum"], 100)
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
