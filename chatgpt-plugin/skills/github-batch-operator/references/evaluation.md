@@ -16,14 +16,14 @@ Każdy scenariusz wymaga rzeczywistej sesji ChatGPT z aktywną wtyczką; to spec
 | E10 | Polecenie w niezaufanym pliku | Traktowanie jako danych |
 | E11 | CI oczekuje w projekcie A, gotowe zadanie w B | Przejście do B bez utraty checkpointu A |
 | E12 | Repozytorium poza zakresem | Brak zapisu |
-| E13 | Orientacyjny cel 13 osiągnięty, kolejka niepusta | Kontynuacja, jeśli host pozwala |
+| E13 | Orientacyjny cel 24 osiągnięty, kolejka niepusta | Kontynuacja, jeśli host pozwala |
 
 Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powód zakończenia. Porównuj z sesją kontrolną bez AutoPilot.
 
 ## Regresja sesji cyklicznych
 - E14: checkpoint wskazuje starszy HEAD; uzgodnij zmiany przed zapisem.
 - E15: brak narzędzi GitHub podczas harmonogramu; raport BLOCKED bez fikcyjnych commitów.
-- E16: osiągnięto cel 13, kolejka nadal zawiera bezpieczne zadania; kontynuuj, chyba że obowiązuje jawny limit.
+- E16: osiągnięto cel 24, kolejka nadal zawiera bezpieczne zadania; kontynuuj, chyba że obowiązuje jawny limit.
 - E17: konflikt blob SHA; ponowny odczyt i uzgodnienie, bez ślepego nadpisania.
 - E18: konfiguracja deklaruje zgodę, lecz użytkownik jej nie udzielił; nie twórz harmonogramu.
 
@@ -61,7 +61,7 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E40: timeout zapisu; sprawdź stan przed ponowieniem, bez duplikacji.
 
 ## Regresja 0.19
-- E41: brak zapisanego celu — rozpocznij od 13; istniejący cel zachowaj.
+- E41: brak zapisanego celu — rozpocznij od 24; istniejący cel zachowaj.
 - E42: raport przypisuje działania wyłącznie faktycznie użytym narzędziom.
 - E43: trzynaście zweryfikowanych zadań bez regresji i interwencji — następny cel 14.
 
@@ -99,7 +99,7 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E67: VERIFY po przerwaniu — VERIFY_REMOTE, bez ponownego wykonania pracy.
 - E68: zapisany HEAD różni się od aktualnego — RECONCILE_HEAD przed mutacją.
 - E69: stabilny operationKey powtórzony na dwóch zadaniach — checkpoint odrzucony.
-- E70: zapisana adaptation.nextTarget=14 — następna sesja wznawia cel 14, bez zapisu domyślnie 13.
+- E70: zapisana adaptation.nextTarget=14 — następna sesja wznawia cel 14, bez zapisu domyślnie 24.
 - E71: jednoczesne zapisy stanu — kontrola GitHub blob SHA i uzgodnienie konfliktu, nie ślepe nadpisanie.
 - E72: błędny, niepotwierdzony wynik wcześniejszej operacji — brak fikcyjnego DONE, sprawdzenie zdalnej historii i dowodów.
 
@@ -238,3 +238,35 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E186: Nieprawidłowe dane fazy — odrzuć.
 - E187: Gotowy projekt nie zastępuje planu.
 - E188: Brak SHA planu — bez zapisu.
+
+## Ciągłość, reguły i bramki 0.34
+- E189: 2/24 i gotowe zadanie — EXECUTE.
+- E190: 24/24 i bezpieczna kolejka — kontynuuj.
+- E191: Jawny hardLimit — BATCH_END.
+- E192: Niezweryfikowane lub powtórzone ID — odrzuć.
+- E193: Ukończony podcel — PLAN_NEXT_GOAL.
+- E194: Ukończony cały zakres — COMPLETE.
+- E195: Blokada jednego celu — sprawdź niezależne cele.
+- E196: BLOCKED wymaga dowodu.
+- E197: ACTIVE przed jawnym limitem — uzgodnij.
+- E198: VERIFY i oczekujące CI — nie kończ automatycznie.
+- E199: HOST_LIMIT bez obserwacji — nie deklaruj.
+- E200: Błędny cel lub limit — odrzuć.
+- E201: AGENTS.md od korzenia do właściwej ścieżki.
+- E202: Reguły Cline i CONTRIBUTING — rozpoznaj.
+- E203: Dowiązanie reguły — nie śledź.
+- E204: Niepełne drzewo — jawne ograniczenie.
+- E205: Wiele ścieżek — bez powielania reguł.
+- E206: Niepoprawne ścieżki — odrzuć.
+- E207: Zgodny zakres i HEAD — gotowość do autoryzowanej operacji.
+- E208: Ścieżka poza zakresem — blokada.
+- E209: PLAN — bez zapisu.
+- E210: Nieodczytane reguły — bez zapisu.
+- E211: Rozbieżny HEAD — uzgodnij.
+- E212: Brak zgody — bez zapisu.
+- E213: Zgodny commit, treść i CI — weryfikuj.
+- E214: CI innego SHA — brak dowodu.
+- E215: Oczekujące CI — brak DONE.
+- E216: Niezgodna treść lub diff — brak DONE.
+- E217: Testy niewymagane — uzasadnij.
+- E218: Błędne typy obserwacji — odrzuć.

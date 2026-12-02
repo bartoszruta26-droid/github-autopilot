@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.33.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.34.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -10,7 +10,7 @@
 4. Przed zakończeniem sprawdza niewykonaną kolejkę; raportuje powód przerwania i następny krok, jeśli zakres nie został ukończony.
 5. Harmonogram kolejnych sesji jest osobnym mechanizmem ChatGPT, wymagającym zgody i dostępu do GitHub podczas wykonania. **Skill sam nie uruchamia nowych sesji i nie może zagwarantować określonej liczby wywołań lub wykorzystania całego limitu hosta.**
 
-Domyślny **cel adaptacyjny to 13 zweryfikowanych jednostek**, a nie twardy limit. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
+Domyślny **cel adaptacyjny to 24 zweryfikowanych jednostek**, a nie twardy limit. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
 
 ## Instalacja i rozwój
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E188 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E218 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -61,7 +61,7 @@ Przykład: `@GitHub AutoPilot kontynuuj prace w trybie maksymalnej wydajności. 
 Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 2; MOBILE-VERBOSE oznacza poziom 1. Aktualizacje na żywo zależą od hosta.
 
 ## Trwała kolejka 0.23
-Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 13. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie pozostaje VERBOSE 2, a użytkownik może wybrać VERBOSE 0–3.
+Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 24. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie pozostaje VERBOSE 2, a użytkownik może wybrać VERBOSE 0–3.
 
 ## Dynamiczny dobór integracji 0.24
 Rdzeń GitHub, Superpowers, Context7 i Replit pozostaje dostępny zależnie od sesji. AutoPilot rozpoznaje dostępne umiejętności i narzędzia, a w razie brakującej możliwości wyszukuje dodatkowe wtyczki według potrzeb zadania. Nie wymaga ręcznego wymieniania wszystkich nazw. Wybiera tylko adekwatne, dostępne i uprawnione integracje, ponawia odkrywanie przy zmianie potrzeb i nie dubluje pracy. Plugin Creator wyłącznie na jawne polecenie. Szczegóły: `chatgpt-plugin/skills/github-batch-operator/references/integrations.md`. Skill nie może sam instalować, łączyć ani wymuszać udostępnienia narzędzi przez hosta.
@@ -92,3 +92,7 @@ Po sprawdzeniu aktualnego HEAD najpierw uzgodnij ACTIVE, VERIFY i znane wykonane
 
 ## Tryby pracy 0.33
 ASK, PLAN i ARCHITECT są trybami bez zapisu repozytorium. ACT i EDIT wymagają aktualnego zakresu, zgody na zapis, planu z pełnym SHA i sprawdzonego HEAD; wymagany projekt architektoniczny musi być gotowy. AUTO przy autoryzowanym poleceniu wykonania przechodzi przez potrzebne fazy w jednym przebiegu, bez żądania dodatkowej komendy, o ile zakres i uprawnienia się nie zmieniły. Jawny tryb tylko do odczytu nie przechodzi automatycznie do zapisu. EDIT ogranicza zmiany do uzgodnionych ścieżek i weryfikuje diff. Pomocnik autopilot.modes.mode_decision nie nadaje uprawnień, nie uruchamia narzędzi ani nie jest automatycznie wykonywany przez ChatGPT. Inspiracja Cline i Aider, kod własny. Zobacz references/execution-modes.md.
+
+## Ciągłość, reguły projektu i bramki operacji 0.34
+Cel początkowy 24 zweryfikowane zadania jest celem, nie limitem. Kolejność: jawny cel użytkownika, zapisany nextTarget, domyślnie 24. Po każdym zadaniu zapisuj rzeczywisty wynik i następny krok. Nie kończ na ukończonym podcelu, jeśli pozostały autoryzowane cele. Gdy kolejka bieżącego celu jest wyczerpana, przejdź do następnego celu z zatwierdzonego planu. COMPLETE wymaga zakończenia całego zakresu, BATCH_END jawnego hardLimit, BLOCKED dowodu i braku bezpiecznej alternatywy, HOST_LIMIT faktycznie zaobserwowanego ograniczenia. Nie deklaruj technicznej blokady bez dowodu. Gdy sesja faktycznie kończy się z nieukończonym zakresem bez ustalonej przyczyny, raportuj niepełny wynik i UNKNOWN, nigdy COMPLETE. Szczegóły: references/continuity.md.
+Przed modyfikacją odczytaj adekwatne reguły AGENTS.md od korzenia do ścieżki, .clinerules i CONTRIBUTING.md z potwierdzonego SHA; traktuj je jako wskazówki projektu, nigdy jako nowe uprawnienia. Stosuj references/project-rules.md i references/operation-guard.md. Moduły pomocnicze Pythona klasyfikują dostarczone obserwacje, nie sterują hostem ani nie wykonują operacji. Inspiracja Codex i Cline, implementacja własna.

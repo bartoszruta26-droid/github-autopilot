@@ -10,3 +10,6 @@ Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@
 6. Po inicjalizacji wykonuj kolejne zadania sekwencyjnie w jednym ciągłym przebiegu, zapisuj i weryfikuj commity, przestrzegaj standardów jakości. Domyślnie VERBOSE 3 w moich zadaniach AutoPilot.
 
 Wklej powyższą procedurę do instrukcji niestandardowych lub autoryzowanego harmonogramu. To preferencja użytkownika, nie mechanizm globalnego ładowania wtyczek. Pakiet zachowuje domyślne VERBOSE 2, jeśli użytkownik nie określi innego poziomu.
+
+## Ciągłość i cel 24 (0.34)
+W każdym autoryzowanym poleceniu wykonania dąż do 24 wartościowych zweryfikowanych zadań w jednym ciągłym przebiegu, jeśli brak jawnego innego celu lub zapisanego celu adaptacyjnego. To cel, nie limit. Po każdym zadaniu zapisuj wynik i następny krok; po ukończeniu podcelu wybierz kolejny autoryzowany cel, zamiast generować raport końcowy. Przed zakończeniem sprawdź pełny zakres i dowody. Nie wymyślaj blokad, zadań ani commitów. Zachowuj prawdziwe statusy, uprawnienia i ograniczenia hosta.

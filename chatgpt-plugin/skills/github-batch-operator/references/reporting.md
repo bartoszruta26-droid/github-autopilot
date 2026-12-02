@@ -28,3 +28,6 @@ VERBOSE 3: podaj wybrane ID, podstawę decyzji, zależności i ranking (jeśli d
 
 ## Tryby 0.33
 VERBOSE 3: raportuj zamiar, fazę ASK/PLAN/ARCHITECT/ACT/EDIT/AUTO, uzasadnienie przejścia oraz dowody zakresu, zgody i aktualności SHA. Rozróżnij gotowość planu od wykonania i weryfikacji; nie deklaruj technicznej blokady hosta.
+
+## Ciągłość 0.34
+VERBOSE 3: raportuj unikalne zweryfikowane jednostki / cel, osiągnięte cele, kolejne zadanie i dowody każdej bramki. Cel 24 nie jest limitem. Nie raportuj COMPLETE po ukończeniu tylko podcelu. HOST_LIMIT wymaga rzeczywistej obserwacji; nieznaną przyczynę niedokończenia oznacz UNKNOWN. Raport cząstkowy nie kończy pracy.

@@ -30,7 +30,7 @@
     "targetUnits": {
       "type": "integer",
       "minimum": 1,
-      "default": 13,
+      "default": 24,
       "description": "Cel adaptacyjny, nie limit wykonania."
     },
     "hardLimit": {
