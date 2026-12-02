@@ -24,6 +24,15 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("GitHub Actions", readme)
         self.assertIn("nie ma godzinnego harmonogramu", readme.casefold())
 
+    def test_adaptive_target_consistency(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        prompts = " ".join(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"])
+        for content in (skill, readme, prompts):
+            self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)16\b")
+        self.assertNotIn("wieloprzebiegowy", prompts)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
@@ -207,7 +216,7 @@ class PluginPackageTests(unittest.TestCase):
             {"repository", "branch", "task", "checkpoint", "targetUnits", "scheduleAuthorized"},
         )
         self.assertEqual(schema["properties"]["scheduleAuthorized"]["const"], True)
-        self.assertEqual(schema["properties"]["targetUnits"]["default"], 16)
+        self.assertEqual(schema["properties"]["targetUnits"]["default"], 9)
         self.assertEqual(schema["properties"]["targetUnits"]["minimum"], 1)
         self.assertEqual(schema["properties"]["hardLimit"]["minimum"], 1)
         self.assertIn("null", schema["properties"]["hardLimit"]["type"])
