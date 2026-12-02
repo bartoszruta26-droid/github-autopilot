@@ -192,7 +192,8 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
                 return {"action": action, "taskId": task["id"]}
     done = {task["id"] for task in tasks if task["state"] == "DONE"}
     for task in tasks:
-        if task["state"] == "READY" and set(task["dependsOn"]) <= done:
+        if (task["state"] == "READY" and set(task["dependsOn"]) <= done
+                and not task.get("externalDependsOn")):
             if task.get("operationKey") in confirmed:
                 return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
             return {"action": "EXECUTE", "taskId": task["id"]}
