@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.28.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.29.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E128 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E138 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -77,3 +77,6 @@ Użyj [BOOTSTRAP.md](BOOTSTRAP.md) w zwykłym czacie lub autoryzowanym harmonogr
 
 ## Inicjalizacja obowiązkowa 0.28
 Każde jawne wywołanie AutoPilot rozpoczyna rozpoznanie GitHub, Superpowers, Context7 i Replit, a następnie dobór sugerowanych integracji. Przed rozpoczęciem właściwego zadania załaduj dostępne, adekwatne umiejętności i schematy; nie wykonuj zbędnych operacji. Brak GitHub blokuje zależne prace repozytoryjne, a brak innych integracji tylko zależne od nich czynności. Nie deklaruj aktywacji na podstawie wpisu w katalogu. Zobacz [polecenie stałe](CUSTOM_INSTRUCTIONS.md), [inicjalizację](chatgpt-plugin/skills/github-batch-operator/references/initialization.md) oraz [przygotowanie publikacji](publication/README.md). Planer Python jest pomocniczy, nie ładuje wtyczek. Publikacja prywatna nie oznacza zatwierdzenia publicznego.
+
+## Rejestr możliwości 0.29
+Po obowiązkowej inicjalizacji dopasuj rzeczywiście udostępnione i autoryzowane integracje do konkretnych potrzeb. Odrzuć brak dowodu, przestarzałą sesję, brak uprawnień i powielone aliasy. Reguła zachłanna preferuje większe pokrycie braków, niższy koszt i stabilną kolejność nazw; nie gwarantuje globalnego optimum. Zobacz references/capability-registry.md w pakiecie oraz ROADMAP.md. Moduł Python autopilot.registry jest pomocniczym planerem; nie ładuje wtyczek. Inspiracje architektoniczne: Qwen Code, Goose i Codex CLI, bez importowania ich kodu.

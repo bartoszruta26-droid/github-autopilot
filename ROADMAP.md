@@ -1,0 +1,26 @@
+# Rozszerzony plan AutoPilot po 0.28.0
+
+Praca sekwencyjna w zwykłym czacie. Każde wydanie: testy, odczyt commitów, CI i PR. Scalenie i publikacja wyłącznie po odrębnej autoryzacji. Nie ma gwarancji terminów ani autonomicznej pracy poza sesją.
+
+| Wersja | Zakres | Inspiracja |
+|---|---|---|
+| 0.29.0 | Rejestr możliwości i dobór umiejętności | Qwen Code, Goose |
+| 0.30.0 | Mapa repozytorium | Aider, Repomix |
+| 0.31.0 | Selekcja i kompresja kontekstu | Aider, OpenHands |
+| 0.32.0 | Wybór kolejnych zadań | AgentSys |
+| 0.33.0 | PLAN, ARCHITECT, ACT, EDIT | Cline, Aider |
+| 0.34.0 | Reguły projektowe i bramki operacji | Codex, Cline |
+| 0.35.0 | Diagnostyka i naprawa testów | Aider, Qwen |
+| 0.36.0 | Przegląd kodu i redukcja zbędnej treści | AgentSys, Qwen |
+| 0.37.0 | Bramki wydawnicze | AgentSys Ship |
+| 0.38.0 | Pamięć projektowa z dowodami | Tacit, Qwen |
+| 0.39.0 | Odzyskiwanie i uzgadnianie stanu | Cline, LangGraph |
+| 0.40.0 | Audyt biblioteki umiejętności | Qwen, Agnix |
+| 0.41.0 | Kontrolowane uczenie się procedur | AgentSys, Qwen |
+| 0.42.0 | Profile programistyczne i edukacyjne | Superpowers, Spec Kit |
+| 0.43.0 | Przenośność integracji, opcjonalny GitLab | Codex, AgentSys |
+| 0.44.0 | Wydajność długich sesji i raport mobilny | Aider, Mini-SWE-Agent |
+| 1.0.0-rc.1 | Testy integracyjne, licencje i A/B | Wszystkie |
+| 1.0.0 | Wydanie stabilne | Audyt końcowy |
+
+Źródła to kandydaci do analizy, nie lista skopiowanych komponentów. Przed importem kodu zweryfikuj konkretny SHA, licencję pliku, zależności i wymagane oznaczenia; zapisz pochodzenie. Nie uruchamiaj kodu zewnętrznego bez autoryzacji. Brak własnego wykonawcy nie jest podstawą do deklarowania funkcji systemowych jako działających w ChatGPT.
