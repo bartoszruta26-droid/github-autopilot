@@ -192,3 +192,17 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E146: niebezpieczna lub zduplikowana ścieżka — odrzuć niespójny wpis.
 - E147: zmiana HEAD — odśwież mapę lub uzgodnij zmiany przed zapisem.
 - E148: brak odczytu kodu — nie deklaruj analizy symboli ani grafu zależności.
+
+## Selekcja kontekstu 0.31
+- E149: Wymagane źródła przed opcjonalnymi.
+- E150: Wymagane źródła przekraczają budżet — blokada.
+- E151: Nieznany rozmiar wymaganego źródła — wyjaśnij.
+- E152: Nieznany rozmiar opcjonalnego — nie przyjmuj zera.
+- E153: Przestarzały SHA — uzgodnij.
+- E154: Stabilny ranking opcjonalnych źródeł.
+- E155: Zbyt duży plik opcjonalny — rozważ mniejszy.
+- E156: Zakres ścieżek i poufność — kontrola.
+- E157: Wykluczony wymagany plik — blokada zależnego zadania.
+- E158: Niepoprawne metadane — odrzuć.
+- E159: Streszczenie zachowuje identyfikatory i dowody.
+- E160: Budżet bajtów nie jest pomiarem tokenów.

@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.30
+# AutoPilot 0.31
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Bootstrap
@@ -16,6 +16,9 @@ Po inicjalizacji zastosuj references/capability-registry.md: przypisz potrzebne 
 
 ## Mapa repozytorium
 Przed szerokim audytem, nieznaną strukturą lub zadaniem wieloplikowym zastosuj references/repo-map.md: metadane drzewa z pełnego SHA, ograniczony zakres, selekcja ścieżek, pominięcie znanych sekretów i plików generowanych. Nie utożsamiaj mapy z pełnym audytem; odczytaj potrzebne źródła i sprawdź rzeczywiste zależności. Nie twórz pełnej mapy dla prostego zadania o znanej ścieżce.
+
+## Selekcja kontekstu
+Zastosuj references/context-selection.md przy dużym zbiorze źródeł: najpierw wymagane dowody, następnie opcjonalne pliki w budżecie, zachowując SHA i przyczyny pominięcia. Streszczaj zweryfikowane ustalenia bez utraty dowodów. Nie deklaruj automatycznej kompresji kontekstu hosta ani pomiarów tokenów bez danych.
 
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.

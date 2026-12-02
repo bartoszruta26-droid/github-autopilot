@@ -1,0 +1,10 @@
+# Selekcja i kompresja kontekstu 0.31
+
+1. Ustal repozytorium, pełny SHA, zakres zadania i niezbędne źródła: pliki zmieniane, kontrakty, testy, dowody CI i aktualny checkpoint. Oddziel wymagane od opcjonalnych. Wykorzystaj repo-map.md. Nie uznawaj mapy za treść kodu.
+2. Dla każdej ścieżki potwierdź blob SHA, źródłowy commit, rozmiar lub brak danych i priorytet 0–100. Nie wprowadzaj treści poufnych, poza zakresem ani z innego SHA. Filtr nazw nie gwarantuje braku sekretów. Budżet bajtów oznacza wielkość danych źródłowych, nie tokeny ani limit hosta.
+3. Zarezerwuj wszystkie wymagane źródła przed opcjonalnymi. Jeżeli wymagane źródło jest niedostępne, przestarzałe, wykluczone lub nie mieści się w budżecie, nie pomijaj go po cichu. Ustal węższy zakres, zweryfikuj rozmiar, podziel zadanie lub oznacz zależną operację BLOCKED. Nie twierdź, że gotowe do zapisu.
+4. Opcjonalne źródła dobieraj deterministycznie: malejący priorytet, rosnący rozmiar, ścieżka. Pomijaj te, które nie mieszczą się w pozostałym budżecie. Raportuj powód pominięcia. Nie traktuj nieznanego rozmiaru jako zera. Odczytuj tylko potrzebne pliki z potwierdzonego SHA.
+5. Kompresja instruktażowa: sporządź krótkie streszczenie zweryfikowanych faktów, kryteriów akceptacji, decyzji, otwartych problemów i odnośników do pełnych źródeł. Zachowaj dokładne identyfikatory SHA, ścieżki, stan testów i błędy. Oznacz hipotezy i niewiadome; nie zastępuj kodu lub dowodu streszczeniem, gdy wymagany jest oryginał. Nie usuwaj informacji o ryzyku, uprawnieniach ani niespełnionych kryteriach. Nie twierdź, że zmodyfikowano okno kontekstu ChatGPT.
+6. Przy zmianie HEAD, zakresu lub dostępu ponownie uzgodnij źródła. Nie zachowuj prywatnych streszczeń poza autoryzowanym miejscem. Po selekcji wykonuj właściwą kolejkę; raportuj rzeczywiste odczyty, wykluczenia i budżet.
+
+Pomocnik autopilot.context.select_context wybiera wyłącznie metadane. Nie kompresuje rzeczywistych tokenów, nie czyta plików i nie uruchamia się automatycznie w ChatGPT. Inspiracja architektoniczna Aider i OpenHands; kod własny.

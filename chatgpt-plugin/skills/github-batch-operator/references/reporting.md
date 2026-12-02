@@ -19,3 +19,6 @@ VERBOSE 3: po INITIALIZATION podaj wymagane możliwości, wybrane integracje, po
 
 ## Raport mapy 0.30
 VERBOSE 3: raportuj SHA źródłowy, zakres, obserwowane wpisy, liczbę wybranych plików, wykluczenia i limit. Rozróżnij niepełne drzewo, pominięcia budżetowe, odczyt pliku i potwierdzoną analizę kodu. Nie deklaruj pomiaru tokenów, jeśli liczono tylko ścieżki.
+
+## Kontekst 0.31
+Raportuj rzeczywisty budżet bajtów, wybrane i pominięte źródła oraz przyczyny blokad. Streszczenie nie zastępuje źródłowego dowodu; nie deklaruj automatycznej kompresji tokenów.
