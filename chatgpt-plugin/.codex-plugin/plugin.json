@@ -13,7 +13,7 @@
     ]
   },
   "name": "github-autopilot",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Orkiestracja wieloetapowych zadań GitHub z weryfikacją commitów, kontrolą jakości, checkpointami i raportami.",
   "author": {
     "name": "Bartosz Ruta"
