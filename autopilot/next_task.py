@@ -1,0 +1,65 @@
+"""Priority-aware single-repository planner. Original implementation."""
+from autopilot.checkpoint import validate_checkpoint
+from autopilot.bootstrap import immutable_read_key
+
+
+def choose_next(checkpoint, *, observed_head, confirmed_operations=()):
+    """Return one decision, never mutate checkpoint or infer remote evidence."""
+    validate_checkpoint(checkpoint)
+    repo, head = checkpoint.get("repository"), checkpoint.get("head")
+    immutable_read_key(repo, head, "README.md")
+    if not isinstance(confirmed_operations, (tuple, list, set, frozenset)) or any(
+            not isinstance(k, str) or not k.strip() for k in confirmed_operations):
+        raise ValueError("Invalid confirmed operations")
+    confirmed = set(confirmed_operations)
+    tasks = checkpoint["tasks"]
+    scores = {}
+    for task in tasks:
+        priority, impact, effort = (task.get("priority", 50), task.get("impact", 50),
+                                    task.get("effort", 1))
+        if (type(priority) is not int or not 0 <= priority <= 100
+                or type(impact) is not int or not 0 <= impact <= 100
+                or type(effort) is not int or not 1 <= effort <= 100):
+            raise ValueError("Invalid task ranking")
+        scores[task["id"]] = (priority, impact, effort)
+
+    def result(action, task=None):
+        return {"action": action, "taskId": task["id"] if task else None}
+
+    if observed_head is None:
+        return result("OBSERVE_HEAD")
+    immutable_read_key(repo, observed_head, "README.md")
+    if observed_head != head:
+        return result("RECONCILE_HEAD")
+    for state, action in (("ACTIVE", "RECONCILE_ACTIVE"), ("VERIFY", "VERIFY_REMOTE")):
+        pending = sorted((t for t in tasks if t["state"] == state), key=lambda t: t["id"])
+        if pending:
+            return result(action, pending[0])
+    done = {t["id"] for t in tasks if t["state"] == "DONE"}
+    # Reconcile a previously observed mutation before initiating a new one.
+    known = sorted((t for t in tasks if t["state"] == "READY"
+                    and t.get("operationKey") in confirmed
+                    and set(t["dependsOn"]) <= done
+                    and not t.get("externalDependsOn")), key=lambda t: t["id"])
+    if known:
+        return result("VERIFY_EXISTING", known[0])
+    ready = [t for t in tasks if t["state"] == "READY"
+             and set(t["dependsOn"]) <= done and not t.get("externalDependsOn")]
+    if not ready:
+        return result("COMPLETE" if len(done) == len(tasks) else "BLOCKED")
+    unlocks = {t["id"]: 0 for t in ready}
+    for dependent in tasks:
+        if dependent["state"] != "READY" or dependent.get("externalDependsOn"):
+            continue
+        remaining = set(dependent["dependsOn"]) - done
+        if len(remaining) == 1:
+            key = next(iter(remaining))
+            if key in unlocks:
+                unlocks[key] += 1
+
+    def rank(task):
+        key = task["id"]
+        priority, impact, effort = scores[key]
+        return (-priority, -unlocks[key], -impact, effort, key)
+
+    return result("EXECUTE", min(ready, key=rank))
