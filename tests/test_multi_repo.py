@@ -1,0 +1,80 @@
+import unittest
+
+from autopilot import multi_repo
+
+
+def task(name, state="READY", deps=(), external=()):
+    return {"id": name, "state": state, "dependsOn": list(deps),
+            "acceptance": ["verified"], "evidence": ["proof"] if state == "DONE" else [],
+            "externalDependsOn": list(external)}
+
+
+def project(name, priority, tasks):
+    return {"repository": name, "branch": "main", "priority": priority,
+            "checkpoint": {"repository": name, "branch": "main", "head": "a"*40,
+                           "tasks": tasks}}
+
+
+class MultiRepoTests(unittest.TestCase):
+    def test_priority_and_rotation(self):
+        projects = [project("o/a", 60, [task("one")]), project("o/b", 90, [task("two")]),
+                    project("o/c", 90, [task("three")])]
+        self.assertEqual(multi_repo.select_next(projects)["repository"], "o/b")
+        self.assertEqual(multi_repo.select_next(projects, last_repository="o/b")["repository"], "o/c")
+
+    def test_pending_ci_does_not_block_independent_project(self):
+        projects = [project("o/a", 100, [task("one", "VERIFY")]),
+                    project("o/b", 1, [task("two")])]
+        self.assertEqual(multi_repo.select_next(projects)["repository"], "o/b")
+        self.assertEqual(multi_repo.select_next(projects[:1])["action"], "VERIFY_REMOTE")
+
+    def test_active_recovery_precedes_priority(self):
+        projects = [project("o/a", 1, [task("one", "ACTIVE")]),
+                    project("o/b", 100, [task("two")])]
+        self.assertEqual(multi_repo.select_next(projects)["action"], "RECONCILE_ACTIVE")
+        self.assertEqual(multi_repo.select_next(projects)["repository"], "o/a")
+
+    def test_multiple_active_rejected(self):
+        with self.assertRaises(ValueError):
+            multi_repo.select_next([project("o/a", 1, [task("one", "ACTIVE")]),
+                                    project("o/b", 2, [task("two", "ACTIVE")])])
+
+    def test_case_insensitive_duplicate_rejected(self):
+        with self.assertRaises(ValueError):
+            multi_repo.select_next([project("o/a", 1, []), project("O/A", 2, [])])
+
+    def test_cross_repo_requires_done_and_fresh_proof(self):
+        projects = [project("o/a", 1, [task("one", "DONE")]),
+                    project("o/b", 100, [task("two", external=["o/a#one"])])]
+        self.assertEqual(multi_repo.select_next(projects)["action"], "BLOCKED")
+        self.assertEqual(multi_repo.select_next(projects, confirmed_dependencies={"o/a#one"})["repository"], "o/b")
+
+    def test_cross_repo_cycle_rejected(self):
+        projects = [project("o/a", 1, [task("one", external=["o/b#two"])]),
+                    project("o/b", 100, [task("two", external=["o/a#one"])])]
+        with self.assertRaises(ValueError):
+            multi_repo.select_next(projects)
+
+    def test_checkpoint_identity_mismatch_rejected(self):
+        p = project("o/a", 1, [])
+        p["checkpoint"]["repository"] = "o/other"
+        with self.assertRaises(ValueError):
+            multi_repo.select_next([p])
+
+    def test_complete_not_replayed(self):
+        self.assertEqual(multi_repo.select_next([project("o/a", 1, [task("one", "DONE")])])["action"], "COMPLETE")
+
+    def test_stale_head_requires_reconciliation_before_selection(self):
+        projects = [project("o/a", 100, [task("one")]), project("o/b", 1, [task("two")])]
+        result = multi_repo.select_next(projects, observed_heads={"o/a": "b"*40})
+        self.assertEqual(result["action"], "RECONCILE_HEAD")
+        self.assertEqual(result["repository"], "o/a")
+
+    def test_no_project_scope_rejected(self):
+        with self.assertRaises(ValueError):
+            multi_repo.select_next([])
+
+    def test_unknown_dependency_rejected(self):
+        with self.assertRaises(ValueError):
+            multi_repo.select_next([project("o/a", 1, [task("one", external=["o/b#two"])])])
+
