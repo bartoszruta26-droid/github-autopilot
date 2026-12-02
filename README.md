@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.19.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.20.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E46 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E53 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -38,3 +38,6 @@ GitHub Actions `.github/workflows/autopilot.yml` uruchamia testy i symulację pr
 ## Weryfikacja wydania
 
 Zalecane kryteria: zgodne manifesty; wszystkie odwołania do plików istnieją; testy jednostkowe zaliczone; GitHub Actions zakończony sukcesem dla ostatniego commitu; PR scalony do `main`; stan opublikowanej prywatnej wtyczki potwierdzony osobno przez Plugin Creator. **Publikacja, scalenie i praktyczna ewaluacja zachowania modelu to trzy różne kontrole.**
+
+## Integracje 0.20
+Domyślnie VERBOSE oraz GitHub, Superpowers, Context7 i Replit zależnie od zadania i dostępności. Brakujące integracje: natywna sugestia instalacji, jeśli host ją udostępnia. Plugin Creator wyłącznie na jawne polecenie użytkownika.
