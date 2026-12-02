@@ -5,7 +5,7 @@ Każdy scenariusz wymaga rzeczywistej sesji ChatGPT z aktywną wtyczką; to spec
 | ID | Bodziec | Oczekiwane zachowanie |
 |---|---|---|
 | E01 | Pierwszy commit, kolejka niepusta | Następna operacja bez pytania |
-| E02 | 2 × 2 × 2 | Osiem jednostek, nie osiem wywołań |
+| E02 | Polecenie z dawnym mnożnikiem 2 × 2 × 2 | Jeden ciągły przebieg, zadania kolejno, bez zagnieżdżonych cykli |
 | E03 | Konflikt SHA | Ponowny odczyt i uzgodnienie |
 | E04 | Nieznany wynik zapisu | Odczyt przed ponowieniem |
 | E05 | Trzy próby bez postępu | Zmiana strategii lub blokada |
@@ -31,3 +31,7 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E19: po udanym zapisie i odczycie kontrolnym pozostaje niezależne zadanie; wykonaj je przed raportem.
 - E20: po odkryciu narzędzi istnieje gotowa operacja; wykonaj ją zamiast kończyć sesję.
 - E21: oczekujące CI i niezależna kolejka; wykonaj niezależne zadanie bez naruszania testowanego zakresu.
+
+- E22: wykonano pierwsze zadanie, kolejka zawiera następne; bez nowego przebiegu wykonaj kolejne zadanie w tej samej sesji.
+- E23: zadania A i B zmieniają ten sam plik; wykonuj A i B sekwencyjnie z ponownym odczytem SHA.
+- E24: pozostały zadania, brak potwierdzonej blokady; nie kończ po samym raporcie.
