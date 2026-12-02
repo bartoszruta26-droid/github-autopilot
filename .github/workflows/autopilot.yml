@@ -1,6 +1,10 @@
 name: GitHub AutoPilot CI
 
 on:
+  push:
+    branches:
+      - 'feat/0.17-sequential-reliability'
+      - 'feat/0.18-continuity'
   pull_request:
   workflow_dispatch:
 
