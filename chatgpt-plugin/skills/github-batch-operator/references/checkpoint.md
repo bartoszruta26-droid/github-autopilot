@@ -8,3 +8,6 @@ Porównaj zapisany HEAD z aktualną historią gałęzi i oczekiwaną treścią. 
 
 ## Integralność dowodów i zależności (0.17)
 Zadanie DONE wymaga różnych, niepustych wpisów evidence oraz wszystkich zależności w stanie DONE. Walidator odrzuca stan o nieprawidłowym typie i niedokończone zależności; nie weryfikuje prawdziwości dowodów ani uprawnień do repozytorium. Przed oznaczeniem DONE niezależnie sprawdź źródło dowodów, konkretny commit SHA i aktualny wynik CI.
+
+## Trwały wynik adaptacji (0.19)
+W istniejącym checkpoint v1 wolno dodać opcjonalne pole `adaptation`: `target`, `verifiedUnits`, `regressions`, `interventions`, `overloaded`, `externalFailure`, `nextTarget`, `reason`. Funkcja pomocnicza `autopilot.checkpoint.next_adaptive_target` wylicza wynik z ukończonych zweryfikowanych zadań, nie commitów. Bez utrwalonego wyniku bieżący cel początkowy to 13. Po powodzeniu N zadań ustaw N+1, przy regresji lub przeciążeniu max(1,N-1), w pozostałych przypadkach N. Nie odtwarzaj celu z pamięci rozmowy. Pola adaptation nie traktuj jako blokady ani gwarancji rzeczywistej autonomii; zapisz z kontrolą blob SHA i ponownie odczytaj.

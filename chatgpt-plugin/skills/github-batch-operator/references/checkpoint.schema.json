@@ -89,6 +89,58 @@
           }
         ]
       }
+    },
+    "adaptation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "verifiedUnits",
+        "regressions",
+        "interventions",
+        "overloaded",
+        "externalFailure",
+        "nextTarget",
+        "reason"
+      ],
+      "properties": {
+        "target": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "verifiedUnits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "regressions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interventions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overloaded": {
+          "type": "boolean"
+        },
+        "externalFailure": {
+          "type": "boolean"
+        },
+        "nextTarget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "enum": [
+            "success",
+            "regression",
+            "overload",
+            "external_failure",
+            "intervention",
+            "incomplete"
+          ]
+        }
+      }
     }
   }
 }

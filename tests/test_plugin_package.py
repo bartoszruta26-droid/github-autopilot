@@ -24,6 +24,19 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("GitHub Actions", readme)
         self.assertIn("nie ma godzinnego harmonogramu", readme.casefold())
 
+    def test_adaptive_target_consistency(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        prompts = " ".join(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"])
+        for content in (skill, readme, prompts):
+            self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|12|16)\b")
+        self.assertNotIn("wieloprzebiegowy", prompts)
+        self.assertIn("13 zweryfikowanych jednostek", prompts)
+        self.assertIn("cel początkowy 13", skill)
+        self.assertIn("cel adaptacyjny to 13", readme)
+        self.assertNotRegex(skill + readme + prompts, r"(?i)cel (?:początkowy |adaptacyjny to )?(?:9|12|16)\\b")
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
@@ -63,6 +76,46 @@ class PluginPackageTests(unittest.TestCase):
                 for rule in done_rules
             )
         )
+
+    def test_checkpoint_adaptation_schema_contract(self):
+        schema = json.loads((REFS / "checkpoint.schema.json").read_text(encoding="utf-8"))
+        self.assertIn("adaptation", schema["properties"])
+        adapt = schema["properties"]["adaptation"]
+        self.assertFalse(adapt["additionalProperties"])
+        self.assertEqual(
+            set(adapt["required"]),
+            {"target", "verifiedUnits", "regressions", "interventions",
+             "overloaded", "externalFailure", "nextTarget", "reason"},
+        )
+        self.assertEqual(adapt["properties"]["target"]["minimum"], 1)
+        self.assertEqual(adapt["properties"]["nextTarget"]["minimum"], 1)
+
+    def test_adaptive_target_policy(self):
+        from autopilot.checkpoint import next_adaptive_target
+        self.assertEqual(next_adaptive_target(13, 13, 0, 0, False, False), (14, "success"))
+        self.assertEqual(next_adaptive_target(13, 12, 0, 0, False, False), (13, "incomplete"))
+        self.assertEqual(next_adaptive_target(13, 13, 1, 0, False, False), (12, "regression"))
+        self.assertEqual(next_adaptive_target(13, 13, 0, 1, False, False), (13, "intervention"))
+        self.assertEqual(next_adaptive_target(13, 13, 0, 0, True, False), (12, "overload"))
+        self.assertEqual(next_adaptive_target(13, 13, 0, 0, False, True), (13, "external_failure"))
+        self.assertEqual(next_adaptive_target(1, 1, 1, 0, False, False), (1, "regression"))
+        for args in [(0, 0, 0, 0, False, False), (13, -1, 0, 0, False, False),
+                     (13, 13, -1, 0, False, False), (13, 13, 0, 0, 1, False)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                next_adaptive_target(*args)
+
+    def test_checkpoint_validates_adaptation_policy(self):
+        from autopilot.checkpoint import validate_checkpoint
+        valid = {"tasks": [], "adaptation": {
+            "target": 13, "verifiedUnits": 13, "regressions": 0,
+            "interventions": 0, "overloaded": False, "externalFailure": False,
+            "nextTarget": 14, "reason": "success",
+        }}
+        self.assertTrue(validate_checkpoint(valid))
+        for key, value in (("nextTarget", 13), ("reason", "failure"), ("verifiedUnits", -1)):
+            bad = {"tasks": [], "adaptation": {**valid["adaptation"], key: value}}
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate_checkpoint(bad)
 
     def test_multi_repo_schema_contract(self):
         schema = json.loads((REFS / "multi-repo.schema.json").read_text(encoding="utf-8"))
@@ -207,7 +260,7 @@ class PluginPackageTests(unittest.TestCase):
             {"repository", "branch", "task", "checkpoint", "targetUnits", "scheduleAuthorized"},
         )
         self.assertEqual(schema["properties"]["scheduleAuthorized"]["const"], True)
-        self.assertEqual(schema["properties"]["targetUnits"]["default"], 16)
+        self.assertEqual(schema["properties"]["targetUnits"]["default"], 13)
         self.assertEqual(schema["properties"]["targetUnits"]["minimum"], 1)
         self.assertEqual(schema["properties"]["hardLimit"]["minimum"], 1)
         self.assertIn("null", schema["properties"]["hardLimit"]["type"])

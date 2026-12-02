@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.18.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.19.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -10,7 +10,7 @@
 4. Przed zakończeniem sprawdza niewykonaną kolejkę; raportuje powód przerwania i następny krok, jeśli zakres nie został ukończony.
 5. Harmonogram kolejnych sesji jest osobnym mechanizmem ChatGPT, wymagającym zgody i dostępu do GitHub podczas wykonania. **Skill sam nie uruchamia nowych sesji i nie może zagwarantować określonej liczby wywołań lub wykorzystania całego limitu hosta.**
 
-Domyślny **cel adaptacyjny to 16 zweryfikowanych jednostek**, a nie twardy limit. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
+Domyślny **cel adaptacyjny to 13 zweryfikowanych jednostek**, a nie twardy limit. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
 
 ## Instalacja i rozwój
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E35 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E46 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -33,7 +33,7 @@ python -m autopilot.runner --repo bartoszruta26-droid/github-autopilot \
 
 Jego tryb rzeczywisty wymaga niezależnego programu wskazanego przez `AUTOPILOT_EXECUTOR`; **nie jest to mechanizm wykonywania zadań przez wtyczkę ChatGPT**. Nie dostarczono wykonawcy AI, a `--dry-run` nie zapisuje zmian w repozytoriach.
 
-GitHub Actions `.github/workflows/autopilot.yml` uruchamia testy i symulację tylko przy PR lub na żądanie. **Nie ma godzinnego harmonogramu wykonywania zadań.** CI nie uruchamia autonomicznego agenta AI i nie zastępuje sesji ChatGPT.
+GitHub Actions `.github/workflows/autopilot.yml` uruchamia testy i symulację przy PR, na wybranych gałęziach przy push lub na żądanie. **Nie ma godzinnego harmonogramu wykonywania zadań.** CI nie uruchamia autonomicznego agenta AI i nie zastępuje sesji ChatGPT.
 
 ## Weryfikacja wydania
 

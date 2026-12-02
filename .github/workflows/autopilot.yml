@@ -5,6 +5,7 @@ on:
     branches:
       - 'feat/0.17-sequential-reliability'
       - 'feat/0.18-continuity'
+      - 'feat/0.19-consistency'
   pull_request:
   workflow_dispatch:
 
@@ -30,7 +31,7 @@ jobs:
           python-version: '3.12'
       - name: Unit tests
         run: python -m unittest discover -s tests -v
-      - name: Run eight-stage validation
+      - name: Run legacy dry-run smoke test
         run: |
           python -m autopilot.runner \
             --repo bartoszruta26-droid/github-autopilot \
