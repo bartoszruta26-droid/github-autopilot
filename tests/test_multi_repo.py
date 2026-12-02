@@ -78,3 +78,23 @@ class MultiRepoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             multi_repo.select_next([project("o/a", 1, [task("one", external=["o/b#two"])])])
 
+
+    def test_single_repo_planner_does_not_bypass_external_dependency(self):
+        from autopilot.checkpoint import plan_resume
+        p = project("o/a", 1, [task("one", external=["o/b#two"])])
+        self.assertEqual(plan_resume(p["checkpoint"])["action"], "BLOCKED")
+
+    def test_confirmed_existing_operation_is_verified_not_replayed(self):
+        p = project("o/a", 1, [task("one")])
+        p["checkpoint"]["tasks"][0]["operationKey"] = "o/a:main:one"
+        result = multi_repo.select_next([p], confirmed_operations={"o/a:main:one"})
+        self.assertEqual(result["action"], "VERIFY_EXISTING")
+
+    def test_done_cannot_depend_on_unfinished_external_task(self):
+        with self.assertRaises(ValueError):
+            multi_repo.select_next([project("o/a", 1, [task("one", "DONE", external=["o/b#two"])]),
+                                    project("o/b", 1, [task("two")])])
+
+    def test_pending_ci_protects_same_branch_from_new_writes(self):
+        p = project("o/a", 1, [task("one", "VERIFY"), task("two")])
+        self.assertEqual(multi_repo.select_next([p])["action"], "VERIFY_REMOTE")
