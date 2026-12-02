@@ -5,3 +5,6 @@ Walidator `autopilot/checkpoint.py` jest narzędziem deweloperskim, nie mechaniz
 
 ## Wznowienie przerwanego zapisu
 Porównaj zapisany HEAD z aktualną historią gałęzi i oczekiwaną treścią. Jeśli zmiana istnieje, przypisz rzeczywisty commit i sprawdź kryteria. Jeśli jej nie ma, ponownie oceń aktualny blob przed zapisem. Jeśli wynik pozostaje niejednoznaczny, nie oznaczaj DONE ani nie nadpisuj zmian.
+
+## Integralność dowodów i zależności (0.17)
+Zadanie DONE wymaga różnych, niepustych wpisów evidence oraz wszystkich zależności w stanie DONE. Walidator odrzuca stan o nieprawidłowym typie i niedokończone zależności; nie weryfikuje prawdziwości dowodów ani uprawnień do repozytorium. Przed oznaczeniem DONE niezależnie sprawdź źródło dowodów, konkretny commit SHA i aktualny wynik CI.
