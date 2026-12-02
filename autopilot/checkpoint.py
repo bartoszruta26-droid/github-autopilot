@@ -123,6 +123,9 @@ def validate_checkpoint(checkpoint):
             repository = checkpoint.get("repository")
             if repository and any(dep.startswith(repository.lower() + "#") for dep in external):
                 raise ValueError("Local dependency cannot be external")
+        for field, minimum in (("priority", 0), ("impact", 0), ("effort", 1)):
+            if field in task and (type(task[field]) is not int or not minimum <= task[field] <= 100):
+                raise ValueError(f"Invalid task {field}")
         key = task.get("operationKey")
         if "operationKey" in task:
             if not isinstance(key, str) or not key.strip():

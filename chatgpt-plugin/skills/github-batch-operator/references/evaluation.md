@@ -206,3 +206,19 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E158: Niepoprawne metadane — odrzuć.
 - E159: Streszczenie zachowuje identyfikatory i dowody.
 - E160: Budżet bajtów nie jest pomiarem tokenów.
+
+## Wybór kolejnego zadania 0.32
+- E161: Priorytet przed kolejnością listy.
+- E162: Zależności przed priorytetem.
+- E163: Odblokowania rozstrzygają remis.
+- E164: Stabilny ranking wpływu, nakładu i ID.
+- E165: ACTIVE przed nową mutacją.
+- E166: VERIFY przed nową mutacją tej samej gałęzi.
+- E167: Rozbieżny HEAD przed odzyskaniem.
+- E168: Brak obserwacji HEAD — OBSERVE_HEAD.
+- E169: Zewnętrzne zależności wymagają planera portfela.
+- E170: Potwierdzony operationKey — VERIFY_EXISTING.
+- E171: Wcześniejszy potwierdzony zapis przed nową mutacją.
+- E172: Cała kolejka DONE — COMPLETE; brak gotowych — BLOCKED.
+- E173: Nieprawidłowa punktacja — odrzuć.
+- E174: Starszy checkpoint bez pól rankingu zachowuje zgodność.

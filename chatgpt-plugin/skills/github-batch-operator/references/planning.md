@@ -12,3 +12,6 @@ Przy nieznanej strukturze lub zmianach wieloplikowych zastosuj repo-map.md. Najp
 
 ## Selekcja kontekstu 0.31
 Po mapie zastosuj context-selection.md: zarezerwuj wymagane źródła, dobierz opcjonalne w budżecie, blokuj zależne operacje przy brakujących dowodach. Zachowaj pochodzenie streszczeń.
+
+## Ranking 0.32
+Przy wyborze następnego zadania zastosuj next-task.md. Odzyskanie i dowody mają pierwszeństwo przed rankingiem gotowych zadań. Priorytet, odblokowania, wpływ i nakład nie zastępują autoryzacji.
