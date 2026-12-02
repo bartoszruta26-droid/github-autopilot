@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.32.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.33.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E174 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E188 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -89,3 +89,6 @@ Najpierw zabezpiecz wymagane źródła i dowody z aktualnego SHA. Dopiero potem 
 
 ## Wybór kolejnego zadania 0.32
 Po sprawdzeniu aktualnego HEAD najpierw uzgodnij ACTIVE, VERIFY i znane wykonane operacje READY, a dopiero potem wybierz nowe gotowe zadanie. Opcjonalne pola checkpointu v1: priority i impact (0–100, domyślnie 50), effort (1–100, domyślnie 1). Ranking: priorytet, liczba bezpośrednio odblokowywanych zadań, wpływ, mniejszy nakład, stabilne ID. Nie omijaj zależności ani kontroli uprawnień. Pomocnik autopilot.next_task.choose_next obsługuje pojedyncze repozytorium i nie wykonuje operacji; portfel nadal podlega multi-repo.md. Inspiracja koncepcyjna AgentSys, kod własny. Zobacz references/next-task.md.
+
+## Tryby pracy 0.33
+ASK, PLAN i ARCHITECT są trybami bez zapisu repozytorium. ACT i EDIT wymagają aktualnego zakresu, zgody na zapis, planu z pełnym SHA i sprawdzonego HEAD; wymagany projekt architektoniczny musi być gotowy. AUTO przy autoryzowanym poleceniu wykonania przechodzi przez potrzebne fazy w jednym przebiegu, bez żądania dodatkowej komendy, o ile zakres i uprawnienia się nie zmieniły. Jawny tryb tylko do odczytu nie przechodzi automatycznie do zapisu. EDIT ogranicza zmiany do uzgodnionych ścieżek i weryfikuje diff. Pomocnik autopilot.modes.mode_decision nie nadaje uprawnień, nie uruchamia narzędzi ani nie jest automatycznie wykonywany przez ChatGPT. Inspiracja Cline i Aider, kod własny. Zobacz references/execution-modes.md.

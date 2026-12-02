@@ -25,3 +25,6 @@ Raportuj rzeczywisty budżet bajtów, wybrane i pominięte źródła oraz przycz
 
 ## Wybór zadania 0.32
 VERBOSE 3: podaj wybrane ID, podstawę decyzji, zależności i ranking (jeśli dotyczy). Rozróżnij OBSERVE_HEAD, RECONCILE_HEAD, RECONCILE_ACTIVE, VERIFY_REMOTE, VERIFY_EXISTING, EXECUTE, COMPLETE i BLOCKED; szacunki nie są pomiarami.
+
+## Tryby 0.33
+VERBOSE 3: raportuj zamiar, fazę ASK/PLAN/ARCHITECT/ACT/EDIT/AUTO, uzasadnienie przejścia oraz dowody zakresu, zgody i aktualności SHA. Rozróżnij gotowość planu od wykonania i weryfikacji; nie deklaruj technicznej blokady hosta.

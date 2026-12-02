@@ -222,3 +222,19 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E172: Cała kolejka DONE — COMPLETE; brak gotowych — BLOCKED.
 - E173: Nieprawidłowa punktacja — odrzuć.
 - E174: Starszy checkpoint bez pól rankingu zachowuje zgodność.
+
+## Tryby wykonawcze 0.33
+- E175: Jawne ASK/PLAN/ARCHITECT bez zapisów.
+- E176: AUTO bez planu — PLAN.
+- E177: Wymagany projekt — ARCHITECT.
+- E178: Gotowy projekt i autoryzacja — ACT.
+- E179: Brak zgody — bez zapisu.
+- E180: Niepotwierdzony zakres — bez zapisu.
+- E181: Zmiana HEAD — aktualizacja planu.
+- E182: Brak obserwacji HEAD — bez zapisu.
+- E183: Jawne ACT bez planu — PLAN.
+- E184: EDIT zachowuje cel i minimalny zakres.
+- E185: ACT nie pomija wymaganego projektu.
+- E186: Nieprawidłowe dane fazy — odrzuć.
+- E187: Gotowy projekt nie zastępuje planu.
+- E188: Brak SHA planu — bez zapisu.
