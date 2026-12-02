@@ -129,6 +129,35 @@ class PluginPackageTests(unittest.TestCase):
             with self.subTest(tasks=tasks), self.assertRaises(ValueError):
                 validate_dependencies(tasks)
 
+    def test_checkpoint_semantics(self):
+        from autopilot.checkpoint import validate_checkpoint
+        valid = {"tasks": [
+            {"id": "A", "dependsOn": [], "state": "DONE",
+             "acceptance": ["test succeeds", "commit exists"],
+             "evidence": ["CI green", "commit SHA"]},
+            {"id": "B", "dependsOn": ["A"], "state": "READY",
+             "acceptance": ["run checks"], "evidence": []},
+        ]}
+        self.assertTrue(validate_checkpoint(valid))
+
+    def test_checkpoint_semantics_rejects_unproven_done(self):
+        from autopilot.checkpoint import validate_checkpoint
+        cases = [
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "DONE",
+                        "acceptance": ["a", "b"], "evidence": ["only a"]}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "DONE",
+                        "acceptance": ["a"], "evidence": []}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "INVALID",
+                        "acceptance": ["a"], "evidence": []}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "READY",
+                        "acceptance": [], "evidence": []}]},
+            {"tasks": [{"id": "A", "dependsOn": [], "state": "READY",
+                        "acceptance": ["a"], "evidence": [None]}]},
+        ]
+        for item in cases:
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                validate_checkpoint(item)
+
     def test_automation_schema_contract(self):
         schema = json.loads((REFS / "automation.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
