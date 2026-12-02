@@ -22,3 +22,6 @@ VERBOSE 3: raportuj SHA źródłowy, zakres, obserwowane wpisy, liczbę wybranyc
 
 ## Kontekst 0.31
 Raportuj rzeczywisty budżet bajtów, wybrane i pominięte źródła oraz przyczyny blokad. Streszczenie nie zastępuje źródłowego dowodu; nie deklaruj automatycznej kompresji tokenów.
+
+## Wybór zadania 0.32
+VERBOSE 3: podaj wybrane ID, podstawę decyzji, zależności i ranking (jeśli dotyczy). Rozróżnij OBSERVE_HEAD, RECONCILE_HEAD, RECONCILE_ACTIVE, VERIFY_REMOTE, VERIFY_EXISTING, EXECUTE, COMPLETE i BLOCKED; szacunki nie są pomiarami.

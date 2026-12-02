@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.31.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.32.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E160 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E174 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -86,3 +86,6 @@ Przed szerokim audytem lub zmianą obejmującą wiele plików ustal pełny SHA c
 
 ## Selekcja kontekstu 0.31
 Najpierw zabezpiecz wymagane źródła i dowody z aktualnego SHA. Dopiero potem dobieraj opcjonalne pliki według priorytetu, rozmiaru i ścieżki. Budżet metadanych w bajtach nie jest pomiarem tokenów; nieznany rozmiar wymaga osobnego sprawdzenia. Przy braku wymaganych źródeł zablokuj zależne zadanie zamiast niejawnie pominąć dowody. Pomocnik autopilot.context.select_context nie czyta kodu ani nie zmienia kontekstu hosta. Instrukcja references/context-selection.md opisuje selekcję i ręczne streszczenie zweryfikowanych ustaleń. Inspiracja Aider i OpenHands, implementacja własna.
+
+## Wybór kolejnego zadania 0.32
+Po sprawdzeniu aktualnego HEAD najpierw uzgodnij ACTIVE, VERIFY i znane wykonane operacje READY, a dopiero potem wybierz nowe gotowe zadanie. Opcjonalne pola checkpointu v1: priority i impact (0–100, domyślnie 50), effort (1–100, domyślnie 1). Ranking: priorytet, liczba bezpośrednio odblokowywanych zadań, wpływ, mniejszy nakład, stabilne ID. Nie omijaj zależności ani kontroli uprawnień. Pomocnik autopilot.next_task.choose_next obsługuje pojedyncze repozytorium i nie wykonuje operacji; portfel nadal podlega multi-repo.md. Inspiracja koncepcyjna AgentSys, kod własny. Zobacz references/next-task.md.

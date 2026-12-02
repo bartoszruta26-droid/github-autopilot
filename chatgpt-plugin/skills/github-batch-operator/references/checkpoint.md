@@ -20,3 +20,6 @@ Z istniejącego zapisu adaptation odtwórz `nextTarget`, w przeciwnym razie cel 
 
 ## Integralność 0.26
 Walidator semantyczny akceptuje starszy częściowy checkpoint, ale jeśli version, repository, branch lub head są obecne, muszą mieć poprawną wartość. Pełny dokument zdalny nadal wymaga wszystkich pól schematu. Lokalny odczyt odrzuca powtórzone klucze JSON na każdym poziomie. Aktualizacja rewizji lokalnego pliku zachowuje version, repository i branch; zmiana HEAD jest dopuszczalna po potwierdzeniu rzeczywistego stanu. ACTIVE, VERIFY i DONE wymagają ukończonych zależności lokalnych, a zależności zewnętrzne muszą być prawidłowo kwalifikowane i unikalne. W portfelu operationKey jest unikalny także między projektami. Walidacja nie zastępuje niezależnej kontroli zdalnych dowodów ani transakcyjnej blokady.
+
+## Ranking 0.32
+Opcjonalne pola task: priority i impact to liczby całkowite 0–100, effort 1–100. Brak pól zachowuje zgodność ze starszym checkpointem v1, a planer next_task stosuje 50, 50, 1. Nie zapisuj nowych szacunków jako dowodów ukończenia.

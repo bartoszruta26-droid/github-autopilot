@@ -89,6 +89,24 @@
               "pattern": "^[a-z0-9_.-]+/[a-z0-9_.-]+#[^#]+$"
             },
             "description": "Kwalifikowane ID zadania innego repozytorium, wymagające aktualnego potwierdzenia dowodów."
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 50
+          },
+          "impact": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 50
+          },
+          "effort": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 1
           }
         },
         "allOf": [
