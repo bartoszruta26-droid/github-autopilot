@@ -30,7 +30,7 @@ class PluginPackageTests(unittest.TestCase):
         manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         prompts = " ".join(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"])
         for content in (skill, readme, prompts):
-            self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)16\b")
+            self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|16)\b")
         self.assertNotIn("wieloprzebiegowy", prompts)
 
     def test_references(self):
@@ -216,7 +216,7 @@ class PluginPackageTests(unittest.TestCase):
             {"repository", "branch", "task", "checkpoint", "targetUnits", "scheduleAuthorized"},
         )
         self.assertEqual(schema["properties"]["scheduleAuthorized"]["const"], True)
-        self.assertEqual(schema["properties"]["targetUnits"]["default"], 9)
+        self.assertEqual(schema["properties"]["targetUnits"]["default"], 12)
         self.assertEqual(schema["properties"]["targetUnits"]["minimum"], 1)
         self.assertEqual(schema["properties"]["hardLimit"]["minimum"], 1)
         self.assertIn("null", schema["properties"]["hardLimit"]["type"])
