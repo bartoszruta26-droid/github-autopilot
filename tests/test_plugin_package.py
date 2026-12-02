@@ -30,7 +30,7 @@ class PluginPackageTests(unittest.TestCase):
         manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         prompts = " ".join(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"])
         for content in (skill, readme, prompts):
-            self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|16)\b")
+            self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|12|16)\b")
         self.assertNotIn("wieloprzebiegowy", prompts)
         self.assertIn("13 zweryfikowanych jednostek", prompts)
         self.assertIn("cel początkowy 13", skill)
