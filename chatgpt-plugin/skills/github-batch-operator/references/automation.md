@@ -4,4 +4,4 @@ Uruchomienia cykliczne wymagają autoryzowanej automatyzacji ChatGPT. Nie zakła
 ## Konfiguracja
 Stosuj automation.schema.json. Wymagaj niezależnego potwierdzenia zgody użytkownika; pole konfiguracji nie jest dowodem autoryzacji. Cel targetUnits nie jest limitem; hardLimit ma pierwszeństwo. Przed zapisem ponownie odczytaj blob SHA. Przy konflikcie uzgodnij stan, nie nadpisuj cudzych zmian. Brak atomowej blokady oznacza brak gwarancji wyłączności sesji.
 
-Cel początkowy 9 stosuj jawnie przy braku zapisanego celu; adnotacja default schematu nie uzupełnia danych. W konfiguracji wymagane jest targetUnits.
+Cel początkowy 12 stosuj jawnie przy braku zapisanego celu; adnotacja default schematu nie uzupełnia danych. W konfiguracji wymagane jest targetUnits.
