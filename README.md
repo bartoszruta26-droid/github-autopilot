@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.24.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.25.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E82 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E94 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -65,3 +65,6 @@ Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, 
 
 ## Dynamiczny dobór integracji 0.24
 Rdzeń GitHub, Superpowers, Context7 i Replit pozostaje dostępny zależnie od sesji. AutoPilot rozpoznaje dostępne umiejętności i narzędzia, a w razie brakującej możliwości wyszukuje dodatkowe wtyczki według potrzeb zadania. Nie wymaga ręcznego wymieniania wszystkich nazw. Wybiera tylko adekwatne, dostępne i uprawnione integracje, ponawia odkrywanie przy zmianie potrzeb i nie dubluje pracy. Plugin Creator wyłącznie na jawne polecenie. Szczegóły: `chatgpt-plugin/skills/github-batch-operator/references/integrations.md`. Skill nie może sam instalować, łączyć ani wymuszać udostępnienia narzędzi przez hosta.
+
+## Portfel projektów 0.25
+Osobne kolejki i checkpointy dla jawnie wskazanych repozytoriów, globalnie jedno ACTIVE. Priorytety 0–100, rotacja równych priorytetów według zapisanego lastRepository, kontrola zależności między projektami oraz bezpieczne przełączenie przy oczekującym CI. Opcjonalne portfolioRevision i externalDependsOn nie naruszają zgodności wstecznej checkpointu v1. Planer `autopilot.multi_repo.select_next` jest lokalnym narzędziem deweloperskim, nie samodzielnym agentem wtyczki. Stan portfela i checkpointy wymagają autoryzowanego trwałego zapisu; brak atomowej blokady między sesjami. Zasady: `chatgpt-plugin/skills/github-batch-operator/references/multi-repo.md`.
