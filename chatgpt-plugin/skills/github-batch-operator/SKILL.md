@@ -25,3 +25,6 @@ Gdy użytkownik wskazuje kilka repozytoriów, stosuj references/multi-repo.md i 
 
 ## Sesje cykliczne
 Przy autoryzowanym uruchomieniu cyklicznym stosuj references/automation.md. Raport nie zastępuje wykonania: przed zakończeniem sprawdź, czy istnieje kolejna bezpieczna jednostka pracy. Nie twórz harmonogramu bez zgody użytkownika.
+
+## Tryb maksymalny
+Po każdym wyniku narzędzia wybierz następną konkretną operację z kolejki. Jeżeli zapis jest potwierdzony, przejdź do weryfikacji, a następnie do kolejnego zadania. Nie kończ na samym rozpoznaniu narzędzi. Cel 16 nie jest gwarancją ani limitem; nie twórz sztucznych zmian.
