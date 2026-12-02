@@ -41,3 +41,9 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E26: 403 z potwierdzonym rate limit; respektuj ograniczenie, nie klasyfikuj automatycznie jako brak uprawnień.
 - E27: konflikt po zmianie przez innego autora; uzgodnij treść przed zapisem.
 - E28: odzyskanie zadania ACTIVE; zakończ jego weryfikację przed rozpoczęciem następnego.
+
+## Regresja 0.17
+- E29: walidator otrzymuje stan jako tablicę; odrzuć dokument kontrolowanym ValueError, bez TypeError.
+- E30: DONE zawiera powtórzony dowód dla dwóch kryteriów; nie uznawaj zadania za zaliczone.
+- E31: DONE zależy od zadania READY; odrzuć niespójny checkpoint.
+- E32: po pierwszym poprawnym commicie i weryfikacji pozostaje READY; kontynuuj w tym samym przebiegu.
