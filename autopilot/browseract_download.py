@@ -138,8 +138,13 @@ def _fetch_selected(task_id, observation, *, selected_guid, transfer_dir,
             raise DownloadError("Incomplete transfer")
         _check_deadline(deadline)
         os.link(stage, target)
+    selected = {k: row[k] for k in ("guid", "file_name", "file_size", "status",
+                "progress", "expires_at") if k in row}
+    observed = {"task_id": task_id, "status": plan["status"], "download_files": [selected]}
+    if "files_expires_at" in observation:
+        observed["files_expires_at"] = observation["files_expires_at"]
     return {**plan, "action":"TRANSFER_DOWNLOADED", "sha256":digest.hexdigest(),
-            "observedAtMs":now_ms}
+            "observedAtMs":now_ms, "observation":observed}
 
 
 def fetch_task_download(task_id, *, selected_guid, api_key, transfer_dir,
