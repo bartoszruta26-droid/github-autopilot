@@ -51,7 +51,7 @@ def _metadata(value, task_id, details):
     return result
 
 
-def read_task(task_id, *, api_key, authorized, within_budget,
+def _read_task_raw(task_id, *, api_key, authorized, within_budget,
               details=False, timeout=10):
     """Fetch one observation from the documented API. No automatic retries.
 
@@ -94,4 +94,13 @@ def read_task(task_id, *, api_key, authorized, within_budget,
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
     except (ValueError, UnicodeError, RecursionError):
         raise BrowserActReadError("Invalid BrowserAct JSON response") from None
+    _metadata(value, task_id, details)
+    return value
+
+
+def read_task(task_id, *, api_key, authorized, within_budget,
+              details=False, timeout=10):
+    """Return sanitized metadata only; never expose raw signed URLs."""
+    value = _read_task_raw(task_id, api_key=api_key, authorized=authorized,
+                          within_budget=within_budget, details=details, timeout=timeout)
     return _metadata(value, task_id, details)

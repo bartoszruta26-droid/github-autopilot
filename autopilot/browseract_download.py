@@ -11,20 +11,24 @@ import re
 import tempfile
 import time
 from urllib import error, parse, request
-from autopilot.browseract import reconcile_task
+from autopilot.browseract import reconcile_task, _identifier
 from autopilot.browser_audio import _inbox, _source
-from autopilot.browseract_client import _NoRedirect
+from autopilot.browseract_client import _NoRedirect, _read_task_raw
 
 
 class DownloadError(RuntimeError):
     """Sanitized failure; do not log signed URLs."""
 
 
-def _approved_url(value, hosts):
+def _validate_hosts(hosts):
     if (not isinstance(hosts, (list, tuple)) or not hosts or
             any(not isinstance(h, str) or not re.fullmatch(
                 r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", h) or "." not in h for h in hosts)):
         raise ValueError("Expected explicitly approved exact storage hosts")
+
+
+def _approved_url(value, hosts):
+    _validate_hosts(hosts)
     if (not isinstance(value, str) or not 1 <= len(value) <= 8192 or
             any(ord(c) <= 32 or ord(c) >= 127 for c in value) or "\\" in value):
         raise DownloadError("Invalid signed download URL")
@@ -90,3 +94,27 @@ def fetch_selected_download(task_id, observation, *, selected_guid, transfer_dir
         os.link(stage, target)
     return {**plan, "action":"TRANSFER_DOWNLOADED", "sha256":digest.hexdigest(),
             "observedAtMs":now_ms}
+
+
+def fetch_task_download(task_id, *, selected_guid, api_key, transfer_dir,
+                        approved_hosts, authorized, within_budget, timeout=10):
+    """Read one existing task and fetch one explicitly correlated artifact.
+
+    Raw task details stay inside this call. The API key is used only for the
+    metadata request and is never passed to the storage transfer function.
+    """
+    if any(type(v) is not bool for v in (authorized, within_budget)):
+        raise ValueError("Invalid authorization or budget")
+    if not authorized:
+        raise PermissionError("BrowserAct transfer not authorized")
+    if not within_budget:
+        raise TimeoutError("No remaining BrowserAct budget")
+    if not _identifier(selected_guid):
+        raise ValueError("Expected correlated download GUID")
+    _validate_hosts(approved_hosts)
+    _inbox(transfer_dir)
+    observation = _read_task_raw(task_id, api_key=api_key, authorized=authorized,
+                   within_budget=within_budget, details=True, timeout=timeout)
+    return fetch_selected_download(task_id, observation, selected_guid=selected_guid,
+                  transfer_dir=transfer_dir, approved_hosts=approved_hosts,
+                  authorized=authorized, within_budget=within_budget, timeout=timeout)
