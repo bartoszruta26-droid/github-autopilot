@@ -14,7 +14,7 @@ Praca sekwencyjna w Chat i Work, zależna od udostępnionych narzędzi. Preferuj
 | 0.36.0 | Przegląd kodu i redukcja zbędnej treści | AgentSys, Qwen |
 | 0.37.0 | Bramki wydawnicze | AgentSys Ship |
 | 0.38.0 | Pamięć projektowa z dowodami, Chat/Work i hands-free handoff | Tacit, Qwen |
-| 0.39.0 | Budżet czasu i zachowanie terminu przy wznowieniu; dalsze odzyskiwanie stanu | Cline, LangGraph |
+| 0.39.0 | Budżet czasu, zachowanie terminu i opcjonalny eksport narracji | Cline, LangGraph |
 | 0.40.0 | Audyt biblioteki umiejętności | Qwen, Agnix |
 | 0.41.0 | Kontrolowane uczenie się procedur | AgentSys, Qwen |
 | 0.42.0 | Profile programistyczne i edukacyjne | Superpowers, Spec Kit |

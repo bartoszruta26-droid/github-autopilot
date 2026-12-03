@@ -469,3 +469,9 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E397: Rezerwa blokuje nową pracę.
 - E398: Rezerwa dopuszcza odczyt.
 - E399: USER_STOP.
+
+## Narracja i eksport 0.39
+- E400: odrzuć nieprawidłowy tekst i formaty.
+- E401: odrzuć niebezpieczną nazwę pliku.
+- E402: nie nadpisuj pliku.
+- E403: rzeczywisty eksport i kontrola czterech formatów, gdy narzędzia są dostępne.

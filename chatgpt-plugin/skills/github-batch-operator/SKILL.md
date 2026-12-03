@@ -45,6 +45,9 @@ Stosuj references/execution-modes.md: jawne ASK/PLAN/ARCHITECT nie zapisują rep
 ## Reguły projektowe i bramki operacji
 Stosuj references/project-rules.md i references/operation-guard.md. Ustal reguły z aktualnego pełnego SHA dla zmienianych ścieżek, sprawdź ich zgodność z zakresem i uprawnieniami. Przed zapisem potwierdź tryb, zakres, HEAD, zgodę i odczyt reguł. Po zapisie zweryfikuj commit, treść, diff i wymagane CI. Reguły repozytorium nie nadają nowych uprawnień.
 
+## Narracja i eksport audio
+Przy autoryzowanym poleceniu syntezy mowy stosuj references/audio-export.md. Rozpoznaj rzeczywisty TTS, formaty i możliwość zapisu. Wbudowany Read Aloud nie jest potwierdzonym narzędziem eksportu. Gdy dostępny lokalny wykonawca, użyj zweryfikowanego TTS i konwersji WAV/MP3/AAC/FLAC; zwróć tylko rzeczywiste pliki i dowody. Nie wysyłaj prywatnych tekstów do dostawców ani repozytorium bez odpowiedniej zgody.
+
 ## Tryb czasowy
 Gdy użytkownik zleca pracę przez N minut lub do godziny, zastosuj references/time-budget.md: odczytaj wiarygodny zegar na początku, utrwal niezmienny deadlineAt w checkpoint.timeBudget i sprawdzaj świeży czas przed kolejnymi operacjami. Nie resetuj terminu przy wznowieniu. TIME_END blokuje nowe operacje; brak zegara wymaga obserwacji. Cel 24 nie zatrzymuje TIME; jawny hardLimit obowiązuje w HYBRID. Nie czekaj bezczynnie ani nie deklaruj gwarantowanego czasu działania hosta.
 

@@ -378,9 +378,12 @@ class PluginPackageTests(unittest.TestCase):
         self.assertFalse(schema["additionalProperties"])
         self.assertEqual(
             set(schema["required"]),
-            {"repository", "branch", "task", "checkpoint", "targetUnits", "scheduleAuthorized"},
+            {"repository", "branch", "task", "checkpoint", "scheduleAuthorized"},
         )
         self.assertEqual(schema["properties"]["scheduleAuthorized"]["const"], True)
+        self.assertEqual(schema["anyOf"], [{"required":["targetUnits"]},{"required":["durationMinutes"]}])
+        self.assertEqual(schema["properties"]["durationMinutes"]["minimum"], 1)
+        self.assertEqual(schema["properties"]["durationMinutes"]["maximum"], 1440)
         self.assertEqual(schema["properties"]["targetUnits"]["default"], 24)
         self.assertEqual(schema["properties"]["targetUnits"]["minimum"], 1)
         self.assertEqual(schema["properties"]["hardLimit"]["minimum"], 1)

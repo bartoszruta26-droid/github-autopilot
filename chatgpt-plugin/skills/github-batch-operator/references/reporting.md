@@ -52,3 +52,6 @@ VERBOSE 3: raportuj host CHAT/WORK/UNKNOWN, trasę DIRECT/WORK_NATIVE/BLOCKED, f
 
 ## Czas 0.39
 Raportuj rzeczywiste startedAt, deadlineAt, lastObservedAt, elapsedSeconds, remainingSeconds i overrunSeconds (null przy braku obserwacji), stan bramki i zadania do wznowienia. Nie szacuj czasu z liczby tokenów.
+
+## Audio
+Podaj rzeczywisty silnik TTS, formaty, kodeki, czas, rozmiary i SHA-256, listę dostępnych plików i ograniczenia. Nie deklaruj pobrania Read Aloud ani zapisu GitHub bez dowodu.

@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E399 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E403 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -121,3 +121,13 @@ Wspólna procedura obu hostów: references/host-routing.md, project-memory.md i 
 - `@GitHub AutoPilot pracuj przez 8 minut, maksymalnie 12 zadań.`
 
 TIME zastępuje liczbowy warunek wykonania, HYBRID stosuje oba jawne ograniczenia; COUNT nadal ma adaptacyjny cel 24, nie limit. Odczytaj faktyczny zegar, zapisz niezmienny termin w checkpoint.timeBudget, odczytuj zegar przed operacjami, zapisuj wyniki na bieżąco. Po upływie terminu zachowaj rozpoczęty stan i nie rozpoczynaj nowych prac. Nie resetuj budżetu przy wznowieniu. Brak zegara blokuje deklarowaną pracę czasową. Host może zakończyć sesję wcześniej lub zwrócić wynik wywołania po terminie; skill nie zapewnia twardego timeoutu. Szczegóły: references/time-budget.md.
+
+## Narracja i eksport audio
+
+Wtyczka rozpoznaje polecenia narracji i dobiera faktycznie dostępny, autoryzowany silnik TTS. Lokalny opcjonalny wykonawca (Python 3, eSpeak, FFmpeg i FFprobe):
+
+```bash
+python -m autopilot.audio_export --input tekst.txt --output-dir audio --stem lekcja-01 --formats wav mp3 aac flac
+```
+
+Wynik: cztery pliki i manifest JSON z kodekami, rozmiarami, czasem i SHA-256. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Opcjonalne przyszłe adaptery Piper i OpenAI Speech API wymagają odpowiednich zależności, licencji, dostępu i zgody. Szczegóły: references/audio-export.md.
