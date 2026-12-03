@@ -73,7 +73,8 @@ def execute_request(request, *, show_state=False):
         return probe_work_download(packet, **context, **params)
     if command in ("export", "recover-export"):
         _fields(params, _DOWNLOAD | {"output_dir", "stem", "output_authorized"},
-                {"formats", "bits", "rate", "budget_seconds"})
+                {"formats", "bits", "rate", "budget_seconds"} |
+                ({"expected_bwe"} if command == "recover-export" else {"bwe"}))
         return export_work_download(packet, **context, **params, recover=command == "recover-export")
     _fields(params, _DOWNLOAD, {"budget_seconds"} if command == "recover" else ())
     operation = complete_work_download if command == "record" else recover_work_download

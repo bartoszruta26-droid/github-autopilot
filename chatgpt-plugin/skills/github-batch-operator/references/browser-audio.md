@@ -145,3 +145,6 @@ Przy eksporcie domyślnego MP3 wymagaj potwierdzonego strumieniowego bitRate=320
 
 ### BWE w warstwie przekazania Work
 Funkcje process_download i resume_browser_audio przekazują opcjonalny parametr bwe do istniejącej zweryfikowanej migawki, we wspólnej puli czasu. recover_browser_audio przekazuje expected_bwe z zaufanego checkpointu i nigdy nie uruchamia inferencji. Domyślna ścieżka pozostaje niezmieniona. Interfejs JSON wykonawcy zostanie rozszerzony oddzielnie.
+
+### Opcjonalne BWE w Work i BrowserAct
+Polecenie `export` w prywatnym JSON Work przyjmuje dodatkowe `bwe` z polami model, model_sha256, device i authorized; wymagany jest zaufany lokalny model i zgodny WAV mono PCM16 16 kHz. Domyślna ścieżka pozostaje bez BWE (MP3 320 kb/s, SoXR VHQ). Zachowaj źródłowy receipt i potwierdzenie BWE z zakończonego eksportu w zaufanym prywatnym checkpoincie. `recover-export` przyjmuje wyłącznie `expected_bwe` z tego checkpointu, nie uruchamia modelu ani przeglądarki. Nie zamieniaj tych pól; nie pobieraj oczekiwanego dowodu z badanego manifestu. Brak zgodnego źródła, modelu lub zgody blokuje tylko żądany etap BWE. Nie deklaruj jakości rekonstrukcji ani natywnego eksportu lektora na podstawie testu offline.

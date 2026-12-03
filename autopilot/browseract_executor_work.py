@@ -184,7 +184,8 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
                          download_completed, file_correlated, filename,
                          expected_bytes, expected_sha256, output_dir, stem,
                          output_authorized, recover=False, formats=DEFAULT_FORMATS,
-                         bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300, **observations):
+                         bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300,
+                         bwe=None, expected_bwe=None, **observations):
     """Convert or recover an existing bound receipt. No new browser operations.
 
     The output root must be a separately authorized existing directory. Never
@@ -194,6 +195,8 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
         raise PermissionError("Audio output not authorized")
     if type(recover) is not bool:
         raise ValueError("Invalid recovery choice")
+    if (recover and bwe is not None) or (not recover and expected_bwe is not None):
+        raise ValueError("BWE execution and recovery evidence are separate options")
     deadline = _deadline(budget_seconds)
     root = Path(output_dir)
     if root.is_symlink() or not root.is_dir():
@@ -212,6 +215,6 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
     _remaining(deadline)
     if recover:
         return _recover_browser_audio(packet, receipt, root, stem, formats=formats,
-                                      bits=bits, rate=rate, deadline=deadline, **observations)
+                                      bits=bits, rate=rate, deadline=deadline, expected_bwe=expected_bwe, **observations)
     return _resume_browser_audio(packet, receipt, inbox, root, stem, formats=formats,
-                                 bits=bits, rate=rate, deadline=deadline, **observations)
+                                 bits=bits, rate=rate, deadline=deadline, bwe=bwe, **observations)
