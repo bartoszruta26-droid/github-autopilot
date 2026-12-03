@@ -116,3 +116,89 @@ class ConcurrencyTests(unittest.TestCase):
         self.assertEqual(c.remote_write_decision(**{**args,"existing_effect":True}),"VERIFY_EXISTING")
         self.assertEqual(c.remote_write_decision(**{**args,"existing_effect":None}),"RECONCILE_EFFECT")
         self.assertEqual(c.remote_write_decision(**{**args,"authorized":False}),"BLOCKED")
+
+
+
+def hold_lock_until_terminated(path, ready):
+    from autopilot.concurrency import exclusive_file_lock
+    import time
+    with exclusive_file_lock(path):
+        ready.set()
+        time.sleep(60)
+
+
+class LocalRecoveryTests(unittest.TestCase):
+    def test_checkpoint_reader_rejects_symlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            target=Path(d)/"target.json"
+            alias=Path(d)/"alias.json"
+            checkpoint.save_checkpoint_file(snapshot(),target)
+            alias.symlink_to(target)
+            with self.assertRaises((ValueError,OSError)):
+                checkpoint.load_checkpoint_file(alias)
+
+    def test_checkpoint_reader_rejects_nonfinite_exponent(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"state.json"
+            path.write_text('{"tasks":[],"extra":1e9999}',encoding="utf-8")
+            with self.assertRaises(ValueError):
+                checkpoint.load_checkpoint_file(path)
+
+    def test_lock_namespace_rejects_reserved_suffix(self):
+        from autopilot.concurrency import exclusive_file_lock
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(ValueError):
+                with exclusive_file_lock(Path(d)/"state.json.lock"):
+                    pass
+
+    def test_invalid_repo_segments_rejected_in_session_key(self):
+        from autopilot.concurrency import session_state_key
+        for repo in ("./r","o/..","../r"):
+            with self.subTest(repo=repo), self.assertRaises(ValueError):
+                session_state_key(repo,"main","session-a")
+
+    def test_process_termination_releases_lock(self):
+        from autopilot.concurrency import exclusive_file_lock, ResourceBusy
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"state.json"
+            checkpoint.save_checkpoint_file(snapshot(),path)
+            ctx=mp.get_context("spawn")
+            ready=ctx.Event()
+            child=ctx.Process(target=hold_lock_until_terminated,args=(path,ready))
+            child.start()
+            try:
+                self.assertTrue(ready.wait(15))
+                with self.assertRaises(ResourceBusy):
+                    with exclusive_file_lock(path):
+                        pass
+            finally:
+                child.terminate()
+                child.join(10)
+                if child.is_alive():
+                    child.kill()
+                    child.join(5)
+            self.assertFalse(child.is_alive())
+            checkpoint.save_checkpoint_file(snapshot(1),path,expected_revision=0)
+            self.assertEqual(checkpoint.load_checkpoint_file(path)["checkpointRevision"],1)
+
+    def test_pending_commit_and_evidence_cannot_be_erased(self):
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"state.json"
+            task={"id":"one","state":"VERIFY","dependsOn":[],"acceptance":["check"],
+                  "evidence":["remote write observed"],"commitSha":"b"*40}
+            original=snapshot(tasks=[task])
+            checkpoint.save_checkpoint_file(original,path)
+            for updates in ({"state":"READY"},{"commitSha":"c"*40},{"evidence":[]}):
+                candidate=deepcopy(original)
+                candidate["checkpointRevision"]=1
+                candidate["tasks"][0].update(updates)
+                with self.subTest(updates=updates),self.assertRaises(ValueError):
+                    checkpoint.save_checkpoint_file(candidate,path,expected_revision=0)
+                self.assertEqual(checkpoint.load_checkpoint_file(path),original)
+            candidate=deepcopy(original)
+            candidate["checkpointRevision"]=1
+            candidate["tasks"][0]["state"]="DONE"
+            candidate["tasks"][0]["evidence"].append("tests passed")
+            checkpoint.save_checkpoint_file(candidate,path,expected_revision=0)
+            self.assertEqual(checkpoint.load_checkpoint_file(path),candidate)

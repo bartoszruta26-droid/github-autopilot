@@ -53,3 +53,15 @@ class LiveClockTests(unittest.TestCase):
         for offset in ('+00:60', '-01:99', '+12:99'):
             with self.subTest(offset=offset), self.assertRaises(ValueError):
                 timestamp('2026-12-03T11:00:00' + offset)
+
+
+    def test_ascii_marker_preserves_actual_timestamp(self):
+        a=time_marker(self.budget,"2026-12-03T11:03:00Z",ascii_only=True)
+        self.assertEqual(a["marker"]["text"],"[TIME] 2026-12-03T12:03:00+01:00")
+        self.assertEqual(a["marker"]["remainingSeconds"],420)
+        self.assertEqual(a["budget"]["deadlineAt"],self.budget["deadlineAt"])
+
+    def test_invalid_ascii_preference_rejected(self):
+        for value in (1,"yes",None):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                time_marker(self.budget,None,ascii_only=value)
