@@ -69,7 +69,9 @@ Pełne kryteria w ROADMAP.md gałęzi feat/0.40-skill-audit. Brak dowodu uruchom
 | EDGE-40-09 | Embeddingi, pamięć, CI, narracja i audio z AutoPilot. |
 | EDGE-40-10 | Bezpieczeństwo, błędy, anulowanie, fallback, GO/PARTIAL/NO-GO. |
 
-## Starsze linie: otwarte bramki, nie cofanie wersji
+## Starsze linie: obowiązkowy zakres 0.39.5, nie cofanie wersji
+
+L-01..L-07 przeniesiono do zakresu 0.39.5 na wyraźne polecenie użytkownika. Szczegóły i 24 kryteria robocze: [LEGACY_0395.md](docs/development/LEGACY_0395.md). Macierz dowodów: [HOST_EVALUATION.md](docs/verification/HOST_EVALUATION.md).
 | ID | Linia | Kryterium |
 |---|---|---|
 | L-01 | 0.12–0.16 | E01–E28 rzeczywista ciągłość, konflikty, awarie, zakres, wznawianie. |

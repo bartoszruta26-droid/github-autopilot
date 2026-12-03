@@ -30,3 +30,6 @@ Praca sekwencyjna w Chat i Work, zależna od udostępnionych narzędzi. Preferuj
 
 ## Kolejka uzupełniająca 0.39.x–0.40.x
 [DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md) zawiera zaległości wcześniejszych linii, rozwój współbieżności, Julia Bridge i zachowany zakres EDGE-40. Stosuj tę kolejkę w kolejnych sesjach; nie zmienia ona autoryzacji ani istniejących bramek wydania.
+
+## 0.39.5 — domknięcie starszych funkcji
+Obejmuje L-01..L-07 (linie 0.12–0.38) oraz R39-04..07. [Plan 24 zadań](docs/development/LEGACY_0395.md). Nie przesuwaj tych siedmiu grup do 0.40 bez decyzji użytkownika. Rozwój koordynatora 0.40 pozostaje odrębny.
