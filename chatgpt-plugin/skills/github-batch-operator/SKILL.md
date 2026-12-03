@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.4
+# AutoPilot 0.39.5-1 (etap 0.39.5.1)
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -19,7 +19,7 @@ Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo
 W sesji automatycznej lub delegowanej stosuj references/scheduled-bootstrap.md. Pusty rejestr umiejętności nie blokuje dostępnego GitHub. Po braku NATIVE przejdź do rzeczywistego odczytu autoryzowanego źródła FALLBACK; po nim natychmiast do HEAD i plików docelowych. Jeżeli źródło zawiodło, a użytkownik autoryzował niezależny zakres, DIRECT_GITHUB jest odrębnym trybem bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji.
 
 ## Obowiązkowa inicjalizacja
-Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
+Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator przy autoryzowanym rozwoju samej wtyczki oraz na jawne polecenie; aktualizuj prywatne wydanie wyłącznie po zaliczeniu bramek i z kontrolą bieżącego release ID. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
 ## Ponowne rozpoznanie integracji
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
@@ -109,3 +109,6 @@ Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_bro
 
 ## AI Development Center V2 — Julia i Work
 Przy autoryzowanym zleceniu Julii stosuj references/julia-work-orchestration.md. Julia orkiestruje AutoPilot, AutoPilot orkiestruje Work przez potwierdzony mechanizm lub przekazuje Julii HANDOFF_READY; nie deklaruj uruchomienia bez dowodu. Zachowaj korelację sesji, prób i wyników, niezależną weryfikację oraz granice uprawnień. Przy rozwoju AutoPilot użyj Plugin Creator do kontroli pakietu i metadanych; publikacja pozostaje osobną bramką jakości i autoryzacji.
+
+## Wydania etapowe 0.39.5.x
+Etapy 0.39.5.N mapuj na SemVer 0.39.5-N. Po ukończeniu etapu i pełnym CI zastosuj references/release-gates.md, sprawdź aktualną wersję Plugin Creator, przygotuj pakiet z niezmiennego źródła, aktualizuj w ramach autoryzacji i odczytaj nowe wydanie. Nie deklaruj publikacji po samym commicie. Jawny budżet do 30 zadań i 45 minut ma pierwszeństwo, bez gwarancji czasu hosta.
