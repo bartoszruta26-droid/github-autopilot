@@ -99,3 +99,47 @@ class BWEExportTests(unittest.TestCase):
         self.assertEqual(result['files'][0]['bitRate'],320000)
         self.assertEqual(result['files'][0]['sampleRate'],44100)
         self.assertFalse(result['bwe']['qualityVerified'])
+
+
+    def test_hifigan_compressed_native_rate_and_original_identity(self):
+        from autopilot.audio_bwe import read_pcm16
+        compressed=self.root/"original.mp3"
+        subprocess.run(["ffmpeg","-v","error","-i",str(self.source),
+                        "-c:a","libmp3lame","-b:a","64k",str(compressed)],check=True)
+        before=compressed.read_bytes()
+        spec={**self.spec,"engine":"hifiganbwe"}
+        def fake_child(args,*,deadline,**kw):
+            self.calls.append(args)
+            if args[:3]==[sys.executable,"-m","autopilot.audio_bwe_onnx"]:
+                src=Path(args[args.index("--source")+1])
+                dst=Path(args[args.index("--output")+1])
+                info,_=read_pcm16(src,rate=16000)
+                write_wave(dst,[1000,-1000]*(info["frames"]*3//2),48000)
+                result=validate_extension(src,dst,source_rate=None)
+                result.update(modelSha256=spec["model_sha256"],provider="CPUExecutionProvider",
+                              runtimeVersion="fixture",contract="hifiganbwe-wavenet-48000-v1")
+                return subprocess.CompletedProcess(args,0,json.dumps(result).encode(),b"")
+            return _run(args,deadline=deadline,**kw)
+        with patch("autopilot.audio_export._run",side_effect=fake_child):
+            manifest=import_audio(compressed,self.root,"hifi",bwe=spec)
+        self.assertEqual(compressed.read_bytes(),before)
+        self.assertEqual(manifest["source"]["sha256"],hashlib.sha256(before).hexdigest())
+        prepared=manifest["bwe"]["sourcePreparation"]
+        self.assertEqual(prepared["sampleRate"],16000)
+        self.assertEqual(prepared["originalSha256"],manifest["source"]["sha256"])
+        self.assertEqual(prepared["decodedSha256"],manifest["bwe"]["input"]["sha256"])
+        self.assertNotEqual(prepared["decodedSha256"],prepared["originalSha256"])
+        self.assertEqual(manifest["files"][0]["bitRate"],320000)
+        self.assertEqual(verify_imported_export(self.root,"hifi",
+                         source_sha256=manifest["source"]["sha256"],expected_bwe=manifest["bwe"]),manifest)
+        with self.assertRaises(ValueError):
+            verify_imported_export(self.root,"hifi",source_sha256=manifest["source"]["sha256"])
+
+    def test_hifigan_rejects_stereo_before_inference(self):
+        stereo=self.root/"stereo.wav"
+        write_wave(stereo,[1000,-1000]*800,16000,channels=2)
+        with patch("autopilot.audio_export.expand_for_export") as infer:
+            with self.assertRaises(ValueError):
+                import_audio(stereo,self.root,"stereo-output",bwe={**self.spec,"engine":"hifiganbwe"})
+            infer.assert_not_called()
+        self.assertFalse((self.root/"stereo-output.mp3").exists())

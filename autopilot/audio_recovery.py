@@ -48,6 +48,23 @@ def verify_imported_export(output_dir, stem, *, source_sha256, formats=DEFAULT_F
                                    deadline=_deadline(budget_seconds), expected_bwe=expected_bwe)
 
 
+def _matches_bwe_source(receipt, source):
+    prepared = receipt.get("sourcePreparation")
+    model_input = receipt["input"]
+    if "sourcePreparation" not in receipt:
+        return model_input.get("sha256") == source["sha256"]
+    return (receipt.get("contract") == "hifiganbwe-wavenet-48000-v1"
+            and isinstance(prepared, dict)
+            and set(prepared) == {"method", "originalSha256", "decodedSha256", "sampleRate"}
+            and prepared["method"] == "decode-native-mono-pcm16-v1"
+            and prepared["originalSha256"] == source["sha256"]
+            and isinstance(prepared["decodedSha256"], str)
+            and re.fullmatch(r"[a-f0-9]{64}", prepared["decodedSha256"]) is not None
+            and prepared["decodedSha256"] == model_input.get("sha256")
+            and type(prepared["sampleRate"]) is int
+            and prepared["sampleRate"] == model_input.get("sampleRate") == source.get("sampleRate"))
+
+
 def _verify_imported_export(output_dir, stem, *, source_sha256, formats, bits, rate, deadline, expected_bwe=None):
     _remaining(deadline)
     if not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem):
@@ -86,7 +103,7 @@ def _verify_imported_export(output_dir, stem, *, source_sha256, formats, bits, r
             or expected_bwe.get("qualityVerified") is not False
             or expected_bwe.get("technicalChecksPassed") is not True
             or not isinstance(expected_bwe.get("input"), dict)
-            or expected_bwe["input"].get("sha256") != source_sha256):
+            or not _matches_bwe_source(expected_bwe, source)):
         raise ValueError("BWE receipt mismatch")
     rows = data.get("files")
     if not isinstance(rows, list) or len(rows) != len(profiles):

@@ -16,6 +16,8 @@ import stat
 import tempfile
 import time
 from autopilot.audio_bwe_pipeline import expand_for_export, validate_spec
+from autopilot.audio_bwe_hifigan import HIFI_RATES
+from autopilot.audio_bwe import read_pcm16, MAX_SECONDS
 
 FORMATS = ("wav", "mp3", "aac", "flac")
 # Supported formats and default outputs are deliberately separate.
@@ -220,7 +222,7 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
         files = []
         source_probe = json.loads(run([tools["ffprobe"], "-v", "error", *input_args,
             "-select_streams", "a:0", "-show_entries",
-            "stream=codec_name,sample_rate,bits_per_sample,bits_per_raw_sample",
+            "stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample",
             "-of", "json", str(wav)]).stdout)["streams"][0]
         source_bits = int(source_probe.get("bits_per_raw_sample") or source_probe.get("bits_per_sample") or 0) or None
         with wav.open("rb") as stream:
@@ -230,9 +232,31 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
         if bwe is not None:
             bwe_stage = stage / "bwe"
             bwe_stage.mkdir(mode=0o700)
-            encoded_source, bwe_receipt = expand_for_export(wav, bwe_stage, spec=bwe, run=run)
-            if bwe_receipt["input"]["sha256"] != source_hash:
-                raise ValueError("BWE original source mismatch")
+            model_input = wav
+            prepared = None
+            if bwe.get("engine") == "hifiganbwe":
+                native_rate = int(source_probe["sample_rate"])
+                if native_rate not in HIFI_RATES or int(source_probe["channels"]) != 1:
+                    raise ValueError("HiFi-GAN requires supported native mono source")
+                if wav.suffix.lower() != ".wav" or source_probe["codec_name"] != "pcm_s16le":
+                    model_input = bwe_stage / "native-pcm.wav"
+                    # Decode at the original rate and channel count, not a resample.
+                    # One extra second makes overlong input fail validation, not truncate silently.
+                    run([tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin",
+                         *input_args, "-i", str(wav), "-map", "0:a:0", "-map_metadata", "-1",
+                         "-map_chapters", "-1", "-t", str(MAX_SECONDS+1),
+                         "-c:a", "pcm_s16le", str(model_input)])
+                    decoded, _ = read_pcm16(model_input, rate=native_rate)
+                    prepared = {"method": "decode-native-mono-pcm16-v1",
+                                "originalSha256": source_hash,
+                                "decodedSha256": decoded["sha256"],
+                                "sampleRate": native_rate}
+            encoded_source, bwe_receipt = expand_for_export(model_input, bwe_stage, spec=bwe, run=run)
+            expected_input = source_hash if prepared is None else prepared["decodedSha256"]
+            if bwe_receipt["input"]["sha256"] != expected_input:
+                raise ValueError("BWE source identity mismatch")
+            if prepared is not None:
+                bwe_receipt["sourcePreparation"] = prepared
             encoded_args = ["-protocol_whitelist", "file,pipe", "-f", "wav"]
             _remaining(deadline)
         for fmt in formats:
