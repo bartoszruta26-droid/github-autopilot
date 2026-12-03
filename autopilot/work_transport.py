@@ -5,6 +5,7 @@ capability is implied. Supply trusted callbacks from a supported executor.
 """
 from copy import deepcopy
 from dataclasses import dataclass
+import re
 from autopilot.work_orchestration import IDENTITY, julia_gateway
 from autopilot.work_store import Conflict
 
@@ -105,8 +106,18 @@ class WorkCoordinator:
     def _record_observation(self, key, record, adapter, receipt):
         packet = record["packet"]
         self._authenticate(adapter, packet, receipt)
-        if receipt.get("status") not in {"RUNNING", "SUCCEEDED", "FAILED"}:
+        status = receipt.get("status")
+        if not isinstance(status, str) or status not in {"RUNNING", "SUCCEEDED", "FAILED"}:
             raise ReceiptError("Unknown observation status")
+        wid = receipt.get("workId")
+        if (not isinstance(wid, str) or not wid.strip() or len(wid) > 4096
+                or any(ord(c) < 32 or ord(c) == 127 for c in wid)
+                or (packet.get("workId") is not None and packet["workId"] != wid)):
+            raise ReceiptError("Invalid or conflicting Work identity")
+        if status == "SUCCEEDED":
+            result = receipt.get("resultHead")
+            if not isinstance(result, str) or re.fullmatch(r"[a-f0-9]{40}", result) is None:
+                raise ReceiptError("Invalid result SHA")
         return self.store.monitor(key, record["version"], receipt, authenticated=True)
 
     def dispatch(self, key, version, *, confirmation_required):
@@ -121,6 +132,7 @@ class WorkCoordinator:
         observed_head = self.head_reader(packet["repository"], packet["branch"])
 
         def launch(intent):
+            _authorized(self.authorize, "dispatch", intent)
             adapter = self._adapter(intent)
             receipt = adapter.launch(deepcopy(intent))
             if receipt is not None:
@@ -155,12 +167,13 @@ class WorkCoordinator:
         adapter = self._adapter(packet)
 
         def probe(intent):
+            _authorized(self.authorize, "recover", intent)
             receipt = adapter.probe(deepcopy(intent))
             if receipt is None:
                 return "UNKNOWN"
             self._authenticate(adapter, intent, receipt)
             effect = receipt.get("effect")
-            if effect not in {"ABSENT", "PRESENT", "UNKNOWN"}:
+            if not isinstance(effect, str) or effect not in {"ABSENT", "PRESENT", "UNKNOWN"}:
                 raise ReceiptError("Invalid effect observation")
             return effect
 
