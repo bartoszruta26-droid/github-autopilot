@@ -10,6 +10,13 @@ DEFAULT_INTERVAL_MINUTES = 3
 DEFAULT_ZONE = "Europe/Warsaw"
 
 
+def autopilot_marker(*, ascii_only=False):
+    """Common identity of every AutoPilot message; explicit ASCII fallback."""
+    if type(ascii_only) is not bool:
+        raise ValueError("Expected explicit ASCII preference")
+    return "[AP]" if ascii_only else "🤖"
+
+
 def timestamp(observed_at, *, zone=DEFAULT_ZONE):
     """Normalize observed instants; an unavailable clock is explicit."""
     if observed_at is None:
@@ -43,7 +50,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
-    prefix = "[TIME] " if ascii_only else "🕒 "
+    prefix = autopilot_marker(ascii_only=ascii_only) + (" [TIME] " if ascii_only else " 🕒 ")
     result["marker"] = {**stamp, "text": prefix + stamp["localTime"],
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
