@@ -78,3 +78,9 @@ class BrowserAudioTests(unittest.TestCase):
         self.assertEqual(self.src.read_bytes(),original)
         with self.assertRaises(FileExistsError):
             self.process()
+
+    @unittest.skipUnless(__import__("os").name=="posix","POSIX permissions required")
+    def test_receipt_is_private(self):
+        import stat
+        record_completed_download(self.inbox,self.src.name,job_id="lesson-01")
+        self.assertEqual(stat.S_IMODE((self.inbox/"lesson-01.ready.json").stat().st_mode),0o600)

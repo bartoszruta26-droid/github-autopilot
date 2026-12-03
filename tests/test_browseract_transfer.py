@@ -90,3 +90,10 @@ class LocalTransferTests(unittest.TestCase):
         self.assertEqual((self.inbox/"voice.mp3").read_bytes(),self.data)
         self.assertFalse((self.inbox/"job1.ready.json").exists())
         with self.assertRaises(FileExistsError): self.accept()
+
+    @unittest.skipUnless(__import__("os").name=="posix","POSIX permissions required")
+    def test_local_artifact_and_receipt_permissions(self):
+        import stat
+        self.accept()
+        for name in ("voice.mp3","job1.ready.json"):
+            self.assertEqual(stat.S_IMODE((self.inbox/name).stat().st_mode),0o600)

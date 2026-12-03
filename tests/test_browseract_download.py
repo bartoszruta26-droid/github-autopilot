@@ -148,3 +148,10 @@ class DownloadTests(unittest.TestCase):
                 recover_download_evidence("t1",**{"selected_guid":"g1","transfer_dir":self.root,
                   "authorized":True,"within_budget":True,**kw})
         self.assertEqual(self.open.call_count,1)
+
+    @unittest.skipUnless(__import__("os").name=="posix","POSIX permissions required")
+    def test_published_transfer_and_evidence_are_private(self):
+        import stat
+        self.fetch()
+        for name in ("voice.mp3",".browseract-transfer.json"):
+            self.assertEqual(stat.S_IMODE((self.root/name).stat().st_mode),0o600)

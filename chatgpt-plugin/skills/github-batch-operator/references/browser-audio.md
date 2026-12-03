@@ -92,3 +92,6 @@ Po pobraniu i sprawdzeniu rozmiaru powstaje .browseract-transfer.json z minimaln
 
 ## Wznowienie przed odbiorem przez Work
 Jeżeli utracono wynik wywołania fetch_bound_transfer, ale pozostał lokalny katalog, zastosuj recover_bound_download z wcześniej utrwalonym bindingiem. Funkcja najpierw sprawdza aktualny zakres, rewizję i tożsamość zadania, następnie odczytuje i weryfikuje zapisany dowód pobrania. Po zgodnym wyniku można użyć complete_bound_transfer, o ile odbiór nie był wcześniej rozpoczęty. Jeżeli był, użyj recover_bound_transfer. Bez markera nie wnioskuj o zakończeniu pobrania z samej nazwy lub rozmiaru. Nie powtarzaj GET automatycznie.
+
+## Uprawnienia plików lokalnych
+Na systemach POSIX nowo publikowane pliki BrowserAct, minimalne dowody transferu, kopie w inbox i markery odbioru mają uprawnienia 0600 niezależnie od domyślnego umask. Nie zmieniaj uprawnień istniejących plików ani oryginału. Nadal używaj prywatnych katalogów należących do uprawnionego wykonawcy; tryb pliku nie zastępuje kontroli ACL, konta ani katalogów nadrzędnych. Zachowanie innych systemów plików wymaga osobnego sprawdzenia.

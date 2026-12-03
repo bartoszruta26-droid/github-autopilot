@@ -48,6 +48,7 @@ def accept_local_transfer(task_id, observation, *, selected_guid, transfer_dir,
             size, digest = _snapshot(_source(src_root, name), stream)
         if size != expected_size or digest != expected_sha256:
             raise ValueError("Local transfer differs from expected evidence")
+        stage.chmod(0o600)
         os.link(stage, target)
     receipt = record_completed_download(dest_root, name, job_id=job,
                    expected_bytes=expected_size, expected_sha256=expected_sha256)

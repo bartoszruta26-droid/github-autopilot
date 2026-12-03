@@ -165,6 +165,8 @@ def _fetch_selected(task_id, observation, *, selected_guid, transfer_dir,
         evidence_stage = Path(tmp) / _EVIDENCE_NAME
         evidence_stage.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         _check_deadline(deadline)
+        evidence_stage.chmod(0o600)
+        stage.chmod(0o600)
         os.link(evidence_stage, evidence)
         os.link(stage, target)
     return result

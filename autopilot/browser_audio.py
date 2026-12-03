@@ -127,6 +127,7 @@ def record_completed_download(inbox, filename, *, job_id, expected_bytes=None,
     with tempfile.TemporaryDirectory(prefix=".receipt-", dir=root) as tmp:
         stage = Path(tmp) / "ready.json"
         stage.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        stage.chmod(0o600)
         os.link(stage, root / (job + ".ready.json"))
     return receipt
 
