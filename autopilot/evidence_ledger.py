@@ -110,6 +110,7 @@ def audit_gap_plan(plan, implementation):
             or implementation["mapped"] + len(expected) != IMPLEMENTATION_TOTAL):
         raise ValueError("Inconsistent implementation report")
     groups, seen, pending, completed = {}, set(), set(), set()
+    pending_groups = {}
     active = None
     for raw in plan.splitlines():
         line = raw.strip()
@@ -136,11 +137,36 @@ def audit_gap_plan(plan, implementation):
                 _identifier(label, IMPLEMENTATION_TOTAL, seen)
                 (completed if done else pending).add(int(label[1:]))
             groups[key] = count
+            if not done:
+                pending_groups[key] = labels
             active = None
     if active is not None or not groups or pending != expected or completed & expected:
         raise ValueError("Gap plan does not match unmapped criteria")
     return {"unmapped": len(pending), "completedLocal": len(completed),
-            "groups": groups}
+            "groups": groups, "pendingGroupIds": pending_groups}
+
+
+RUNBOOK_ROW = re.compile(r"\| (E[0-9]{2,3}) \| (H[1-9][0-9]*) \| ([^|]+) \| ([^|]+) \|")
+
+
+def audit_host_runbook(document, plan, implementation):
+    """Match planned host procedures to the remaining H groups, not host results."""
+    gap_report = audit_gap_plan(plan, implementation)
+    expected = {label: group for group, labels in gap_report["pendingGroupIds"].items()
+                if group.startswith("H") for label in labels}
+    observed, seen = {}, set()
+    for label, group, procedure, evidence in _rows(document, RUNBOOK_ROW):
+        _identifier(label, IMPLEMENTATION_TOTAL, seen)
+        if any(value.strip().casefold() in EVIDENCE_PLACEHOLDERS
+               or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+               for value in (procedure, evidence)):
+            raise ValueError("Missing or invalid runbook procedure or evidence requirement")
+        observed[label] = group
+    if observed != expected:
+        raise ValueError("Runbook does not match pending host groups")
+    counts = {group: len(labels) for group, labels in gap_report["pendingGroupIds"].items()
+              if group.startswith("H")}
+    return {"planned": len(observed), "groups": counts}
 
 
 STAGE_HEADER = re.compile(r"## Etap ([1-9][0-9]*) — .+")
@@ -208,12 +234,16 @@ def main():
                         default=ROOT / "docs/verification/LEGACY_IMPLEMENTATION_EVIDENCE.md")
     parser.add_argument("--host", type=Path, default=ROOT / "docs/verification/HOST_EVALUATION.md")
     parser.add_argument("--gaps", type=Path, default=ROOT / "docs/verification/LEGACY_GAPS.md")
+    parser.add_argument("--runbook", type=Path, default=ROOT / "docs/verification/HOST_RUNBOOK_0395.md")
     args = parser.parse_args()
     report = audit_ledgers(args.implementation.read_text(encoding="utf-8"),
                            args.host.read_text(encoding="utf-8"))
     report["stageSources"] = audit_stage_sources(args.implementation.read_text(encoding="utf-8"))
     report["gapPlan"] = audit_gap_plan(args.gaps.read_text(encoding="utf-8"),
                                       report["implementation"])
+    report["hostRunbook"] = audit_host_runbook(args.runbook.read_text(encoding="utf-8"),
+                                               args.gaps.read_text(encoding="utf-8"),
+                                               report["implementation"])
     print(json.dumps(report, indent=2))
 
 

@@ -62,3 +62,7 @@
 - Stan początkowy, operacje i ich wyniki, końcowy odczyt.
 - PASS/FAIL/BLOCKED/NOT_RUN oraz uzasadnienie i bezpieczny odsyłacz do dowodu.
 - Niespełnione warunki i ograniczenia; brak automatycznego rozszerzania wniosków na inne hosty.
+
+## Automatyczna kontrola procedur
+
+`python -m autopilot.evidence_ledger` sprawdza dokładny podział procedur na oczekujące grupy H, kanoniczne i unikalne ID, niepuste wymagania dowodowe oraz zgodność z planem braków. Lokalne grupy M nie są procedurami hosta. Wynik audytu jest kontrolą dokumentacji, nie zaliczeniem scenariuszy.
