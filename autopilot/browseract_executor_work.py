@@ -1,10 +1,10 @@
 """Use the local BrowserAct executor only for a current pending Work operation."""
 from pathlib import Path
 import re
-from autopilot.browser_work import browser_work_decision, resume_browser_audio, recover_browser_audio, _resume_browser_audio
+from autopilot.browser_work import browser_work_decision, resume_browser_audio, recover_browser_audio, _resume_browser_audio, _recover_browser_audio
 from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, _deadline, _remaining
 from autopilot.browseract_executor import observe_state, click_once, inspect_click_journal
-from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES, _inbox, _source, _snapshot
+from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _reconcile_completed_download, _MAX_BYTES, _inbox, _source, _snapshot
 from autopilot.browseract_session import prepare_local_session, read_local_session
 
 
@@ -153,14 +153,27 @@ def complete_work_download(packet, *, session, expected_url, journal_dir, inbox,
 def recover_work_download(packet, *, session, expected_url, journal_dir, inbox,
                           observed_job_id, observed_response_id, download_action,
                           download_completed, file_correlated, filename,
-                          expected_bytes, expected_sha256, **observations):
+                          expected_bytes, expected_sha256, budget_seconds=300, **observations):
     """Read an existing receipt and local source, never replay a click or write."""
+    return _recover_work_download(packet, session=session, expected_url=expected_url,
+                journal_dir=journal_dir, inbox=inbox, observed_job_id=observed_job_id,
+                observed_response_id=observed_response_id, download_action=download_action,
+                download_completed=download_completed, file_correlated=file_correlated,
+                filename=filename, expected_bytes=expected_bytes,
+                expected_sha256=expected_sha256, deadline=_deadline(budget_seconds), **observations)
+
+
+def _recover_work_download(packet, *, session, expected_url, journal_dir, inbox,
+                           observed_job_id, observed_response_id, download_action,
+                           download_completed, file_correlated, filename,
+                           expected_bytes, expected_sha256, deadline, **observations):
+    _remaining(deadline)
     state = _download_context(packet, observations, session=session, expected_url=expected_url,
                 journal_dir=journal_dir, inbox=inbox, observed_job_id=observed_job_id,
                 observed_response_id=observed_response_id, download_action=download_action,
                 download_completed=download_completed, file_correlated=file_correlated,
                 expected_bytes=expected_bytes, expected_sha256=expected_sha256)
-    download = reconcile_completed_download(inbox, filename, job_id=packet["jobId"])
+    download = _reconcile_completed_download(inbox, filename, job_id=packet["jobId"], deadline=deadline)
     if (download["bytes"], download["sha256"]) != (expected_bytes, expected_sha256):
         raise ValueError("Recovered receipt differs from observed download")
     return _receipt(packet, download, state)
@@ -190,15 +203,15 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
         other = Path(value).resolve(strict=True)
         if root == other or root in other.parents or other in root.parents:
             raise ValueError("Output must be separate from inbox and journal")
-    receipt = recover_work_download(packet, session=session, expected_url=expected_url,
+    receipt = _recover_work_download(packet, session=session, expected_url=expected_url,
                 journal_dir=journal_dir, inbox=inbox, observed_job_id=observed_job_id,
                 observed_response_id=observed_response_id, download_action=download_action,
                 download_completed=download_completed, file_correlated=file_correlated,
                 filename=filename, expected_bytes=expected_bytes,
-                expected_sha256=expected_sha256, **observations)
+                expected_sha256=expected_sha256, deadline=deadline, **observations)
     _remaining(deadline)
     if recover:
-        return recover_browser_audio(packet, receipt, root, stem, formats=formats,
-                                     bits=bits, rate=rate, **observations)
+        return _recover_browser_audio(packet, receipt, root, stem, formats=formats,
+                                      bits=bits, rate=rate, deadline=deadline, **observations)
     return _resume_browser_audio(packet, receipt, inbox, root, stem, formats=formats,
                                  bits=bits, rate=rate, deadline=deadline, **observations)

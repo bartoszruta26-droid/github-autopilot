@@ -7,7 +7,7 @@ and persist WORK_PENDING before clicking.
 from autopilot.handoff import handoff_decision
 from autopilot.browser_audio import _job_id, _validate_receipt, process_download, _process_download
 from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, _deadline, _remaining
-from autopilot.audio_recovery import verify_imported_export
+from autopilot.audio_recovery import verify_imported_export, _verify_imported_export
 
 
 def select_browser_provider(candidates):
@@ -118,21 +118,31 @@ def _resume_browser_audio(packet, receipt, inbox, output_dir, stem, *,
 
 def recover_browser_audio(packet, receipt, output_dir, stem, *,
                           formats=DEFAULT_FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE,
-                          **observations):
+                          budget_seconds=300, **observations):
     """Explicit read-only recovery of a previously exported, trusted batch.
 
     Use only after observing that conversion may already have completed.
     Do not call a new export on RECONCILE_OUTPUT; inspect the saved operation.
     Authorization, HEAD, revision and matching receipt are checked first.
     """
+    return _recover_browser_audio(packet, receipt, output_dir, stem,
+                                  formats=formats, bits=bits, rate=rate,
+                                  deadline=_deadline(budget_seconds), **observations)
+
+
+def _recover_browser_audio(packet, receipt, output_dir, stem, *,
+                           formats, bits, rate, deadline, **observations):
+    _remaining(deadline)
     plan = browser_work_decision(packet, receipt=receipt, **observations)
     if plan["action"] != "EXPORT_AUDIO":
         return plan
     try:
-        manifest = verify_imported_export(output_dir, stem,
+        manifest = _verify_imported_export(output_dir, stem,
                     source_sha256=receipt["download"]["sha256"],
-                    formats=formats, bits=bits, rate=rate)
+                    formats=formats, bits=bits, rate=rate, deadline=deadline)
     except FileNotFoundError:
+        _remaining(deadline)
         return {**plan, "action": "RECONCILE_OUTPUT"}
+    _remaining(deadline)
     return {**plan, "action": "CONTINUE_AUTOPILOT", "manifest": manifest,
             "recovered": True}

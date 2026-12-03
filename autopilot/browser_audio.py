@@ -155,20 +155,27 @@ def _read_receipt(marker, job):
     return _validate_receipt(json.loads(raw, object_pairs_hook=_unique_pairs), job)
 
 
-def reconcile_completed_download(inbox, filename, *, job_id):
+def reconcile_completed_download(inbox, filename, *, job_id, budget_seconds=300):
     """Read an existing job marker and verify the corresponding source.
 
     This is a read-only recovery step after an uncertain marker write. It
     does not create receipts, launch a browser, or establish response origin.
     The executor must already have correlated job and filename to the response.
     """
+    return _reconcile_completed_download(inbox, filename, job_id=job_id,
+                                         deadline=_deadline(budget_seconds))
+
+
+def _reconcile_completed_download(inbox, filename, *, job_id, deadline):
+    _remaining(deadline)
     root = _inbox(inbox)
     job = _job_id(job_id)
     name = _filename(filename)
     info = _read_receipt(root / (job + ".ready.json"), job)
+    _remaining(deadline)
     if info["file"] != name:
         raise ValueError("Receipt filename mismatch")
-    size, digest = _snapshot(_source(root, name))
+    size, digest = _snapshot(_source(root, name), deadline=deadline)
     if (size, digest) != (info["bytes"], info["sha256"]):
         raise ValueError("Download receipt does not match the source")
     return info

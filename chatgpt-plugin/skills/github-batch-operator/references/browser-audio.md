@@ -137,3 +137,6 @@ Polecenia JSON `export` oraz `recover-export` rozszerzają parametry `record/rec
 
 ### Wspólna pula czasu odbioru i konwersji
 `process_download`, `resume_browser_audio`, `export_work_download` i terminalowe `export` przyjmują `budget_seconds` (1–900 s, domyślnie 300). Przekaż rzeczywisty pozostały czas. Przy eksporcie przez Work ten sam absolutny termin monotoniczny obejmuje kontrolę odbioru, migawkę pliku i konwersję; nie odnawiaj puli po kopiowaniu. `receive --timeout` jest odrębnym oczekiwaniem na receipt, a `--budget-seconds` ogranicza późniejszą konwersję. Odczytowa weryfikacja gotowych wyników nie uruchamia FFmpeg; limit jej haszowania wymaga osobnego rozszerzenia. Nie deklaruj twardego przerwania blokującej operacji systemowej.
+
+### Odzyskiwanie w tym samym budżecie
+`recover_work_download`, `reconcile_completed_download`, `recover_browser_audio`, `verify_imported_export` przyjmują budżet 1–900 s (domyślnie 300). `recover-export` przekazuje jeden termin od kontroli receipt aż do ostatniego skrótu wyniku. Nie zwracaj CONTINUE_AUTOPILOT po przekroczeniu budżetu; ponowienie wymaga odczytowej rekonsyliacji, nigdy kliknięcia ani ponownej syntezy. Haszowanie sprawdza termin pomiędzy blokami, ale blokujący odczyt może potrwać dłużej. Nie modyfikuj istniejących plików.

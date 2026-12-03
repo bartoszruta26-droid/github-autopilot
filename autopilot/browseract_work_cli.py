@@ -75,7 +75,7 @@ def execute_request(request, *, show_state=False):
         _fields(params, _DOWNLOAD | {"output_dir", "stem", "output_authorized"},
                 {"formats", "bits", "rate", "budget_seconds"})
         return export_work_download(packet, **context, **params, recover=command == "recover-export")
-    _fields(params, _DOWNLOAD)
+    _fields(params, _DOWNLOAD, {"budget_seconds"} if command == "recover" else ())
     operation = complete_work_download if command == "record" else recover_work_download
     return operation(packet, **context, **params)
 

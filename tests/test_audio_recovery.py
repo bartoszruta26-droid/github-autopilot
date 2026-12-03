@@ -83,3 +83,26 @@ class AudioRecoveryTests(unittest.TestCase):
         self.data["provider"]="piper"
         self.write()
         with self.assertRaises(ValueError): self.verify()
+
+
+    def test_expired_recovery_never_reports_success_or_writes(self):
+        from unittest.mock import patch
+        from autopilot.audio_export import AudioBudgetExpired
+        before={p.name:(p.stat().st_mtime_ns,p.read_bytes()) for p in self.root.iterdir()}
+        clock=[100.]
+        def late(*args, **kw):
+            self.assertEqual(kw["deadline"],101.)
+            clock[0]+=2
+            return self.data["files"][0]["sha256"]
+        with patch("autopilot.audio_export.time.monotonic",side_effect=lambda:clock[0]), \
+             patch("autopilot.audio_recovery._digest",side_effect=late):
+            with self.assertRaises(AudioBudgetExpired):
+                self.verify(budget_seconds=1)
+        self.assertEqual(before,{p.name:(p.stat().st_mtime_ns,p.read_bytes()) for p in self.root.iterdir()})
+
+    def test_invalid_budget_rejected_before_io(self):
+        from unittest.mock import patch
+        with patch("autopilot.audio_recovery._open_regular") as read:
+            with self.assertRaises(ValueError):
+                self.verify(budget_seconds=True)
+            read.assert_not_called()
