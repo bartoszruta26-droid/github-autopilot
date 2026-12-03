@@ -25,8 +25,8 @@
           "id": "AP-001",
           "title": "Weryfikacja ZIP i prywatna publikacja -6",
           "aliases": [],
-          "status": "READY",
-          "acceptance": "Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji. CI sukces jest już odnotowany; publikacja nie.",
+          "status": "DONE",
+          "acceptance": "Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji.",
           "depends": []
         },
         {
@@ -225,7 +225,7 @@
           "aliases": [
             "LEG-21"
           ],
-          "status": "READY",
+          "status": "BLOCKED",
           "acceptance": "Po rozliczeniu wymaganych bramek i autoryzacji: aktualna baza, review, dokładne CI/ZIP, Plugin Creator, odczyt. Nie obniżać bramek dla nieprzeprowadzonych testów.",
           "depends": [
             "AP-002",
@@ -323,7 +323,7 @@
           "aliases": [
             "R39-13"
           ],
-          "status": "READY",
+          "status": "PARTIAL",
           "acceptance": "Test awarii procesów, prywatne pliki, kompatybilność, trwałość i odtwarzanie.",
           "depends": []
         },
@@ -331,7 +331,7 @@
           "id": "AP-024",
           "title": "Transport dużych artefaktów",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "acceptance": "Bezpieczny dostęp do bajtów i transfer większych plików przez faktycznie dostępny mechanizm; pełny readback, brak wygasających URL i wskaźników jako dowodu.",
           "depends": [
             "AP-002"
@@ -349,7 +349,7 @@
           "aliases": [
             "R39-14"
           ],
-          "status": "READY",
+          "status": "BLOCKED",
           "acceptance": "Porównanie rzeczywistych hostów, Android, Chat/Work, audio, transfer, review i bezpieczeństwo; wydanie wyłącznie po bramkach.",
           "depends": [
             "AP-016",

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "baseline": {
+    "sha": "326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d",
+    "observedOn": "2026-12-03",
+    "published": "0.39.5-5",
+    "candidate": "0.39.5-6",
+    "candidateCI": 47216040504,
+    "main": "0.39.4"
+  },
+  "observedCandidate": "e9af9bc8956c414e8c1dc047355f568b977c04ef",
+  "published": {
+    "version": "0.39.5-6",
+    "sourceSha": "326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d",
+    "releaseId": "pluginrel_6b11f2d7e5ec8191b507aabea735810f",
+    "scope": "USER",
+    "discoverability": "PRIVATE",
+    "packageFiles": 48,
+    "packageSha256": "3d4d5a84603f85f706e68b66bc1fbccb158d33c694470235677b197e106a98b1",
+    "artifactId": 15778423621,
+    "ciRun": 47216040504,
+    "tests": 1254,
+    "skipped": 19
+  },
+  "evidence": [
+    {
+      "id": "AP-001",
+      "state": "DONE",
+      "sourceSha": "326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d",
+      "proof": "private release metadata, archive 48 hashes and 8 key path readbacks (manifest semantic)",
+      "ciRun": 47216040504
+    },
+    {
+      "id": "AP-023",
+      "state": "PARTIAL",
+      "sourceSha": "fe7943b090b6e47e8ef831549699a467cc23de0d",
+      "ciRun": 47222565354,
+      "tests": 1263,
+      "skipped": 19,
+      "verified": "nine regression tests, durable JSON and preserved pending execution",
+      "remaining": "full recovery, compatibility and actual host/process crash evaluation"
+    },
+    {
+      "id": "AP-024",
+      "state": "PARTIAL",
+      "sourceSha": "c08e5ca8442f2f3a8fecd7b9830cfe15e8abe3a0",
+      "ciRun": 47223068321,
+      "tests": 1275,
+      "skipped": 19,
+      "verified": "12 streaming contract and real local Git object tests",
+      "remaining": "actual authorized remote binary transport larger than inline policy"
+    },
+    {
+      "id": "AP-020",
+      "state": "PARTIAL",
+      "sourceSha": "6e71872bd41aa19c77212a9dbca75bd61f7fca9e",
+      "ciRun": 47223661168,
+      "tests": 1284,
+      "skipped": 19,
+      "verified": "nine new tests including all 25 WAV profiles and 15 FLAC/MP3/AAC conversions; private bounded import",
+      "remaining": "actual Polish Piper voice/model, prosody, license and listening evaluation"
+    },
+    {
+      "id": "AP-021",
+      "state": "PARTIAL",
+      "sourceSha": "e9af9bc8956c414e8c1dc047355f568b977c04ef",
+      "ciRun": 47224194230,
+      "benchmarkFixtureTests": 8,
+      "fullTests": 1292,
+      "fullSkipped": 27,
+      "observedCI": "SUCCESS",
+      "remaining": "licensed trained weights, genuine SoXR baseline and aligned speech samples, human listening and measured provider performance"
+    }
+  ],
+  "blockers": [
+    {
+      "ids": [
+        "AP-002",
+        "AP-024"
+      ],
+      "reason": "Per-provider export and large binary remote transport not verified; no paid generation performed."
+    },
+    {
+      "ids": [
+        "AP-004",
+        "AP-006",
+        "AP-010",
+        "AP-014",
+        "AP-015",
+        "AP-016",
+        "AP-025"
+      ],
+      "reason": "Actual host scenario evidence and stable release gates remain open; historical ledger 337/375, 38 missing, 447 NOT_RUN unchanged."
+    },
+    {
+      "ids": [
+        "AP-018",
+        "AP-019"
+      ],
+      "reason": "Browser tools exposed in Chat are read-only; no verified native Read Aloud export or BrowserAct Cloud job transport."
+    },
+    {
+      "ids": [
+        "AP-021",
+        "AP-022"
+      ],
+      "reason": "No verified trained-model inference or hardware measurements in this run."
+    }
+  ],
+  "next": [
+    "Verify latest exact CI if not yet confirmed",
+    "Resolve source of actual Piper Polish model and license",
+    "Test authorized artifact export without claiming inaccessible bytes",
+    "Host runbook on authorized host and stable release gates"
+  ]
+}

@@ -1,0 +1,25 @@
+# AP — przebieg finalizacji 0.39.x
+
+Stan oparty na obserwowanych odczytach, nie deklaracja stabilności. Bieżące wydanie prywatne 0.39.5-6, 48 plików, SHA-256 ZIP `3d4d5a84603f85f706e68b66bc1fbccb158d33c694470235677b197e106a98b1`. CI -6: 1254 testy, 19 pominiętych; weryfikacja archiwum i odczyt wydania. Nie publikowano późniejszych zmian.
+
+| AP | Stan | Kod | CI | Potwierdzony zakres | Pozostało |
+|---|---|---|---|---|---|
+| AP-001 | DONE | [326651a1](https://github.com/bartoszruta26-droid/github-autopilot/commit/326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d) | [47216040504](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47216040504) | private release metadata, archive 48 hashes and 8 key path readbacks (manifest semantic) | — |
+| AP-023 | PARTIAL | [fe7943b0](https://github.com/bartoszruta26-droid/github-autopilot/commit/fe7943b090b6e47e8ef831549699a467cc23de0d) | [47222565354](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47222565354) | nine regression tests, durable JSON and preserved pending execution | full recovery, compatibility and actual host/process crash evaluation |
+| AP-024 | PARTIAL | [c08e5ca8](https://github.com/bartoszruta26-droid/github-autopilot/commit/c08e5ca8442f2f3a8fecd7b9830cfe15e8abe3a0) | [47223068321](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47223068321) | 12 streaming contract and real local Git object tests | actual authorized remote binary transport larger than inline policy |
+| AP-020 | PARTIAL | [6e71872b](https://github.com/bartoszruta26-droid/github-autopilot/commit/6e71872bd41aa19c77212a9dbca75bd61f7fca9e) | [47223661168](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47223661168) | nine new tests including all 25 WAV profiles and 15 FLAC/MP3/AAC conversions; private bounded import | actual Polish Piper voice/model, prosody, license and listening evaluation |
+| AP-021 | PARTIAL | [e9af9bc8](https://github.com/bartoszruta26-droid/github-autopilot/commit/e9af9bc8956c414e8c1dc047355f568b977c04ef) | [47224194230](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47224194230) | BWE fixture CI: 8/8 | licensed trained weights, genuine SoXR baseline and aligned speech samples, human listening and measured provider performance |
+
+## Blokady i ograniczenia
+- AP-002, AP-024: Per-provider export and large binary remote transport not verified; no paid generation performed.
+- AP-004, AP-006, AP-010, AP-014, AP-015, AP-016, AP-025: Actual host scenario evidence and stable release gates remain open; historical ledger 337/375, 38 missing, 447 NOT_RUN unchanged.
+- AP-018, AP-019: Browser tools exposed in Chat are read-only; no verified native Read Aloud export or BrowserAct Cloud job transport.
+- AP-021, AP-022: No verified trained-model inference or hardware measurements in this run.
+
+## Dalszy przebieg
+- Verify latest exact CI if not yet confirmed
+- Resolve source of actual Piper Polish model and license
+- Test authorized artifact export without claiming inaccessible bytes
+- Host runbook on authorized host and stable release gates
+
+Nie zmieniono oryginalnych identyfikatorów, zależności, macierzy hosta ani reguł wydania. Nie licz testów ani commitów jako zakończonych pakietów AP. Nie powtarzaj niepotrzebnie generowania lub instalacji. Wszelkie pomiary syntetyczne pozostają oddzielone od hosta i wytrenowanych modeli.

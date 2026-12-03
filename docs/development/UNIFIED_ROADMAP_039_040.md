@@ -1,6 +1,6 @@
 # Jednolita kolejka rozwoju AutoPilot 0.39–0.40
 
-Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna wersja 0.39.5-5, kandydat -6 CI 47216040504 success, main 0.39.4. Plan porządkuje przyszłe wydania, nie zmienia opublikowanych wersji ani statusów dowodów. Po zatwierdzeniu planu stosować identyfikatory AP; stare ID są niezmiennymi aliasami. Każdy AP jest pakietem roboczym, nie licznikiem atomowych ukończeń. Oryginalne kryteria i zależności są obowiązujące; skrót nie zastępuje źródła. Nie zmieniono 447 ID E01–E447 ani istniejących checkpointów. Nie resetować historii, nie liczyć aliasów jako dodatkowych celów. Statusy: REVIEW — uzgodnienie istniejących dowodów historycznych bez ponownego wykonywania zaliczonych prac; READY — plan do realizacji lub kontroli bramek (nie znaczy brak zależności); PARTIAL — istnieje kod lub dowody częściowe, wymagają uzgodnienia; PROPOSED — nowy zakres proponowany; CONDITIONAL — osobna decyzja. Żaden AP nie jest tutaj oznaczony DONE. Zależności poniżej są podstawowymi bramkami, dodatkowo stosować pełne kryteria źródłowe. Kolejność wersji to propozycja organizacyjna; niezależne prace możliwe na izolowanej gałęzi bez publikowania niezweryfikowanej bazy. Przed każdą pracą odczytać świeży HEAD, stan CI, autoryzację i oryginalne kryteria. Nie zmieniać harmonogramów ani nie scalać bez odpowiedniego upoważnienia.
+Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna wersja 0.39.5-5, kandydat -6 CI 47216040504 success, main 0.39.4. Plan porządkuje przyszłe wydania, nie zmienia opublikowanych wersji ani statusów dowodów. Po zatwierdzeniu planu stosować identyfikatory AP; stare ID są niezmiennymi aliasami. Każdy AP jest pakietem roboczym, nie licznikiem atomowych ukończeń. Oryginalne kryteria i zależności są obowiązujące; skrót nie zastępuje źródła. Nie zmieniono 447 ID E01–E447 ani istniejących checkpointów. Nie resetować historii, nie liczyć aliasów jako dodatkowych celów. Statusy: REVIEW — uzgodnienie istniejących dowodów historycznych bez ponownego wykonywania zaliczonych prac; READY — plan do realizacji lub kontroli bramek (nie znaczy brak zależności); PARTIAL — istnieje kod lub dowody częściowe, wymagają uzgodnienia; PROPOSED — nowy zakres proponowany; CONDITIONAL — osobna decyzja. DONE — cały pakiet ma sprawdzone dowody; BLOCKED — bramka wydania nie jest obecnie spełniona. Stan odniesienia powyżej jest historyczny. Bieżące dowody: [AP_PROGRESS_039.md](AP_PROGRESS_039.md) i [AP_PROGRESS_039.json](AP_PROGRESS_039.json). Zależności poniżej są podstawowymi bramkami, dodatkowo stosować pełne kryteria źródłowe. Kolejność wersji to propozycja organizacyjna; niezależne prace możliwe na izolowanej gałęzi bez publikowania niezweryfikowanej bazy. Przed każdą pracą odczytać świeży HEAD, stan CI, autoryzację i oryginalne kryteria. Nie zmieniać harmonogramów ani nie scalać bez odpowiedniego upoważnienia.
 
 ## Źródła i zachowane identyfikatory
 - [DEVELOPMENT_BACKLOG](../../DEVELOPMENT_BACKLOG.md) (R39, C40, EDGE-40, L)
@@ -36,7 +36,7 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 
 | ID | Pakiet roboczy | Aliasy | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-001 | Weryfikacja ZIP i prywatna publikacja -6 | — | READY | — | Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji. CI sukces jest już odnotowany; publikacja nie. |
+| AP-001 | Weryfikacja ZIP i prywatna publikacja -6 | — | DONE | — | Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji. |
 | AP-002 | Rzeczywisty transfer plików z generatorów | — | PARTIAL | AP-001 | Zapis binarny PNG testowego już potwierdzony. Osobno potwierdzić oryginalne bajty Canva, SlideForge, ElevenLabs, Morphix i pozostałych dostępnych dostawców; odczyt GitHub, hash i odsyłacz. Brak autoryzacji lub eksportu = BLOCKED. |
 
 ## 0.39.5 — Stabilizacja i dowody historyczne
@@ -56,7 +56,7 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 | AP-013 | Diagnostyka CI i przegląd kodu | L-06, LEG-19, LEG-20 | PARTIAL | — | Run/job/SHA/próba, aktualny diff, rozróżnienie błędów kodu od awarii infrastruktury. |
 | AP-014 | Pamięć projektowa i kontrolowany handoff Chat/Work | L-07, LEG-22, LEG-23 | PARTIAL | — | Odczyt aktualnego SHA, izolacja prywatna, prawdziwy receipt; brak natywnego transportu jawny. |
 | AP-015 | Rozliczenie macierzy E01–E447 i 38 braków | L-10, LEG-24, M1 | PARTIAL | AP-004, AP-005, AP-006, AP-007, AP-008, AP-009, AP-010, AP-011, AP-012, AP-013, AP-014 | Zachować wszystkie identyfikatory E oraz dowody M1; udokumentować H1–H5, sprawdzić ledger, wersję, SHA, host i wynik. 447 NOT_RUN nie oznacza 447 usterek. |
-| AP-016 | Scalenie, stabilny pakiet i prywatne wydanie 0.39.5 | LEG-21 | READY | AP-002, AP-015, AP-003 | Po rozliczeniu wymaganych bramek i autoryzacji: aktualna baza, review, dokładne CI/ZIP, Plugin Creator, odczyt. Nie obniżać bramek dla nieprzeprowadzonych testów. |
+| AP-016 | Scalenie, stabilny pakiet i prywatne wydanie 0.39.5 | LEG-21 | BLOCKED | AP-002, AP-015, AP-003 | Po rozliczeniu wymaganych bramek i autoryzacji: aktualna baza, review, dokładne CI/ZIP, Plugin Creator, odczyt. Nie obniżać bramek dla nieprzeprowadzonych testów. |
 | AP-017 | Katalog publiczny — oddzielna decyzja | L-09 | CONDITIONAL | — | Metadane wydawcy, URL, grafika, host, jurysdykcje i portal; wyłącznie po osobnej zgodzie. Nie blokuje prywatnego wydania. |
 
 ## 0.39.6 — Audio, eksport mowy i przeglądarka
@@ -78,14 +78,14 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 
 | ID | Pakiet roboczy | Aliasy | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-023 | Audyt runnera, locków i checkpointów | R39-13 | READY | — | Test awarii procesów, prywatne pliki, kompatybilność, trwałość i odtwarzanie. |
-| AP-024 | Transport dużych artefaktów | — | READY | AP-002 | Bezpieczny dostęp do bajtów i transfer większych plików przez faktycznie dostępny mechanizm; pełny readback, brak wygasających URL i wskaźników jako dowodu. |
+| AP-023 | Audyt runnera, locków i checkpointów | R39-13 | PARTIAL | — | Test awarii procesów, prywatne pliki, kompatybilność, trwałość i odtwarzanie. |
+| AP-024 | Transport dużych artefaktów | — | PARTIAL | AP-002 | Bezpieczny dostęp do bajtów i transfer większych plików przez faktycznie dostępny mechanizm; pełny readback, brak wygasających URL i wskaźników jako dowodu. |
 
 ## 0.39.9 — Zamknięcie linii 0.39
 
 | ID | Pakiet roboczy | Aliasy | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-025 | E2E, A/B i decyzja o stabilności | R39-14 | READY | AP-016, AP-018, AP-019, AP-020, AP-021, AP-022, AP-023, AP-024 | Porównanie rzeczywistych hostów, Android, Chat/Work, audio, transfer, review i bezpieczeństwo; wydanie wyłącznie po bramkach. |
+| AP-025 | E2E, A/B i decyzja o stabilności | R39-14 | BLOCKED | AP-016, AP-018, AP-019, AP-020, AP-021, AP-022, AP-023, AP-024 | Porównanie rzeczywistych hostów, Android, Chat/Work, audio, transfer, review i bezpieczeństwo; wydanie wyłącznie po bramkach. |
 
 ## 0.40.0 — Uzgodnienie kodu, audyt i wspólny kontrakt
 
