@@ -114,3 +114,6 @@ Pomocnik presentation_batches planuje grupy na podstawie istniejącego rejestru.
 
 ## 0.39.5-5
 Stosuj aggregate-reporting.md: agreguj różnice DONE z niezależnymi dowodami, zachowaj brak pomiaru jako null; kompaktowa prezentacja mobilna nie zastępuje rejestru i nie dowodzi naprawy Androida.
+
+## Artifact Transfer
+Raportuj generowanie, pozyskanie bajtów, zapis i odczyt GitHub, odsyłacz i import jako osobne bramki zgodnie z artifact-transfer.md. Nie ujawniaj podpisanych URL.

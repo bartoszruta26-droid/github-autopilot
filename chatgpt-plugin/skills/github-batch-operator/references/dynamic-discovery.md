@@ -14,3 +14,6 @@ Przykłady funkcjonalne, nie allowlista: programowanie/TDD/review, QA przegląda
 
 ## Lokalny kontrakt referencyjny
 autopilot/discovery.py: select_discovered(required, observed, session, scope, generation, creator_requested). Każda obserwacja ma dokładny id, kind (tool/skill/catalog), capabilities, authorized (podzbiór per akcja), status, evidence, session, scope, generation, cost. Wyjście selected/coverage/missing/excluded jest decyzją, a nie potwierdzeniem wykonania. Rejestr sprawdza aktualność tożsamości i zakresu oraz chronione przestrzenie możliwości. Nowy dostawca nie wymaga edycji allowlisty. Nie zastępuje rzeczywistej autoryzacji hosta, nie uruchamia narzędzi, nie instaluje pluginów. W Chat/Work bez lokalnego wykonawcy zastosuj procedurę bezpośrednio przez udostępnione narzędzia i instrukcje. `python -m unittest discover -s tests -p test_discovery.py -v` sprawdza lokalny kontrakt, nie rzeczywiste uprawnienia hosta.
+
+## Artifact Transfer
+Dla generowanych artefaktów stosuj artifact-transfer.md. Wybieraj dostawcę dopiero po ustaleniu dostępnego eksportu i drogi przekazania dokładnych bajtów. Wpis katalogowy, podgląd, URL i ID zadania nie są plikiem zapisanym na GitHub.

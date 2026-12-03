@@ -71,3 +71,6 @@ Dla jawnego `engine=hifiganbwe` wejście skompresowane lub inne niż PCM16 WAV j
 
 ### Techniczna próba odbiorcza lokalnego HiFi-GAN
 Po odrębnej weryfikacji pochodzenia, licencji i oczekiwanego SHA-256 wag uruchom `python -m autopilot.audio_bwe_acceptance --source native.wav --model trusted.onnx --model-sha256 <64-hex> --device cpu --authorized`. Wspólna pula czasu obejmuje pojedynczą inferencję, porównanie A/B z SoXR i weryfikację tymczasowego MP3 320 kb/s. Dowody wejścia/wyjścia inferencji muszą odpowiadać tym samym skrótom i parametrom w diagnostyce; manifest kodowania odnosi się do rozszerzonego WAV, nie oryginału. Nie zachowuje plików audio, nie wysyła ich ani nie pobiera wag. Status TECHNICAL_CHECKS_PASSED dotyczy tylko dostarczonego grafu i próbki. `qualityVerified` oraz `trainedModelIdentityVerified` pozostają false; SHA-256 dostarczony przez użytkownika nie zastępuje niezależnej weryfikacji pochodzenia. CI testuje graf Identity zgodny z kontraktem, nie wytrenowany model. Do oceny jakości potrzebna jest dodatkowa autoryzowana próba rzeczywistej mowy i odsłuch.
+
+## Artifact Transfer
+Do rzeczywistego zapisu wygenerowanych plików audio stosuj artifact-transfer.md; nie traktuj adresu do odtwarzacza jako eksportu. Duże pliki wymagają odrębnego autoryzowanego transportu.

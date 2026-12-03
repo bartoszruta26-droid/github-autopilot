@@ -177,3 +177,6 @@ Nowy lokalny kontrakt `autopilot.portfolio_budget` łączy istniejący planer wi
 
 ## Wydanie etapowe 0.39.5.5
 Moduły referencyjne `run_reporting`, `android_benchmark` i `course_progress` rozdzielają unikalne ukończenia od operacji, pomiary od szacunków i bramki ilościowe od jakościowych. Raport zbiorczy nie ujawnia surowych identyfikatorów; prezentacja mobilna zachowuje wynik. Android wymaga rzeczywistych par pomiarowych; Moodle osobnego dowodu importu. Brak natywnego kanału Julia, telemetrii urządzenia lub importu nie jest potwierdzeniem wykonania.
+
+## Rozwój 0.39.5-6 — Artifact Transfer
+Kontrakt `autopilot.artifact_transfer` oraz `references/artifact-transfer.md` opisują bezstratny transfer plików generowanych przez wtyczki, odczyt kontrolny i odsyłacze Moodle. Dostępność bajtów i uprawnienia zależą od rzeczywistych narzędzi. Próbę binarną PNG zapisano przez GitHub blob/tree/commit/CAS i odczytano z dokładnego commitu; nie jest to dowód eksportu z każdego dostawcy. Wersja -6 pozostaje robocza do zaliczenia integracji i bramek wydania.
