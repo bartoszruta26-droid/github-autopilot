@@ -320,3 +320,17 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E258: Job zgodnej nowej próby — dopuszczalny dowód.
 - E259: Komenda startowa występuje przed Bootstrap i we wszystkich ścieżkach inicjalizacji.
 - E260: Instrukcja diagnostyki CI jest powiązana z główną umiejętnością, weryfikacją i odzyskiwaniem.
+
+## Ponowne rozpoznanie integracji 0.35
+- E261: Dostępny rdzeń — bez ponowienia.
+- E262: Brak kilku integracji — kolejność rdzenia i wzmianki @.
+- E263: Wcześniejsza próba z aliasem — nie dubluj.
+- E264: Świeże AVAILABLE rozwiązuje brak.
+- E265: Instalacja i połączenie wymagają działania użytkownika.
+- E266: Brak GitHub — nie deklaruj gotowości repozytorium.
+- E267: Tylko niezbędne dodatkowe integracje, bez duplikatów.
+- E268: Plugin Creator tylko przy jawnym poleceniu.
+- E269: Nieprawidłowa lista prób — odrzuć.
+- E270: Plan ponowienia nie nadaje uprawnień.
+- E271: Wszystkie ścieżki inicjalizacji odsyłają do procedury.
+- E272: Ponowienie nie jest ukończonym zadaniem ani nową sesją.

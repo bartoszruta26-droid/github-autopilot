@@ -101,6 +101,21 @@ class PluginPackageTests(unittest.TestCase):
         for name in ("verification.md","recovery.md"):
             self.assertIn("ci-diagnostics.md",(REFS / name).read_text(encoding="utf-8"))
 
+    def test_integration_retry_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/integration-retry.md", skill)
+        for name in ("initialization.md", "integrations.md", "automation.md"):
+            self.assertIn("integration-retry.md", (REFS / name).read_text(encoding="utf-8"))
+        guide = (REFS / "integration-retry.md").read_text(encoding="utf-8")
+        self.assertIn("Jedna dodatkowa próba", guide)
+        self.assertIn("Nie instaluj", guide)
+        self.assertIn("Nie używaj tekstowych wzmianek", guide)
+
+    def test_retry_not_counted_as_work(self):
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        self.assertIn("ani jednostki wykonanej pracy", guide)
+        self.assertIn("faktyczne ponowienie rozpoznania", guide)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))

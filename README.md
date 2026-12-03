@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E260 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E272 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -101,3 +101,6 @@ VERBOSE 3 w 0.34: chronologiczny rejestr faktycznych zdarzeń, cel/zadanie, inte
 
 ## Diagnostyka CI i inicjalizacja 0.35
 Pierwszy komunikat: `@GitHub @Superpowers @Replit @Context7`, potem rzeczywiste rozpoznanie narzędzi. Wypisanie komendy nie jest aktywacją. Rozróżniaj brak lub nieaktualność wyniku, oczekiwanie, niekompletne dowody, sukces wszystkich wymaganych zadań CI, potwierdzony błąd testu lub kompilacji, awarię infrastruktury i nieustaloną przyczynę. Sprawdzaj pełny SHA, workflow, run ID, próbę i wymagane zadania; wynik pojedynczego workflow nie potwierdza wszystkich kontroli repozytorium. Procedura references/ci-diagnostics.md wymaga odtworzenia błędu i autoryzacji przed poprawką oraz testów zmienionego SHA. Pomocniki autopilot.ci_diagnostics są lokalnymi klasyfikatorami, nie uruchamiają GitHub ani nie naprawiają kodu samodzielnie. Inspiracje: Aider i Qwen Code, własna implementacja.
+
+## Ponowne rozpoznanie wtyczek 0.35
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Zobacz references/integration-retry.md. Pomocnik retry_plan nie jest mechanizmem aktywacji hosta.

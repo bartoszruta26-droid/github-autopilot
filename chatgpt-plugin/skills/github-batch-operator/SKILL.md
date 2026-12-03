@@ -18,6 +18,9 @@ Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo
 ## Obowiązkowa inicjalizacja
 Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
+## Ponowne rozpoznanie integracji
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
+
 ## Rejestr możliwości
 Po inicjalizacji zastosuj references/capability-registry.md: przypisz potrzebne możliwości do aktualnie zaobserwowanych, uprawnionych narzędzi; nie dubluj integracji i odczytuj tylko potrzebne umiejętności. Raportuj braki oraz dowody, a potem wykonuj kolejkę.
 

@@ -13,3 +13,6 @@ Pomocniczy autopilot.initialization.startup_plan klasyfikuje przekazane obserwac
 
 ## Rejestr 0.29
 Po sprawdzeniu rdzenia i sugerowanych integracji zastosuj capability-registry.md. Użyj bieżących dowodów i konkretnych uprawnień. Nie przenoś statusu AVAILABLE do innej sesji.
+
+## Ponowne rozpoznanie 0.35
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Szczegóły: integration-retry.md.

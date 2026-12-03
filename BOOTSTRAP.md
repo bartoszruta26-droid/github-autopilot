@@ -12,3 +12,6 @@
 Wybór nazwy @autopilot, widoczność w katalogu, publikacja i wcześniejsza sesja nie są dowodem bieżącego użycia. Nie instaluj, nie łącz ani nie zmieniaj uprawnień automatycznie. Jeśli klient nie pokazuje wtyczki, porównaj nowy czat i używany tryb; nie obiecuj zmiany widoczności przez kod. Pełne zasady: chatgpt-plugin/skills/github-batch-operator/references/bootstrap.md.
 
 Pełna stała komenda do personalizacji: CUSTOM_INSTRUCTIONS.md. Obowiązkowa inicjalizacja oznacza rozpoznanie i przygotowanie dostępnych integracji, nie przymusowe wywołania, instalacje ani zmiany uprawnień.
+
+## Ponowne rozpoznanie 0.35
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji.

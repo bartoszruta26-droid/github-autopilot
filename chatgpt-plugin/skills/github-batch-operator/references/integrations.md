@@ -33,3 +33,6 @@ Stosuj capability-registry.md. Dobór według pokrycia, kosztu i stabilnej kolej
 
 ## Komenda startowa 0.35
 Pierwszy komunikat: `@GitHub @Superpowers @Replit @Context7`. W tej kolejności sprawdź obowiązkowy rdzeń. Wypisanie nazw nie jest aktywacją ani autoryzacją. Raportuj zaobserwowany stan i kontynuuj pracę.
+
+## Ponowne rozpoznanie 0.35
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Szczegóły: integration-retry.md.

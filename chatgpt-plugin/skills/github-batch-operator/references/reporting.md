@@ -37,3 +37,6 @@ Przy VERBOSE 3 przed istotną operacją podaj identyfikator celu i zadania, inte
 
 ## Diagnostyka CI 0.35
 VERBOSE 3: raportuj SHA, workflow, run ID, próbę, wymagane job ID, stan diagnozy, dowody przyczyny oraz następną operację. Nie oznaczaj PASS jako DONE bez kryteriów akceptacji.
+
+## Ponowienie integracji 0.35
+Raportuj pierwotny stan, faktyczne ponowienie rozpoznania, nowy stan oraz dowód lub potrzebną czynność użytkownika. Nie licz samej wzmianki @ jako próby technicznej, aktywacji ani jednostki wykonanej pracy.
