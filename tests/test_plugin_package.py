@@ -567,7 +567,7 @@ class PatchReliabilityPackageTests(unittest.TestCase):
     def test_skill_version_matches_manifest(self):
         manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("# AutoPilot " + manifest["version"] + "\\n", skill)
+        self.assertIn("# AutoPilot " + manifest["version"], skill.splitlines())
 
     def test_retry_and_checkpoint_rules_are_packaged(self):
         skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
