@@ -1,0 +1,92 @@
+"""Timed runs use actual clock observations and preserve the original deadline."""
+import unittest
+from autopilot.time_budget import start_budget, observe_budget, validate_budget
+from autopilot.continuity import decide_run
+from autopilot.checkpoint import validate_checkpoint
+
+START="2026-12-03T18:00:00+01:00"
+SHA="a"*40
+def task(key,state="READY"):
+    return dict(id=key,state=state,dependsOn=[],acceptance=["test"],evidence=["verified"] if state=="DONE" else [])
+def cp(*tasks,**kw):
+    return dict(repository="o/r",branch="dev",head=SHA,tasks=list(tasks),**kw)
+
+class TimeBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.b=start_budget(START,minutes=5)
+    def test_deadline_normalized_to_utc(self):
+        self.assertEqual(self.b["deadlineAt"],"2026-12-03T17:05:00+00:00")
+    def test_actual_elapsed_not_task_count(self):
+        p=observe_budget(self.b,"2026-12-03T17:02:00Z")
+        self.assertEqual((p["state"],p["elapsedSeconds"],p["remainingSeconds"]),("RUNNING",120,180))
+    def test_exact_deadline(self):
+        self.assertEqual(observe_budget(self.b,"2026-12-03T17:05:00Z")["state"],"TIME_END")
+    def test_after_deadline(self):
+        p=observe_budget(self.b,"2026-12-03T17:07:00Z")
+        self.assertEqual((p["remainingSeconds"],p["overrunSeconds"]),(0,120))
+    def test_missing_clock(self):
+        self.assertEqual(observe_budget(self.b,None)["state"],"OBSERVE_CLOCK")
+    def test_naive_clock_rejected(self):
+        with self.assertRaises(ValueError):
+            observe_budget(self.b,"2026-12-03T17:01:00")
+    def test_clock_regression_does_not_extend(self):
+        p=observe_budget(self.b,"2026-12-03T17:03:00Z")
+        q=observe_budget(p["budget"],"2026-12-03T17:02:59Z")
+        self.assertEqual(q["state"],"CLOCK_REGRESSED")
+        self.assertEqual(q["budget"],p["budget"])
+    def test_resume_retains_original_deadline(self):
+        p=observe_budget(self.b,"2026-12-03T17:03:00Z")
+        q=observe_budget(p["budget"],"2026-12-03T17:04:30Z")
+        self.assertEqual(q["remainingSeconds"],30)
+        self.assertEqual(q["budget"]["deadlineAt"],self.b["deadlineAt"])
+    def test_duration_across_midnight_and_offset_change(self):
+        p=start_budget("2026-10-25T02:58:00+02:00",minutes=5)
+        self.assertEqual(observe_budget(p,"2026-10-25T02:03:00+01:00")["state"],"TIME_END")
+    def test_until_absolute_deadline(self):
+        p=start_budget(START,until="2026-12-03T18:08:00+01:00")
+        self.assertEqual(observe_budget(p,START)["remainingSeconds"],480)
+    def test_invalid_budget_spec(self):
+        for kw in (dict(minutes=True),dict(minutes=0),dict(minutes=1441),dict(minutes=5,until=START),dict(until=START),{}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                start_budget(START,**kw)
+    def test_no_mutation(self):
+        p=observe_budget(self.b,"2026-12-03T17:01:00Z")
+        self.assertNotEqual(p["budget"]["lastObservedAt"],self.b["lastObservedAt"])
+    def test_invalid_saved_state(self):
+        with self.assertRaises(ValueError):
+            validate_budget({**self.b,"deadlineAt":START})
+    def test_checkpoint_retains_budget(self):
+        self.assertTrue(validate_checkpoint(cp(task("a"),timeBudget=self.b)))
+        with self.assertRaises(ValueError):
+            validate_checkpoint(cp(task("a"),timeBudget={}))
+    def test_optional_reserve(self):
+        p=observe_budget(self.b,"2026-12-03T17:04:50Z",reserve_seconds=15)
+        self.assertEqual(p["state"],"DRAIN")
+        self.assertEqual(p["remainingSeconds"],10)
+
+class TimedContinuityTests(unittest.TestCase):
+    def setUp(self):
+        self.b=start_budget(START,minutes=5)
+    def pick(self,*tasks,at="2026-12-03T17:01:00Z",**kw):
+        return decide_run(cp(*tasks,timeBudget=self.b),observed_head=SHA,observed_at=at,**kw)
+    def test_time_mode_continues_after_target(self):
+        p=self.pick(task("a","DONE"),task("b"),target=1,verified_ids=["a"])
+        self.assertEqual(p["action"],"EXECUTE")
+        self.assertTrue(p["targetReached"])
+    def test_expired_time_stops_new_mutation(self):
+        p=self.pick(task("a"),at="2026-12-03T17:05:00Z")
+        self.assertEqual((p["action"],p["terminal"]),("TIME_END",True))
+    def test_expired_active_preserved_for_resume(self):
+        self.assertEqual(self.pick(task("a","ACTIVE"),at="2026-12-03T17:06:00Z")["action"],"TIME_END")
+    def test_missing_clock_no_new_work(self):
+        self.assertEqual(self.pick(task("a"),at=None)["action"],"OBSERVE_CLOCK")
+    def test_explicit_hard_limit_also_applies(self):
+        self.assertEqual(self.pick(task("a","DONE"),task("b"),verified_ids=["a"],hard_limit=1)["action"],"BATCH_END")
+    def test_all_done_early(self):
+        self.assertEqual(self.pick(task("a","DONE"),scope_exhausted=True)["action"],"COMPLETE")
+    def test_reserve_does_not_start_new_work(self):
+        self.assertEqual(self.pick(task("a"),at="2026-12-03T17:04:50Z",reserve_seconds=15)["action"],"TIME_DRAIN")
+    def test_reserve_permits_readback(self):
+        self.assertEqual(self.pick(task("a","VERIFY"),at="2026-12-03T17:04:50Z",reserve_seconds=15)["action"],"VERIFY_REMOTE")
+    def test_user_stop_precedence(self):
+        self.assertEqual(self.pick(task("a"),at=None,stop_reason="USER_STOP",stop_evidence="user asked")["action"],"USER_STOP")
