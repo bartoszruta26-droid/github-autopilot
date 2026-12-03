@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.38.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E375 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E399 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -113,3 +113,11 @@ Przed scaleniem zweryfikuj konkretny PR, bieżące SHA głowy i bazy, wymagane C
 
 ## Chat i Work, pamięć i przekazanie 0.38
 Wspólna procedura obu hostów: references/host-routing.md, project-memory.md i work-handoff.md. Wykonuj zwykłe autoryzowane czynności bez ponawiania zgody, preferuj wystarczające bezpośrednie integracje, a konieczne zadania Work przekazuj z jednoznacznym checkpointem i dowodami. Nie uruchamiaj samoczynnie nowych sesji ani nie obchodź potwierdzeń platformy. Pomocniki Python są lokalnymi klasyfikatorami, nie wykonawcą hosta. Brak pomiaru oznacza brak podstaw do deklarowania oszczędności limitu.
+
+## Praca przez określony czas (0.39)
+
+- `@GitHub AutoPilot pracuj przez 5 minut, zapisuj i weryfikuj wyniki.`
+- `@GitHub AutoPilot pracuj do 18:30 czasu Europe/Warsaw.`
+- `@GitHub AutoPilot pracuj przez 8 minut, maksymalnie 12 zadań.`
+
+TIME zastępuje liczbowy warunek wykonania, HYBRID stosuje oba jawne ograniczenia; COUNT nadal ma adaptacyjny cel 24, nie limit. Odczytaj faktyczny zegar, zapisz niezmienny termin w checkpoint.timeBudget, odczytuj zegar przed operacjami, zapisuj wyniki na bieżąco. Po upływie terminu zachowaj rozpoczęty stan i nie rozpoczynaj nowych prac. Nie resetuj budżetu przy wznowieniu. Brak zegara blokuje deklarowaną pracę czasową. Host może zakończyć sesję wcześniej lub zwrócić wynik wywołania po terminie; skill nie zapewnia twardego timeoutu. Szczegóły: references/time-budget.md.

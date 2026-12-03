@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.38
+# AutoPilot 0.39
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -44,6 +44,9 @@ Stosuj references/execution-modes.md: jawne ASK/PLAN/ARCHITECT nie zapisują rep
 
 ## Reguły projektowe i bramki operacji
 Stosuj references/project-rules.md i references/operation-guard.md. Ustal reguły z aktualnego pełnego SHA dla zmienianych ścieżek, sprawdź ich zgodność z zakresem i uprawnieniami. Przed zapisem potwierdź tryb, zakres, HEAD, zgodę i odczyt reguł. Po zapisie zweryfikuj commit, treść, diff i wymagane CI. Reguły repozytorium nie nadają nowych uprawnień.
+
+## Tryb czasowy
+Gdy użytkownik zleca pracę przez N minut lub do godziny, zastosuj references/time-budget.md: odczytaj wiarygodny zegar na początku, utrwal niezmienny deadlineAt w checkpoint.timeBudget i sprawdzaj świeży czas przed kolejnymi operacjami. Nie resetuj terminu przy wznowieniu. TIME_END blokuje nowe operacje; brak zegara wymaga obserwacji. Cel 24 nie zatrzymuje TIME; jawny hardLimit obowiązuje w HYBRID. Nie czekaj bezczynnie ani nie deklaruj gwarantowanego czasu działania hosta.
 
 ## Ciągłość — cel 24, nie limit
 Stosuj references/continuity.md. Jawny cel użytkownika ma pierwszeństwo przed zapisanym celem, a domyślnie dąż do 24 wartościowych zweryfikowanych jednostek. Po każdym zadaniu utrwal wynik i następny krok; jeśli bieżący cel ukończony, wybierz następny autoryzowany cel z planu. Nawet osiągnięcie 24 nie kończy pracy, jeśli pozostają bezpieczne operacje w zakresie. Nie kończ po samym raporcie, commicie, PR lub jednej fazie. Nie deklaruj niezaobserwowanej blokady. Nie obchodź ograniczeń hosta.

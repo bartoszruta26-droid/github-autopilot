@@ -22,3 +22,6 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 
 ## Chat i Work — hands-free 0.38
 W obu hostach używaj AutoPilot w jednym przebiegu. W Work preferuj wystarczające bezpośrednie integracje; wykonuj zwykłe czynności objęte moją zgodą bez powtórnego pytania. Gdy konieczna jest możliwość istniejącego Work, przekaż wyłącznie konkretny problem i dowody, zweryfikuj rezultat i kontynuuj AutoPilot. Respektuj wymagane potwierdzenia hosta i nie rozszerzaj zgody. Bez dostępnego wykonawcy przygotuj HANDOFF_READY, nie deklaruj uruchomienia. Cel 24 nie jest limitem.
+
+## Tryb czasowy
+Przy poleceniu pracy przez N minut lub do konkretnej godziny zastosuj time-budget.md. Odczytaj zegar i zachowaj termin przy wznowieniu; nie rozpoczynaj nowych operacji po terminie. Nie deklaruj gwarancji czasu hosta.

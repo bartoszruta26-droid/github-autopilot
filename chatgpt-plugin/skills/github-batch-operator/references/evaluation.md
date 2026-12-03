@@ -443,3 +443,29 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E373: Routing jest wskazany w SKILL.
 - E374: Pamięć jest wskazana w SKILL.
 - E375: Przekazanie jest wskazane w SKILL.
+
+## Budżet czasu 0.39
+- E376: Termin UTC.
+- E377: Rzeczywisty upływ.
+- E378: Dokładny termin.
+- E379: Przekroczenie.
+- E380: Brak zegara.
+- E381: Brak offsetu.
+- E382: Cofnięcie zegara.
+- E383: Wznowienie bez resetu.
+- E384: Zmiana strefy.
+- E385: Termin absolutny.
+- E386: Nieprawidłowy budżet.
+- E387: Brak mutacji wejścia.
+- E388: Walidacja stanu.
+- E389: Checkpoint.
+- E390: Rezerwa.
+- E391: Cel nie zatrzymuje TIME.
+- E392: TIME_END bez mutacji.
+- E393: Zachowanie ACTIVE.
+- E394: Brak zegara blokuje nową pracę.
+- E395: Jawny hardLimit.
+- E396: Wcześniejszy COMPLETE.
+- E397: Rezerwa blokuje nową pracę.
+- E398: Rezerwa dopuszcza odczyt.
+- E399: USER_STOP.

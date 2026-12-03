@@ -29,3 +29,6 @@ Jawny cel użytkownika ma pierwszeństwo przed zapisanym nextTarget; brak obu oz
 
 ## Pamięć i przekazanie 0.38
 Stosuj project-memory.md i work-handoff.md. Zachowuj odrębne rekordy pamięci oraz pakiet przekazania w autoryzowanym miejscu; kontroluj aktualny blob SHA i rewizję. Nie powtarzaj WORK_PENDING bez uzgodnienia faktycznego stanu.
+
+## Budżet czasu 0.39
+Opcjonalny timeBudget: startedAt, deadlineAt, lastObservedAt. Wznowienie tej samej sesji zachowuje termin. Zapisz świeżą obserwację z observe_budget; kontroluj rewizję i blob SHA. Brak trwałego zapisu oznacza brak gwarancji odzyskania terminu.

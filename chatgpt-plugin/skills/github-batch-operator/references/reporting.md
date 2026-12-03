@@ -49,3 +49,6 @@ VERBOSE 3: raportuj PREPARE, MERGE, PACKAGE, PUBLISH i READBACK oddzielnie. Poda
 
 ## Chat/Work i pamięć 0.38
 VERBOSE 3: raportuj host CHAT/WORK/UNKNOWN, trasę DIRECT/WORK_NATIVE/BLOCKED, fazę przekazania, taskId, operationKey, revision, SHA i rzeczywiste dowody. quotaSavings = null bez pomiaru. Rozróżnij HANDOFF_READY od wykonania, powrót od potwierdzonego DONE. Raportuj użyte i odłożone rekordy bez ujawniania prywatnej treści.
+
+## Czas 0.39
+Raportuj rzeczywiste startedAt, deadlineAt, lastObservedAt, elapsedSeconds, remainingSeconds i overrunSeconds (null przy braku obserwacji), stan bramki i zadania do wznowienia. Nie szacuj czasu z liczby tokenów.

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "github-autopilot",
-  "version": "0.38.0",
-  "description": "Orkiestracja GitHub w Chat i Work: routing, pamięć projektu i przekazanie zadań.",
+  "version": "0.39.0",
+  "description": "Orkiestracja GitHub w Chat i Work: czas, kolejka, pamięć i dowody.",
   "author": {
     "name": "Bartosz Ruta"
   },
@@ -11,7 +11,7 @@
       "interface": {
         "displayName": "GitHub AutoPilot",
         "shortDescription": "Inteligentna orkiestracja Git",
-        "longDescription": "GitHub AutoPilot koordynuje zadania w wielu wskazanych repozytoriach, dobiera dostępne wtyczki, priorytetyzuje kolejki i weryfikuje commity. Jeden ciągły przebieg, rotacja projektów, checkpointy, kontrola integralności, obowiązkowa inicjalizacja integracji, ciągłość pracy, reguły projektu, bramki operacji, tryby PLAN/ARCHITECT/ACT/EDIT, priorytetyzacja gotowych zadań, selekcja kontekstu, mapowanie repozytorium, rejestr możliwości i dobór umiejętności, diagnostyka NATIVE/FALLBACK i adaptacyjny cel. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu. Komenda inicjalizacji rdzenia, diagnostyka CI i kontrolowane naprawy regresji. Przegląd kodu związany z SHA, deduplikacja potwierdzonych usterek i kontrola zakresu. Bramki scalenia, aktualizacji pakietu i kontroli wydania po publikacji. W Chat i Work preferuje wystarczające bezpośrednie integracje, pamięć z dowodami i kontrolowane przekazanie zadania.",
+        "longDescription": "GitHub AutoPilot koordynuje zadania w wielu wskazanych repozytoriach, dobiera dostępne wtyczki, priorytetyzuje kolejki i weryfikuje commity. Jeden ciągły przebieg, rotacja projektów, checkpointy, kontrola integralności, obowiązkowa inicjalizacja integracji, ciągłość pracy, reguły projektu, bramki operacji, tryby PLAN/ARCHITECT/ACT/EDIT, priorytetyzacja gotowych zadań, selekcja kontekstu, mapowanie repozytorium, rejestr możliwości i dobór umiejętności, diagnostyka NATIVE/FALLBACK i adaptacyjny cel. VERBOSE 0 — raport, VERBOSE 1 — mobilny, VERBOSE 2 — domyślny, VERBOSE 3 — wszystkie operacje. Wymaga dostępności narzędzi i autoryzacji; trwałość wymaga zapisu stanu. Komenda inicjalizacji rdzenia, diagnostyka CI i kontrolowane naprawy regresji. Przegląd kodu związany z SHA, deduplikacja potwierdzonych usterek i kontrola zakresu. Bramki scalenia, aktualizacji pakietu i kontroli wydania po publikacji. W Chat i Work preferuje wystarczające bezpośrednie integracje, pamięć z dowodami i kontrolowane przekazanie zadania. Tryb pracy przez określony czas z niezmiennym terminem i kontrolą obserwacji zegara.",
         "developerName": "Bartosz Ruta",
         "category": "Productivity",
         "capabilities": [],

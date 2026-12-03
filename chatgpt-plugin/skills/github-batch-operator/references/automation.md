@@ -26,3 +26,6 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 
 ## Chat i Work 0.38
 Stosuj host-routing.md i work-handoff.md w rzeczywiście dostępnej sesji. Zachowaj istniejący zakres zgody i checkpoint, nie uruchamiaj samoczynnie nowych sesji ani nie zmieniaj harmonogramu. Nie zakładaj automatycznej synchronizacji hostów.
+
+## Tryb czasowy 0.39
+Opcjonalne durationMinutes (1–1440) oznacza nowy budżet dla każdego odrębnie autoryzowanego uruchomienia, nie każdego ponowienia. W TIME targetUnits może być pominięte. hardLimit pozostaje opcjonalny. Stosuj time-budget.md i utrwal pierwotny termin tej sesji.

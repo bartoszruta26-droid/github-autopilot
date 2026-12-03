@@ -1,0 +1,14 @@
+# Tryb czasowy 0.39
+
+- COUNT: cel adaptacyjny (domyślnie 24), nie twardy limit.
+- TIME: pracuj przez N minut albo do konkretnej godziny. Liczba jednostek jest wynikiem, nie warunkiem zatrzymania.
+- HYBRID: czas i jawny twardy limit liczby jednostek; zakończ rozpoczynanie nowych operacji przy pierwszym ograniczeniu.
+
+1. Przed inicjalizacją odczytaj wiarygodny aktualny czas z dostępnego zegara hosta lub narzędzia czasu. Nie zgaduj z daty, tokenów, czasu commitu. Przy braku zegara nie rozpoczynaj pracy deklarowanej jako czasowa; raportuj OBSERVE_CLOCK.
+2. Ustal startedAt, deadlineAt i lastObservedAt w ISO 8601 z przesunięciem UTC. Zapisuj w UTC. Czas względny: 1–1440 całych minut. Dla „do 18:30” ustal konkretną datę i strefę (np. Europe/Warsaw); nie zgaduj niejednoznacznego terminu podczas zmiany czasu. Termin musi być przyszły i najwyżej 24 h od startu.
+3. Przed każdą jednostką i przed mutacją, długim testem, delegowaniem lub ponowieniem sprawdź świeży zegar. Po każdej jednostce zapisz dowody, kolejkę i lastObservedAt w autoryzowanym checkpointcie. Nie resetuj deadlineAt podczas wznowienia, zmiany celu ani hosta. Nowy budżet tylko dla nowego autoryzowanego uruchomienia. Zegar cofający się oznacza CLOCK_REGRESSED: odśwież obserwację, nie przyznawaj sobie dodatkowego czasu.
+4. RUNNING: kontynuuj w zakresie, także po osiągnięciu 24. DRAIN: opcjonalna rezerwa na krótkie odczyty kontrolne i zapis przed terminem; nie rozpoczynaj nowych zadań. TIME_END: nie rozpoczynaj nowych operacji, zachowaj ACTIVE/VERIFY do uzgodnienia. Jeżeli narzędzie już działa, a host nie pozwala go anulować, po jego powrocie odnotuj przekroczenie czasu i nie powielaj zapisu. TIME_DRAIN oznacza wcześniejsze zamknięcie nowych prac z powodu rezerwy.
+5. Nie czekaj bezczynnie tylko po to, aby zużyć czas. COMPLETE wcześniej, jeśli cały zakres wykonany, BLOCKED przy udokumentowanej blokadzie, USER_STOP na polecenie użytkownika. Nie gwarantuj pracy po zakończeniu sesji. Raportuj rzeczywiste czasy, ukończone jednostki, ostatni SHA i stan wznowienia.
+6. Pomocniki autopilot.time_budget.start_budget/observe_budget oraz continuity.decide_run oceniają przekazane obserwacje; nie odczytują zegara hosta automatycznie, nie uruchamiają timera ani nie anulują wywołań. Zewnętrzny wykonawca może dodatkowo stosować zegar monotoniczny i timeout per operacja; nie utożsamiaj tego z dostępnymi funkcjami ChatGPT.
+
+Przykład: „@GitHub AutoPilot pracuj przez 8 minut, zapisuj wyniki na bieżąco, VERBOSE 3”. Odczytaj rzeczywistą godzinę startu i oblicz termin, nie używaj przykładowej godziny jako obserwacji.
