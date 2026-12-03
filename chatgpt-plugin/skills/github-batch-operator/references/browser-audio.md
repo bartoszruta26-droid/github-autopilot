@@ -80,3 +80,6 @@ recover_bound_transfer przyjmuje zapisany binding i wynik zakończonego transfer
 | CONTINUE_AUTOPILOT | Utrwal dowody i wykonaj następne zadanie | Nie licz odzyskania jako nowego zadania |
 
 Każdy krok ma osobną kontrolę stanu; nie uruchamiaj całej sekwencji od początku przy wznowieniu. Nie zapisuj danych sesji, kluczy ani podpisanych URL w publicznym repo. Aktualny test offline nie zastępuje testu zalogowanego wykonawcy. Brak dostępnego wykonawcy blokuje tylko zależne operacje.
+
+## Ochrona transportu HTTP
+Oba klienty HTTP jawnie wyłączają automatyczne proxy środowiska; konfiguracja pośrednika wymaga odrębnego projektu i zgody. Błędy protokołu http.client (w tym BadStatusLine i IncompleteRead) są mapowane na komunikaty bez treści odpowiedzi, podpisanych URL i fragmentów danych. Staging nie jest publikowany po błędzie. Nie zapisuj tracebacków z lokalnymi zmiennymi ani surowych wyjątków z warstwy transportowej.

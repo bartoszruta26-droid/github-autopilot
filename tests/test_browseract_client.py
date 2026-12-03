@@ -1,5 +1,7 @@
 """Mocked network boundary tests; no real BrowserAct account is contacted."""
 import io
+from http.client import BadStatusLine, IncompleteRead
+from urllib.request import ProxyHandler
 import json
 import unittest
 from unittest.mock import MagicMock, patch
@@ -34,6 +36,8 @@ class BrowserActClientTests(unittest.TestCase):
         self.assertEqual(req.get_header("Authorization"),"Bearer test-key")
         self.assertEqual(self.open.call_args.kwargs["timeout"],10)
         self.assertIsInstance(self.builder.call_args.args[0],_NoRedirect)
+        self.assertIsInstance(self.builder.call_args.args[1],ProxyHandler)
+        self.assertEqual(self.builder.call_args.args[1].proxies,{})
 
     def test_details_minimized_and_classifiable(self):
         self.payload({"task_id":"93001","status":"finished","files_expires_at":3000,
@@ -88,3 +92,11 @@ class BrowserActClientTests(unittest.TestCase):
 
     def test_no_redirect(self):
         self.assertIsNone(_NoRedirect().redirect_request(None,None,302,"",{},"https://example.invalid"))
+
+    def test_http_protocol_errors_are_sanitized(self):
+        for exc in (BadStatusLine("private-token"),IncompleteRead(b"private-payload",10)):
+            self.open.side_effect=exc
+            with self.subTest(exc=type(exc).__name__),self.assertRaisesRegex(
+                    BrowserActReadError,"^BrowserAct transport failed$") as caught:
+                self.read()
+            self.assertTrue(caught.exception.__suppress_context__)

@@ -5,6 +5,7 @@ No API key, cookies, redirect following, proxy or remote task creation.
 The approved exact storage host must be independently verified by the operator.
 """
 import hashlib
+from http.client import HTTPException
 import os
 from pathlib import Path
 import re
@@ -132,7 +133,7 @@ def _fetch_selected(task_id, observation, *, selected_guid, transfer_dir,
             status = exc.code
             exc.close()
             raise DownloadError("Transfer HTTP status " + str(status)) from None
-        except (error.URLError, OSError):
+        except (error.URLError, OSError, HTTPException):
             raise DownloadError("Transfer failed") from None
         if size != info["bytes"]:
             raise DownloadError("Incomplete transfer")

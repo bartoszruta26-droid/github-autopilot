@@ -5,6 +5,7 @@ explicitly authorize contacting BrowserAct and supply an existing task ID.
 Only minimized metadata leaves this function; signed URLs are discarded.
 """
 import json
+from http.client import HTTPException
 from urllib import error, request
 from autopilot.browseract import _identifier
 from autopilot.browser_audio import _unique_pairs
@@ -77,7 +78,7 @@ def _read_task_raw(task_id, *, api_key, authorized, within_budget,
     try:
         # Explicitly refuse redirects, preventing credential transfer to a
         # different host. Only this fixed HTTPS endpoint is addressed.
-        opener = request.build_opener(_NoRedirect())
+        opener = request.build_opener(_NoRedirect(), request.ProxyHandler({}))
         with opener.open(req, timeout=timeout) as response:
             if response.status != 200:
                 raise BrowserActReadError("Unexpected BrowserAct HTTP status")
@@ -86,7 +87,7 @@ def _read_task_raw(task_id, *, api_key, authorized, within_budget,
         status = exc.code
         exc.close()
         raise BrowserActReadError("BrowserAct HTTP status " + str(status)) from None
-    except (error.URLError, OSError):
+    except (error.URLError, OSError, HTTPException):
         raise BrowserActReadError("BrowserAct transport failed") from None
     if len(raw) > _MAX_RESPONSE:
         raise BrowserActReadError("BrowserAct response exceeds limit")

@@ -1,5 +1,6 @@
 """Offline contract tests of selected, explicitly authorized HTTPS downloads."""
 import hashlib
+from http.client import BadStatusLine, IncompleteRead
 import io
 from pathlib import Path
 import tempfile
@@ -86,3 +87,12 @@ class DownloadTests(unittest.TestCase):
         with self.assertRaisesRegex(DownloadError,"Transfer failed"):
             self.fetch()
         self.assertEqual(list(self.root.iterdir()),[])
+
+    def test_protocol_errors_are_sanitized_and_staging_removed(self):
+        for exc in (BadStatusLine("private-signed-url"),IncompleteRead(b"private-bytes",10)):
+            self.open.side_effect=exc
+            with self.subTest(exc=type(exc).__name__),self.assertRaisesRegex(
+                    DownloadError,"^Transfer failed$") as caught:
+                self.fetch()
+            self.assertTrue(caught.exception.__suppress_context__)
+            self.assertEqual(list(self.root.iterdir()),[])
