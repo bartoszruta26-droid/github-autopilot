@@ -90,3 +90,43 @@ class ExecutorDownloadTests(unittest.TestCase):
         (self.inbox/"voice.mp3").write_bytes(b"tampered")
         with self.assertRaises(ValueError):
             recover_work_download(self.packet,**self.download)
+
+
+    def probe(self, **kw):
+        from autopilot.browseract_executor_work import probe_work_download
+        params = {k:v for k,v in self.download.items() if k != "expected_sha256"}
+        return probe_work_download(self.packet, **{**params, **kw})
+
+    def test_probe_computes_digest_without_receipt_or_browser_replay(self):
+        self.click()
+        with patch("autopilot.browseract_executor._run") as run:
+            result = self.probe()
+            self.assertEqual(result["action"], "LOCAL_DOWNLOAD_PROBED")
+            self.assertEqual(result["sha256"], self.download["expected_sha256"])
+            self.assertEqual(result["bytes"], len(self.data))
+            self.assertFalse(result["receiptCreated"])
+            self.assertFalse((self.inbox/"lesson-01.ready.json").exists())
+            receipt = self.complete(expected_sha256=result["sha256"])
+            self.assertEqual(receipt["download"]["sha256"], result["sha256"])
+            run.assert_not_called()
+
+    def test_probe_needs_independent_completion_and_exact_size(self):
+        self.click()
+        for kw in ({"download_completed":False}, {"file_correlated":False},
+                   {"expected_bytes":1}, {"observed_revision":5},
+                   {"observed_response_id":"other"}, {"scope_authorized":False}):
+            with self.subTest(kw=kw), self.assertRaises((ValueError, PermissionError)):
+                self.probe(**kw)
+        self.assertFalse((self.inbox/"lesson-01.ready.json").exists())
+
+    def test_probe_rejects_partial_and_changed_source_before_record(self):
+        self.click()
+        partial = self.inbox/"voice.mp3.crdownload"
+        partial.write_bytes(b"partial")
+        with self.assertRaises(ValueError): self.probe()
+        partial.unlink()
+        observed = self.probe()
+        (self.inbox/"voice.mp3").write_bytes(b"x"*len(self.data))
+        with self.assertRaises(ValueError):
+            self.complete(expected_sha256=observed["sha256"])
+        self.assertFalse((self.inbox/"lesson-01.ready.json").exists())

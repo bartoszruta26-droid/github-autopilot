@@ -12,7 +12,7 @@ import sys
 from autopilot.browser_audio import _open_regular, _unique_pairs
 from autopilot.browseract_executor_work import (
     prepare_work_session, observe_work_state, click_work_control,
-    complete_work_download, recover_work_download,
+    complete_work_download, recover_work_download, probe_work_download,
 )
 
 _COMMON = frozenset({"session", "expected_url", "journal_dir", "inbox",
@@ -44,7 +44,7 @@ def execute_request(request, *, show_state=False):
     _fields(request, {"command", "packet", "context", "parameters"})
     command, packet, context, params = (request[k] for k in
         ("command", "packet", "context", "parameters"))
-    if command not in ("prepare", "observe", "click", "record", "recover"):
+    if command not in ("prepare", "observe", "click", "probe", "record", "recover"):
         raise ValueError("Unknown local operation")
     _fields(packet, {"taskId", "operationKey", "revision", "head", "scope", "phase",
                      "escalations", "jobId", "responseId"})
@@ -67,6 +67,9 @@ def execute_request(request, *, show_state=False):
         snapshot = {"session": context["session"], "url": context["expected_url"], "stateSha256": sha}
         return click_work_control(packet, snapshot, **context,
                                   **{k: v for k, v in params.items() if k != "state_sha256"})
+    if command == "probe":
+        _fields(params, _DOWNLOAD - {"expected_sha256"})
+        return probe_work_download(packet, **context, **params)
     _fields(params, _DOWNLOAD)
     operation = complete_work_download if command == "record" else recover_work_download
     return operation(packet, **context, **params)

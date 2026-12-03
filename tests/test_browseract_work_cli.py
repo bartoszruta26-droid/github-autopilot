@@ -51,6 +51,9 @@ class WorkCliTests(unittest.TestCase):
                     "file_correlated":True,"filename":"voice.mp3",
                     "expected_bytes":len(data),"expected_sha256":hashlib.sha256(data).hexdigest()}
             count=run.call_count
+            probe=execute_request(self.request("probe",{k:v for k,v in params.items() if k!="expected_sha256"},local))
+            self.assertEqual(probe["sha256"],params["expected_sha256"])
+            self.assertFalse(probe["receiptCreated"])
             receipt=execute_request(self.request("record",params,local))
             self.assertEqual(receipt,execute_request(self.request("recover",params,local)))
             self.assertEqual(run.call_count,count)

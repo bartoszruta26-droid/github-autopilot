@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from autopilot.browser_work import browser_work_decision
 from autopilot.browseract_executor import observe_state, click_once, inspect_click_journal
-from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES
+from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES, _inbox, _source, _snapshot
 from autopilot.browseract_session import prepare_local_session, read_local_session
 
 
@@ -71,9 +71,9 @@ def click_work_control(packet, snapshot, *, session, expected_url, journal_dir, 
 
 
 
-def _download_context(packet, observations, *, session, expected_url, journal_dir,
+def _observed_download_context(packet, observations, *, session, expected_url, journal_dir,
                       inbox, observed_job_id, observed_response_id, download_action,
-                      download_completed, file_correlated, expected_bytes, expected_sha256):
+                      download_completed, file_correlated, expected_bytes):
     # A completed local download can be received after leaving Work; it does not
     # require any browser access. The current task and authorization still apply.
     plan = browser_work_decision(packet, **observations)
@@ -84,10 +84,8 @@ def _download_context(packet, observations, *, session, expected_url, journal_di
     if (observed_job_id != packet["jobId"] or observed_response_id != packet["responseId"]
             or download_completed is not True or file_correlated is not True):
         raise ValueError("Actual completed download correlation required")
-    if (type(expected_bytes) is not int or not 1 <= expected_bytes <= _MAX_BYTES
-            or not isinstance(expected_sha256, str)
-            or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)):
-        raise ValueError("Exact independently observed size and hash required")
+    if type(expected_bytes) is not int or not 1 <= expected_bytes <= _MAX_BYTES:
+        raise ValueError("Exact independently observed download size required")
     read_local_session(packet, session=session, expected_url=expected_url,
                        journal_dir=journal_dir, inbox=inbox, authorized=True)
     evidence = inspect_click_journal(session=session, expected_url=expected_url,
@@ -96,6 +94,36 @@ def _download_context(packet, observations, *, session, expected_url, journal_di
     if evidence["action"] not in ("CLICK_COMMAND_RETURNED", "RECONCILE_CLICK"):
         raise ValueError("Missing associated click journal")
     return evidence["action"]
+
+
+def _download_context(packet, observations, *, expected_sha256, **context):
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+        raise ValueError("Expected SHA-256 from the trusted local executor")
+    return _observed_download_context(packet, observations, **context)
+
+
+def probe_work_download(packet, *, session, expected_url, journal_dir, inbox,
+                        observed_job_id, observed_response_id, download_action,
+                        download_completed, file_correlated, filename,
+                        expected_bytes, **observations):
+    """Hash the explicitly correlated completed file, without publishing a receipt.
+
+    Completion and response correlation are independent observations. This
+    read-only probe supplies a local digest, not a proof of remote origin.
+    Record must subsequently verify the same size and digest again.
+    """
+    state = _observed_download_context(packet, observations, session=session,
+                expected_url=expected_url, journal_dir=journal_dir, inbox=inbox,
+                observed_job_id=observed_job_id, observed_response_id=observed_response_id,
+                download_action=download_action, download_completed=download_completed,
+                file_correlated=file_correlated, expected_bytes=expected_bytes)
+    size, digest = _snapshot(_source(_inbox(inbox), filename))
+    if size != expected_bytes:
+        raise ValueError("Local file differs from observed completed size")
+    return {"action": "LOCAL_DOWNLOAD_PROBED", "jobId": packet["jobId"],
+            "responseId": packet["responseId"], "file": filename,
+            "bytes": size, "sha256": digest, "commandState": state,
+            "receiptCreated": False}
 
 
 def _receipt(packet, download, command_state):
