@@ -1,4 +1,14 @@
-# GitHub AutoPilot 0.39.2
+# GitHub AutoPilot 0.39.4 — kandydat
+
+- Zachowuje wydanie 0.39.3: live status, znaczniki czasu, domyślny MP3/SoXR, Piper, kontrolowany transfer BrowserAct i eksperymentalny HiFi-GAN BWE.
+- Rozpoznaje pełny nagłówek migracji harmonogramu i odrzuca deklaracje sukcesu z niewykonalnego lub niespójnego planu startowego.
+- Waliduje przesunięcie strefy czasowej i chroni istniejący budżet czasu przy zapisie następnej rewizji.
+- Weryfikuje znane skutki w kolejce READY przed nowym zapisem na tej samej gałęzi.
+- Klasyfikuje ponowienia na podstawie dowodów: maksymalnie trzy próby, uzgodnienie nieznanego zapisu, ponowna kontrola HEAD/blob, respektowanie Retry-After także przed readback.
+- Manifesty i instrukcje źródłowe są przygotowane do kontroli pakietu; to nie jest potwierdzenie scalenia, publikacji ani wdrożenia do harmonogramów.
+- Nie potwierdzono działania natywnego eksportu lektora, wytrenowanych wag BWE ani inferencji na Androidzie. Pakiet pozostaje skills-only, Python stanowi pomocnicze narzędzia deweloperskie.
+
+## Historia 0.39.2
 
 - Includes 0.39.0 deadline and Hi-Res audio profiles, 0.39.1 Piper and Browser/Work handoff, plus BrowserAct Cloud v3 artifact transfer, integrity and recovery.
 - GitHub-first startup, distinct unknown versus denied access, conservative schedule prompt migration, VERBOSE 3 and DEBUG 3 defaults, safe structured diagnostic records.

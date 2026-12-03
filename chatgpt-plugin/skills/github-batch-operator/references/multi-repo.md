@@ -17,3 +17,6 @@ To koordynacja jednego ciągłego przebiegu, nie dodatkowy harmonogram, nie rów
 
 ## Integralność portfela 0.26
 Przed planowaniem odrzuć powtarzające się operationKey we wszystkich checkpointach; dowód jednego projektu nie może potwierdzać zadania innego projektu. ACTIVE, VERIFY i DONE nie mogą zależeć od niedokończonych zadań w innych repozytoriach. Przy odzyskiwaniu nie uznawaj zgodności identyfikatora za świeży dowód. Błędne zależności lub tożsamość checkpointu wymagają uzgodnienia, nie automatycznego nadpisania.
+
+## Odzyskiwanie przed kolejną mutacją 0.39.4
+W wybranym projekcie przejrzyj wszystkie kwalifikujące się READY z potwierdzonymi skutkami, zanim wybierzesz nowe READY z tej samej kolejki. Nie omijaj VERIFY, kontroli lokalnych i zewnętrznych zależności ani świeżości HEAD. Niezależne repozytoria zachowują ustalony priorytet i rotację.
