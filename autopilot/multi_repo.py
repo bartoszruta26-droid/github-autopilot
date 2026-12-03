@@ -124,6 +124,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
             continue
         done = {t["id"] for t in queue if t["state"] == "DONE"}
         ready = []
+        known_waiting_for_head = False
         for task in queue:
             if task["state"] != "READY" or not set(task["dependsOn"]) <= done:
                 continue
@@ -140,12 +141,18 @@ def select_next(projects, last_repository=None, observed_heads=None,
                 needed.insert(0, key)
             if needed:
                 missing_heads.extend(needed)
+                if task.get("operationKey") in confirmed_operations:
+                    known_waiting_for_head = True
                 continue
             ready.append(task)
         # Reconcile a known effect on this branch before another mutation.
         for task in ready:
             if task.get("operationKey") in confirmed_operations:
                 return result("VERIFY_EXISTING", key, task)
+        if known_waiting_for_head:
+            # Keep this branch unchanged until the known effect can be reconciled.
+            # Other projects may still perform independent work.
+            continue
         for task in ready:
             if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
                 return result("EXECUTE", key, task)
