@@ -98,3 +98,16 @@ class MultiRepoTests(unittest.TestCase):
     def test_pending_ci_protects_same_branch_from_new_writes(self):
         p = project("o/a", 1, [task("one", "VERIFY"), task("two")])
         self.assertEqual(multi_repo.select_next([p])["action"], "VERIFY_REMOTE")
+
+    def test_confirmed_later_ready_precedes_new_write_on_same_branch(self):
+        p = project("o/a", 1, [task("new"), task("existing")])
+        p["checkpoint"]["tasks"][1]["operationKey"] = "confirmed"
+        self.assertEqual(multi_repo.select_next([p], confirmed_operations={"confirmed"}),
+                         {"action": "VERIFY_EXISTING", "repository": "o/a", "taskId": "existing"})
+
+    def test_unconfirmed_external_dependency_does_not_skip_to_verification(self):
+        a = project("o/a", 1, [task("one", "DONE")])
+        b = project("o/b", 100, [task("new"), task("existing", external=["o/a#one"])])
+        b["checkpoint"]["tasks"][1]["operationKey"] = "confirmed"
+        p = multi_repo.select_next([a,b], confirmed_operations={"confirmed"})
+        self.assertEqual((p["action"],p["taskId"]),("EXECUTE","new"))

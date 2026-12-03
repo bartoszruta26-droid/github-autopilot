@@ -96,5 +96,12 @@ class ReliabilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_checkpoint_file(path)
 
+
+    def test_confirmed_later_ready_precedes_new_write(self):
+        cp = checkpoint(tasks=[task("new"), task("existing", operationKey="confirmed")])
+        self.assertEqual(plan_resume(cp, observed_head="a"*40,
+                                    confirmed_operations={"confirmed"}),
+                         {"action": "VERIFY_EXISTING", "taskId": "existing"})
+
 if __name__ == "__main__":
     unittest.main()
