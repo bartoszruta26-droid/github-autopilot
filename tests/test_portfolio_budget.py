@@ -55,8 +55,26 @@ class PortfolioBudgetTests(unittest.TestCase):
     def test_retry_charged_again_only_with_attempt_progress(self):
         s=self.reserve(self.start())
         self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
-        q=self.reserve(s)
+        q=self.reserve(s,confirmed_absences=[("o/a#a",1)])
         self.assertEqual([x["attempt"] for x in q["reservations"]],[1,2])
+    def test_unreconciled_reservation_blocks_other_task_on_branch(self):
+        self.projects[0]["checkpoint"]["tasks"].append(task("second"))
+        self.estimates["o/a#second"]=10
+        s=self.reserve(self.start())
+        r=self.plan(s)
+        self.assertEqual(r["repository"],"o/b")
+        self.assertEqual(r["excluded"]["o/a#second"],"BRANCH_RESERVATION_UNRECONCILED")
+    def test_attempt_increment_alone_is_not_absence(self):
+        s=self.reserve(self.start())
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
+        self.assertEqual(self.plan(s)["repository"],"o/b")
+        with self.assertRaises(ValueError): self.reserve(s)
+        self.assertEqual(self.plan(s,confirmed_absences=[("o/a#a",1)])["repository"],"o/a")
+    def test_absence_requires_matching_reservation_and_checkpoint(self):
+        s=self.reserve(self.start())
+        for proof in ([("o/a#a",1)],[("o/b#b",1)],[("o/a#a",True)]):
+            with self.subTest(proof=proof),self.assertRaises(ValueError):
+                self.plan(s,confirmed_absences=proof)
     def test_stale_revision(self):
         s=self.reserve(self.start())
         with self.assertRaises(ValueError):
@@ -90,7 +108,7 @@ class PortfolioBudgetTests(unittest.TestCase):
     def test_aging_rotates_after_bounded_wait(self):
         s=self.reserve(self.start(aging_per_turn=100))
         self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
-        self.assertEqual(self.plan(s)["repository"],"o/b")
+        self.assertEqual(self.plan(s,confirmed_absences=[("o/a#a",1)])["repository"],"o/b")
     def test_invalid_budget_values(self):
         for kw in (dict(max_starts=True),dict(project_caps={"o/x":1}),dict(aging_per_turn=-1),dict(reserve_seconds=-1)):
             with self.subTest(kw=kw),self.assertRaises(ValueError): self.start(**kw)

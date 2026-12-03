@@ -33,3 +33,6 @@ Jeżeli kwalifikujące się READY ma potwierdzony skutek i potwierdzoną zależn
 
 ## 0.39.5 — odzyskanie potwierdzonego BLOCKED
 Potwierdzony operationKey zadania BLOCKED traktuj jako obowiązek weryfikacji istniejącego skutku, o ile zależności są ukończone i potwierdzone. Wymagaj świeżych obserwacji HEAD gałęzi docelowej i źródłowych. Brak obserwacji chroni gałąź przed nową mutacją. Nie wybieraj BLOCKED do EXECUTE, także gdy próby nie są wyczerpane.
+
+## 0.39.5-3 — dopuszczenie zadania do portfela
+Stosuj references/portfolio-budget.md, gdy użytkownik zleca budżet czasu i limit rozpoczęć. Priorytety, świeże HEAD i zależności pozostają podstawą. execute_keys ogranicza nowe EXECUTE; znane skutki i VERIFY pozostają do uzgodnienia. Nie resetuj zużytego limitu przy zmianie projektu.

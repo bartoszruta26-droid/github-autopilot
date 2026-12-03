@@ -19,3 +19,6 @@ Przykład: „@GitHub AutoPilot pracuj przez 8 minut, zapisuj wyniki na bieżąc
 
 ## Walidacja 0.39.4
 Odrzuć nieprawidłowe przesunięcia strefy, np. +00:60. Godziny przesunięcia 00–23, minuty 00–59. Przy aktualizacji istniejącego checkpointu zachowaj pierwotny start i termin oraz niemalejącą ostatnią obserwację. Nie usuwaj budżetu w celu kontynuacji po terminie.
+
+## 0.39.5-3 — budżet portfela
+W trybie z jawnym limitem rozpoczęć stosuj references/portfolio-budget.md. Odróżniaj rozpoczęcia od ukończonych jednostek. Dopuszczaj nowe zadanie, tylko jeśli szacowany czas mieści się w pozostałym czasie po odjęciu rezerwy i limit nie został wyczerpany. Nie uzupełniaj limitu po awarii. Zegar hosta i rzeczywiste pomiary pozostają zewnętrznymi obserwacjami.

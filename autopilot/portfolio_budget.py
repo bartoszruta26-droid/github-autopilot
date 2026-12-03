@@ -99,7 +99,7 @@ def _validate(state, projects):
 
 def plan_portfolio(state, projects, *, observed_at, estimates,
                    observed_heads=None, confirmed_dependencies=(),
-                   confirmed_operations=()):
+                   confirmed_operations=(), confirmed_absences=()):
     """Return one advisory action and updated clock; never mutate inputs."""
     # Validate all existing checkpoint invariants before admission decisions.
     select_next(projects, observed_heads=observed_heads,
@@ -110,6 +110,25 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
         raise ValueError("Unknown task estimate")
     for value in estimates.values():
         _integer(value, 1, MAX_SECONDS)
+    if not isinstance(confirmed_absences, (list, tuple, set, frozenset)):
+        raise ValueError("Invalid confirmed absence collection")
+    absences = set()
+    for pair in confirmed_absences:
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or not isinstance(pair[0], str) or type(pair[1]) is not int
+                or tuple(pair) not in seen):
+            raise ValueError("Unknown reservation absence")
+        if tasks[pair[0]].get("attempts", 0) < pair[1]:
+            raise ValueError("Checkpoint does not reflect reconciled attempt")
+        absences.add(tuple(pair))
+    # An unrecorded reservation or a READY/BLOCKED retry without authoritative
+    # absence leaves its entire branch unsafe for new mutations.
+    unresolved = set()
+    for key, attempt in seen:
+        task = tasks[key]
+        if (task.get("attempts", 0) < attempt or
+                (task["state"] in {"READY", "BLOCKED"} and (key, attempt) not in absences)):
+            unresolved.add(key.split("#", 1)[0])
     clock = observe_budget(state["clock"], observed_at,
                            reserve_seconds=state["reserveSeconds"])
     updated = deepcopy(state)
@@ -129,6 +148,8 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
         reason = None
         if (key, attempt) in seen:
             reason = "RESERVATION_UNRECONCILED"
+        elif repo in unresolved:
+            reason = "BRANCH_RESERVATION_UNRECONCILED"
         elif attempt > MAX_OPERATION_ATTEMPTS:
             reason = "ATTEMPTS_EXHAUSTED"
         elif remaining <= 0:
@@ -169,7 +190,8 @@ def reserve_start(state, projects, *, expected_revision, repository, task_id, **
     The caller must CAS-save the entire state before the external effect.
     Do not execute from an unpersisted decision or retry a lost CAS.
     """
-    if type(expected_revision) is not int or state.get("revision") != expected_revision:
+    if (not isinstance(state, dict) or type(expected_revision) is not int
+            or state.get("revision") != expected_revision):
         raise ValueError("Stale portfolio revision")
     decision = plan_portfolio(state, projects, **observations)
     if (decision["action"], decision["repository"], decision["taskId"]) != (
