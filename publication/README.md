@@ -36,3 +36,6 @@ Both builders use the same allowlisted regular-file inventory and reject symlink
 
 ## 0.39.5 — public listing fields and PNG framing
 Public titles and descriptions must be nonblank strings within their size limits; default prompts must be a distinct list of one to three strings without control characters or @, and review prompts must be a nonempty string list. PNG inputs require a complete square image container with valid IHDR, chunk CRCs, palette constraints, contiguous nonempty IDAT and exact IEND; unknown critical chunks and trailing bytes are rejected. This validates framing only, not decoded pixels or portal approval. Publisher, verified URLs, commerce, host evidence and attestations remain separate gates.
+
+## 0.39.5 — bounded PNG scanline verification
+Logo reads reject symlinks/nonregular sources and are limited to 5 MiB plus one sentinel byte. IDAT is decompressed with an exact expected filtered scanline layout (including Adam7 and indexed formats), a 64 MiB decoded data budget, zlib end-of-stream checks and valid filter bytes. This deliberately conservative resource cap is a local builder policy, not a portal specification. The builder does not unfilter/render pixels or validate every ancillary chunk's semantics; public portal validation remains independent.

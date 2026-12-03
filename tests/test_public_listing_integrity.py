@@ -108,3 +108,66 @@ class PngStructureTests(unittest.TestCase):
             self.assertEqual(report["status"], "DRAFT_NOT_SUBMISSION_READY")
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(archive.read("assets/public-logo.png"), data)
+
+
+class PngPayloadTests(unittest.TestCase):
+    reject = PngStructureTests.reject
+    def test_crc_valid_invalid_payload_rejected(self):
+        sig, hdr, data, end = png_parts()
+        pixels = (b"\0" * (1 + 256 * 3)) * 256
+        invalid = (b"not zlib", zlib.compress(pixels)[:-2],
+                   zlib.compress(pixels) + zlib.compress(b"extra"),
+                   zlib.compress(pixels[:-1]), zlib.compress(pixels + b"\0"),
+                   zlib.compress(b"\x05" + pixels[1:]))
+        for value in invalid:
+            with self.subTest(length=len(value)):
+                self.reject(sig + hdr + chunk(b"IDAT", value) + end)
+
+    def test_decoded_size_budget_rejects_large_dimensions(self):
+        sig, hdr, data, end = png_parts()
+        oversized = chunk(b"IHDR", struct.pack(">IIBBBBB", 8192, 8192, 8, 2, 0, 0, 0))
+        self.reject(sig + oversized + data + end)
+
+    def test_valid_interlaced_and_indexed_images(self):
+        sig, _, _, end = png_parts()
+        passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8),
+                  (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+        interlaced = b"".join(b"\0" * ((1 + ((256-x+dx-1)//dx)*3) * ((256-y+dy-1)//dy))
+                             for x, y, dx, dy in passes)
+        images = (sig + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 256, 8, 2, 0, 0, 1))
+                    + chunk(b"IDAT", zlib.compress(interlaced)) + end,
+                  sig + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 256, 1, 3, 0, 0, 0))
+                    + chunk(b"PLTE", b"\0\0\0\xff\xff\xff")
+                    + chunk(b"IDAT", zlib.compress(b"\0" * 33 * 256)) + end)
+        for data in images:
+            with self.subTest(size=len(data)), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                icon = root / "icon.png"
+                icon.write_bytes(data)
+                output = root / "draft.zip"
+                self.assertTrue(public.prepare_public(output, icon)["png_supplied"])
+                with zipfile.ZipFile(output) as archive:
+                    self.assertEqual(archive.read("assets/public-logo.png"), data)
+
+    def test_logo_symlink_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            target = root / "target.png"
+            target.write_bytes(b"".join(png_parts()))
+            icon = root / "link.png"
+            icon.symlink_to(target)
+            with self.assertRaises(ValueError):
+                public.prepare_public(root / "draft.zip", icon)
+
+    def test_logo_read_is_bounded(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            icon = root / "icon.png"
+            icon.write_bytes(b"".join(png_parts()))
+            real_read = Path.read_bytes
+            def forbid_unbounded(path):
+                if path == icon:
+                    raise AssertionError("Unbounded icon read")
+                return real_read(path)
+            with patch.object(Path, "read_bytes", forbid_unbounded):
+                self.assertTrue(public.prepare_public(root / "draft.zip", icon)["png_supplied"])

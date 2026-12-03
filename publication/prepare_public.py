@@ -35,15 +35,61 @@ def _validate_listing_fields(interface, review):
         raise ValueError("Invalid public review prompts")
 
 
+MAX_PNG_BYTES = 5 * 1024 * 1024
+MAX_PNG_SCANLINES = 64 * 1024 * 1024
+
+
+def _read_png(path):
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Invalid PNG source")
+    with path.open("rb") as handle:
+        data = handle.read(MAX_PNG_BYTES + 1)
+    if len(data) > MAX_PNG_BYTES:
+        raise ValueError("PNG exceeds input size limit")
+    return data
+
+
+def _validate_png_scanlines(compressed, width, height, depth, colour, interlace):
+    """Bound decompression and validate exact filtered scanline layout."""
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colour]
+    passes = (((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+               (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+              if interlace else ((0, 0, 1, 1),))
+    layout = []
+    for x, y, dx, dy in passes:
+        cols = max(0, (width - x + dx - 1) // dx)
+        rows = max(0, (height - y + dy - 1) // dy)
+        if cols and rows:
+            layout.append((1 + (cols * channels * depth + 7) // 8, rows))
+    expected = sum(stride * rows for stride, rows in layout)
+    if expected > MAX_PNG_SCANLINES:
+        raise ValueError("PNG exceeds decoded scanline budget")
+    try:
+        stream = zlib.decompressobj()
+        raw = stream.decompress(compressed, expected + 1)
+    except zlib.error as exc:
+        raise ValueError("Invalid PNG compressed data") from exc
+    if (len(raw) != expected or not stream.eof or stream.unused_data
+            or stream.unconsumed_tail):
+        raise ValueError("PNG scanline length or zlib framing mismatch")
+    offset = 0
+    for stride, rows in layout:
+        end = offset + stride * rows
+        if any(value > 4 for value in raw[offset:end:stride]):
+            raise ValueError("Invalid PNG scanline filter")
+        offset = end
+
+
 def _validate_png_structure(data):
-    """Check PNG framing, IHDR and CRCs; not a pixel decoder or portal approval."""
-    if len(data) > 5 * 1024 * 1024 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+    """Check PNG framing, CRCs and bounded scanlines; not portal approval."""
+    if len(data) > MAX_PNG_BYTES or not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Expected PNG icon")
     offset = 8
     header_seen = False
     data_seen = False
     data_closed = False
-    idat_bytes = 0
+    idat = bytearray()
     palette_seen = False
     colour = None
     depth = None
@@ -83,10 +129,11 @@ def _validate_png_structure(data):
             if data_closed or (colour == 3 and not palette_seen):
                 raise ValueError("Invalid PNG IDAT sequence")
             data_seen = True
-            idat_bytes += length
+            idat.extend(payload)
         elif kind == b"IEND":
-            if length or not data_seen or not idat_bytes or end != len(data):
+            if length or not data_seen or not idat or end != len(data):
                 raise ValueError("Invalid PNG end")
+            _validate_png_scanlines(idat, width, height, depth, colour, interlace)
             return
         elif 65 <= kind[0] <= 90:
             raise ValueError("Unknown critical PNG chunk")
@@ -129,7 +176,7 @@ def prepare_public(output, logo_png=None):
     _validate_listing_fields(interface, draft["review"])
     logo_bytes = None
     if logo_png is not None:
-        logo_bytes = Path(logo_png).read_bytes()
+        logo_bytes = _read_png(logo_png)
         _validate_png_structure(logo_bytes)
         interface.update(logo="./assets/public-logo.png", composerIcon="./assets/public-logo.png")
     compat["interface"] = interface
