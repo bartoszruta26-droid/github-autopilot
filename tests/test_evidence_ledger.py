@@ -184,3 +184,59 @@ class HostEvidenceIdentityTests(unittest.TestCase):
         for evidence in ("N/A","TBD","NOT_RUN","none","unknown","-"):
             with self.subTest(evidence=evidence),self.assertRaises(ValueError):
                 audit_ledgers(implementation(row(1)),self.record(identity,evidence=evidence))
+
+
+class StageProvenanceTests(unittest.TestCase):
+    def stage(self, stage=1, sha=SHA, run=101, job=201, attempt=1, count=1,
+              total=1000, skipped=19, criterion=1):
+        return (f"## Etap {stage} — fixture\n\n"
+                f"Kod: {sha}; [CI {run}](https://github.com/bartoszruta26-droid/"
+                f"github-autopilot/actions/runs/{run}); job {job}; próba {attempt}; "
+                f"{count} powiązań; {total} testów, {skipped} pominiętych.\n\n"
+                + row(criterion,sha=sha)+"\n")
+
+    def audit(self, document):
+        from autopilot.evidence_ledger import audit_stage_sources
+        return audit_stage_sources(document)
+
+    def test_exact_sources_and_counts(self):
+        report=self.audit(self.stage()+self.stage(2,criterion=2))
+        self.assertEqual(report["stages"],2)
+        self.assertEqual(report["mapped"],2)
+        self.assertEqual(report["distinctRuns"],1)
+
+    def test_declared_count_or_test_totals_inconsistent(self):
+        for doc in (self.stage(count=2),self.stage(skipped=1001),self.stage(total=0)):
+            with self.subTest(doc=doc),self.assertRaises(ValueError):
+                self.audit(doc)
+
+    def test_link_must_match_stage_sha_and_run(self):
+        for doc in (self.stage().replace("/blob/"+SHA,"/blob/"+"b"*40),
+                    self.stage().replace("/runs/101","/runs/102")):
+            with self.subTest(doc=doc),self.assertRaises(ValueError):
+                self.audit(doc)
+
+    def test_run_and_job_identity_cannot_conflict_across_stages(self):
+        for doc in (self.stage()+self.stage(2,sha="b"*40,criterion=2),
+                    self.stage()+self.stage(2,job=202,criterion=2),
+                    self.stage()+self.stage(2,run=102,criterion=2),
+                    self.stage()+self.stage(2,attempt=2,criterion=2)):
+            with self.subTest(doc=doc),self.assertRaises(ValueError):
+                self.audit(doc)
+
+    def test_missing_header_duplicate_or_skipped_stage_rejected(self):
+        for doc in (row(1),self.stage()+self.stage(1,criterion=2),
+                    self.stage()+self.stage(3,criterion=2),
+                    self.stage().replace("Kod:","Not provenance:"),
+                    self.stage()+row(2)):
+            with self.subTest(doc=doc),self.assertRaises(ValueError):
+                self.audit(doc)
+
+    def test_repository_stage_provenance_matches_every_mapping(self):
+        from autopilot.evidence_ledger import audit_stage_sources
+        directory=ROOT/"docs/verification"
+        content=(directory/"LEGACY_IMPLEMENTATION_EVIDENCE.md").read_text(encoding="utf-8")
+        impl=audit_ledgers(content,(directory/"HOST_EVALUATION.md").read_text(encoding="utf-8"))
+        stages=audit_stage_sources(content)
+        self.assertEqual(stages["mapped"],impl["implementation"]["mapped"])
+        self.assertEqual(stages["distinctRuns"],len(impl["implementation"]["sourceCommits"]))
