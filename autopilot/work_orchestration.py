@@ -6,7 +6,7 @@ host adapter. A pending intent is reconciled, never dispatched twice.
 """
 import re
 from copy import deepcopy
-from autopilot.concurrency import validate_session_id
+from autopilot.concurrency import validate_session_id, session_state_key
 
 IDENTITY = ("orderId", "sessionId", "taskId", "operationKey", "repository",
             "branch", "head", "revision")
@@ -32,8 +32,7 @@ def _validate_identity(order):
     validate_session_id(order.get("sessionId"))
     if not all(_label(order.get(k)) for k in IDENTITY if k not in ("revision", "head")):
         raise ValueError("Invalid identity")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", order["repository"]):
-        raise ValueError("Invalid repository")
+    session_state_key(order["repository"], order["branch"], order["sessionId"])
     if not _sha(order.get("head")) or type(order.get("revision")) is not int or order["revision"] < 0:
         raise ValueError("Invalid revision or head")
     criteria = order.get("criteria")
