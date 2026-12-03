@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import sqlite3
 
+from autopilot.concurrency import exclusive_file_lock
 from autopilot.work_orchestration import (
     IDENTITY, julia_gateway, work_orchestrator, work_dispatcher,
     work_monitor, work_recovery,
@@ -29,6 +30,7 @@ class WorkStore:
         self.path = Path(path)
         if self.path.is_symlink() or not self.path.parent.is_dir():
             raise ValueError("Use a trusted existing private directory")
+        self.path = self.path.resolve()
         with self._transaction() as db:
             db.execute("CREATE TABLE IF NOT EXISTS work (key TEXT PRIMARY KEY, version INTEGER NOT NULL, packet TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS event (key TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, attempt INTEGER NOT NULL, PRIMARY KEY(key,version))")
@@ -102,6 +104,7 @@ class WorkStore:
             return {"version": version+1, "packet": packet}, True
 
     def reserve(self, key, version, **capabilities):
+        """Record an intent for inspection; do not invoke a host outside dispatch."""
         record, _ = self._transition(key, version,
                                       lambda p: work_dispatcher(p, **capabilities))
         return record
@@ -114,11 +117,12 @@ class WorkStore:
         """
         if not callable(launch):
             raise TypeError("An explicit host adapter is required")
-        record, changed = self._transition(key, version,
-                                            lambda p: work_dispatcher(p, **capabilities))
-        if changed and record["packet"]["state"] == "DISPATCH_PENDING":
-            launch(json.loads(_encode(record["packet"])))
-        return record
+        with exclusive_file_lock(self.path):
+            record, changed = self._transition(key, version,
+                                                lambda p: work_dispatcher(p, **capabilities))
+            if changed and record["packet"]["state"] == "DISPATCH_PENDING":
+                launch(json.loads(_encode(record["packet"])))
+            return self.read(key)
 
     def monitor(self, key, version, observation, *, authenticated, **verification):
         if type(authenticated) is not bool:
@@ -129,8 +133,28 @@ class WorkStore:
             lambda p: work_monitor(p, observation, **verification))
         return record
 
-    def recover(self, key, version, *, effect, authorized):
-        """Caller must independently establish authoritative absence of effect."""
-        record, _ = self._transition(key, version,
-            lambda p: work_recovery(p, effect=effect, authorized=authorized))
-        return record
+    def recover(self, key, version, *, probe, authorized):
+        """Probe current effect under the same local gate as dispatch.
+
+        The caller supplies authoritative transport evidence, not a cached
+        absence or a guess from an eventually consistent listing. A probe
+        failure leaves the pending state unchanged; a CAS conflict must be
+        reconciled. The local gate does not protect remote workers.
+        """
+        if type(authorized) is not bool:
+            raise ValueError("Explicit authorization observation required")
+        if not callable(probe):
+            raise TypeError("An explicit fresh effect probe is required")
+        if type(version) is not int or version < 0:
+            raise ValueError("Expected a nonnegative integer version")
+        with exclusive_file_lock(self.path):
+            previous = self.read(key)
+            if previous["version"] != version:
+                raise Conflict("Checkpoint version changed")
+            packet = previous["packet"]
+            if not authorized or packet["state"] != "DISPATCH_PENDING" or packet["workId"] is not None:
+                return previous
+            effect = probe(json.loads(_encode(packet)))
+            record, _ = self._transition(key, version,
+                lambda p: work_recovery(p, effect=effect, authorized=authorized))
+            return record
