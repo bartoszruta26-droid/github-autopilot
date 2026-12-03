@@ -84,3 +84,53 @@ class BrowserAudioTests(unittest.TestCase):
         import stat
         record_completed_download(self.inbox,self.src.name,job_id="lesson-01")
         self.assertEqual(stat.S_IMODE((self.inbox/"lesson-01.ready.json").stat().st_mode),0o600)
+
+
+    def test_expired_snapshot_never_starts_conversion(self):
+        from autopilot.audio_export import AudioBudgetExpired
+        clock=[100.]
+        def late(*args, **kw):
+            clock[0]+=2
+            return self.receipt["bytes"],self.receipt["sha256"]
+        with patch("autopilot.audio_export.time.monotonic",side_effect=lambda:clock[0]), \
+             patch("autopilot.browser_audio._snapshot",side_effect=late), \
+             patch("autopilot.audio_export.subprocess.run") as run:
+            with self.assertRaises(AudioBudgetExpired):
+                process_download(self.inbox,self.receipt,self.out,"lesson-01",
+                                 job_id="lesson-01",budget_seconds=1)
+            run.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_snapshot_and_import_share_absolute_deadline(self):
+        clock=[100.]
+        def snapshot(*args, **kw):
+            self.assertEqual(kw["deadline"],105.)
+            clock[0]+=2
+            return self.receipt["bytes"],self.receipt["sha256"]
+        with patch("autopilot.audio_export.time.monotonic",side_effect=lambda:clock[0]), \
+             patch("autopilot.browser_audio._snapshot",side_effect=snapshot), \
+             patch("autopilot.browser_audio._import_audio",return_value={"fixture":True}) as convert:
+            result=process_download(self.inbox,self.receipt,self.out,"lesson-01",
+                                    job_id="lesson-01",budget_seconds=5)
+        self.assertTrue(result["fixture"])
+        self.assertEqual(convert.call_args.kwargs["deadline"],105.)
+
+
+    def test_receipt_recovery_shares_budget_with_source_read(self):
+        from autopilot.browser_audio import reconcile_completed_download
+        from autopilot.audio_export import AudioBudgetExpired
+        record_completed_download(self.inbox,self.src.name,job_id="lesson-01")
+        before=(self.inbox/"lesson-01.ready.json").read_bytes()
+        clock=[100.]
+        from autopilot.browser_audio import _read_receipt
+        def delayed(*args):
+            result=_read_receipt(*args)
+            clock[0]+=2
+            return result
+        with patch("autopilot.audio_export.time.monotonic",side_effect=lambda:clock[0]), \
+             patch("autopilot.browser_audio._read_receipt",side_effect=delayed), \
+             patch("autopilot.browser_audio._snapshot") as snapshot:
+            with self.assertRaises(AudioBudgetExpired):
+                reconcile_completed_download(self.inbox,self.src.name,job_id="lesson-01",budget_seconds=1)
+            snapshot.assert_not_called()
+        self.assertEqual((self.inbox/"lesson-01.ready.json").read_bytes(),before)

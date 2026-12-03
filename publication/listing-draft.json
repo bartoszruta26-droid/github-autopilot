@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.39.2 development candidate: GitHub-first scheduled startup, detailed reporting defaults, local BrowserAct artifact transfer and recovery. Live native activation and browser narration export remain unverified."
+    "release_notes": "0.39.3 development candidate: execution-first scheduled startup, live status icons, observed timestamps, bounded audio conversion and recovery, default MP3 320 kbps with SoXR VHQ, experimental local HiFi-GAN BWE. Trained model weights and live native browser narration export remain unverified."
   }
 }

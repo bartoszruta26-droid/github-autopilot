@@ -71,3 +71,23 @@ Wpis diagnostyczny: etap | integracja | taskId | próba (jeśli rzeczywiście wy
 
 ## Pomocnik poziomów i bezpiecznych zdarzeń
 `autopilot.verbose.reporting_levels` domyślnie zwraca VERBOSE 3 / DEBUG 3, z niezależnym jawnym nadpisaniem. `debug_event` akceptuje tylko ustalone etapy, statusy i kody, rzeczywiste numery prób, pełne SHA, identyfikatory CI i zmierzone czasy. Nie przyjmuje dowolnej treści błędu ani argumentów narzędzi. Brak próby nie jest błędem operacji. Połącz rekord z istniejącym operation_event i bezpiecznym dowodem wykonawcy. Nie jest to automatyczny logger hosta ani filtr dowolnych danych; w sesjach bez lokalnego Pythona stosuj reguły raportowania tekstowo.
+
+## LIVE-STATUS-0.39.3 — krótkie komunikaty podczas pracy
+Przy domyślnym VERBOSE 3 komunikaty na żywo są odrębne od końcowego raportu. Przy VERBOSE 2 stosuj punkty istotnych operacji, VERBOSE 1 — punkty kontrolne, VERBOSE 0 — raport i krytyczne błędy. Dąż do aktualizacji co 15–20 sekund podczas dłuższej pracy, jeśli host daje możliwość i istnieje użyteczna aktualizacja. Nie wymyślaj upływu czasu ani zdarzeń; nie oczekuj bezczynnie w celu emisji. Wysyłaj komunikaty przed istotną operacją, po faktycznym wyniku i przy zmianie etapu; po komunikacie kontynuuj pracę. Nie używaj odpowiedzi końcowej jako kanału postępu. Gdy host nie udostępnia komentarzy na żywo, grupuj rzeczywiste zdarzenia w rejestrze końcowym. Nie ma gwarancji odświeżenia podczas pojedynczego blokującego wywołania ani dostarczenia osobnych powiadomień harmonogramu.
+
+Paleta: 🤖 AutoPilot (koordynacja), 🔎 odczyt, 📚 dokumentacja, 🧠 analiza i metodyka, 📝 opracowanie treści, 🛠️ implementacja, 🧪 test, 🐙 GitHub, 💾 zapis, ✅ potwierdzony wynik, ⚠️ ograniczenie, 🔄 ponowienie, ⏳ trwające CI, 🎧 audio, 🌐 BrowserAct, 📦 pakiet, 🏁 koniec przebiegu. Używaj 1–2 ikon i 1–2 krótkich wierszy, bez rozbudowanych tabel. Podawaj rzeczywiste G/T, skrót SHA lub licznik tylko po odpowiednim potwierdzeniu. Odczyt lub commit nie oznacza sam w sobie ukończenia zadania. Poniższe komunikaty są wyłącznie wzorcami, nie rzeczywistymi zdarzeniami:
+- 🤖 G1/T1 — wybieram następne gotowe zadanie.
+- 🔎 G1/T1 — odczytuję właściwy plik z bieżącego HEAD.
+- 📝 G1/T1 — opracowuję konkretny fragment lekcji.
+- 🛠️ G1/T1 — wprowadzam poprawkę wykonawcy audio.
+- 💾 G1/T1 — zapis commitu potwierdzony: <SHA>.
+- 🧪 G1/T1 — sprawdzam CI dla zapisanego SHA.
+- ⏳ G1/T1 — CI w toku; wykonuję niezależne zadanie.
+- ✅ G1/T1 — wymagane kontrole zaliczone; <licznik>.
+- ⚠️ G1/T2 — rzeczywista blokada: <bezpieczny kod>; <następny krok>.
+- 🔄 G1/T2 — ponawiam konkretną nieudaną operację, próba <n>.
+Komunikaty nie zastępują dowodów, zapisu, kontroli jakości ani rzeczywistych wywołań. Nie ujawniaj danych poufnych ani prywatnego rozumowania. Nie wymuszaj wywołań narzędzi tylko w celu wygenerowania statusu.
+
+**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać sam znacznik 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
+
+Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.

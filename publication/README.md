@@ -1,4 +1,4 @@
-# Public release preparation — 0.39.2 (DRAFT, NOT SUBMISSION READY)
+# Public release preparation — 0.39.3 (DRAFT, NOT SUBMISSION READY)
 
 The private installation remains unchanged until explicitly published. This is a separate public candidate overlay; no submission or change of audience is authorized by building it.
 

@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.2).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.3).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -130,7 +130,7 @@ Wtyczka rozpoznaje polecenia narracji i dobiera faktycznie dostępny, autoryzowa
 python -m autopilot.audio_export --input tekst.txt --engine piper --model glos.onnx --output-dir audio --stem lekcja-01 --formats wav mp3 aac flac --bits 24 --rate 96000
 ```
 
-Wynik: cztery pliki i manifest JSON z żądanymi i rzeczywistymi parametrami, kodekami, rozmiarami, czasem i SHA-256. Domyślny profil 24 bit / 96 kHz, resampler libsoxr VHQ (precision=28). WAV: 8/16/24/32 bit integer lub 64 bit float, 22050/44100/96000/192000/320000 Hz. FLAC: 16/24 bit (profil kompatybilny), MP3 do 44,1 kHz, AAC do 96 kHz; głębia PCM nie dotyczy kodeków stratnych. Weryfikuj rzeczywiste parametry za pomocą FFprobe. Upsampling nie odtwarza informacji, których nie zawiera źródło. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Adapter Piper wymaga lokalnego modelu i sprawdzenia licencji. Przyszły adapter API wymaga odpowiednich uprawnień i kosztorysu. Szczegóły: references/audio-export.md.
+Domyślnie bez `--formats` powstaje wyłącznie MP3 (320 kb/s CBR, 44,1 kHz) i manifest JSON. Powyższy przykład jawnie wybiera cztery formaty; wtedy wynik to cztery pliki i manifest JSON z żądanymi i rzeczywistymi parametrami, kodekami, rozmiarami, czasem i SHA-256. Domyślny profil 24 bit / 96 kHz, resampler libsoxr VHQ (precision=28). WAV: 8/16/24/32 bit integer lub 64 bit float, 22050/44100/96000/192000/320000 Hz. FLAC: 16/24 bit (profil kompatybilny), MP3 320 kb/s CBR przy 44,1 kHz, AAC do 96 kHz; głębia PCM nie dotyczy kodeków stratnych. Weryfikuj rzeczywiste parametry za pomocą FFprobe. Upsampling nie odtwarza informacji, których nie zawiera źródło. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Adapter Piper wymaga lokalnego modelu i sprawdzenia licencji. Przyszły adapter API wymaga odpowiednich uprawnień i kosztorysu. Szczegóły: references/audio-export.md.
 
 ## Browser TTS i Work 0.39.1
 Rozpoznaj Browser, nie utożsamiaj odczytu kart ze sterowaniem. W dostępnej zalogowanej sesji Work przekaż pojedyncze konieczne kliknięcie Read Aloud oraz eksport, jeśli interfejs rzeczywiście go udostępnia. Zapisz WORK_PENDING przed operacją; powrót z receipt powiązanym z jobId i responseId kieruje do zweryfikowanej konwersji. Po konwersji kontynuuj AutoPilot. Polecenia lokalne i warunki: references/browser-audio.md; import istniejącego pliku: `python -m autopilot.audio_export --import-audio narration.mp3 --output-dir audio --stem lesson-01`. Brak sterowania lub wspólnego dostępu do pliku jest rzeczywistą blokadą zależnego etapu. Nie ma samoczynnego uruchomienia Work przez skill. Nie wykonano jeszcze rzeczywistego testu natywnego lektora w Work.
@@ -145,3 +145,6 @@ Browser, BrowserAct lub inny dostępny wykonawca może uczestniczyć w Browser T
 
 ## Wydanie 0.39.2
 Zob. [noty wydania](RELEASE_NOTES.md). Wersja manifestu nie potwierdza instalacji ani uruchomienia. Natywne uruchomienie harmonogramu i rzeczywisty eksport lektora pozostają do weryfikacji.
+
+## Wydanie prywatne 0.39.3
+Nowe: wykonanie przed raportem, krótkie komunikaty z ikonami i rzeczywistymi znacznikami czasu, domyślny MP3 320 kb/s CBR i SoXR VHQ, wspólny budżet audio, prywatne pliki, kontrola odbioru i odzyskiwania BrowserAct oraz eksperymentalny adapter HiFi-GAN+ WaveNet z analizą A/B. Wydanie skill nie instaluje lokalnych modułów Python ani wag ONNX. Testy syntetyczne nie potwierdzają jakości wytrenowanego modelu ani rzeczywistego eksportu natywnego lektora; te bramki pozostają otwarte. Nie gwarantuje ukończenia harmonogramu ani emisji komunikatów podczas blokującego wywołania. Kod źródłowy adaptera oparty na audiosronnx (Apache-2.0, Copyright 2026 TigreGóticoLda), bez dystrybucji wag.

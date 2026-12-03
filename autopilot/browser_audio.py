@@ -14,7 +14,7 @@ import tempfile
 import time
 
 from autopilot.audio_export import (
-    DEFAULT_BITS, DEFAULT_RATE, FORMATS, IMPORT_FORMATS, PCM, RATES, import_audio,
+    DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, IMPORT_FORMATS, PCM, RATES, import_audio, _import_audio, _deadline, _remaining,
 )
 
 _MAX_BYTES = 256 * 1024 * 1024
@@ -80,8 +80,10 @@ def _source(root, name):
     return path
 
 
-def _snapshot(path, target=None):
+def _snapshot(path, target=None, *, deadline=None):
     """Hash a bounded stable file; optionally copy the exact bytes."""
+    if deadline is not None:
+        _remaining(deadline)
     with _open_regular(path) as src:
         before = os.fstat(src.fileno())
         if not 1 <= before.st_size <= _MAX_BYTES:
@@ -89,6 +91,8 @@ def _snapshot(path, target=None):
         digest = hashlib.sha256()
         total = 0
         while chunk := src.read(1024 * 1024):
+            if deadline is not None:
+                _remaining(deadline)
             total += len(chunk)
             if total > _MAX_BYTES:
                 raise ValueError("Source exceeds limit")
@@ -99,6 +103,8 @@ def _snapshot(path, target=None):
         if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
                 after.st_size, after.st_mtime_ns, after.st_ctime_ns) or total != before.st_size:
             raise ValueError("Download changed during verification")
+        if deadline is not None:
+            _remaining(deadline)
         return total, digest.hexdigest()
 
 
@@ -149,20 +155,27 @@ def _read_receipt(marker, job):
     return _validate_receipt(json.loads(raw, object_pairs_hook=_unique_pairs), job)
 
 
-def reconcile_completed_download(inbox, filename, *, job_id):
+def reconcile_completed_download(inbox, filename, *, job_id, budget_seconds=300):
     """Read an existing job marker and verify the corresponding source.
 
     This is a read-only recovery step after an uncertain marker write. It
     does not create receipts, launch a browser, or establish response origin.
     The executor must already have correlated job and filename to the response.
     """
+    return _reconcile_completed_download(inbox, filename, job_id=job_id,
+                                         deadline=_deadline(budget_seconds))
+
+
+def _reconcile_completed_download(inbox, filename, *, job_id, deadline):
+    _remaining(deadline)
     root = _inbox(inbox)
     job = _job_id(job_id)
     name = _filename(filename)
     info = _read_receipt(root / (job + ".ready.json"), job)
+    _remaining(deadline)
     if info["file"] != name:
         raise ValueError("Receipt filename mismatch")
-    size, digest = _snapshot(_source(root, name))
+    size, digest = _snapshot(_source(root, name), deadline=deadline)
     if (size, digest) != (info["bytes"], info["sha256"]):
         raise ValueError("Download receipt does not match the source")
     return info
@@ -185,22 +198,29 @@ def wait_for_receipt(inbox, job_id, *, timeout=120):
         time.sleep(min(0.25, remaining))
 
 
-def process_download(inbox, receipt, output_dir, stem, *, job_id, formats=FORMATS,
-                     bits=DEFAULT_BITS, rate=DEFAULT_RATE):
+def process_download(inbox, receipt, output_dir, stem, *, job_id, formats=DEFAULT_FORMATS,
+                     bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300, bwe=None):
     """Convert a verified immutable snapshot, keeping the original untouched."""
+    return _process_download(inbox, receipt, output_dir, stem, job_id=job_id,
+                             formats=formats, bits=bits, rate=rate,
+                             deadline=_deadline(budget_seconds), bwe=bwe)
+
+
+def _process_download(inbox, receipt, output_dir, stem, *, job_id, formats, bits, rate, deadline, bwe=None):
+    _remaining(deadline)
     root = _inbox(inbox)
     info = _validate_receipt(receipt, job_id)
     path = _source(root, info["file"])
     with tempfile.TemporaryDirectory(prefix="autopilot-browser-audio-") as tmp:
         snapshot = Path(tmp) / info["file"]
         with snapshot.open("xb") as target:
-            size, digest = _snapshot(path, target)
+            size, digest = _snapshot(path, target, deadline=deadline)
         if size != info["bytes"] or digest != info["sha256"]:
             raise ValueError("Download receipt does not match the source")
         # No origin inference: a browser download is imported_audio, not proof
         # of ChatGPT synthesis. Existing outputs are rejected by import_audio.
-        return import_audio(snapshot, output_dir, stem, formats=formats,
-                            bits=bits, rate=rate)
+        return _import_audio(snapshot, output_dir, stem, formats=formats,
+                             bits=bits, rate=rate, deadline=deadline, bwe=bwe)
 
 
 def main():
@@ -219,9 +239,15 @@ def main():
     receive.add_argument("--output-dir", required=True, type=Path)
     receive.add_argument("--stem", required=True)
     receive.add_argument("--timeout", type=int, default=120)
-    receive.add_argument("--formats", nargs="+", choices=FORMATS, default=list(FORMATS))
+    receive.add_argument("--budget-seconds", type=int, default=300,
+                         help="Conversion budget after receipt is available")
+    receive.add_argument("--formats", nargs="+", choices=FORMATS, default=list(DEFAULT_FORMATS))
     receive.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     receive.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
+    receive.add_argument("--bwe-model", type=Path)
+    receive.add_argument("--bwe-model-sha256")
+    receive.add_argument("--bwe-device", choices=("cpu", "cuda"))
+    receive.add_argument("--bwe-authorized", action="store_true")
     args = parser.parse_args()
     if args.command == "record":
         result = record_completed_download(args.inbox, args.file, job_id=args.job_id,
@@ -229,9 +255,18 @@ def main():
     elif args.command == "verify":
         result = reconcile_completed_download(args.inbox, args.file, job_id=args.job_id)
     else:
+        bwe = None
+        if any((args.bwe_model, args.bwe_model_sha256, args.bwe_device, args.bwe_authorized)):
+            if not (args.bwe_model and args.bwe_model_sha256 and args.bwe_authorized):
+                parser.error("BWE requires local model, SHA-256 and explicit authorization")
+            bwe = {"model": args.bwe_model, "model_sha256": args.bwe_model_sha256,
+                   "device": args.bwe_device or "cpu", "authorized": True}
+            from autopilot.audio_bwe_pipeline import validate_spec
+            validate_spec(bwe)
         receipt = wait_for_receipt(args.inbox, args.job_id, timeout=args.timeout)
         result = process_download(args.inbox, receipt, args.output_dir, args.stem,
-                                  job_id=args.job_id, formats=args.formats, bits=args.bits, rate=args.rate)
+                                  job_id=args.job_id, formats=args.formats, bits=args.bits, rate=args.rate,
+                                  budget_seconds=args.budget_seconds, bwe=bwe)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

@@ -62,3 +62,33 @@ class AtomicAudioPublicationTests(unittest.TestCase):
                 _publish_outputs(self.stage,self.root,self.names)
         self.assertEqual((self.root/"voice.wav").read_bytes(),b"replacement")
         self.assertFalse((self.root/"voice.json").exists())
+
+
+    @unittest.skipUnless(os.name=="posix","POSIX permissions required")
+    def test_published_files_private_and_existing_destination_untouched(self):
+        import stat
+        for name in self.names:
+            (self.stage/name).chmod(0o644)
+        _publish_outputs(self.stage,self.root,self.names)
+        for name in self.names:
+            self.assertEqual(stat.S_IMODE((self.root/name).stat().st_mode),0o600)
+
+    def test_staged_symlink_or_shared_inode_rejected_before_publication(self):
+        import stat
+        other=self.root/"original"
+        other.write_bytes(b"untouched")
+        other.chmod(0o644)
+        staged=self.stage/self.names[0]
+        for kind in ("symlink","hardlink"):
+            with self.subTest(kind=kind):
+                staged.unlink()
+                if kind=="symlink":
+                    staged.symlink_to(other)
+                else:
+                    os.link(other,staged)
+                with self.assertRaises(ValueError):
+                    _publish_outputs(self.stage,self.root,self.names)
+                self.assertEqual(other.read_bytes(),b"untouched")
+                self.assertEqual(stat.S_IMODE(other.stat().st_mode),0o644)
+                self.assertFalse((self.root/self.names[0]).exists())
+                self.assertFalse((self.root/self.names[-1]).exists())

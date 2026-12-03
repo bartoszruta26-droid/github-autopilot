@@ -29,7 +29,8 @@ class AudioExportTests(unittest.TestCase):
     def test_real_four_formats(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
-            result=export_audio("Polska narracja testowa.",root,"sample",engine="espeak")
+            result=export_audio("Polska narracja testowa.",root,"sample",engine="espeak",
+                                formats=["wav","mp3","aac","flac"])
             self.assertEqual(result["provider"],"espeak")
             self.assertEqual({x["format"] for x in result["files"]},{"wav","mp3","aac","flac"})
             for item in result["files"]:

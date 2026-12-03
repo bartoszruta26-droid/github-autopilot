@@ -19,6 +19,12 @@ class ResampleTests(unittest.TestCase):
             p=audio_profile(fmt,bits=64,rate=320000)
             self.assertEqual(p["sampleRate"],rate)
             self.assertIsNone(p["bitDepth"])
+    def test_mp3_320k_profile_including_low_requested_rate(self):
+        for rate in (22050,44100,96000,192000,320000):
+            with self.subTest(rate=rate):
+                p=audio_profile("mp3",rate=rate)
+                self.assertEqual(p,{"codec":"mp3","sampleRate":44100,"bitDepth":None,
+                                    "bitRate":320000})
     def test_flac_compatibility(self):
         for bits,expected in ((8,16),(16,16),(24,24),(32,24),(64,24)):
             self.assertEqual(audio_profile("flac",bits=bits)["bitDepth"],expected)
@@ -31,6 +37,10 @@ class ResampleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
             p=export_audio("Próba.",root,"default",engine="espeak")
+            self.assertEqual([f["format"] for f in p["files"]],["mp3"])
+            self.assertEqual(p["files"][0]["sampleRate"],44100)
+            self.assertIsNone(p["files"][0]["bitDepth"])
+            self.assertEqual(p["files"][0]["bitRate"],320000)
             self.assertEqual(p["resampler"],"soxr-vhq")
             self.assertEqual(p["requested"],{"bitDepth":24,"sampleRate":96000})
             for f in p["files"]:

@@ -14,7 +14,8 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
                          fallback_authorized=False, fallback_attempted=False,
                          fallback_version=None, fallback_sha=None,
                          direct_authorized=False, direct_scope_complete=False,
-                         target_read=False, target_read_authorized=False):
+                         target_read=False, target_read_authorized=False,
+                         direct_first=False):
     """Choose one next operation; never infer installation or access.
 
     repo_access=True means confirmed access for the requested operation.
@@ -23,10 +24,14 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
     fallback_attempted records a completed actual source read attempt, not a
     text mention or a catalog check. target_read means actual HEAD and target
     state were read; it is not evidence of a write.
+    direct_first is an explicitly selected execution-first policy, not a
+    grant of authorization. It skips a not-yet-attempted fallback only for
+    an independently authorized, complete scope. Verified NATIVE/FALLBACK
+    remain preferred when available.
     """
     for flag in (github_available, fallback_authorized,
                  fallback_attempted, direct_authorized, direct_scope_complete,
-                 target_read, target_read_authorized):
+                 target_read, target_read_authorized, direct_first):
         if type(flag) is not bool:
             raise ValueError("Expected explicit boolean observations")
     if repo_access is not None and type(repo_access) is not bool:
@@ -42,7 +47,8 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
     if base["reason"] in ("GITHUB_UNAVAILABLE", "REPOSITORY_ACCESS_UNCONFIRMED"):
         return {**base, "nextAction": "STOP_DEPENDENT_WORK"}
     if base["mode"] == "BLOCKED":
-        if fallback_authorized and not fallback_attempted:
+        if fallback_authorized and not fallback_attempted and not (
+                direct_first and direct_authorized and direct_scope_complete):
             return {**base, "mode": "PENDING", "nextAction": "READ_FALLBACK_SOURCE",
                     "sourceRepository": _SOURCE, "manifestPath": _MANIFEST,
                     "skillPath": _SKILL}
@@ -73,3 +79,46 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
     if not target_read:
         return "INITIALIZATION_NOT_ADVANCED"
     return "NO_VERIFIED_WORK"
+
+
+_EXECUTION_STAGES = ("metadata", "standard", "target", "content", "checked",
+                     "write_attempted", "verified")
+
+
+def execution_gate(*, stage, write_authorized, read_only, verified_units=0,
+                   remaining_tasks=True, within_budget=True, dependent_blocked=False):
+    """Classify a scheduled executor's actual progress, not host activation.
+
+    Stage describes the current work unit, not an intended operation. A
+    verified write requires readback and identity evidence; a verified audit
+    requires substantive findings. A blocked or exhausted caller must report
+    actual evidence. No flag grants authorization or forces host continuation.
+    """
+    if stage not in _EXECUTION_STAGES:
+        raise ValueError("Invalid execution stage")
+    for flag in (write_authorized, read_only, remaining_tasks, within_budget,
+                 dependent_blocked):
+        if type(flag) is not bool:
+            raise ValueError("Expected explicit boolean observations")
+    if type(verified_units) is not int or verified_units < 0:
+        raise ValueError("Expected verified unit count")
+    if read_only and stage == "write_attempted":
+        raise ValueError("Write attempt is outside read-only scope")
+    if stage == "verified" and verified_units == 0:
+        raise ValueError("Verified stage requires verified work")
+    if dependent_blocked:
+        return {"nextAction": "REPORT_BLOCKED", "status": "BLOCKED"}
+    if not within_budget:
+        return {"nextAction": "REPORT_TIME_END",
+                "status": "WORK_VERIFIED" if verified_units else "NO_VERIFIED_WORK"}
+    if not read_only and not write_authorized:
+        return {"nextAction": "REPORT_BLOCKED", "status": "WRITE_NOT_AUTHORIZED"}
+    if stage == "verified":
+        if remaining_tasks:
+            return {"nextAction": "READ_TARGET_FILE", "status": "CONTINUE"}
+        return {"nextAction": "REPORT_COMPLETE", "status": "WORK_VERIFIED"}
+    actions = {"metadata": "READ_STANDARD", "standard": "READ_TARGET_FILE",
+               "target": "PRODUCE_CONTENT", "content": "CHECK_CONTENT",
+               "checked": "VERIFY_AUDIT_FINDINGS" if read_only else "ATTEMPT_WRITE",
+               "write_attempted": "RECONCILE_WRITE"}
+    return {"nextAction": actions[stage], "status": "CONTINUE"}

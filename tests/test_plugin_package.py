@@ -547,5 +547,20 @@ class ScheduledBootstrapPackageTests(unittest.TestCase):
         self.assertIn("nie gwarantuje natywnego", description)
 
 
+class LiveStatusPackageTests(unittest.TestCase):
+    def test_live_status_rules_are_packaged(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        for source in (skill, guide):
+            self.assertIn("LIVE-STATUS-0.39.3", source)
+            self.assertIn("15–20 sekund", source)
+            self.assertIn("przed istotną operacją", source)
+            self.assertIn("po jej wyniku", source) if source is skill else self.assertIn("po faktycznym wyniku", source)
+        for icon in ("🤖", "🔎", "📝", "💾", "🧪", "✅", "⚠️", "🔄", "🎧", "🌐"):
+            self.assertIn(icon, guide)
+        self.assertIn("Nie używaj odpowiedzi końcowej jako kanału postępu", guide)
+        self.assertIn("Nie ma gwarancji odświeżenia", guide)
+
+
 if __name__ == "__main__":
     unittest.main()

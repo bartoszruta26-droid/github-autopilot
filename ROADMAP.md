@@ -17,6 +17,7 @@ Praca sekwencyjna w Chat i Work, zależna od udostępnionych narzędzi. Preferuj
 | 0.39.0 | Budżet czasu, zachowanie terminu i opcjonalny eksport narracji | Cline, LangGraph |
 | 0.39.1 | Piper, import nagrań, przekazanie Browser/Work | FFmpeg, Piper |
 | 0.39.2 | GitHub-first dla harmonogramów, VERBOSE 3 / DEBUG 3, BrowserAct transfer i odzyskiwanie | Własna implementacja, BrowserAct Cloud v3 |
+| 0.39.3–0.39.x | Rzeczywisty eksport BrowserAct, MP3 320 kb/s CBR, SoXR VHQ, opcjonalne neuronowe rozszerzanie pasma i bramka wykonania harmonogramu V4 | FFmpeg, lokalne modele BWE (do oceny) |
 | 0.40.0 | Audyt biblioteki umiejętności | Qwen, Agnix |
 | 0.41.0 | Kontrolowane uczenie się procedur | AgentSys, Qwen |
 | 0.42.0 | Profile programistyczne i edukacyjne | Superpowers, Spec Kit |
