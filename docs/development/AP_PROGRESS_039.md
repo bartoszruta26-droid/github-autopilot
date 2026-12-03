@@ -23,3 +23,11 @@ Stan oparty na obserwowanych odczytach, nie deklaracja stabilności. Bieżące w
 - Host runbook on authorized host and stable release gates
 
 Nie zmieniono oryginalnych identyfikatorów, zależności, macierzy hosta ani reguł wydania. Nie licz testów ani commitów jako zakończonych pakietów AP. Nie powtarzaj niepotrzebnie generowania lub instalacji. Wszelkie pomiary syntetyczne pozostają oddzielone od hosta i wytrenowanych modeli.
+
+## Integracja 0.39.8 — 2026-12-04
+
+- [PR #43](https://github.com/bartoszruta26-droid/github-autopilot/pull/43): CI 47228508476 success po ponowieniu zależności audio.
+- [PR #44](https://github.com/bartoszruta26-droid/github-autopilot/pull/44): CI 47228738936 success.
+- [PR #45](https://github.com/bartoszruta26-droid/github-autopilot/pull/45): CI 47228914993 success.
+- [PR #46](https://github.com/bartoszruta26-droid/github-autopilot/pull/46): CI 47230353563 success.
+- Commit integracyjny `90af630cfa0d08dd6b4db7e96aa5e74e6654c9e2`; pełne drzewo porównane z sumą rozłącznych zmian. CI integracji i publikacja nie są jeszcze potwierdzone. Odczytana prywatna wersja: 0.39.5-7. AP-023 i AP-024 pozostają PARTIAL; AP-025 BLOCKED.

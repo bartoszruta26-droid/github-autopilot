@@ -1,4 +1,11 @@
-# GitHub AutoPilot 0.39.5-7 — kandydat wydania etapowego
+# GitHub AutoPilot 0.39.8-1 — kandydat 0.39.8
+
+- Integracja PR #43–46 z zachowaniem historii; każdy źródłowy PR zaliczył wymagane zadania verify i bwe-cpu.
+- ROBOT-ALWAYS, domyślne VERBOSE 4 / DEBUG 4, kompatybilność poziomów 0–3 i ASCII.
+- Ścisły SemVer bootstrap, prywatne lokalne blokady, kanoniczny Base64 oraz walidacja metadanych strumienia przed odczytem.
+- Wymagane osobne CI zintegrowanego drzewa, weryfikacja pakietu i publikacji. AP-023/024 pozostają PARTIAL; AP-025 pozostaje BLOCKED bez dowodów rzeczywistych hostów, dużego transportu i audio. Nie jest to stabilne 0.39.8.
+
+## Historia 0.39.5-7
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
