@@ -3,7 +3,8 @@ from autopilot.bootstrap import immutable_read_key
 from autopilot.repo_map import _excluded
 
 
-def select_context(repository, head, entries, *, budget_bytes, scope=()):
+def select_context(repository, head, entries, *, budget_bytes, scope=(),
+                   required_paths=()):
     """Reserve required sources first; optional sources use a stable ranking.
 
     Budget is observed blob bytes, not tokens. No source is read or summarized
@@ -16,6 +17,14 @@ def select_context(repository, head, entries, *, budget_bytes, scope=()):
         raise ValueError("Invalid entries or scope")
     for prefix in scope:
         immutable_read_key(repo, head, prefix)
+    if not isinstance(required_paths, (list, tuple)):
+        raise ValueError("Invalid required paths")
+    expected = set()
+    for path in required_paths:
+        immutable_read_key(repo, head, path)
+        if path in expected:
+            raise ValueError("Duplicate required path")
+        expected.add(path)
     seen, required, optional, omitted = set(), [], [], []
     blocked = False
     for entry in entries:
@@ -32,8 +41,14 @@ def select_context(repository, head, entries, *, budget_bytes, scope=()):
                 or type(priority) is not int or not 0 <= priority <= 100
                 or type(must) is not bool):
             raise ValueError("Invalid context metadata")
+        must = must or path in expected
         reason = None
-        if entry["head"] != head:
+        if "repository" in entry and immutable_read_key(entry["repository"], head, path)[0] != repo:
+            reason = "FOREIGN_REPOSITORY"
+        elif ("mode" in entry and entry["mode"] not in ("100644", "100755")
+              or "type" in entry and entry["type"] != "blob"):
+            reason = "NON_REGULAR_SOURCE"
+        elif entry["head"] != head:
             reason = "STALE_HEAD"
         elif scope and not any(path == p or path.startswith(p + "/") for p in scope):
             reason = "OUTSIDE_SCOPE"
@@ -48,6 +63,9 @@ def select_context(repository, head, entries, *, budget_bytes, scope=()):
         clean = {"path": path, "blobSha": entry["blobSha"], "size": size,
                  "priority": priority, "required": must}
         (required if must else optional).append(clean)
+    for path in sorted(expected - seen):
+        blocked = True
+        omitted.append({"path": path, "reason": "MISSING_REQUIRED", "required": True})
     rank = lambda x: (-x["priority"], x["size"], x["path"])
     required.sort(key=rank)
     optional.sort(key=rank)

@@ -8,3 +8,6 @@
 6. Przy zmianie HEAD, zakresu lub dostępu ponownie uzgodnij źródła. Nie zachowuj prywatnych streszczeń poza autoryzowanym miejscem. Po selekcji wykonuj właściwą kolejkę; raportuj rzeczywiste odczyty, wykluczenia i budżet.
 
 Pomocnik autopilot.context.select_context wybiera wyłącznie metadane. Nie kompresuje rzeczywistych tokenów, nie czyta plików i nie uruchamia się automatycznie w ChatGPT. Inspiracja architektoniczna Aider i OpenHands; kod własny.
+
+## Utrzymanie 0.39.5
+Ustal wymagane ścieżki niezależnie od listy otrzymanych metadanych. Pomocnik przyjmuje opcjonalne required_paths; brak wymaganej ścieżki oznacza MISSING_REQUIRED i blokuje gotowość. Wymaganie ma pierwszeństwo przed flagą opcjonalności źródła. Jeżeli metadane jawnie wskazują inne repozytorium lub nieregularny plik (symlink, submoduł, drzewo), odrzuć źródło i zablokuj zależne zadanie. Brak opcjonalnych metadanych zachowuje zgodność starszego formatu, lecz nie zastępuje niezależnego sprawdzenia tożsamości i typu źródła przez wykonawcę.

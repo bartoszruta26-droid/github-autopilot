@@ -3,7 +3,6 @@
 No network, file reads, symbol extraction or authorization side effects.
 Inspired by Aider and Repomix; original implementation.
 """
-from pathlib import PurePosixPath
 from autopilot.bootstrap import immutable_read_key
 
 GENERATED = frozenset({".git", ".gradle", ".idea", ".venv", "venv", "node_modules",
@@ -15,10 +14,13 @@ SECRET_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"
 
 def _excluded(path):
     parts = path.casefold().split("/")
-    name = parts[-1]
-    return (any(p in GENERATED or p in SECRET_NAMES or p == ".env" or
-                p.startswith(".env.") for p in parts)
-            or PurePosixPath(name).suffix in SECRET_SUFFIXES)
+    return any(
+        p in GENERATED or p in {".ssh", ".aws", ".gnupg"} or
+        p == ".env" or p.startswith(".env.") or
+        any(p == name or p.startswith(name + ".") for name in SECRET_NAMES) or
+        any(p.endswith(suffix) or suffix + "." in p for suffix in SECRET_SUFFIXES)
+        for p in parts
+    )
 
 
 def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
@@ -41,7 +43,7 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
     for prefix in scope:
         immutable_read_key(repo, head, prefix)
     terms = set(term.strip().casefold() for term in focus)
-    seen, candidates = set(), []
+    seen, candidates, non_tree_paths = set(), [], set()
     excluded = non_regular = outside = 0
     for entry in entries:
         if not isinstance(entry, dict):
@@ -51,6 +53,8 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         if path in seen:
             raise ValueError("Duplicate tree path")
         seen.add(path)
+        if entry.get("type") != "tree" or entry.get("mode") != "040000":
+            non_tree_paths.add(path)
         if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
             non_regular += 1
             continue
@@ -67,6 +71,14 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         immutable_read_key(repo, sha, path)
         score = sum(term in path.casefold() for term in terms)
         candidates.append((score, path, {"path": path, "blobSha": sha, "size": size}))
+    # Recursive tree responses may omit ancestors, but supplied ancestors
+    # cannot be regular files, symlinks or submodules.
+    for path in seen:
+        parent = path.rpartition("/")[0]
+        while parent:
+            if parent in non_tree_paths:
+                raise ValueError("Non-tree ancestor in Git tree")
+            parent = parent.rpartition("/")[0]
     candidates.sort(key=lambda row: (-row[0], row[1]))
     return {"repository": repo, "head": head, "treeComplete": not truncated,
             "files": [row[2] for row in candidates[:max_files]],

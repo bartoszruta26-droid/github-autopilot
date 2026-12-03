@@ -9,3 +9,6 @@ Stosuj przed szerokim audytem, przy nieznanej strukturze lub zmianach wielu plik
 5. Raportuj SHA, zakres, liczbę zaobserwowanych wpisów i wybranych ścieżek, wykluczenia oraz ograniczenia; rozróżnij mapę metadanych, odczyt źródła i zweryfikowaną analizę zależności. Nie kończ sesji na samej mapie, jeśli istnieje następna autoryzowana operacja.
 
 Pomocnik autopilot.repo_map.build_map wykonuje lokalną selekcję metadanych przekazanych przez wykonawcę. Nie ma dostępu do GitHub, nie rozpoznaje symboli, nie jest automatycznie wykonywany przez SKILL.md. W ChatGPT stosuj powyższą procedurę za pomocą rzeczywiście dostępnych narzędzi. Inspiracja koncepcyjna: https://aider.chat/docs/repomap.html i https://github.com/yamadashy/repomix — bez kopiowania kodu.
+
+## Utrzymanie 0.39.5
+Wyklucz także znane katalogi poświadczeń (.ssh, .aws, .gnupg) oraz kopie znanych nazw kluczy i sekretów, również w segmentach pośrednich. Filtr jest konserwatywny, nie rozpoznaje zawartości sekretów. Jeżeli metadane zawierają potomka ścieżki jawnie oznaczonej jako plik, symlink lub submoduł, odrzuć sprzeczne drzewo. Brak wpisu przodka w częściowym odczycie sam w sobie nie jest sprzecznością.
