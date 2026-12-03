@@ -103,6 +103,11 @@ class BWEExportTests(unittest.TestCase):
 
     def test_hifigan_compressed_native_rate_and_original_identity(self):
         from autopilot.audio_bwe import read_pcm16
+        import math
+        # A Nyquist-frequency alternating fixture is almost removed by MP3.
+        # Use a speech-band tone for this transport test, not a reconstruction claim.
+        write_wave(self.source,[round(4000*math.sin(2*math.pi*440*i/16000))
+                                for i in range(1600)])
         compressed=self.root/"original.mp3"
         subprocess.run(["ffmpeg","-v","error","-i",str(self.source),
                         "-c:a","libmp3lame","-b:a","64k",str(compressed)],check=True)
@@ -114,7 +119,8 @@ class BWEExportTests(unittest.TestCase):
                 src=Path(args[args.index("--source")+1])
                 dst=Path(args[args.index("--output")+1])
                 info,_=read_pcm16(src,rate=16000)
-                write_wave(dst,[1000,-1000]*(info["frames"]*3//2),48000)
+                write_wave(dst,[round(4000*math.sin(2*math.pi*440*i/48000))
+                                for i in range(info["frames"]*3)],48000)
                 result=validate_extension(src,dst,source_rate=None)
                 result.update(modelSha256=spec["model_sha256"],provider="CPUExecutionProvider",
                               runtimeVersion="fixture",contract="hifiganbwe-wavenet-48000-v1")
