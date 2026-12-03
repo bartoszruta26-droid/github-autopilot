@@ -14,7 +14,7 @@
     "gaps": "docs/verification/LEGACY_GAPS.md",
     "host": "docs/verification/HOST_EVALUATION.md",
     "edge": "https://github.com/bartoszruta26-droid/github-autopilot/blob/4170b6d10e7b4e539693bbee8c29921e123e1df4/ROADMAP.md",
-    "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/da5d89968a390ff81b788c775dd4b704d0c705d0/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md"
+    "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/70857205dd1aa48f95033ad74ce7135ae8131a73/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md"
   },
   "groups": [
     {
@@ -669,6 +669,54 @@
             "AP-045",
             "AP-046"
           ]
+        },
+        {
+          "id": "AP-069",
+          "title": "Autoryzowany klient AutoPilot–mObywatel",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-036",
+            "AP-043",
+            "AP-046"
+          ],
+          "acceptance": "AB-22/30/31: adapter MCP/HTTPS przez autoryzowany relay, discovery, handshake, scopes, status/cancel/verify i receipt; test zgodności, odwołania i odmowy. Brak dostępnego transportu = HANDOFF_READY."
+        },
+        {
+          "id": "AP-070",
+          "title": "Wbudowana przeglądarka Via-style w Super Apce",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-042",
+            "AP-069"
+          ],
+          "acceptance": "AB-25–29/33: audyt tuyafeng/Via (lokalizacje, brak potwierdzonego SDK/licencji), Lightning MPL-2.0 jako kandydat; własny WebView/AndroidX WebKit domyślnie. Test publicznej strony, izolacja od danych i bezpieczna nawigacja."
+        },
+        {
+          "id": "AP-071",
+          "title": "Ograniczone capabilities przeglądarki i transfer",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-069",
+            "AP-070",
+            "AP-045"
+          ],
+          "acceptance": "AB-30–34: health/openPublicUrl/status/cancel, jawne zgody, allowlista publicznych/testowych domen, plik niesensytywny z SHA/receipt; bez skryptów dowolnych, prywatnego DOM, cookies, logowania lub OTP. Testy odmowy, injection, błędów i dostępności."
+        },
+        {
+          "id": "AP-072",
+          "title": "Pilotaż E2E i dwustronny rejestr integracji",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-069",
+            "AP-070",
+            "AP-071",
+            "AP-047"
+          ],
+          "acceptance": "AB-35/36: rzeczywisty AutoPilot → relay → mObywatel → publiczna strona testowa → status/receipt → stop; zgodność wersji, korelacja i checkpoint obu repo. Brak hosta/relay = NOT_RUN, nie DONE; wydanie wyłącznie po CI i zgodzie."
         }
       ]
     },

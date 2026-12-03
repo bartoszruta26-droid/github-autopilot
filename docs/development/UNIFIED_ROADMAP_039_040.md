@@ -8,7 +8,7 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 - [LEGACY_GAPS](../verification/LEGACY_GAPS.md) (H1–H5, M1)
 - [HOST_EVALUATION](../verification/HOST_EVALUATION.md) (E01–E447, wszystkie NOT_RUN w odczytanym stanie)
 - [EDGE-40 — pełne kryteria](https://github.com/bartoszruta26-droid/github-autopilot/blob/4170b6d10e7b4e539693bbee8c29921e123e1df4/ROADMAP.md)
-- [Super Apka AB-01–AB-24](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/da5d89968a390ff81b788c775dd4b704d0c705d0/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md) — PR #289, odrębne repo, niezmieniony.
+- [Super Apka AB-01–AB-36](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/70857205dd1aa48f95033ad74ce7135ae8131a73/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md) — PR #289, odrębne repo; zachowano AB-01–24 i dodano AB-25–36.
 - [Uzgodnienie wcześniejszych wersji](RECONCILE_0395_V2.md)
 
 ## Indeks etapów
@@ -25,7 +25,7 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 | 0.40.1 | Rdzeń koordynatora i izolacja | AP-030–AP-032 | 3 |
 | 0.40.2 | Niezawodność rozproszonego wykonania | AP-033–AP-035 | 3 |
 | 0.40.3 | Application Control Gateway — Linux i interfejsy | AP-036–AP-041 | 6 |
-| 0.40.4 | Super Apka — Android Bridge | AP-042–AP-047 | 6 |
+| 0.40.4 | Super Apka — Android Bridge i przeglądarka | AP-042–AP-047, AP-069–AP-072 | 10 |
 | 0.40.5 | Julia, Work, Codex i zdarzenia | AP-048–AP-050 | 3 |
 | 0.40.6 | EDGE-40 i lokalna AI | AP-051–AP-056 | 6 |
 | 0.40.7 | Planowanie globalne i panel | AP-057–AP-059 | 3 |
@@ -133,6 +133,11 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 | AP-045 | Pliki i Artifact Transfer Android | AB-19, AB-20 | READY | AP-043, AP-002 | SAF/FileProvider, bezpieczny transport bajtów, SHA-256 i potwierdzony GitHub receipt. |
 | AP-046 | Dwukierunkowy kontrakt AutoPilot–Super Apka | AB-22 | READY | AP-043, AP-036 | Zgodność discovery/authorization/dispatch/status/cancel/verify, aktualny adapter AutoPilota i relay; brak natywnego dostępu nie jest sukcesem. |
 | AP-047 | Testy bezpieczeństwa i pilotaż urządzenia | AB-23, AB-24 | READY | AP-044, AP-045, AP-046 | Negatywne testy, autoryzowane urządzenie, health/capabilities, dozwolona czynność, readback i opcjonalny plik. Pełne oryginalne kryteria AB-23/24. |
+| AP-069 | Autoryzowany klient AutoPilot–mObywatel | — | READY | AP-036, AP-043, AP-046 | AB-22/30/31: adapter MCP/HTTPS przez autoryzowany relay, discovery, handshake, scopes, status/cancel/verify i receipt; test zgodności, odwołania i odmowy. Brak dostępnego transportu = HANDOFF_READY. |
+| AP-070 | Wbudowana przeglądarka Via-style w Super Apce | — | READY | AP-042, AP-069 | AB-25–29/33: audyt tuyafeng/Via (lokalizacje, brak potwierdzonego SDK/licencji), Lightning MPL-2.0 jako kandydat; własny WebView/AndroidX WebKit domyślnie. Test publicznej strony, izolacja od danych i bezpieczna nawigacja. |
+| AP-071 | Ograniczone capabilities przeglądarki i transfer | — | READY | AP-069, AP-070, AP-045 | AB-30–34: health/openPublicUrl/status/cancel, jawne zgody, allowlista publicznych/testowych domen, plik niesensytywny z SHA/receipt; bez skryptów dowolnych, prywatnego DOM, cookies, logowania lub OTP. Testy odmowy, injection, błędów i dostępności. |
+| AP-072 | Pilotaż E2E i dwustronny rejestr integracji | — | READY | AP-069, AP-070, AP-071, AP-047 | AB-35/36: rzeczywisty AutoPilot → relay → mObywatel → publiczna strona testowa → status/receipt → stop; zgodność wersji, korelacja i checkpoint obu repo. Brak hosta/relay = NOT_RUN, nie DONE; wydanie wyłącznie po CI i zgodzie. |
+
 
 ## 0.40.5 — Julia, Work, Codex i zdarzenia
 
