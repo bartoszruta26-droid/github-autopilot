@@ -1,0 +1,93 @@
+import contextlib
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from autopilot.browseract_work_cli import execute_request, read_request, main
+from test_browser_work import pending, options
+
+URL="https://chatgpt.com/c/conversation-1"
+PAGE="url="+URL+"\ntitle=ChatGPT\n*[7]<button />\n  Download audio\nPRIVATE PAGE CONTENT\n"
+# The extra private text is outside the chosen control in the actual click fixture.
+CLICK_PAGE=PAGE.replace("PRIVATE PAGE CONTENT\n","")
+
+class WorkCliTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.journal=self.root/"journal"; self.journal.mkdir()
+        self.inbox=self.root/"inbox"; self.inbox.mkdir()
+        self.context={"session":"existing-1","expected_url":URL,"journal_dir":str(self.journal),
+                      "inbox":str(self.inbox),"observed_job_id":"lesson-01",
+                      "observed_response_id":"response-123","session_matches":True,
+                      "guide_verified":True,"exclusive_session":True,**options()}
+
+    def request(self, command, parameters=None, context=None):
+        return {"command":command,"packet":pending(),"context":context or self.context,
+                "parameters":parameters if parameters is not None else {}}
+
+    def test_prepare_observe_click_record_and_recover_dispatch(self):
+        execute_request(self.request("prepare"))
+        with patch("autopilot.browseract_executor._run",return_value=CLICK_PAGE) as run:
+            hidden=execute_request(self.request("observe"))
+            self.assertEqual(set(hidden),{"stateSha256","stateHidden"})
+            self.assertTrue(hidden["stateHidden"])
+            shown=execute_request(self.request("observe"),show_state=True)
+            self.assertEqual(shown["state"],CLICK_PAGE)
+            self.assertEqual(shown["stateSha256"],hidden["stateSha256"])
+            r=execute_request(self.request("click",{"state_sha256":hidden["stateSha256"],
+                "action":"export-audio","index":7,"label":"Download audio"}))
+            self.assertEqual(r["action"],"CLICK_COMMAND_RETURNED")
+            data=b"fixture audio"
+            (self.inbox/"voice.mp3").write_bytes(data)
+            local={k:v for k,v in self.context.items() if k not in
+                   ("session_matches","guide_verified","exclusive_session")}
+            local.update(options(host="CHAT",browser_control=False,export_available=False))
+            params={"download_action":"export-audio","download_completed":True,
+                    "file_correlated":True,"filename":"voice.mp3",
+                    "expected_bytes":len(data),"expected_sha256":hashlib.sha256(data).hexdigest()}
+            count=run.call_count
+            receipt=execute_request(self.request("record",params,local))
+            self.assertEqual(receipt,execute_request(self.request("recover",params,local)))
+            self.assertEqual(run.call_count,count)
+
+    def test_missing_authority_or_extra_command_fields_rejected(self):
+        for req in (self.request("prepare",context={k:v for k,v in self.context.items()
+                                                if k!="scope_authorized"}),
+                    self.request("prepare",{"shell":"arbitrary"}),
+                    self.request("run")):
+            with self.subTest(req=req["command"]),self.assertRaises(ValueError):
+                execute_request(req)
+        self.assertEqual(list(self.journal.iterdir()),[])
+
+    def test_raw_state_requires_explicit_observe(self):
+        execute_request(self.request("prepare"))
+        with patch("autopilot.browseract_executor._run",return_value=PAGE):
+            self.assertNotIn("PRIVATE PAGE CONTENT",str(execute_request(self.request("observe"))))
+            self.assertIn("PRIVATE PAGE CONTENT",execute_request(self.request("observe"),show_state=True)["state"])
+        with self.assertRaises(ValueError):
+            execute_request(self.request("prepare"),show_state=True)
+
+    def test_request_duplicate_fields_size_and_symlink(self):
+        file=self.root/"req.json"
+        for raw in ('{"command":"prepare","command":"click"}'," "*65537):
+            file.write_text(raw)
+            with self.assertRaises(ValueError): read_request(file)
+        link=self.root/"link.json"
+        link.symlink_to(file)
+        with self.assertRaises(ValueError): read_request(link)
+
+    def test_main_sanitizes_invalid_private_request(self):
+        file=self.root/"req.json"
+        file.write_text(json.dumps({"command":"PRIVATE_SECRET"}))
+        out,err=io.StringIO(),io.StringIO()
+        with contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
+            status=main(["--request",str(file)])
+        self.assertEqual(status,1)
+        self.assertEqual(out.getvalue(),"")
+        self.assertEqual(json.loads(err.getvalue())["code"],"INVALID_REQUEST_OR_EVIDENCE")
+        self.assertNotIn("PRIVATE_SECRET",err.getvalue())
