@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–4
+# Dowody implementacyjne E01–E375 — etapy 1–5
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -120,5 +120,36 @@ Kod: fc8036b8f13b818b6a73f08280af114597239c5c; [CI 47157473216](https://github.c
 | E183 | [test_modes.test_explicit_act_requires_plan](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | ACT wymaga planu; pomocnik lokalny, nie dowód hosta. |
 | E184 | [test_modes.test_edit_preserves_intent_after_gates](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Zachowanie trybu EDIT; minimalny diff wymaga osobnego dowodu; pomocnik lokalny, nie dowód hosta. |
 
-Łącznie: 96 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 279 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 5 — tryby, ciągłość, reguły i bramki operacji
+
+Kod: 05ca765f515d0e8c30091e33342c8cb9afbe7fe7; [CI 47158534307](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47158534307), 903 testy, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144439184006. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E185 | [test_modes.test_act_cannot_skip_design_gate](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_modes.py) | CI_TEST_OK | ACT nie omija projektu; pomocnik lokalny, nie dowód hosta. |
+| E186 | [test_modes.test_invalid_input_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_modes.py) | CI_TEST_OK | Nieprawidłowe dane fazy; pomocnik lokalny, nie dowód hosta. |
+| E187 | [test_modes.test_plan_not_ready_even_if_design_ready](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_modes.py) | CI_TEST_OK | Projekt nie zastępuje planu; pomocnik lokalny, nie dowód hosta. |
+| E188 | [test_modes.test_no_planned_head_means_no_write](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_modes.py) | CI_TEST_OK | Brak SHA blokuje zapis; pomocnik lokalny, nie dowód hosta. |
+| E189 | [test_continuity_rules.test_two_of_24_continues](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | 2/24 nie kończy przebiegu; pomocnik lokalny, nie dowód hosta. |
+| E190 | [test_continuity_rules.test_goal_not_cap](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Cel nie jest limitem; pomocnik lokalny, nie dowód hosta. |
+| E191 | [test_continuity_rules.test_explicit_limit](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Jawny hardLimit; pomocnik lokalny, nie dowód hosta. |
+| E192 | [test_continuity_rules.test_unverified_units_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Odrzucenie powtórzonych lub niezweryfikowanych ID; pomocnik lokalny, nie dowód hosta. |
+| E193 | [test_continuity_rules.test_current_goal_done_not_entire_scope](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | PLAN_NEXT_GOAL; pomocnik lokalny, nie dowód hosta. |
+| E194 | [test_continuity_rules.test_exhausted_scope](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | COMPLETE; pomocnik lokalny, nie dowód hosta. |
+| E195 | [test_continuity_rules.test_blocked_task_not_end_if_independent_scope_remains](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Niezależna praca mimo blokady; pomocnik lokalny, nie dowód hosta. |
+| E196 | [test_continuity_rules.test_blocked_scope_requires_evidence](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Dowód blokady; pomocnik lokalny, nie dowód hosta. |
+| E197 | [test_continuity_rules.test_active_recovery_before_explicit_cap](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | ACTIVE przed limitem; pomocnik lokalny, nie dowód hosta. |
+| E198 | [test_continuity_rules.test_pending_ci_not_terminal](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | VERIFY nie kończy przebiegu; pomocnik lokalny, nie dowód hosta. |
+| E199 | [test_continuity_rules.test_host_limit_requires_observation](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Obserwacja HOST_LIMIT; pomocnik lokalny, nie dowód hosta. |
+| E200 | [test_continuity_rules.test_invalid_budget_values](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Odrzucenie złych parametrów; pomocnik lokalny, nie dowód hosta. |
+| E201 | [test_continuity_rules.test_root_and_nested_only](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Reguły AGENTS.md według ścieżki; pomocnik lokalny, nie dowód hosta. |
+| E202 | [test_continuity_rules.test_root_cline_and_contributing](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Cline i CONTRIBUTING; pomocnik lokalny, nie dowód hosta. |
+| E203 | [test_continuity_rules.test_no_symlink_rule](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Odrzucenie dowiązania; pomocnik lokalny, nie dowód hosta. |
+| E204 | [test_continuity_rules.test_truncated_is_incomplete](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Jawna niekompletność; pomocnik lokalny, nie dowód hosta. |
+| E205 | [test_continuity_rules.test_multiple_targets_dedupe](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Deduplikacja reguł; pomocnik lokalny, nie dowód hosta. |
+| E206 | [test_continuity_rules.test_duplicate_and_unsafe_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Odrzucenie niebezpiecznych ścieżek; pomocnik lokalny, nie dowód hosta. |
+| E207 | [test_continuity_rules.test_preflight_valid](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Bramka zgodnego zakresu i HEAD; pomocnik lokalny, nie dowód hosta. |
+| E208 | [test_continuity_rules.test_preflight_outside_scope](https://github.com/bartoszruta26-droid/github-autopilot/blob/05ca765f515d0e8c30091e33342c8cb9afbe7fe7/tests/test_continuity_rules.py) | CI_TEST_OK | Blokada ścieżki spoza zakresu; pomocnik lokalny, nie dowód hosta. |
+
+Łącznie: 120 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 255 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
