@@ -40,3 +40,38 @@ class CIWorkflowContractTests(unittest.TestCase):
         self.assertIn("run: python -m unittest discover -s tests -v", self.verify)
         self.assertIn("Test BWE with actual CPU inference on synthetic graph", self.bwe)
         self.assertNotIn("continue-on-error", self.workflow)
+
+
+class DependencyInstallBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow=WORKFLOW.read_text(encoding="utf-8")
+
+    def step(self, name):
+        start=self.workflow.index("      - name: "+name+"\n")
+        end=self.workflow.find("\n      - name:",start+1)
+        return self.workflow[start:] if end==-1 else self.workflow[start:end]
+
+    def test_dependency_steps_have_bounded_execution(self):
+        for name, minutes in (("Install audio test dependencies (ephemeral CI runner)",6),
+                              ("Install isolated BWE fixture dependencies",4),
+                              ("Install audio conversion test dependency",4)):
+            with self.subTest(name=name):
+                self.assertIn(f"        timeout-minutes: {minutes}\n",self.step(name))
+
+    def test_apt_network_retries_and_timeouts_are_bounded(self):
+        for name in ("Install audio test dependencies (ephemeral CI runner)",
+                     "Install audio conversion test dependency"):
+            with self.subTest(name=name):
+                commands=[line for line in self.step(name).splitlines() if "sudo apt-get" in line]
+                self.assertEqual(len(commands),2)
+                for command in commands:
+                    self.assertIn("Acquire::Retries=2",command)
+                    self.assertIn("Acquire::http::Timeout=30",command)
+                    self.assertIn("Acquire::https::Timeout=30",command)
+
+    def test_pip_retries_bounded_without_unpinning_fixture(self):
+        step=self.step("Install isolated BWE fixture dependencies")
+        self.assertIn("--timeout 30 --retries 2",step)
+        for package in ("numpy==2.2.6","onnx==1.18.0","onnxruntime==1.22.1"):
+            self.assertIn(package,step)
+        self.assertIn("--only-binary=:all:",step)
