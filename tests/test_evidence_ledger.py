@@ -291,3 +291,57 @@ class HostRunbookConsistencyTests(unittest.TestCase):
         report=audit_host_runbook((d/"HOST_RUNBOOK_0395.md").read_text(encoding="utf-8"),
                                   (d/"LEGACY_GAPS.md").read_text(encoding="utf-8"),impl)
         self.assertEqual(report["planned"],sum(report["groups"].values()))
+
+class CandidateHostAuditTests(unittest.TestCase):
+    def audit(self, document, **kw):
+        from autopilot.evidence_ledger import audit_candidate_host
+        return audit_candidate_host(document, **dict(dict(candidate_version="0.39.9-1",
+                                    candidate_sha=SHA),**kw))
+
+    def record(self, status="PASS", version="0.39.9-1", sha=SHA, environment="CHAT_WEB"):
+        return host().replace("NOT_RUN | — | —",
+            f"{status} | {version} / {sha} / {environment} / 2026-12-03T18:00:00Z | controlled host evidence",1)
+
+    def test_empty_matrix_is_not_ready(self):
+        report=self.audit(host())
+        self.assertEqual(report["counts"], {"PASS":0,"FAIL":0,"BLOCKED":0,"NOT_RUN":447})
+        self.assertFalse(report["allRecordedPass"])
+        self.assertEqual(report["pendingIds"][0],"E01")
+
+    def test_exact_candidate_status_and_remaining_ids(self):
+        result=self.audit(self.record())
+        self.assertEqual(result["counts"]["PASS"],1)
+        self.assertEqual(result["pendingIds"][0],"E02")
+        self.assertEqual(result["candidateSha"],SHA)
+        self.assertFalse(result["allRecordedPass"])
+
+    def test_stale_sha_or_version_cannot_be_reused(self):
+        for text in (self.record(version="0.39.5"),self.record(sha="b"*40)):
+            with self.subTest(text=text.splitlines()[0]),self.assertRaises(ValueError):
+                self.audit(text)
+
+    def test_unknown_environment_does_not_prove_pass(self):
+        with self.assertRaises(ValueError):
+            self.audit(self.record(environment="UNKNOWN"))
+        self.assertEqual(self.audit(self.record(status="BLOCKED",environment="UNKNOWN"))["counts"]["BLOCKED"],1)
+
+    def test_failure_is_not_pending_or_pass(self):
+        result=self.audit(self.record(status="FAIL"))
+        self.assertEqual(result["failedIds"],["E01"])
+        self.assertEqual(result["counts"]["FAIL"],1)
+        self.assertFalse(result["allRecordedPass"])
+
+    def test_full_reported_pass_still_not_external_verification(self):
+        doc=host().replace("NOT_RUN | — | —",
+              f"PASS | 0.39.9-1 / {SHA} / CHAT_WEB / 2026-12-03T18:00:00Z | controlled evidence")
+        result=self.audit(doc)
+        self.assertTrue(result["allRecordedPass"])
+        self.assertFalse(result["externallyVerified"])
+
+    def test_reject_ambiguous_candidate_and_incomplete_matrix(self):
+        for kw in (dict(candidate_version="main"),dict(candidate_version="0.39.9-01"),
+                   dict(candidate_sha="main"),dict(candidate_sha=None)):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.audit(host(),**kw)
+        with self.assertRaises(ValueError):
+            self.audit("\n".join(host().splitlines()[:-1]))
