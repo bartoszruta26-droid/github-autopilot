@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -109,6 +110,31 @@ def import_audio(source, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS
                    provider="imported_audio", language=None)
 
 
+def _publish_outputs(stage, root, names):
+    """Expose complete files without overwriting; publish the manifest last.
+
+    The staging directory and output directory share a filesystem. A crash
+    can leave complete audio files without a manifest: reconcile rather than
+    overwrite. Use a dedicated output directory with no concurrent writers.
+    """
+    created = []
+    try:
+        for name in names:
+            source, dest = stage / name, root / name
+            info = source.stat()
+            os.link(source, dest)
+            created.append((dest, info.st_dev, info.st_ino))
+    except Exception:
+        for dest, device, inode in reversed(created):
+            try:
+                info = dest.lstat()
+                if (info.st_dev, info.st_ino) == (device, inode):
+                    dest.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+
+
 def _export(provide, output_dir, stem, *, formats, bits, rate, provider, language):
     if (not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem)):
         raise ValueError("Invalid output stem")
@@ -168,13 +194,15 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
             if (stream["codec_name"] != profile["codec"] or int(stream["sample_rate"]) != actual_rate
                     or actual_bits != depth or not math.isfinite(duration) or duration <= 0):
                 raise ValueError("Invalid audio output")
-            data = path.read_bytes()
-            if not data:
+            size = path.stat().st_size
+            if not size:
                 raise ValueError("Empty audio output")
+            with path.open("rb") as stream_file:
+                digest = hashlib.file_digest(stream_file, "sha256").hexdigest()
             files.append({"file": path.name, "format": fmt, "codec": stream["codec_name"],
                 "durationSeconds": duration, "sampleRate": int(stream["sample_rate"]),
-                "channels": int(stream["channels"]), "bitDepth": actual_bits, "bytes": len(data),
-                "sha256": hashlib.sha256(data).hexdigest()})
+                "channels": int(stream["channels"]), "bitDepth": actual_bits, "bytes": size,
+                "sha256": digest})
         result = {"provider": provider, "language": language, "resampler": "soxr-vhq",
                   "precision": 28, "requested": {"bitDepth": bits, "sampleRate": rate},
                   "source": {"sampleRate": int(source_probe["sample_rate"]),
@@ -182,19 +210,7 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
                              "sha256": source_hash},
                   "files": files}
         (stage / (stem + ".json")).write_text(json.dumps(result, indent=2)+"\n", encoding="utf-8")
-        # Exclusive creation prevents clobbering; a failed batch removes only
-        # files this invocation successfully created, not existing outputs.
-        created = []
-        try:
-            for name in names:
-                dest = root / name
-                with dest.open("xb") as out:
-                    created.append(dest)
-                    out.write((stage / name).read_bytes())
-        except Exception:
-            for path in created:
-                path.unlink(missing_ok=True)
-            raise
+        _publish_outputs(stage, root, names)
         return result
 
 

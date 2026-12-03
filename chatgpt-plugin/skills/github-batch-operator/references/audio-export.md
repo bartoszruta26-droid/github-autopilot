@@ -11,3 +11,6 @@ Dokumentacja: https://developers.openai.com/api/docs/guides/text-to-speech ; htt
 
 ## Import i Piper 0.39.1
 Piper wymaga lokalnego .onnx i domyślnie .onnx.json lub --config. Nie pobieraj modelu samoczynnie. Import: python -m autopilot.audio_export --import-audio narration.mp3 --output-dir audio --stem lesson-01. Import konwertuje zachowaną kopię źródła, bez ponownej syntezy. Powrót z Work: browser-audio.md. Język i tożsamość głosu importu nie są automatycznie rozpoznawane.
+
+## Atomowa publikacja plików lokalnych
+Pliki konwersji są weryfikowane i haszowane strumieniowo w katalogu staging na tym samym systemie plików. Publikacja używa atomowego dowiązania twardego bez nadpisywania; manifest JSON jest publikowany jako ostatni. Brak manifestu po przerwaniu procesu oznacza niepełną partię, nie sukces. Przy błędzie wycofanie sprawdza urządzenie i inode przed usunięciem wpisu. Używaj wydzielonego katalogu bez równoległych zapisujących procesów: kontrola inode nie jest blokadą transakcyjną. System plików bez obsługi hard link kończy operację błędem; nie stosuj cichego fallbacku do nadpisania. To nie jest transakcja wieloplikowa ani gwarancja trwałości po awarii zasilania.
