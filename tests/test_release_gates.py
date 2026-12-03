@@ -54,6 +54,22 @@ class MergeTests(unittest.TestCase):
     def test_missing_ci_evidence(self):
         self.assertFalse(merge_gate(**merge(checks=[ci(requiredJobIds=[])]))["ready"])
 
+
+    def test_same_run_cannot_satisfy_two_distinct_workflows(self):
+        result = merge_gate(**merge(required_workflows=["verify", "lint"],
+            checks=[ci(), ci("lint", requiredJobIds=[35])]))
+        self.assertFalse(result["ready"])
+
+    def test_same_job_cannot_satisfy_two_distinct_workflows(self):
+        result = merge_gate(**merge(required_workflows=["verify", "lint"],
+            checks=[ci(), ci("lint", runId=13)]))
+        self.assertFalse(result["ready"])
+
+    def test_distinct_workflow_evidence_allows_merge(self):
+        result = merge_gate(**merge(required_workflows=["verify", "lint"],
+            checks=[ci(), ci("lint", runId=13, requiredJobIds=[35])]))
+        self.assertTrue(result["ready"])
+
 class PublicationTests(unittest.TestCase):
     def test_ready(self):
         self.assertTrue(publication_gate(**publish())["ready"])

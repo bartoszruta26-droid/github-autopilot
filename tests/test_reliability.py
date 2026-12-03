@@ -214,5 +214,70 @@ class ReliabilityTests(unittest.TestCase):
             save_checkpoint_file(updated, path, expected_revision=0)
             self.assertEqual(load_checkpoint_file(path), updated)
 
+
+    def test_completed_task_cannot_be_requeued(self):
+        for state in ("READY", "ACTIVE", "VERIFY", "BLOCKED"):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                original = checkpoint(tasks=[task(state="DONE", evidence=["verified"])])
+                save_checkpoint_file(original, path)
+                updated = deepcopy(original)
+                updated["checkpointRevision"] = 1
+                updated["tasks"][0]["state"] = state
+                with self.assertRaises(ValueError):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_completed_task_evidence_cannot_be_replaced(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(tasks=[task(state="DONE", evidence=["verified"])])
+            save_checkpoint_file(original, path)
+            updated = deepcopy(original)
+            updated["checkpointRevision"] = 1
+            updated["tasks"][0]["evidence"] = ["different evidence"]
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(updated, path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_completed_commit_cannot_be_replaced_or_removed(self):
+        for sha in ("b"*40, None):
+            with self.subTest(sha=sha), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                original = checkpoint(tasks=[task(state="DONE", evidence=["verified"], commitSha="a"*40)])
+                save_checkpoint_file(original, path)
+                updated = deepcopy(original)
+                updated["checkpointRevision"] = 1
+                if sha is None:
+                    del updated["tasks"][0]["commitSha"]
+                else:
+                    updated["tasks"][0]["commitSha"] = sha
+                with self.assertRaises(ValueError):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_completed_acceptance_cannot_be_redefined(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(tasks=[task(state="DONE", evidence=["verified"])])
+            save_checkpoint_file(original, path)
+            updated = deepcopy(original)
+            updated["checkpointRevision"] = 1
+            updated["tasks"][0]["acceptance"] = ["different criterion"]
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(updated, path, expected_revision=0)
+
+    def test_completed_evidence_can_be_extended_and_repair_appended(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(tasks=[task(state="DONE", evidence=["verified"], commitSha="a"*40)])
+            save_checkpoint_file(original, path)
+            updated = deepcopy(original)
+            updated["checkpointRevision"] = 1
+            updated["tasks"][0]["evidence"].append("new readback")
+            updated["tasks"].append(task("repair", dependsOn=["one"]))
+            save_checkpoint_file(updated, path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path), updated)
+
 if __name__ == "__main__":
     unittest.main()
