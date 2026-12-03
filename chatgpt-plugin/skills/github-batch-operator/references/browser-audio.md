@@ -61,3 +61,6 @@ Po niezależnym zaobserwowaniu powiązania responseId/jobId z konkretnym task_id
 
 ## Wykonanie transferu z utrwalonego bindingu
 fetch_bound_transfer przyjmuje wyłącznie bieżący WORK_PENDING i wcześniej zapisany binding. Przed żądaniem HTTP sprawdza aktualny zakres, HEAD, rewizję, budżet, identyfikatory oraz wymaganą zgodę platformy. Korzysta z pustego dedykowanego katalogu transferu; obecność jakiegokolwiek pliku lub staging oznacza konieczność uzgodnienia, nie ponowne pobranie. Po TRANSFER_DOWNLOADED utrwal minimalną obserwację i SHA-256 lokalnie, następnie complete_bound_transfer; nie wysyłaj klucza ani obserwacji surowej do repozytorium. To nie jest blokada transakcyjna między procesami; wymagany jest pojedynczy zapisujący wykonawca.
+
+## Odzyskanie powiązanego potwierdzenia Work
+recover_bound_transfer przyjmuje zapisany binding i wynik zakończonego transferu. Ponownie sprawdza aktualny zakres, HEAD, rewizję, odpowiedź, GUID i metadane. Weryfikuje lokalne bajty bez sieci ani ponownego kopiowania. Zwraca LOCAL_DOWNLOAD_READY wraz z receipt albo RECONCILE_TRANSFER/RECONCILE_RECEIPT. Jawne record_missing=True dopuszcza zapis brakującego markera wyłącznie po niezależnym potwierdzeniu ukończenia transferu. Następnie zapisz receipt i użyj istniejącego resume_browser_audio lub recover_browser_audio zależnie od rzeczywistego stanu konwersji.

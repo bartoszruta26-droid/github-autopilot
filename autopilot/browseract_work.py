@@ -5,7 +5,7 @@ executor must independently observe the response/job and remote task/GUID
 correlation, persist the binding, and obtain an actual transfer result.
 """
 from autopilot.browseract import _identifier, reconcile_task
-from autopilot.browseract_transfer import accept_local_transfer
+from autopilot.browseract_transfer import accept_local_transfer, recover_local_transfer
 from autopilot.browseract_download import fetch_task_download
 from autopilot.browser_audio import _inbox
 from autopilot.browser_work import browser_work_decision
@@ -61,9 +61,7 @@ def fetch_bound_transfer(packet, binding, *, api_key, transfer_dir, approved_hos
                 within_budget=True, timeout=timeout, budget_seconds=budget_seconds)
 
 
-def complete_bound_transfer(packet, binding, transfer_result, *, transfer_dir,
-                            inbox, **observations):
-    """Validate the saved binding and actual transfer, then create a receipt."""
+def _transfer_context(packet, binding, transfer_result, observations):
     task, guid = _bound_identity(packet, binding, observations)
     if (not isinstance(transfer_result, dict) or
             transfer_result.get("action") != "TRANSFER_DOWNLOADED" or
@@ -76,13 +74,43 @@ def complete_bound_transfer(packet, binding, transfer_result, *, transfer_dir,
     if (plan["action"] != "FETCH_SELECTED_DOWNLOAD" or
             plan["download"] != transfer_result.get("download")):
         raise ValueError("Transfer observation differs from binding")
+    return task, guid, observed, at
+
+
+def _receipt(packet, task, guid, result):
+    return {**{k: packet[k] for k in _IDENTITY}, "verified": True,
+            "evidence": ["bound BrowserAct task and GUID; local size and SHA-256 verified"],
+            "download": result["download"], "remoteTaskId": task,
+            "remoteDownloadGuid": guid}
+
+
+def complete_bound_transfer(packet, binding, transfer_result, *, transfer_dir,
+                            inbox, **observations):
+    """Validate the saved binding and actual transfer, then create a receipt."""
+    task, guid, observed, at = _transfer_context(packet, binding, transfer_result, observations)
     result = accept_local_transfer(task, observed, selected_guid=guid,
                 transfer_dir=transfer_dir, inbox=inbox, job_id=packet["jobId"],
                 expected_sha256=transfer_result.get("sha256"), authorized=True,
                 within_budget=True, now_ms=at)
     if result["action"] != "LOCAL_DOWNLOAD_READY":
         raise ValueError("Local transfer not ready")
-    return {**{k: packet[k] for k in _IDENTITY}, "verified": True,
-            "evidence": ["bound BrowserAct task and GUID; local size and SHA-256 verified"],
-            "download": result["download"], "remoteTaskId": task,
-            "remoteDownloadGuid": guid}
+    return _receipt(packet, task, guid, result)
+
+
+def recover_bound_transfer(packet, binding, transfer_result, *, inbox,
+                           record_missing=False, **observations):
+    """Recover a local receipt using a saved binding and transfer evidence.
+
+    Never accesses the network or copies the source again. A missing marker
+    may be recorded only with explicit authorization and observed completion.
+    """
+    task, guid, observed, at = _transfer_context(packet, binding, transfer_result, observations)
+    result = recover_local_transfer(task, observed, selected_guid=guid,
+                inbox=inbox, job_id=packet["jobId"],
+                expected_sha256=transfer_result.get("sha256"), authorized=True,
+                within_budget=True, observed_at_ms=at, record_missing=record_missing)
+    if result["action"] != "LOCAL_DOWNLOAD_READY":
+        return {"action": result["action"], "remoteTaskId": task,
+                "remoteDownloadGuid": guid}
+    return {"action": "LOCAL_DOWNLOAD_READY", "recovered": True,
+            "receipt": _receipt(packet, task, guid, result)}
