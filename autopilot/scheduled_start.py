@@ -14,7 +14,8 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
                          fallback_authorized=False, fallback_attempted=False,
                          fallback_version=None, fallback_sha=None,
                          direct_authorized=False, direct_scope_complete=False,
-                         target_read=False, target_read_authorized=False):
+                         target_read=False, target_read_authorized=False,
+                         direct_first=False):
     """Choose one next operation; never infer installation or access.
 
     repo_access=True means confirmed access for the requested operation.
@@ -23,10 +24,14 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
     fallback_attempted records a completed actual source read attempt, not a
     text mention or a catalog check. target_read means actual HEAD and target
     state were read; it is not evidence of a write.
+    direct_first is an explicitly selected execution-first policy, not a
+    grant of authorization. It skips a not-yet-attempted fallback only for
+    an independently authorized, complete scope. Verified NATIVE/FALLBACK
+    remain preferred when available.
     """
     for flag in (github_available, fallback_authorized,
                  fallback_attempted, direct_authorized, direct_scope_complete,
-                 target_read, target_read_authorized):
+                 target_read, target_read_authorized, direct_first):
         if type(flag) is not bool:
             raise ValueError("Expected explicit boolean observations")
     if repo_access is not None and type(repo_access) is not bool:
@@ -42,7 +47,8 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
     if base["reason"] in ("GITHUB_UNAVAILABLE", "REPOSITORY_ACCESS_UNCONFIRMED"):
         return {**base, "nextAction": "STOP_DEPENDENT_WORK"}
     if base["mode"] == "BLOCKED":
-        if fallback_authorized and not fallback_attempted:
+        if fallback_authorized and not fallback_attempted and not (
+                direct_first and direct_authorized and direct_scope_complete):
             return {**base, "mode": "PENDING", "nextAction": "READ_FALLBACK_SOURCE",
                     "sourceRepository": _SOURCE, "manifestPath": _MANIFEST,
                     "skillPath": _SKILL}

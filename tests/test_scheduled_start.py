@@ -92,3 +92,38 @@ class ScheduledStartTests(unittest.TestCase):
         for kw in ({"repo_access":1},{"repo_access":"unknown"},{"target_read_authorized":1}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 self.plan(**kw)
+
+
+    def test_execution_first_skips_optional_fallback_for_authorized_scope(self):
+        plan = self.plan(fallback_authorized=True, direct_first=True,
+                         direct_authorized=True, direct_scope_complete=True)
+        self.assertEqual((plan["mode"], plan["nextAction"]), ("DIRECT_GITHUB", "READ_TARGET"))
+        self.assertIsNone(plan["version"])
+        self.assertIsNone(plan["sourceSha"])
+        self.assertEqual(startup_completion(plan,target_read=False,verified_units=0),
+                         "INITIALIZATION_NOT_ADVANCED")
+
+    def test_execution_first_keeps_verified_native_and_fallback(self):
+        base = dict(direct_first=True,direct_authorized=True,direct_scope_complete=True)
+        self.assertEqual(self.plan(**base,native_version="0.39.2")["mode"],"NATIVE")
+        p = self.plan(**base,fallback_authorized=True,fallback_attempted=True,
+                      fallback_version="0.39.2",fallback_sha=SHA)
+        self.assertEqual((p["mode"],p["nextAction"]),("FALLBACK","READ_TARGET"))
+
+    def test_execution_first_cannot_bypass_authorization_or_access(self):
+        for kw in ({"direct_authorized":False},{"direct_scope_complete":False}):
+            p = self.plan(**{"direct_first":True,"direct_authorized":True,
+                             "direct_scope_complete":True,"fallback_authorized":True,**kw})
+            self.assertEqual(p["nextAction"],"READ_FALLBACK_SOURCE")
+        for kw in ({"repo_access":False},{"github_available":False}):
+            p = self.plan(direct_first=True,direct_authorized=True,direct_scope_complete=True,**kw)
+            self.assertEqual(p["nextAction"],"STOP_DEPENDENT_WORK")
+        p = self.plan(repo_access=None,target_read_authorized=True,direct_first=True,
+                      direct_authorized=True,direct_scope_complete=True)
+        self.assertEqual(p["nextAction"],"CHECK_TARGET_ACCESS")
+
+    def test_execution_first_after_target_read_and_invalid_flag(self):
+        p = self.plan(direct_first=True,direct_authorized=True,direct_scope_complete=True,
+                      target_read=True,fallback_authorized=True)
+        self.assertEqual((p["mode"],p["nextAction"]),("DIRECT_GITHUB","EXECUTE_NEXT_TASK"))
+        with self.assertRaises(ValueError): self.plan(direct_first=1)
