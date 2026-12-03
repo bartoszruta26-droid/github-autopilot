@@ -1,5 +1,6 @@
 """Advisory bounded handoff; no host switching or agent launch API."""
 import re
+from autopilot.concurrency import validate_session_id
 
 def _label(x):
     return isinstance(x,str) and bool(x.strip()) and not any(ord(c)<32 for c in x)
@@ -9,7 +10,7 @@ def _sha(x):
 
 def handoff_decision(*, packet, observed_head, observed_revision, scope_authorized,
                      direct_sufficient, work_necessary, work_available, host,
-                     platform_confirmation_required, receipt=None):
+                     platform_confirmation_required, receipt=None, observed_session_id=None):
     """Classify independently observed state; never execute or confer authority.
 
     One escalation per task revision. A HANDOFF_READY packet is not an
@@ -20,6 +21,10 @@ def handoff_decision(*, packet, observed_head, observed_revision, scope_authoriz
         raise ValueError("Invalid observations")
     if host not in ("CHAT","WORK","UNKNOWN") or not isinstance(packet,dict):
         raise ValueError("Invalid host or packet")
+    if "sessionId" in packet:
+        validate_session_id(packet["sessionId"])
+    if observed_session_id is not None:
+        validate_session_id(observed_session_id)
     if not all(_label(packet.get(k)) for k in ("taskId","operationKey","scope")):
         raise ValueError("Invalid task identity or scope")
     if not _sha(packet.get("head")) or not _sha(observed_head):
@@ -36,11 +41,14 @@ def handoff_decision(*, packet, observed_head, observed_revision, scope_authoriz
                 "nextEscalations":n,"quotaSavings":None}
     if not scope_authorized:
         return result("BLOCKED")
-    if observed_head!=packet["head"] or observed_revision!=packet["revision"]:
+    if (observed_head!=packet["head"] or observed_revision!=packet["revision"]
+            or observed_session_id != packet.get("sessionId")):
         return result("RECONCILE")
     if phase=="WORK_PENDING":
         if (isinstance(receipt,dict) and all(receipt.get(k)==packet[k] for k in
                 ("taskId","operationKey","revision","head"))
+                and ("sessionId" in receipt) == ("sessionId" in packet)
+                and receipt.get("sessionId") == packet.get("sessionId")
                 and type(receipt.get("revision")) is int and receipt.get("verified") is True
                 and isinstance(receipt.get("evidence"),list) and receipt["evidence"]
                 and all(_label(e) for e in receipt["evidence"])):

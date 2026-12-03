@@ -22,3 +22,6 @@ Po Bootstrap stosuj host-routing.md i work-handoff.md z pakietu. Rozpoznaj rzecz
 
 ## Uruchomienia automatyczne i delegowane
 Skorzystaj z [krótkiego protokołu startu](chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md). Nie powtarzaj tekstowych wzmianek jako prób aktywacji. Po odczycie FALLBACK wykonaj następną operację na repozytorium docelowym.
+
+## Równoległe rozmowy 0.39.4
+Po inicjalizacji stosuj concurrency.md z tego samego pełnego SHA. Odrębne kolejki mają osobny sessionId i prywatny stan; zapis na wspólnej gałęzi wymaga warunkowego expected_sha, bez force. Nie zakładaj globalnej blokady hosta.

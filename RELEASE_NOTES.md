@@ -11,6 +11,7 @@
 - Migracja obsługuje jawny wariant nagłówka BrowserAct i zachowuje końce wierszy LF/CRLF.
 - Prywatny ZIP jest weryfikowany przed atomową podmianą; odrzuca niejednoznaczne manifesty, ukryte zagnieżdżone pliki i dowiązania wyjściowe.
 - Lokalny wykonawca odczytuje dosłowne ścieżki Git w formacie NUL, uwzględnia obie strony przeniesień, kontroluje HEAD i gałąź po powrocie z procesu oraz sprawdza zakres indeksu przed commitem. Stan rzeczywistego lokalnego wykonania musi być poza worktree lub ignorowany przez Git i nie może trafiać do metadanych Git. Nie jest to piaskownica dla nieufnego wykonawcy.
+- Współbieżność: osobne przestrzenie nazw sesji i gałęzi, warunkowe zapisy współdzielonych ref, lokalne blokady checkpointu i runnera, zachowanie identyfikatora sesji w kolejnych rewizjach oraz kontrola pochodzenia receipt Work. Bez deklaracji globalnej blokady rozmów ChatGPT.
 - Manifesty i instrukcje źródłowe są przygotowane do kontroli pakietu; to nie jest potwierdzenie scalenia, publikacji ani wdrożenia do harmonogramów.
 - Nie potwierdzono działania natywnego eksportu lektora, wytrenowanych wag BWE ani inferencji na Androidzie. Pakiet pozostaje skills-only, Python stanowi pomocnicze narzędzia deweloperskie.
 
@@ -21,5 +22,3 @@
 - Existing private plugin identity, onboarding prompts and audience preserved. Public draft remains incomplete and is not submitted.
 - No guarantee of automatic native plugin availability. Live BrowserAct account and native Read Aloud export remain unverified; offline HTTP fixtures and real FFmpeg conversion are covered by CI.
 - Python helpers are developer tooling; the installed package is skills-only. Publishing does not create an always-running process or modify schedules.
-
-- Współbieżność: osobne przestrzenie nazw sesji i gałęzi, warunkowe zapisy współdzielonych ref, lokalne blokady checkpointu i runnera, zachowanie identyfikatora sesji w kolejnych rewizjach. Bez deklaracji globalnej blokady rozmów ChatGPT.
