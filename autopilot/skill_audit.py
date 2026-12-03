@@ -1,9 +1,50 @@
 """Read-only static inventory of supplied skill documents, not host discovery."""
 import re
+import json
+import posixpath
 from collections import deque
 
 _ROOT = re.compile(r"skills/([a-z0-9][a-z0-9-]*)/SKILL\.md\Z")
-_REF = re.compile(r"(?<![\w/.:\-])(?:(?:\./)?references/)?[\w.-]+\.(?:md|json)(?![\w/-]|\.\w)")
+_REF = re.compile(r"(?<![\w/.:\-])(?:(?:\./)?references/(?:[\w.-]+/)*)?[\w.-]+\.(?:md|json)(?![\w/-]|\.\w)")
+_LINK = re.compile(r"\]\(\s*(?:<([^>\r\n]+)>|([^\s)]+))")
+_EXTERNAL = re.compile(r"(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)[^\s<>()]+")
+_DOCUMENT = re.compile(r"\.(?:md|json)$")
+
+
+def _targets(text, path, base, docs, issue):
+    """Recognize simple Markdown destinations and conservative prose references."""
+    def resolve(ref, explicit):
+        if ref.startswith(("#", "/", "//")) or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", ref):
+            return None
+        ref = ref.split("#", 1)[0].split("?", 1)[0]
+        if not _DOCUMENT.search(ref):
+            return None
+        if explicit:
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), ref))
+            if not target.startswith(base + "/"):
+                issue("REFERENCE_OUTSIDE_SKILL", path, target)
+                return None
+        elif ref.removeprefix("./").startswith("references/"):
+            target = base + "/" + ref.removeprefix("./")
+        else:
+            local = posixpath.join(posixpath.dirname(path), ref)
+            target = local if local in docs else base + "/references/" + ref
+            if target not in docs:
+                return None
+        if target not in docs:
+            issue("MISSING_REFERENCE", path, target)
+            return None
+        return target
+
+    for match in _LINK.finditer(text):
+        target = resolve(match.group(1) or match.group(2), True)
+        if target is not None:
+            yield target
+    prose = _EXTERNAL.sub(" ", _LINK.sub(" ", text))
+    for match in _REF.finditer(prose):
+        target = resolve(match.group(), False)
+        if target is not None:
+            yield target
 
 
 def audit_skill_library(files):
@@ -35,6 +76,11 @@ def audit_skill_library(files):
     for p, content in docs.items():
         if not content.strip():
             issue("EMPTY_DOCUMENT", p)
+        elif p.endswith(".json"):
+            try:
+                json.loads(content)
+            except ValueError:
+                issue("INVALID_JSON", p)
     reached = set()
     for root in roots:
         base = root.rsplit("/", 1)[0]
@@ -47,7 +93,10 @@ def audit_skill_library(files):
             names = re.findall(r"^name:[ \t]*([a-z0-9-]+)[ \t]*$", header.group(1), re.M)
             if names != [expected]:
                 issue("SKILL_IDENTITY_MISMATCH", root)
-            if not re.search(r"^description:[ \t]*\S", header.group(1), re.M):
+            descriptions = re.findall(r"^description:[ \t]*(.*)$", header.group(1), re.M)
+            if len(descriptions) > 1:
+                issue("AMBIGUOUS_DESCRIPTION", root)
+            elif not descriptions or not descriptions[0].strip():
                 issue("MISSING_DESCRIPTION", root)
         queue = deque([root])
         visited = set()
@@ -59,18 +108,7 @@ def audit_skill_library(files):
             reached.add(path)
             if not path.endswith(".md"):
                 continue
-            for match in _REF.finditer(docs[path]):
-                ref = match.group().removeprefix("./")
-                if ref.startswith("references/"):
-                    target = base + "/" + ref
-                    if target not in docs:
-                        issue("MISSING_REFERENCE", path, target)
-                        continue
-                else:
-                    target = base + "/references/" + ref
-                    if target not in docs:
-                        continue
-                queue.append(target)
+            queue.extend(_targets(docs[path], path, base, docs, issue))
     for path in sorted(docs):
         if "/references/" in path and path not in reached:
             issue("UNREACHABLE_REFERENCE", path)
