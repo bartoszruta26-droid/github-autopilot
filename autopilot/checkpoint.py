@@ -26,6 +26,20 @@ def _identity(value):
             and not any(ord(c) < 32 or ord(c) == 127 for c in value))
 
 
+def has_execution_history(task):
+    """Distinguish a planned operation key from observed execution history."""
+    return (task["state"] in {"ACTIVE", "VERIFY", "DONE"}
+            or bool(task["evidence"]) or "commitSha" in task
+            or task.get("attempts", 0) > 0)
+
+
+def same_dependencies(prior, current):
+    """Dependency order is not semantic; a changed dependency set is."""
+    return (set(prior["dependsOn"]) == set(current["dependsOn"])
+            and set(prior.get("externalDependsOn", []))
+            == set(current.get("externalDependsOn", [])))
+
+
 def requires_verification(task):
     """Recorded effect is a recovery obligation, not independent proof."""
     return task["state"] == "VERIFY" or (
@@ -138,7 +152,9 @@ def validate_checkpoint(checkpoint):
             if not isinstance(external, list) or any(
                     not isinstance(dep, str) or not re.fullmatch(
                         r"[a-z0-9_.-]+/[a-z0-9_.-]+#[^#]+", dep) or
-                    not dep.split("#", 1)[1].strip() for dep in external):
+                    not _identity(dep.split("#", 1)[1]) or
+                    any(part in (".", "..") for part in dep.split("#", 1)[0].split("/"))
+                    for dep in external):
                 raise ValueError("Invalid external dependencies")
             if len(external) != len(set(external)):
                 raise ValueError("Duplicate external dependency")
@@ -339,11 +355,16 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
         for prior in previous["tasks"]:
             current = updated_tasks.get(prior["id"])
             if current is None:
-                if (prior["state"] in {"ACTIVE", "VERIFY", "DONE"}
-                        or "operationKey" in prior or "commitSha" in prior
-                        or prior.get("attempts", 0) > 0):
+                if has_execution_history(prior) or "operationKey" in prior:
                     raise ValueError("Cannot remove task with execution evidence")
                 continue
+            if has_execution_history(prior):
+                if current["acceptance"] != prior["acceptance"]:
+                    raise ValueError("Started task acceptance cannot change")
+                if not same_dependencies(prior, current):
+                    raise ValueError("Started task dependencies cannot change")
+                if not set(prior["evidence"]) <= set(current["evidence"]):
+                    raise ValueError("Execution evidence cannot be removed")
             if prior["state"] == "DONE":
                 if current["state"] != "DONE":
                     raise ValueError("Completed task cannot be requeued")

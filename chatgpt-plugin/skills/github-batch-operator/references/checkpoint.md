@@ -56,3 +56,6 @@ Lokalny odczyt odrzuca dowiązania symboliczne, pliki nieregularne oraz liczby J
 
 ## 0.39.5 — zgodność odzyskiwania stanu
 Starszy snapshot z commitSha w READY lub BLOCKED wymaga VERIFY_REMOTE, nie EXECUTE, niezależnie od licznika prób. ACTIVE nadal ma pierwszeństwo. Przed DONE zweryfikuj zdalne pochodzenie, treść, CI i wszystkie zależności; sam zapis SHA nie dowodzi wykonania. Zachowaj pierwotne kryteria akceptacji dla zadania ze znanym commitem. Nie usuwaj dowodów; nowe wymagania lub naprawę zapisz jako odrębne zadanie. Identyfikatory taskId, operationKey i branch nie mogą zawierać znaków sterujących ASCII.
+
+## 0.39.5 — historia wykonania przed uzyskaniem SHA
+Zadanie ACTIVE, VERIFY, DONE lub z dowodami, commitem albo dodatnim licznikiem prób zachowuje kryteria akceptacji, zbiór zależności lokalnych i zewnętrznych oraz wszystkie wcześniejsze wpisy evidence. Nie wolno usuwać takiego zadania także przed uzyskaniem commitSha. Można dopisywać dowody i uzgadniać stan bez resetowania tożsamości. Sam zaplanowany operationKey pozostaje niezmienny, ale nie blokuje przeplanowania przed pierwszym wykonaniem. Zmianę kryteriów rozpoczętej pracy zaplanuj jako nowe zadanie. Odrzuć nieprawidłowe segmenty repozytorium i znaki sterujące w identyfikatorach zależności zewnętrznych. Rozliczenie adaptacji również nie może zmieniać zależności historycznych DONE.

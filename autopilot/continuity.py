@@ -1,7 +1,8 @@
 """Evidence-based run boundary policy; no control over host lifecycle."""
 from copy import deepcopy
 from autopilot.bootstrap import immutable_read_key
-from autopilot.checkpoint import restored_target, validate_checkpoint, next_adaptive_target
+from autopilot.checkpoint import (restored_target, validate_checkpoint, next_adaptive_target,
+                                 same_dependencies)
 from autopilot.next_task import choose_next
 from autopilot.time_budget import observe_budget
 
@@ -106,6 +107,7 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
     for key, prior in before.items():
         current = after.get(key)
         if (current is None or current["acceptance"] != prior["acceptance"]
+                or not same_dependencies(prior, current)
                 or not set(prior["evidence"]) <= set(current["evidence"])
                 or any(field in prior and prior[field] != current.get(field)
                        for field in ("commitSha", "operationKey"))):
