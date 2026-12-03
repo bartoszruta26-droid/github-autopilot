@@ -86,3 +86,60 @@ class AdaptationOutcomeTests(unittest.TestCase):
         after=self.record(before,cp(task("new")),["new"],target=1)
         with self.assertRaises(ValueError):
             self.record(before,after,["new"],target=2)
+
+
+class StartedHistoryAdaptationTests(unittest.TestCase):
+    def assert_rejected_change(self, before, change, ids=("new",)):
+        after=deepcopy(before)
+        after["tasks"][-1].update(state="DONE", evidence=["original", "readback"])
+        change(after)
+        with self.assertRaises(ValueError):
+            record_run_outcome(before,after,verified_ids=list(ids),observed_head=SHA,target=1)
+
+    def test_started_acceptance_and_dependencies_cannot_change(self):
+        before=cp(task("source"),{**task("new","ACTIVE"),"dependsOn":["source"],
+                    "evidence":["original"]})
+        for change in ({"acceptance":["weaker"]},{"dependsOn":[]}):
+            with self.subTest(change=change):
+                self.assert_rejected_change(before,lambda x:x["tasks"][-1].update(change))
+
+    def test_started_evidence_cannot_be_replaced(self):
+        before=cp({**task("new","VERIFY"),"evidence":["original"]})
+        self.assert_rejected_change(before,lambda x:x["tasks"][-1].update(evidence=["replacement"]))
+
+    def test_pending_commit_identity_cannot_change_or_disappear(self):
+        before=cp({**task("new","VERIFY"),"commitSha":NEW,"evidence":["original"]})
+        for change in (lambda x:x["tasks"][-1].update(commitSha=SHA),
+                       lambda x:x["tasks"][-1].pop("commitSha")):
+            self.assert_rejected_change(before,change)
+
+    def test_started_operation_key_and_attempts_cannot_regress(self):
+        before=cp({**task("new","ACTIVE"),"operationKey":"known","attempts":2})
+        for change in (lambda x:x["tasks"][-1].update(operationKey="replacement"),
+                       lambda x:x["tasks"][-1].pop("operationKey"),
+                       lambda x:x["tasks"][-1].update(attempts=1),
+                       lambda x:x["tasks"][-1].pop("attempts")):
+            self.assert_rejected_change(before,change)
+
+    def test_evidenced_blocked_task_cannot_disappear_from_outcome(self):
+        before=cp({**task("blocked","BLOCKED"),"evidence":["timeout"]},task("new","READY"))
+        self.assert_rejected_change(before,lambda x:x["tasks"].pop(0))
+
+    def test_planned_operation_identity_cannot_change(self):
+        before=cp({**task("new","READY"),"operationKey":"planned"})
+        self.assert_rejected_change(before,lambda x:x["tasks"][-1].update(operationKey="replacement"))
+
+    def test_valid_completion_preserves_history_and_may_append_evidence(self):
+        before=cp({**task("new","VERIFY"),"commitSha":NEW,"operationKey":"known",
+                   "attempts":1,"evidence":["original"]})
+        after=deepcopy(before)
+        after["tasks"][0].update(state="DONE",attempts=2,evidence=["original","readback"])
+        outcome=record_run_outcome(before,after,verified_ids=["new"],observed_head=SHA,target=1)
+        self.assertEqual(outcome["adaptation"]["nextTarget"],2)
+        self.assertEqual(outcome["tasks"],after["tasks"])
+
+    def test_unstarted_acceptance_may_be_replanned(self):
+        before=cp(task("new","READY"))
+        after=cp({**task("new"),"acceptance":["revised before execution"]})
+        outcome=record_run_outcome(before,after,verified_ids=["new"],observed_head=SHA,target=1)
+        self.assertEqual(outcome["adaptation"]["nextTarget"],2)

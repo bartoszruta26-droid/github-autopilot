@@ -33,7 +33,8 @@ jobs:
           for suite in test_schema_identity.py test_package_source_integrity.py \
                        test_public_listing_integrity.py test_ci_release_consistency.py \
                        test_plugin_package.py test_private_package.py test_public_draft.py \
-                       test_ci_diagnostics.py test_release_gates.py test_ci_workflow_contract.py; do
+                       test_ci_diagnostics.py test_release_gates.py test_adaptation.py \
+                       test_ci_workflow_contract.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
       - name: Install audio test dependencies (ephemeral CI runner)
