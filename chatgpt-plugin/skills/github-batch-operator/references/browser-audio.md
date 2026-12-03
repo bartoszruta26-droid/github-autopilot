@@ -64,3 +64,6 @@ fetch_bound_transfer przyjmuje wyłącznie bieżący WORK_PENDING i wcześniej z
 
 ## Odzyskanie powiązanego potwierdzenia Work
 recover_bound_transfer przyjmuje zapisany binding i wynik zakończonego transferu. Ponownie sprawdza aktualny zakres, HEAD, rewizję, odpowiedź, GUID i metadane. Weryfikuje lokalne bajty bez sieci ani ponownego kopiowania. Zwraca LOCAL_DOWNLOAD_READY wraz z receipt albo RECONCILE_TRANSFER/RECONCILE_RECEIPT. Jawne record_missing=True dopuszcza zapis brakującego markera wyłącznie po niezależnym potwierdzeniu ukończenia transferu. Następnie zapisz receipt i użyj istniejącego resume_browser_audio lub recover_browser_audio zależnie od rzeczywistego stanu konwersji.
+
+## Test całego potoku bez rzeczywistego konta
+`tests/test_browseract_e2e.py` łączy rzeczywiste lokalne funkcje bind_download, fetch_bound_transfer, complete_bound_transfer, resume_browser_audio, recover_bound_transfer i recover_browser_audio. Atrapy obejmują tylko odpowiedzi HTTP; źródłowy WAV, transfer lokalny, marker, SHA-256, cztery formaty wyjściowe FFmpeg/SoXR i weryfikacja bez ponownego zapisu są rzeczywiste. CI wymaga dostępnych FFmpeg/FFprobe. To test offline: nie potwierdza zalogowania, działania lektora ChatGPT, kosztów ani hosta magazynu BrowserAct w rzeczywistym środowisku.
