@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.4).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -156,3 +156,7 @@ Dodatkowe zabezpieczenia kandydata: trwała historia DONE, limit prób we wszyst
 
 ## Równoległe przebiegi 0.39.4
 Odrębne przestrzenie stanu i gałęzi, blokady lokalnego checkpointu i wykonawcy (POSIX flock), warunkowy zapis GitHub i protokół konfliktu. [Instrukcja współbieżności](chatgpt-plugin/skills/github-batch-operator/references/concurrency.md). Opcjonalne AUTOPILOT_SESSION_ID izoluje raporty lokalnego runnera. Wtyczka skills-only nie uruchamia centralnego koordynatora, nie odczytuje automatycznie innych czatów i nie zapewnia rozproszonego exactly-once.
+
+## Kandydat 0.39.5 — utrzymanie i zaległości historyczne
+
+Wzmocniono walidację i odzyskiwanie checkpointów, adaptację, portfel projektów, rejestr możliwości, mapę i selekcję kontekstu, bramki operacji i przeglądu, raportowanie oraz integralność obu pakietów ZIP. Szczegóły: [zakres](docs/development/LEGACY_0395.md), [dowody implementacyjne](docs/verification/LEGACY_IMPLEMENTATION_EVIDENCE.md) i [oddzielna ewaluacja hosta](docs/verification/HOST_EVALUATION.md). To wersja źródłowa kandydata, nie potwierdzenie publikacji ani aktualizacji instalacji.

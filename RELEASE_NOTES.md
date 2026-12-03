@@ -1,4 +1,13 @@
-# GitHub AutoPilot 0.39.4 — kandydat
+# GitHub AutoPilot 0.39.5 — kandydat rozwojowy
+
+- Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
+- Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
+- Rozpoznawanie aliasów integracji, obsługa blokad zasobów, bezpieczne przekazanie Work oraz mobilne grupowanie raportów bez utraty dowodów.
+- Prywatny i publiczny ZIP: kontrola manifestów i niejawnych plików, odrzucanie nieskończonych liczb JSON, weryfikacja bajtów przed atomową podmianą.
+- Rejestr historycznych dowodów implementacyjnych jest oddzielony od testów rzeczywistych hostów. Brak deklaracji zaliczenia Android, Work, harmonogramów, natywnego eksportu lektora lub wytrenowanych wag BWE bez niezależnych dowodów.
+- Wersja źródłowa kandydata; instalacja 0.39.4 pozostaje odrębna. Scalenie i publikacja wymagają osobnej autoryzacji.
+
+## Historia 0.39.4
 
 - Zachowuje wydanie 0.39.3: live status, znaczniki czasu, domyślny MP3/SoXR, Piper, kontrolowany transfer BrowserAct i eksperymentalny HiFi-GAN BWE.
 - Rozpoznaje pełny nagłówek migracji harmonogramu i odrzuca deklaracje sukcesu z niewykonalnego lub niespójnego planu startowego.
