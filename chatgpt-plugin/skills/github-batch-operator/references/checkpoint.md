@@ -47,3 +47,6 @@ Stosuj concurrency.md. Opcjonalne sessionId jest niezmienną częścią prywatne
 
 ## Utrzymanie 0.39.5 — obserwacja i integralność
 Pełny checkpoint z zapisanym HEAD wymaga świeżej obserwacji HEAD przed wyborem akcji (OBSERVE_HEAD, jeżeli brak). Starszy częściowy dokument bez head pozostaje pomocniczym modelem kolejki, nie podstawą autoryzacji zapisu. Nie wykonuj zdalnych operacji na podstawie takiego dokumentu bez niezależnej bramki HEAD i zakresu. Odrzuć segmenty repozytorium . i .., powtórzone klucze oraz niestandardowe stałe NaN/Infinity w JSON. Lokalny zapis nie serializuje wartości niekończonych; zachowuje poprzedni snapshot przy błędzie.
+
+## Rozliczenie nowo zweryfikowanych jednostek 0.39.5
+Zachowaj autoryzowany snapshot początkowy przebiegu, osobno od bieżącego. Nie zastępuj go starszą historią po restarcie. autopilot.continuity.record_run_outcome porównuje tożsamość obu snapshotów, zachowanie historycznych DONE, świeży HEAD oraz dokładną różnicę ID DONE; zwraca adaptation zgodne z dotychczasowym schematem. Powtarzalne wyliczenie nie wykonuje zapisu ani nie zwiększa celu drugi raz. Zapisz wynik z właściwą rewizją; nie usuwaj dowodów, a niezgodność stanu najpierw uzgodnij.

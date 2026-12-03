@@ -13,3 +13,6 @@ Pomocnik autopilot.continuity.decide_run działa na checkpointcie i przekazanych
 
 ## Czas 0.39
 Jeżeli checkpoint zawiera timeBudget, stosuj time-budget.md przed wyborem zadania. TIME_END i TIME_DRAIN są odrębnymi przyczynami zatrzymania, nie COMPLETE. Brak zegara lub jego regresja wymaga odświeżenia obserwacji.
+
+## Rozliczenie adaptacji 0.39.5
+Utrwal początkowy snapshot tej sesji i zachowaj go przez wznowienia. Na końcu porównaj go z aktualnym checkpointem przy potwierdzonym HEAD. Licz dokładnie różnicę zbiorów DONE, po niezależnej weryfikacji każdego nowego ID; nie licz ponownie historii ani powtórzonych dowodów. Zachowaj stare DONE i ich kryteria. Stosuj jawny target albo odtworzony cel początkowy. Powtórne rozliczenie tej samej pary snapshotów musi dać ten sam wynik, a sprzeczny wynik wymaga uzgodnienia. Pomocnik record_run_outcome przygotowuje nowy snapshot bez zapisu; utrwal z kontrolą rewizji i blob SHA. Nie zastępuje testu rzeczywistej adaptacji hosta.
