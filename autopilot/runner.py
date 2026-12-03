@@ -88,6 +88,24 @@ def _stage_reviewed_paths(cwd, files):
         raise RuntimeError("Staged changes do not match reviewed path scope")
 
 
+def _check_state_location(worktree, state):
+    """Refuse to write private state into Git metadata or tracked worktree paths."""
+    git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
+    common_dir = (worktree / git(worktree, "rev-parse", "--git-common-dir")).resolve()
+    if state.is_relative_to(git_dir) or state.is_relative_to(common_dir):
+        raise ValueError("State directory cannot be in Git metadata")
+    if not state.is_relative_to(worktree):
+        return
+    for name in ("report.json", "checkpoint.json"):
+        path = (state / name).relative_to(worktree).as_posix()
+        if _protected(path):
+            raise ValueError("State directory cannot be in protected paths")
+        status = subprocess.run(["git", "check-ignore", "-q", "--", path],
+                                cwd=worktree, capture_output=True).returncode
+        if status != 0:
+            raise ValueError("State files must be Git-ignored or outside the worktree")
+
+
 def invoke(prompt, cwd):
     exe = os.environ.get("AUTOPILOT_EXECUTOR", "")
     if not exe:
@@ -111,11 +129,18 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
     if changes(worktree):
         raise RuntimeError("Refusing to start with dirty worktree")
     start = git(worktree, "rev-parse", "HEAD")
-    state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state")))
+    state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state"))).resolve()
     report_path, checkpoint_path = state / "report.json", state / "checkpoint.json"
     total = passes * cycles * launches
     report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
                   base_sha=start, planned=total, committed=0, dry_run=dry_run, status="running", results=[])
+    if not dry_run:
+        try:
+            _check_state_location(worktree, state)
+        except (ValueError, subprocess.CalledProcessError) as exc:
+            report.update(status="failed", error=f"Invalid state location: {exc}",
+                          finished_at=stamp(), head_sha=start)
+            return report
     write_json(report_path, report)
     try:
         for p in range(1, passes + 1):

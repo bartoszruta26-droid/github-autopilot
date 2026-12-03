@@ -10,7 +10,7 @@
 - Wszystkie trzy planery pomijają wyczerpane próby READY, zachowując możliwość weryfikacji znanego skutku i odzyskania ACTIVE/VERIFY.
 - Migracja obsługuje jawny wariant nagłówka BrowserAct i zachowuje końce wierszy LF/CRLF.
 - Prywatny ZIP jest weryfikowany przed atomową podmianą; odrzuca niejednoznaczne manifesty, ukryte zagnieżdżone pliki i dowiązania wyjściowe.
-- Lokalny wykonawca odczytuje dosłowne ścieżki Git w formacie NUL, uwzględnia obie strony przeniesień, kontroluje HEAD i gałąź po powrocie z procesu oraz sprawdza zakres indeksu przed commitem. Nie jest to piaskownica dla nieufnego wykonawcy.
+- Lokalny wykonawca odczytuje dosłowne ścieżki Git w formacie NUL, uwzględnia obie strony przeniesień, kontroluje HEAD i gałąź po powrocie z procesu oraz sprawdza zakres indeksu przed commitem. Stan rzeczywistego lokalnego wykonania musi być poza worktree lub ignorowany przez Git i nie może trafiać do metadanych Git. Nie jest to piaskownica dla nieufnego wykonawcy.
 - Manifesty i instrukcje źródłowe są przygotowane do kontroli pakietu; to nie jest potwierdzenie scalenia, publikacji ani wdrożenia do harmonogramów.
 - Nie potwierdzono działania natywnego eksportu lektora, wytrenowanych wag BWE ani inferencji na Androidzie. Pakiet pozostaje skills-only, Python stanowi pomocnicze narzędzia deweloperskie.
 
