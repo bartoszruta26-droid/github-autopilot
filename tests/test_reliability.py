@@ -149,5 +149,70 @@ class ReliabilityTests(unittest.TestCase):
             save_checkpoint_file(updated, path, expected_revision=0)
             self.assertEqual(load_checkpoint_file(path), updated)
 
+
+    def test_existing_operation_key_cannot_change_or_disappear(self):
+        for key in ("new-key", None):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                original = checkpoint(tasks=[task(operationKey="stable", attempts=2)])
+                save_checkpoint_file(original, path)
+                updated = deepcopy(original)
+                updated["checkpointRevision"] = 1
+                if key is None:
+                    del updated["tasks"][0]["operationKey"]
+                else:
+                    updated["tasks"][0]["operationKey"] = key
+                with self.assertRaises(ValueError):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_attempt_counter_cannot_decrease_or_disappear(self):
+        for attempts in (1, 0, None):
+            with self.subTest(attempts=attempts), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                original = checkpoint(tasks=[task(operationKey="stable", attempts=2)])
+                save_checkpoint_file(original, path)
+                updated = deepcopy(original)
+                updated["checkpointRevision"] = 1
+                if attempts is None:
+                    del updated["tasks"][0]["attempts"]
+                else:
+                    updated["tasks"][0]["attempts"] = attempts
+                with self.assertRaises(ValueError):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_started_or_completed_task_cannot_be_removed_on_resume(self):
+        for state in ("ACTIVE", "VERIFY", "DONE"):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                original = checkpoint(tasks=[task(state=state, evidence=["verified"] if state=="DONE" else [])])
+                save_checkpoint_file(original, path)
+                updated = {**original, "checkpointRevision": 1, "tasks": []}
+                with self.assertRaises(ValueError):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_retry_evidence_cannot_be_removed_with_ready_task(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(tasks=[task(operationKey="stable", attempts=2)])
+            save_checkpoint_file(original, path)
+            updated = {**original, "checkpointRevision": 1, "tasks": []}
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(updated, path, expected_revision=0)
+
+    def test_attempt_counter_can_advance_and_queue_can_grow(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(tasks=[task(operationKey="stable", attempts=2)])
+            save_checkpoint_file(original, path)
+            updated = deepcopy(original)
+            updated["checkpointRevision"] = 1
+            updated["tasks"][0]["attempts"] = 3
+            updated["tasks"].append(task("new"))
+            save_checkpoint_file(updated, path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path), updated)
+
 if __name__ == "__main__":
     unittest.main()
