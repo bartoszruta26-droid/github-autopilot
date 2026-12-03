@@ -46,3 +46,7 @@ Przeprowadzić kontrolowaną sesję z pomiarem rzeczywistych odczytów, zmianą 
 - H1–H5: zapisać osobne dowody hosta, wersję, środowisko, datę, operacje i wynik; nie wyprowadzać PASS z samego CI. Dodatkowe lokalne pokrycie można opisać jako dowód częściowy.
 - Nie rozszerzać autoryzacji na instalacje, publikację, scalenie ani harmonogramy. Brak potrzebnego środowiska lub zgody pozostawić jako niezrealizowaną weryfikację.
 - Po zmianie rejestru uruchomić `python -m autopilot.evidence_ledger` i testy kontraktu; uzgodnić rzeczywiste CI przed decyzją wydawniczą.
+
+## Kontrola automatyczna spójności
+
+`python -m autopilot.evidence_ledger` kontroluje również deklarowane liczebności grup, unikalność i kanoniczną postać ID, rozłączność grup ukończonych i oczekujących oraz dokładną zgodność identyfikatorów oczekujących z brakami macierzy. Ukończone grupy M pozostają w planie jako historia. Walidator nie potwierdza prawdziwości dowodów hosta ani merytorycznej trafności klasyfikacji H/M.
