@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import tempfile
 import wave
+from autopilot.audio_bwe_hifigan import HIFI_CONTRACT, infer_hifigan
 
 from autopilot.audio_bwe import (INPUT_RATE, OUTPUT_RATE, read_model, read_pcm16,
                                 validate_extension)
@@ -20,7 +21,7 @@ def _tensor(meta):
             and len(meta.shape) == 3 and all(type(x) is int and x == 1 for x in meta.shape[:2]))
 
 
-def run_onnx(source, output, model, model_sha256, *, authorized, device='cpu'):
+def run_onnx(source, output, model, model_sha256, *, authorized, device='cpu', engine='waveform'):
     """Use a local ONNX graph with one float32 input and one float32 output.
 
     Shape [1,1,T] -> [1,1,3*T]. No download, fallback, clipping or overwrite.
@@ -35,7 +36,10 @@ def run_onnx(source, output, model, model_sha256, *, authorized, device='cpu'):
         raise ValueError('Expected WAV in an existing private directory')
     if dest.exists() or dest.is_symlink():
         raise FileExistsError('BWE output already exists')
-    before, pcm = read_pcm16(source, rate=INPUT_RATE)
+    if engine not in ('waveform','hifiganbwe'):
+        raise ValueError('Unknown BWE engine')
+    source_rate = INPUT_RATE if engine == 'waveform' else None
+    before, pcm = read_pcm16(source, rate=source_rate)
     raw_model = read_model(model, model_sha256, authorized=True)
     try:
         import numpy as np
@@ -56,14 +60,18 @@ def run_onnx(source, output, model, model_sha256, *, authorized, device='cpu'):
     if session.get_providers()[:1] != [provider]:
         raise RuntimeError('Unexpected ONNX provider')
     inputs, outputs = session.get_inputs(), session.get_outputs()
-    if len(inputs) != 1 or len(outputs) != 1 or not _tensor(inputs[0]) or not _tensor(outputs[0]):
-        raise ValueError('Model does not implement waveform tensor contract')
-    data = (np.frombuffer(pcm, dtype='<i2').astype(np.float32) / np.float32(32768)).reshape(1,1,-1)
-    result = session.run([outputs[0].name], {inputs[0].name:data})
-    if len(result) != 1 or not isinstance(result[0], np.ndarray):
-        raise ValueError('Expected one waveform result')
-    y = result[0]
-    if (y.dtype != np.float32 or y.shape != (1,1,before['frames']*3)
+    data = np.frombuffer(pcm,dtype='<i2').astype(np.float32) / np.float32(32768)
+    if engine == 'hifiganbwe':
+        y = infer_hifigan(session,data,before['sampleRate'])
+    else:
+        if len(inputs) != 1 or len(outputs) != 1 or not _tensor(inputs[0]) or not _tensor(outputs[0]):
+            raise ValueError('Model does not implement waveform tensor contract')
+        result = session.run([outputs[0].name], {inputs[0].name:data.reshape(1,1,-1)})
+        if len(result) != 1 or not isinstance(result[0], np.ndarray):
+            raise ValueError('Expected one waveform result')
+        y = result[0]
+    expected = (before['frames'] * OUTPUT_RATE + before['sampleRate'] - 1) // before['sampleRate']
+    if (y.dtype != np.float32 or y.shape != (1,1,expected)
             or not np.isfinite(y).all() or np.max(np.abs(y)) >= 32766.5/32768):
         raise ValueError('Invalid output shape, dtype, nonfinite value or clipping')
     pcm_out = np.rint(y * np.float32(32768)).astype('<i2').tobytes()
@@ -72,14 +80,14 @@ def run_onnx(source, output, model, model_sha256, *, authorized, device='cpu'):
         with wave.open(str(staged),'wb') as w:
             w.setparams((1,2,OUTPUT_RATE,0,'NONE','not compressed'))
             w.writeframes(pcm_out)
-        checked = validate_extension(source, staged)
+        checked = validate_extension(source, staged, source_rate=source_rate)
         if checked['input']['sha256'] != before['sha256']:
             raise ValueError('Source changed during inference')
         if os.name == 'posix':
             staged.chmod(0o600)
         os.link(staged,dest)
     return {**checked,'modelSha256':model_sha256,'provider':provider,
-            'runtimeVersion':ort.__version__,'contract':'mono-pcm16-16000-to-48000-v1'}
+            'runtimeVersion':ort.__version__,'contract':HIFI_CONTRACT if engine == 'hifiganbwe' else 'mono-pcm16-16000-to-48000-v1'}
 
 
 def main(argv=None):
@@ -89,11 +97,12 @@ def main(argv=None):
     parser.add_argument('--model',required=True,type=Path)
     parser.add_argument('--model-sha256',required=True)
     parser.add_argument('--device',choices=('cpu','cuda'),default='cpu')
+    parser.add_argument('--engine',choices=('waveform','hifiganbwe'),default='waveform')
     parser.add_argument('--authorized',action='store_true')
     args=parser.parse_args(argv)
     try:
         result=run_onnx(args.source,args.output,args.model,args.model_sha256,
-                        authorized=args.authorized,device=args.device)
+                        authorized=args.authorized,device=args.device,engine=args.engine)
     except Exception:
         parser.exit(1,'Local BWE failed or unavailable; reconcile output. No automatic fallback.\n')
     print(json.dumps(result,indent=2))

@@ -306,15 +306,17 @@ if __name__ == "__main__":
     parser.add_argument("--bwe-model", type=Path)
     parser.add_argument("--bwe-model-sha256")
     parser.add_argument("--bwe-device", choices=("cpu", "cuda"))
+    parser.add_argument("--bwe-engine", choices=("waveform", "hifiganbwe"))
     parser.add_argument("--bwe-authorized", action="store_true")
     args = parser.parse_args()
     options = dict(formats=args.formats, bits=args.bits, rate=args.rate,
                    budget_seconds=args.budget_seconds)
-    if any((args.bwe_model, args.bwe_model_sha256, args.bwe_device, args.bwe_authorized)):
+    if any((args.bwe_model, args.bwe_model_sha256, args.bwe_device, args.bwe_engine, args.bwe_authorized)):
         if not (args.bwe_model and args.bwe_model_sha256 and args.bwe_authorized):
             parser.error("BWE requires local model, SHA-256 and explicit authorization")
         options["bwe"] = {"model": args.bwe_model, "model_sha256": args.bwe_model_sha256,
-                          "device": args.bwe_device or "cpu", "authorized": True}
+                          "device": args.bwe_device or "cpu", "authorized": True,
+                          "engine": args.bwe_engine or "waveform"}
     if args.import_audio is not None:
         if args.model is not None or args.config is not None:
             parser.error("Import does not use a TTS model")

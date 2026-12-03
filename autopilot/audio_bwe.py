@@ -18,6 +18,7 @@ INPUT_RATE = 16000
 OUTPUT_RATE = 48000
 MAX_SECONDS = 120
 MAX_MODEL_BYTES = 256 * 1024 * 1024
+from autopilot.audio_bwe_hifigan import HIFI_RATES
 
 
 def _read_regular(path, limit):
@@ -54,13 +55,17 @@ def read_model(path, expected_sha256, *, authorized, max_bytes=MAX_MODEL_BYTES):
 
 def read_pcm16(path, *, rate, max_seconds=MAX_SECONDS):
     """Return metadata and exact bounded PCM payload from a single snapshot."""
-    if (type(rate) is not int or rate not in (INPUT_RATE, OUTPUT_RATE)
+    if ((rate is not None and (type(rate) is not int or rate not in HIFI_RATES))
             or type(max_seconds) is not int or not 1 <= max_seconds <= MAX_SECONDS):
         raise ValueError('Invalid waveform contract or length bound')
-    raw = _read_regular(path, rate * max_seconds * 2 + 1024 * 1024)
+    raw = _read_regular(path, (rate or OUTPUT_RATE) * max_seconds * 2 + 1024 * 1024)
     try:
         with wave.open(io.BytesIO(raw), 'rb') as w:
             count = w.getnframes()
+            if rate is None:
+                rate = w.getframerate()
+                if rate not in HIFI_RATES:
+                    raise ValueError('Unsupported native sample rate')
             if (w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getcomptype()) != (1, 2, rate, 'NONE'):
                 raise ValueError('Expected mono uncompressed PCM16 at requested rate')
             if not 1 <= count <= rate * max_seconds:
@@ -84,14 +89,15 @@ def read_pcm16(path, *, rate, max_seconds=MAX_SECONDS):
     return info, data
 
 
-def validate_extension(source, output, *, max_seconds=MAX_SECONDS):
+def validate_extension(source, output, *, max_seconds=MAX_SECONDS, source_rate=INPUT_RATE):
     """Check duration, format, clipping and gross silence/gain regressions.
 
     This is a technical acceptance gate, not a listening or spectral test.
     """
-    before, _ = read_pcm16(source, rate=INPUT_RATE, max_seconds=max_seconds)
+    before, _ = read_pcm16(source, rate=source_rate, max_seconds=max_seconds)
     after, _ = read_pcm16(output, rate=OUTPUT_RATE, max_seconds=max_seconds)
-    if after['frames'] != before['frames'] * 3 or after['clippedSamples']:
+    expected = (before['frames'] * OUTPUT_RATE + before['sampleRate'] - 1) // before['sampleRate']
+    if after['frames'] != expected or after['clippedSamples']:
         raise ValueError('Output length or clipping violates contract')
     if before['rms'] > 0 and not before['rms'] * 0.01 <= after['rms'] <= before['rms'] * 4:
         raise ValueError('Output grossly changes input energy')
