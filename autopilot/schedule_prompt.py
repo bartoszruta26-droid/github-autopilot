@@ -9,6 +9,7 @@ import re
 
 HEADER = '@GitHub AutoPilot @GitHub @Superpowers\n\n'
 FULL_HEADER = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7\n\n'
+BROWSER_HEADER = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @BrowserAct\n\n'
 MARKER = 'AUTOPILOT-START-V2'
 CAP = 'DEBUG PRZY NIEPOWODZENIU (maks. 3 krótkie wiersze)'
 SHORT = 'w dotychczasowym krótkim formacie'
@@ -36,21 +37,24 @@ def prompt_sha256(prompt):
 def migrate_prompt(prompt):
     """Propose a minimal change; reject unrelated or ambiguous legacy text."""
     prompt_sha256(prompt)
-    header = next((h for h in (FULL_HEADER, HEADER) if prompt.startswith(h)), None)
+    headers = (BROWSER_HEADER, FULL_HEADER, HEADER)
+    candidates = tuple(h.replace('\n', sep) for h in headers for sep in ('\n', '\r\n'))
+    header = next((h for h in candidates if prompt.startswith(h)), None)
     if header is None:
         raise ValueError('Unrecognized schedule header')
+    block = BLOCK.replace('\n', '\r\n') if header.endswith('\r\n\r\n') else BLOCK
     body = prompt[len(header):]
     if re.search(r'\b(?:VERBOSE|DEBUG)\s+[012]\b', body, re.I):
         raise ValueError('Explicit lower reporting level requires review')
     if body.count(CAP) > 1 or body.count(SHORT) > 1:
         raise ValueError('Ambiguous legacy reporting instructions')
     if MARKER in body:
-        if body.startswith(BLOCK) and body.count(MARKER) == 1 and CAP not in body and SHORT not in body:
+        if body.startswith(block) and body.count(MARKER) == 1 and CAP not in body and SHORT not in body:
             return prompt
         raise ValueError('Unexpected existing migration block')
     body = body.replace(CAP, 'DEBUG PRZY NIEPOWODZENIU (pełna bezpieczna diagnostyka)')
     body = body.replace(SHORT, 'w pełnym formacie DEBUG 3')
-    return header + BLOCK + body
+    return header + block + body
 
 
 def plan_migration(prompt, *, expected_sha256):

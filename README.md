@@ -151,3 +151,5 @@ Nowe: wykonanie przed raportem, krótkie komunikaty z ikonami i rzeczywistymi zn
 
 ## Kandydat 0.39.4
 Linia poprawek 0.39.x: spójne dowody inicjalizacji, migracja pełnego nagłówka harmonogramu, poprawne przesunięcia ISO 8601, ochrona zapisanego budżetu, odzyskiwanie znanych skutków przed nowym zapisem i klasyfikator maksymalnie trzech rzeczywistych prób. Przy rate limit respektuje czas ponowienia także przed odczytem kontrolnym. Zob. references/recovery.md i RELEASE_NOTES.md. Pomocniki Python są lokalne; tekstowe procedury są częścią pakietu skill. Nie oznacza to jeszcze publikacji ani testu rzeczywistego harmonogramu w hoście.
+
+Dodatkowe zabezpieczenia kandydata: trwała historia DONE, limit prób we wszystkich planerach, unikalne dowody wymaganych workflow, migracja BrowserAct/LF/CRLF i atomowa podmiana sprawdzonego prywatnego ZIP. Nie zmieniono automatycznie harmonogramów ani uprawnień.
