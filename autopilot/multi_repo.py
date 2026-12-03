@@ -1,7 +1,7 @@
 """Pure multi-repository planner. No GitHub writes or implicit authorization."""
 
 import re
-from .checkpoint import validate_checkpoint, validate_dependencies
+from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS
 
 
 def select_next(projects, last_repository=None, observed_heads=None,
@@ -133,8 +133,9 @@ def select_next(projects, last_repository=None, observed_heads=None,
         for task in ready:
             if task.get("operationKey") in confirmed_operations:
                 return result("VERIFY_EXISTING", key, task)
-        if ready:
-            return result("EXECUTE", key, ready[0])
+        for task in ready:
+            if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
+                return result("EXECUTE", key, task)
     if pending:
         return result("VERIFY_REMOTE", *pending[0])
     if all(t["state"] == "DONE" for t in tasks.values()):

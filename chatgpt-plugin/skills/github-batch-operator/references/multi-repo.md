@@ -20,3 +20,5 @@ Przed planowaniem odrzuć powtarzające się operationKey we wszystkich checkpoi
 
 ## Odzyskiwanie przed kolejną mutacją 0.39.4
 W wybranym projekcie przejrzyj wszystkie kwalifikujące się READY z potwierdzonymi skutkami, zanim wybierzesz nowe READY z tej samej kolejki. Nie omijaj VERIFY, kontroli lokalnych i zewnętrznych zależności ani świeżości HEAD. Niezależne repozytoria zachowują ustalony priorytet i rotację.
+
+Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym attempts >= 3 nie wybieraj go do nowego EXECUTE. Nadal uzgadniaj ACTIVE, VERIFY i znany skutek VERIFY_EXISTING. Wybierz inne kwalifikujące się zadanie; jeśli ich brak, zgłoś BLOCKED i zaplanuj odrębne rozwiązanie bez resetowania licznika. Starsze zadania bez attempts zachowują domyślną wartość 0.

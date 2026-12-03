@@ -4,6 +4,7 @@ This is not a host activation API. All observations and authorization must
 come from the executor. DIRECT_GITHUB is independent work, not AutoPilot.
 """
 from autopilot.bootstrap import bootstrap_mode
+from autopilot.checkpoint import MAX_OPERATION_ATTEMPTS
 
 _SOURCE = "bartoszruta26-droid/github-autopilot"
 _MANIFEST = "chatgpt-plugin/plugin.json"
@@ -167,7 +168,7 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
     # After the final failed attempt, only unresolved write effects may need
     # later reconciliation; never schedule a fourth execution attempt.
     if failure == "RATE_LIMIT":
-        if attempts >= 3 and not unresolved:
+        if attempts >= MAX_OPERATION_ATTEMPTS and not unresolved:
             return result("CHANGE_STRATEGY")
         if retry_after_seconds is None:
             return result("OBSERVE_RETRY_AFTER")
@@ -182,7 +183,7 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
             return result("RECONCILE_WRITE")
         if failure == "CONFLICT" or not head_fresh:
             return result("REPLAN_WRITE")
-    if attempts >= 3:
+    if attempts >= MAX_OPERATION_ATTEMPTS:
         return result("CHANGE_STRATEGY")
     if failure in ("UNKNOWN", "CONFLICT"):
         return result("INSPECT")

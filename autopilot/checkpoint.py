@@ -14,6 +14,8 @@ import tempfile
 
 from autopilot.time_budget import validate_budget, _instant
 
+MAX_OPERATION_ATTEMPTS = 3
+
 
 def validate_dependencies(tasks):
     """Return all task IDs, or raise ValueError for invalid dependency graphs."""
@@ -237,8 +239,9 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
     for task in ready:
         if task.get("operationKey") in confirmed:
             return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
-    if ready:
-        return {"action": "EXECUTE", "taskId": ready[0]["id"]}
+    for task in ready:
+        if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
+            return {"action": "EXECUTE", "taskId": task["id"]}
     if len(done) == len(tasks):
         return {"action": "COMPLETE", "taskId": None}
     return {"action": "BLOCKED", "taskId": None}
