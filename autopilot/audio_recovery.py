@@ -103,6 +103,9 @@ def _verify_imported_export(output_dir, stem, *, source_sha256, formats, bits, r
                 type(size) is not int or not 1 <= size <= _MAX_OUTPUT or
                 not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)):
             raise ValueError("Output metadata mismatch")
+        if fmt == "mp3" and (type(row.get("bitRate")) is not int
+                             or row["bitRate"] != profile["bitRate"]):
+            raise ValueError("MP3 manifest does not prove current 320 kb/s profile")
         if _digest(root / name, size, deadline=deadline) != digest:
             raise ValueError("Output hash mismatch")
     _remaining(deadline)

@@ -19,6 +19,8 @@ import time
 FORMATS = ("wav", "mp3", "aac", "flac")
 # Supported formats and default outputs are deliberately separate.
 DEFAULT_FORMATS = ("mp3",)
+MP3_BIT_RATE = 320_000
+MP3_SAMPLE_RATE = 44100
 PCM = {8: "pcm_u8", 16: "pcm_s16le", 24: "pcm_s24le", 32: "pcm_s32le", 64: "pcm_f64le"}
 RATES = (22050, 44100, 96000, 192000, 320000)
 DEFAULT_BITS = 24
@@ -35,7 +37,11 @@ def audio_profile(fmt, *, bits=DEFAULT_BITS, rate=DEFAULT_RATE):
         return {"codec": PCM[bits], "sampleRate": rate, "bitDepth": bits}
     if fmt == "flac":
         return {"codec": "flac", "sampleRate": rate, "bitDepth": 16 if bits <= 16 else 24}
-    return {"codec": fmt, "sampleRate": min(rate, 44100 if fmt == "mp3" else 96000), "bitDepth": None}
+    if fmt == "mp3":
+        # MPEG-2 at 22.05 kHz cannot encode 320 kb/s. Use MPEG-1 at 44.1 kHz.
+        return {"codec": "mp3", "sampleRate": MP3_SAMPLE_RATE, "bitDepth": None,
+                "bitRate": MP3_BIT_RATE}
+    return {"codec": fmt, "sampleRate": min(rate, 96000), "bitDepth": None}
 
 
 
@@ -223,17 +229,19 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
             actual_rate, depth = profile["sampleRate"], profile["bitDepth"]
             encoder = {"mp3": "libmp3lame", "aac": "aac", "flac": "flac"}.get(fmt, profile["codec"])
             options = []
-            if fmt == "flac":
+            if fmt == "mp3":
+                options = ["-b:a", str(MP3_BIT_RATE), "-abr", "0", "-compression_level", "0"]
+            elif fmt == "flac":
                 options = ["-sample_fmt", "s16" if depth == 16 else "s32",
                            "-bits_per_raw_sample", str(depth)]
             # VHQ precision is a libsoxr setting, not the output PCM bit depth.
-            # Encode each format directly from the original lossless source.
+            # Resample before encoding each format directly from the original source.
             run([tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin",
                  *input_args, "-i", str(wav), "-map", "0:a:0", "-af",
                  f"aresample={actual_rate}:resampler=soxr:precision=28",
                  "-c:a", encoder, *options, str(path)])
             probe = json.loads(run([tools["ffprobe"], "-v", "error", "-select_streams", "a:0",
-                "-show_entries", "stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample:format=duration",
+                "-show_entries", "stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample,bit_rate:format=duration",
                 "-of", "json", str(path)]).stdout)
             stream = probe["streams"][0]
             actual_bits = None if depth is None else int(stream.get("bits_per_raw_sample") or stream.get("bits_per_sample") or 0)
@@ -241,6 +249,8 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
             if (stream["codec_name"] != profile["codec"] or int(stream["sample_rate"]) != actual_rate
                     or actual_bits != depth or not math.isfinite(duration) or duration <= 0):
                 raise ValueError("Invalid audio output")
+            if fmt == "mp3" and str(stream.get("bit_rate")) != str(MP3_BIT_RATE):
+                raise ValueError("MP3 stream does not meet 320 kb/s profile")
             size = path.stat().st_size
             if not size:
                 raise ValueError("Empty audio output")
@@ -250,6 +260,8 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
                 "durationSeconds": duration, "sampleRate": int(stream["sample_rate"]),
                 "channels": int(stream["channels"]), "bitDepth": actual_bits, "bytes": size,
                 "sha256": digest})
+            if fmt == "mp3":
+                files[-1]["bitRate"] = int(stream["bit_rate"])
         result = {"provider": provider, "language": language, "resampler": "soxr-vhq",
                   "precision": 28, "requested": {"bitDepth": bits, "sampleRate": rate},
                   "source": {"sampleRate": int(source_probe["sample_rate"]),

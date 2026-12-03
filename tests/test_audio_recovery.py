@@ -106,3 +106,23 @@ class AudioRecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.verify(budget_seconds=True)
             read.assert_not_called()
+
+
+    def test_mp3_recovery_requires_current_profile_not_legacy_or_forged_rate(self):
+        self.audio.rename(self.root/"lesson.mp3")
+        row=self.data["files"][0]
+        row.update(file="lesson.mp3",format="mp3",codec="mp3",sampleRate=44100,bitDepth=None,
+                   bitRate=320000)
+        self.write()
+        self.assertEqual(self.verify(formats=["mp3"]),self.data)
+        for rate in (128000, True, "320000", None):
+            with self.subTest(rate=rate):
+                row["bitRate"]=rate
+                self.write()
+                with self.assertRaises(ValueError):
+                    self.verify(formats=["mp3"])
+        del row["bitRate"]
+        self.write()
+        with self.assertRaises(ValueError):
+            self.verify(formats=["mp3"])
+        self.assertEqual((self.root/"lesson.mp3").read_bytes(),self.payload)

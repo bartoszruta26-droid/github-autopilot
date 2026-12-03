@@ -36,6 +36,11 @@ class DefaultFormatTests(unittest.TestCase):
                              {"original.wav","narration.mp3","narration.json"})
             self.assertEqual(result["files"][0]["sampleRate"],44100)
             self.assertIsNone(result["files"][0]["bitDepth"])
+            self.assertEqual(result["files"][0]["bitRate"],320000)
+            import json, subprocess
+            probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","a:0",
+                "-show_entries","stream=bit_rate,sample_rate","-of","json",str(root/"narration.mp3")]))
+            self.assertEqual(probe["streams"][0],{"sample_rate":"44100","bit_rate":"320000"})
             self.assertEqual(source.read_bytes(),original)
             if __import__('os').name == 'posix':
                 import stat
