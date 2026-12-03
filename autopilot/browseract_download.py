@@ -58,7 +58,7 @@ def _validate_hosts(hosts):
         labels = host.split(".")
         if (len(labels) < 2 or not all(re.fullmatch(
                 r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
-                for label in labels) or not re.search(r"[a-z]", labels[-1])
+                for label in labels) or not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]{1,59}", labels[-1])
                 or labels[-1] in {"localhost", "local", "internal", "lan", "home", "onion"}):
             raise ValueError("Invalid approved storage hostname")
 

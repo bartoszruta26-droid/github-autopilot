@@ -98,7 +98,7 @@ class DownloadTests(unittest.TestCase):
             self.assertEqual(list(self.root.iterdir()),[])
 
     def test_invalid_storage_host_allowlist_rejected_before_network(self):
-        for host in ("127.0.0.1","169.254.169.254","0x7f.0.0.0x1",
+        for host in ("127.0.0.1","169.254.169.254","0x7f.0.0.0x1","127.0.0.0x1","0177.0.0.01",
                      "example..com","-host.example","host-.example",
                      "host.local","host.internal","*.example.com","host.example.",
                      "a"*64+".example","localhost"):
