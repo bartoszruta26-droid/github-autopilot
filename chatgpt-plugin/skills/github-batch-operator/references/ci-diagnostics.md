@@ -10,3 +10,6 @@ Pomocniki autopilot.ci_diagnostics.diagnose_ci i plan_repair klasyfikują przeka
 
 ## Utrzymanie 0.39.5
 Potwierdzony przerwany run dla właściwego SHA i próby (cancelled/timed_out/stale) może nie mieć uruchomionych wymaganych jobów. Klasyfikuj jako INTERRUPTED, nie jako błąd kodu i nie jako PASS; sprawdź pochodzenie wszelkich dostarczonych obserwacji. Nieprawidłowe typy statusu, wyniku, przyczyny i diagnozy odrzucaj kontrolowanym ValueError w lokalnym pomocniku.
+
+## 0.39.5 — sprzeczność pełnej obserwacji
+Zakończony nieprzerwany run z kompletną listą zadań nie może zawierać zadania oczekującego ani zakończonego bez wyniku, także opcjonalnego. Sukces run z przekazaną przyczyną błędu jest sprzecznym dowodem. Oba przypadki dają INCOMPLETE i INSPECT; nie zmieniaj ich na PASS. Zachowaj osobne INTERRUPTED dla anulowanych/przerwanych run oraz dopuszczalne pominięcie zadania niewymaganego. Odrzuć znaki sterujące w nazwach zadań.

@@ -18,6 +18,11 @@ def _sha(value):
         raise ValueError("Expected full commit SHA")
 
 
+def _identity(value):
+    return (isinstance(value, str) and bool(value.strip())
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
+
+
 def _positive(value):
     if type(value) is not int or value < 1:
         raise ValueError("Expected positive identity")
@@ -40,7 +45,7 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
     """Classify a single verified workflow attempt, never infer a root cause."""
     _sha(expected_head)
     if (not isinstance(required_jobs, (list, tuple)) or not required_jobs
-            or any(not isinstance(n, str) or not n.strip() for n in required_jobs)
+            or any(not _identity(n) for n in required_jobs)
             or len(set(required_jobs)) != len(required_jobs)):
         raise ValueError("Expected unique required job names")
     if (type(jobs_complete) is not bool
@@ -75,7 +80,7 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
                 or job.get("head_sha") != expected_head):
             return finish("INCOMPLETE", "JOB_PROVENANCE_UNCONFIRMED")
         name = job.get("name")
-        if not isinstance(name, str) or not name.strip() or jid in seen:
+        if not _identity(name) or jid in seen:
             raise ValueError("Invalid job identity")
         seen.add(jid)
         by_name.setdefault(name, []).append((jid, js, jc))
@@ -83,6 +88,11 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
         return finish("INTERRUPTED", "RUN_INTERRUPTED")
     if not jobs_complete:
         return finish("INCOMPLETE", "JOB_LIST_INCOMPLETE")
+    if any(js != "completed" or jc is None
+           for rows in by_name.values() for _, js, jc in rows):
+        return finish("INCOMPLETE", "INCONSISTENT_JOB_OBSERVATIONS")
+    if outcome == "success" and failure_cause is not None:
+        return finish("INCOMPLETE", "INCONSISTENT_FAILURE_CAUSE")
     if any(len(by_name.get(name, [])) != 1 for name in required_jobs):
         return finish("INCOMPLETE", "REQUIRED_JOB_MISSING_OR_AMBIGUOUS")
     required = [by_name[name][0] for name in required_jobs]

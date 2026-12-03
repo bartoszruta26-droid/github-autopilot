@@ -18,7 +18,8 @@ def _flag(*values):
 
 
 def _label(*values):
-    if any(not isinstance(x, str) or not x.strip() for x in values):
+    if any(not isinstance(x, str) or not x.strip()
+           or any(ord(ch) < 32 or ord(ch) == 127 for ch in x) for x in values):
         raise ValueError("Expected nonempty identity")
 
 
