@@ -38,6 +38,8 @@ def review_plan(expected_head, findings, *, changed_paths, coverage_complete=Fal
     for path in changed_paths:
         _path(path)
     scope = set(changed_paths)
+    if len(scope) != len(changed_paths):
+        raise ValueError("Duplicate changed paths")
     if base_head is not None:
         _sha(base_head)
     if reviewed_paths is None:
@@ -60,6 +62,8 @@ def review_plan(expected_head, findings, *, changed_paths, coverage_complete=Fal
         severity, category, summary = (row.get(k) for k in ("severity", "category", "summary"))
         evidence, confirmed = row.get("evidence"), row.get("confirmed")
         _label(key)
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+            raise ValueError("Invalid finding identity")
         _sha(head)
         _path(path)
         _label(summary)
