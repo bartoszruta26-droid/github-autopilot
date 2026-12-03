@@ -22,7 +22,7 @@ def observed(p, status="RUNNING", **extra):
     return dict(operationKey=p["operationKey"], sessionId=p["sessionId"],
                 orderId=p["orderId"], taskId=p["taskId"], revision=p["revision"],
                 repository=p["repository"], branch=p["branch"], head=p["head"],
-                workId="W1", status=status, **extra)
+                workId="W1", status=status, attempt=p["attempts"], **extra)
 
 class OrchestrationTests(unittest.TestCase):
     def test_gateway_denied(self):
@@ -97,6 +97,13 @@ class OrchestrationTests(unittest.TestCase):
     def test_running_not_retried_on_absence(self):
         p = work_monitor(pending(), observed(pending()))
         self.assertEqual(work_recovery(p, effect="ABSENT", authorized=True), p)
+
+    def test_stale_attempt_cannot_bind(self):
+        first = pending()
+        p = work_dispatcher(work_recovery(first, effect="ABSENT", authorized=True),
+                            authorized=True, native_available=True, julia_available=False,
+                            confirmation_required=False)
+        self.assertEqual(work_monitor(p, observed(first)), p)
 
     def test_retry_limit(self):
         p = ready()
