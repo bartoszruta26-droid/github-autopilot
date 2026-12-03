@@ -7,9 +7,9 @@ HEAD = "a" * 40
 NEW = "b" * 40
 
 def order(**changes):
-    return dict(orderId="J1", sessionId="session-a", taskId="T1",
+    return dict(dict(orderId="J1", sessionId="session-a", taskId="T1",
                 operationKey="repo:dev:T1", repository="owner/repo", branch="dev",
-                head=HEAD, revision=1, scope="fix UI", criteria=["test UI"], **changes)
+                head=HEAD, revision=1, scope="fix UI", criteria=["test UI"]), **changes)
 
 def ready():
     return work_orchestrator(julia_gateway(order(), authorized=True))
@@ -74,14 +74,42 @@ class OrchestrationTests(unittest.TestCase):
         o = observed(p, "SUCCEEDED", resultHead=NEW)
         v = work_monitor(p, o)
         self.assertEqual(v["state"], "VERIFY_PENDING")
-        self.assertEqual(work_monitor(v, o, verified_head=NEW,
-                         criteria_verified=True)["state"], "VERIFIED")
+        self.assertEqual(work_monitor(v, o)["state"], "VERIFY_PENDING")
+        with self.assertRaises(TypeError):
+            work_monitor(v, o, verified_head=NEW, criteria_verified=True)
 
-    def test_wrong_head_not_verified(self):
+    def test_conflicting_success_cannot_replace_result(self):
         p = pending()
-        o = observed(p, "SUCCEEDED", resultHead=NEW)
-        self.assertEqual(work_monitor(p, o, verified_head=HEAD,
-                         criteria_verified=True)["state"], "VERIFY_PENDING")
+        v = work_monitor(p, observed(p, "SUCCEEDED", resultHead=NEW))
+        self.assertEqual(work_monitor(v, observed(p, "SUCCEEDED", resultHead=HEAD)), v)
+
+    def test_late_running_or_failure_cannot_downgrade(self):
+        p = pending()
+        v = work_monitor(p, observed(p, "SUCCEEDED", resultHead=NEW))
+        for status in ("RUNNING", "FAILED"):
+            with self.subTest(status=status):
+                self.assertEqual(work_monitor(v, observed(p, status)), v)
+
+    def test_gateway_rejects_bad_order(self):
+        for changes in (dict(criteria=[]), dict(revision=True), dict(head="bad"),
+                        dict(sessionId=""), dict(repository="invalid")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                julia_gateway(order(**changes), authorized=True)
+
+    def test_unbound_pending_requires_no_work_id(self):
+        p = dict(pending(), workId="unexpected")
+        with self.assertRaises(ValueError):
+            work_orchestrator(p)
+
+    def test_bound_state_requires_attempt_and_route(self):
+        for change in (dict(attempts=0), dict(route=None)):
+            p = dict(work_monitor(pending(), observed(pending())), **change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                work_orchestrator(p)
+
+    def test_ready_cannot_contain_result(self):
+        with self.assertRaises(ValueError):
+            work_orchestrator(dict(ready(), resultHead=NEW))
 
     def test_unknown_effect_never_retries(self):
         p = pending()
