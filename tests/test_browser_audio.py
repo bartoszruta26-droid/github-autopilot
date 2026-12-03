@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import wave
 from unittest.mock import patch
-from autopilot.browser_audio import process_download, wait_for_receipt
+from autopilot.browser_audio import process_download, wait_for_receipt, record_completed_download
 
 class BrowserAudioTests(unittest.TestCase):
     def setUp(self):
@@ -49,6 +49,13 @@ class BrowserAudioTests(unittest.TestCase):
         (self.inbox/"narration.wav.crdownload").write_bytes(b"partial")
         with self.assertRaises(ValueError):
             self.process()
+    def test_record_completed_download_no_overwrite(self):
+        p=record_completed_download(self.inbox,self.src.name,job_id="lesson-01")
+        self.assertEqual(p,self.receipt)
+        self.assertEqual(wait_for_receipt(self.inbox,"lesson-01",timeout=1),p)
+        with self.assertRaises(FileExistsError):
+            record_completed_download(self.inbox,self.src.name,job_id="lesson-01")
+
     def test_wait_exact_receipt(self):
         (self.inbox/"lesson-01.ready.json").write_text(json.dumps(self.receipt))
         self.assertEqual(wait_for_receipt(self.inbox,"lesson-01",timeout=1),self.receipt)
