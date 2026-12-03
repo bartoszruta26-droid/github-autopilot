@@ -13,6 +13,7 @@ import re
 import tempfile
 
 from autopilot.time_budget import validate_budget, _instant
+from autopilot.concurrency import exclusive_file_lock, validate_session_id
 
 MAX_OPERATION_ATTEMPTS = 3
 
@@ -106,6 +107,8 @@ def validate_checkpoint(checkpoint):
     if "branch" in checkpoint and (not isinstance(checkpoint["branch"], str) or
                                    not checkpoint["branch"].strip()):
         raise ValueError("Invalid checkpoint branch")
+    if "sessionId" in checkpoint:
+        validate_session_id(checkpoint["sessionId"])
     tasks = checkpoint.get("tasks")
     validate_dependencies(tasks)
     task_by_id = {task["id"]: task for task in tasks}
@@ -264,10 +267,13 @@ def load_checkpoint_file(path):
 
 
 def save_checkpoint_file(checkpoint, path, expected_revision=None):
-    """Atomically replace a local checkpoint, rejecting stale revisions.
+    """Serialize cooperating local writers around revision check and replace."""
+    path = Path(path)
+    with exclusive_file_lock(path):
+        return _save_checkpoint_locked(checkpoint, path, expected_revision)
 
-    A revision check is not a cross-process lock. For GitHub use blob-SHA CAS.
-    """
+
+def _save_checkpoint_locked(checkpoint, path, expected_revision):
     validate_checkpoint(checkpoint)
     if expected_revision is not None and (
         type(expected_revision) is not int or expected_revision < 0
@@ -276,7 +282,7 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
     path = Path(path)
     if path.exists():
         previous = load_checkpoint_file(path)
-        for field in ("version", "repository", "branch"):
+        for field in ("version", "repository", "branch", "sessionId"):
             if previous.get(field) != checkpoint.get(field):
                 raise ValueError(f"Checkpoint identity changed: {field}")
         if "timeBudget" in previous:

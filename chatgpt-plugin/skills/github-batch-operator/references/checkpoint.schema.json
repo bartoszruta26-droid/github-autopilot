@@ -210,6 +210,13 @@
           "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
         }
       }
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+      "description": "Niepubliczny identyfikator logicznego przebiegu, nie identyfikator rozmowy hosta."
     }
   }
 }
