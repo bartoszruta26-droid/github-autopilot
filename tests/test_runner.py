@@ -43,7 +43,7 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue((self.state / "checkpoint.json").is_file())
 
     def test_no_executor_fails_safely(self):
-        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state), "AUTOPILOT_EXECUTOR": ""}):
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state, "AUTOPILOT_EXECUTOR": ""}):
             result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["committed"], 0)
@@ -160,6 +160,54 @@ class RunnerTests(unittest.TestCase):
             result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
         self.assertEqual(result["status"], "failed")
         self.assertIn("HEAD", result["error"])
+
+
+    def test_unignored_state_directory_cannot_enter_real_work(self):
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor) as invoked:
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["committed"], 0)
+        invoked.assert_not_called()
+        self.assertFalse((self.state / "report.json").exists())
+        self.assertIn("state", result["error"].lower())
+
+    def test_ignored_state_directory_allows_real_work(self):
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md"])
+        self.assertTrue((self.state / "report.json").exists())
+
+    def test_state_directory_inside_git_metadata_is_refused(self):
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.root / ".git/state")}), \
+                patch("autopilot.runner.invoke") as invoked:
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        invoked.assert_not_called()
+        self.assertFalse((self.root / ".git/state").exists())
+
+    def test_tracked_state_file_is_not_overwritten(self):
+        self.state.mkdir()
+        original = "committed fixture\n"
+        (self.state / "report.json").write_text(original)
+        self.git("add", "state/report.json")
+        self.git("commit", "-m", "tracked fixture")
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke") as invoked:
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        invoked.assert_not_called()
+        self.assertEqual((self.state / "report.json").read_text(), original)
 
 if __name__ == "__main__":
     unittest.main()
