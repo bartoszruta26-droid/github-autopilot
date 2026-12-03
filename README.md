@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-3 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-4 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -171,3 +171,6 @@ Na podstawie wydania 0.39.5-1 zachowano dynamiczne odkrywanie i wszystkie histor
 
 ## Wydanie etapowe 0.39.5.3
 Nowy lokalny kontrakt `autopilot.portfolio_budget` łączy istniejący planer wielorepozytoryjny z rzeczywistymi obserwacjami czasu, twardym limitem rozpoczęć (także retry), opcjonalnymi limitami per projekt i szacunkami zadań. Priorytety bazowe pozostają niezmienne; opcjonalne starzenie jest ograniczone do 100. Współpracujący wykonawca zapisuje rezerwację przez CAS przed mutacją, uzgadnia skutek i oddziela rozpoczęcia od ukończonych celów. Profil Moodle znajduje się w `chatgpt-plugin/skills/github-batch-operator/references/portfolio-budget.md`. To kontrakt instruktażowy i lokalny, nie zegar hosta ani wdrożony globalny scheduler.
+
+## Wydanie etapowe 0.39.5.4
+`autopilot.work_watchdog` rozróżnia brak postępu od awarii, chroni ciągłość obserwacji, respektuje budżet i Retry-After. `WorkCoordinator.diagnose` nie uruchamia adaptera; `reconcile_failed` wymaga niezależnego dowodu zakończenia i uzgodnienia skutków, zanim lokalny WorkStore dopuści dalszą pracę tej samej gałęzi. Zachowuje FAILED, nie certyfikuje zadania. Zobacz `chatgpt-plugin/skills/github-batch-operator/references/watchdog.md`. To kontrakt referencyjny i instrukcje, nie niezależny proces, zegar lub wdrożony transport hosta.

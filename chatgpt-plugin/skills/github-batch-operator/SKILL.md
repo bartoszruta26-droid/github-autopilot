@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.5-3
+# AutoPilot 0.39.5-4
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -115,6 +115,9 @@ Przy autoryzowanym zleceniu Julii stosuj references/julia-work-orchestration.md.
 
 ## Budżet i priorytety portfela — 0.39.5-3
 Stosuj references/portfolio-budget.md wraz z multi-repo.md i time-budget.md przy jawnym budżecie czasu i rozpoczęć. Odróżniaj zweryfikowane cele od rozpoczęć i ponowień. Wybieraj gotowe zadania mieszczące się w pozostałym czasie, z rezerwą na zapis; zachowaj bazowe priorytety, opcjonalne uzgodnione starzenie i rotację. Rezerwuj przed operacją, utrwal cały stan przez CAS i nie resetuj limitów. Uzgodnij nieznany skutek przed ponowieniem lub kolejną mutacją tej samej gałęzi. Dla kursów Moodle kwalifikuj zadania identyfikatorem kursu, rozdziału i etapu we wspólnej kolejce repozytorium. Zachowuj standard redakcyjny, dowody źródłowe, GIFT, walidację, rzeczywiste commity i checkpoint. Nie deklaruj automatycznego timera, wykonania Work, importu Moodle ani pomiarów bez dowodu.
+
+## Watchdog, Monitor i Recovery — 0.39.5-4
+Stosuj references/watchdog.md przy wznowieniu, braku postępu lub niejednoznacznym skutku. Zachowaj ostatni rzeczywisty wynik, czas, rewizję, próbę i checkpoint. Powtórzony odczyt, ten sam receipt i sam upływ czasu nie są postępem ani dowodem niepowodzenia. Przy DISPATCH_PENDING uzgodnij skutek; RUNNING diagnozuj w tej samej sesji; VERIFY_PENDING wymaga niezależnej kontroli; FAILED chroni gałąź do niezależnego uzgodnienia. Przed ponowieniem odśwież uprawnienia, HEAD, efekt i budżet, respektuj Retry-After, maksymalnie trzy rzeczywiste próby. Nie uruchamiaj drugiego Work tylko z powodu timeoutu. W Moodle sprawdź istniejącą treść i checkpoint przed ponownym generowaniem. Watchdog jest kooperacyjny, nie jest samoczynnym zegarem ani usługą działającą po zakończeniu rozmowy.
 
 ## Wydania etapowe 0.39.5.x
 Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historycznym. Kolejne etapy 0.39.5.N stosują rosnący SemVer 0.39.5-N. Przy rozwoju samej wtyczki sprawdzaj Plugin Creator i stosuj references/release-gates.md; aktualizuj wyłącznie po pełnym CI, weryfikacji pakietu i w zakresie upoważnienia. Rozróżniaj wyniki hosta poszczególnych prerelease od stabilnego 0.39.5; nie przypisuj im automatycznie tych samych dowodów.

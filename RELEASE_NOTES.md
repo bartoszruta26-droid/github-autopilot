@@ -1,4 +1,4 @@
-# GitHub AutoPilot 0.39.5-3 — kandydat prywatnego wydania etapowego
+# GitHub AutoPilot 0.39.5-4 — kandydat prywatnego wydania etapowego
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
@@ -54,3 +54,10 @@
 - Rezerwacje z numerem próby, rewizją oraz zakazem automatycznego odnowienia zużytego limitu; ochrona gałęzi przed nowym zapisem przy nieuzgodnionym skutku.
 - Profil etapów Moodle i rozróżnienie ukończonych jednostek od rozpoczęć, odczytów i commitów.
 - Trwałość, autoryzacja, zegar, dowody i rzeczywiste uruchomienia pozostają obowiązkiem wykonawcy. Nie zmieniono harmonogramów ani istniejących kursów.
+
+## 0.39.5.4 — Watchdog, Monitor i Recovery
+- Kooperacyjna diagnostyka stanu Work z powiązaniem tożsamości, rewizji, prób, znaczącego postępu i rzeczywistych obserwacji czasu.
+- Rozróżnienie oczekiwania, braku adaptera, potwierdzenia platformy, nieuzgodnionego skutku, weryfikacji i zakończenia budżetu; respektowanie Retry-After.
+- Kwarantanna gałęzi po FAILED do niezależnego uzgodnienia zakończenia i skutków; zachowanie FAILED, bez automatycznego ponowienia.
+- Odmowa nowego dispatch z brakującą lub nieprawidłową polityką weryfikacji.
+- Instrukcje dla bezpośrednich operacji GitHub i kursów Moodle. Brak deklaracji samoczynnego uruchomienia hosta, harmonogramu, działania w tle lub importu Moodle.

@@ -40,3 +40,6 @@ Zachowaj stały operationKey oraz liczbę faktycznie zakończonych niepowodzenie
 Pomocnik `autopilot.scheduled_start.operation_retry` zwraca jedną decyzję, attempts, nextAttempt, delaySeconds i reconcileRequired na podstawie niezależnie zaobserwowanych danych. nextAttempt to plan, nie wykonana próba. delaySeconds nie oznacza odczekania; przed rzeczywistym wywołaniem potwierdź wygaśnięcie ograniczenia, uprawnienia, termin i stan zapisu. Brak możliwości oczekiwania oznacza zachowanie stanu i wykonanie niezależnego dozwolonego zadania albo raport blokady. Pomocnik nie wykonuje sieci, nie aktywuje wtyczek i nie nadaje uprawnień.
 
 Przy wznowieniu odzyskaj licznik attempts zapisany dla operationKey. Lokalna kontrola następnej rewizji odrzuca jego zmniejszenie, usunięcie lub podmianę klucza. Zdalny zapis nadal wymaga uzgodnienia z aktualnym blob SHA; nie zakładaj automatycznej blokady współbieżności.
+
+## 0.39.5-4 — Watchdog
+Stosuj references/watchdog.md po zaobserwowanym braku postępu, przy wznowieniu oraz przed ponowieniem. Brak postępu nie potwierdza braku skutku. Nie uruchamiaj ponownie Work ani nie resetuj budżetu. FAILED na gałęzi Work wymaga niezależnego uzgodnienia zakończenia i wszystkich skutków przed kolejną mutacją. W zwykłej pracy GitHub zachowaj istniejący operation_retry, świeży HEAD i blob oraz maksymalnie trzy rzeczywiste próby.
