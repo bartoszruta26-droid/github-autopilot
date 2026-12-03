@@ -42,3 +42,35 @@ class SkillAuditTests(unittest.TestCase):
                  'skills/example/references/first.md': 'Read second.md.',
                  'skills/example/references/second.md': 'Done.'}
         self.assertEqual(audit_skill_library(files)['findings'], [])
+
+    def test_nested_reference_resolves_relative_to_containing_document(self):
+        files = {ROOT: BASE + '[first](references/nested/first.md)',
+                 'skills/example/references/nested/first.md': '[second](./second.md)',
+                 'skills/example/references/nested/second.md': 'Done.'}
+        self.assertEqual(audit_skill_library(files)['findings'], [])
+
+    def test_markdown_anchor_and_query_not_part_of_filename(self):
+        files = {ROOT: BASE + '[first](references/first.md#section)',
+                 'skills/example/references/first.md': 'Done.'}
+        self.assertEqual(audit_skill_library(files)['findings'], [])
+
+    def test_external_links_are_not_internal_even_with_query(self):
+        files = {ROOT: BASE + '[external](https://example.org/?file=references/missing.md)'}
+        self.assertEqual(audit_skill_library(files)['findings'], [])
+
+    def test_explicit_parent_escape_reported(self):
+        files = {ROOT: BASE + '[escape](../../outside.md)'}
+        self.assertIn('REFERENCE_OUTSIDE_SKILL',
+                      {f['code'] for f in audit_skill_library(files)['findings']})
+
+    def test_duplicate_description_reported(self):
+        files = {ROOT: BASE.replace('description: Example workflow.', 
+                      'description: First\ndescription: Second')}
+        self.assertIn('AMBIGUOUS_DESCRIPTION',
+                      {f['code'] for f in audit_skill_library(files)['findings']})
+
+    def test_invalid_json_reference_reported(self):
+        files = {ROOT: BASE + 'Read references/config.json',
+                 'skills/example/references/config.json': '{"bad": }'}
+        self.assertIn('INVALID_JSON',
+                      {f['code'] for f in audit_skill_library(files)['findings']})
