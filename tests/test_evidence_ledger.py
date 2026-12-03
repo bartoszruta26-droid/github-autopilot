@@ -68,7 +68,7 @@ class EvidenceLedgerTests(unittest.TestCase):
                       h.replace("NOT_RUN | — | —",f"PASS | {SHA} | claim",1)):
             with self.subTest(value=value.splitlines()[0]),self.assertRaises(ValueError):
                 audit_ledgers(implementation(row(1)),value)
-        recorded=h.replace("NOT_RUN | — | —",f"PASS | 0.39.5 / {SHA} | observed host record",1)
+        recorded=h.replace("NOT_RUN | — | —",f"PASS | 0.39.5 / {SHA} / CHAT_ANDROID / 2026-12-03T18:00:00Z | observed host record",1)
         self.assertEqual(audit_ledgers(implementation(row(1)),recorded)["host"],
                          {"total":447,"notRun":446,"reported":1})
 
@@ -143,3 +143,44 @@ class GapPlanConsistencyTests(unittest.TestCase):
                            (directory/"HOST_EVALUATION.md").read_text(encoding="utf-8"))["implementation"]
         report=audit_gap_plan((directory/"LEGACY_GAPS.md").read_text(encoding="utf-8"),impl)
         self.assertEqual(report["unmapped"],impl["unmapped"])
+
+
+class HostEvidenceIdentityTests(unittest.TestCase):
+    def record(self, identity, status="PASS", evidence="Observed controlled host run"):
+        return host().replace("NOT_RUN | — | —",f"{status} | {identity} | {evidence}",1)
+
+    def test_recorded_candidate_requires_exact_host_and_utc_timestamp(self):
+        for suffix in ("", " / CHAT_ANDROID", " / 2026-12-03T18:00:00Z",
+                       " / UNKNOWN / 2026-12-03T18:00:00Z",
+                       " / CHAT_ANDROID / 2026-02-30T18:00:00Z",
+                       " / CHAT_ANDROID / 2026-12-03T18:00:00+01:00",
+                       " / CHAT_ANDROID / 2026-12-03T25:00:00Z",
+                       " / CHAT_ANDROID / 2026-12-03T18:00:00Z extra"):
+            with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                audit_ledgers(implementation(row(1)),self.record(f"0.39.5 / {SHA}"+suffix))
+
+    def test_baseline_version_not_candidate_evidence(self):
+        for version in ("0.39.4","0.40.0","0.39.5-rc.1"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                audit_ledgers(implementation(row(1)),self.record(
+                    f"{version} / {SHA} / CHAT_WEB / 2026-12-03T18:00:00Z"))
+
+    def test_exact_identity_for_supported_host_environments(self):
+        for environment in ("CHAT_ANDROID","CHAT_IOS","CHAT_WEB","CHAT_DESKTOP","WORK"):
+            with self.subTest(environment=environment):
+                result=audit_ledgers(implementation(row(1)),self.record(
+                    f"0.39.5 / {SHA} / {environment} / 2026-12-03T18:00:00Z"))
+                self.assertEqual(result["host"]["reported"],1)
+
+    def test_unobserved_environment_only_allowed_for_blocker(self):
+        identity=f"0.39.5 / {SHA} / UNKNOWN / 2026-12-03T18:00:00Z"
+        self.assertEqual(audit_ledgers(implementation(row(1)),self.record(
+            identity,status="BLOCKED",evidence="Candidate host unavailable"))["host"]["reported"],1)
+        with self.assertRaises(ValueError):
+            audit_ledgers(implementation(row(1)),self.record(identity,status="FAIL"))
+
+    def test_generic_placeholders_not_evidence(self):
+        identity=f"0.39.5 / {SHA} / WORK / 2026-12-03T18:00:00Z"
+        for evidence in ("N/A","TBD","NOT_RUN","none","unknown","-"):
+            with self.subTest(evidence=evidence),self.assertRaises(ValueError):
+                audit_ledgers(implementation(row(1)),self.record(identity,evidence=evidence))
