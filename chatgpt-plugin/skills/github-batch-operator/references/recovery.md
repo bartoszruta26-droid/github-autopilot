@@ -18,3 +18,6 @@ Operacja z niejednoznacznym wynikiem pozostaje ACTIVE lub VERIFY. Przed ponowien
 
 ## Niezawodne odzyskiwanie 0.26
 Najpierw odczytaj tożsamość repozytorium i gałęzi oraz aktualny HEAD. Nie odtwarzaj checkpointu innego projektu ani nie zmieniaj jego tożsamości podczas zapisu rewizji. Odrzuć powtórzone klucze JSON oraz niejednoznaczne operationKey w całym portfelu. Przy uszkodzeniu dokumentu zachowaj istniejący zapis; odtwórz stan z autoryzowanej historii i zweryfikowanych dowodów, a nie z domysłów. Zadania ACTIVE i VERIFY nie mogą mieć niedokończonych zależności; uzgodnij taki stan przed kontynuacją. Retry-After ma pierwszeństwo przed orientacyjnymi odstępami; jeśli oczekiwanie nie jest dostępne, raportuj blokadę albo wykonaj niezależne zadanie. Dwie ponowne próby po pierwszym wywołaniu to maksimum, nie obowiązek. Nie ponawiaj zapisu bez weryfikacji jego skutków.
+
+## Naprawa CI 0.35
+Stosuj ci-diagnostics.md przed zmianą kodu po błędzie CI. Potwierdź przyczynę i odtwórz błąd; nie osłabiaj testów. Awaria infrastruktury nie jest dowodem regresji. Przy ponowieniu respektuj uprawnienia i limit dwóch ponowień.

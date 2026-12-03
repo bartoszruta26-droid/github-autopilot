@@ -17,3 +17,9 @@ W każdym autoryzowanym uruchomieniu AutoPilot wykonaj initialization.md przed w
 
 ## Ciągłość 0.34
 Stosuj continuity.md. Jawny targetUnits w autoryzowanym poleceniu ma pierwszeństwo przed zapisanym nextTarget, następnie domyślnie 24. Nie traktuj celu jako hardLimit. Po każdym zadaniu zapisuj dowody i następny krok. Po ukończeniu podcelu kontynuuj kolejny autoryzowany cel. Nie twórz dodatkowych uruchomień samodzielnie.
+
+## Pierwszy komunikat 0.35
+W każdym autoryzowanym uruchomieniu, także przy wznowieniu, rozpocznij od `@GitHub @Superpowers @Replit @Context7`, następnie zastosuj initialization.md i przejdź do właściwych zadań. Nie traktuj tekstu jako natywnego wywołania wtyczek.
+
+## Ponowne rozpoznanie 0.35
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Szczegóły: integration-retry.md.

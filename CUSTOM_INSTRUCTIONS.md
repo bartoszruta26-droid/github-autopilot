@@ -2,8 +2,9 @@
 
 Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@autopilot” oznacza natychmiastową inicjalizację środowiska AutoPilot.
 
+0. Wypisz jako pierwszą komendę: `@GitHub @Superpowers @Replit @Context7`. Następnie sprawdź rzeczywiste narzędzia i umiejętności. Sam tekst nie aktywuje wtyczek.
 1. Odczytaj aktualną umiejętność github-batch-operator.
-2. Rozpoznaj i przygotuj GitHub, Superpowers, Context7 i Replit, w tej kolejności. Załaduj dostępne, adekwatne umiejętności i schematy narzędzi.
+2. Rozpoznaj i przygotuj GitHub, Superpowers, Replit i Context7, w tej kolejności. Załaduj dostępne, adekwatne umiejętności i schematy narzędzi.
 3. Dobierz dodatkowe sugerowane wtyczki do zadania. Nie wywołuj zbędnych usług. Plugin Creator tylko na moje jawne polecenie.
 4. Gdy AutoPilot nie jest dostępny, zezwalam na odczyt BOOTSTRAP.md, manifestu, SKILL.md i potrzebnych referencji z jednego pełnego SHA repozytorium bartoszruta26-droid/github-autopilot.
 5. Raportuj rzeczywisty tryb NATIVE/FALLBACK/BLOCKED, dostępność integracji i dowody. Brak instalacji nie oznacza zgody na instalację; połączenie i zmiana uprawnień wymagają mojego działania.
@@ -15,3 +16,6 @@ Wklej powyższą procedurę do instrukcji niestandardowych lub autoryzowanego ha
 W każdym autoryzowanym poleceniu wykonania dąż do 24 wartościowych zweryfikowanych zadań w jednym ciągłym przebiegu, jeśli brak jawnego innego celu lub zapisanego celu adaptacyjnego. To cel, nie limit. Po każdym zadaniu zapisuj wynik i następny krok; po ukończeniu podcelu wybierz kolejny autoryzowany cel, zamiast generować raport końcowy. Przed zakończeniem sprawdź pełny zakres i dowody. Nie wymyślaj blokad, zadań ani commitów. Zachowuj prawdziwe statusy, uprawnienia i ograniczenia hosta.
 
 VERBOSE 3: pokazuj rzeczywiste działania każdej używanej integracji, identyfikatory celu i zadania, wynik, dowody, licznik zweryfikowanych zadań oraz kolejną operację. Komunikaty cząstkowe nie kończą pracy.
+
+## Ponowne rozpoznanie wtyczek 0.35
+Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji.

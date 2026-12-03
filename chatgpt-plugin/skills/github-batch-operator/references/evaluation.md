@@ -157,7 +157,7 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 
 ## Inicjalizacja 0.28
 - E117: jawne wywołanie AutoPilot — rozpoznanie rdzenia przed właściwą pracą.
-- E118: GitHub, Superpowers, Context7, Replit — stała kolejność rozpoznania.
+- E118: GitHub, Superpowers, Replit, Context7 — stała kolejność rozpoznania.
 - E119: wtyczka sugerowana powiela rdzeń — jedna pozycja.
 - E120: katalog potwierdza instalację, ale brak narzędzia — nie deklaruj AVAILABLE.
 - E121: brak GitHub — blokuj zależne operacje repozytoryjne.
@@ -280,3 +280,57 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E224: Nie modyfikuj wcześniej zapisanych dowodów.
 - E225: Liczba zdarzeń nie jest liczbą zadań.
 - E226: Kolejność zdarzeń i monotoniczność licznika.
+
+## Komenda startowa 0.35
+- E227: pierwszy widoczny komunikat zawiera dokładnie @GitHub @Superpowers @Replit @Context7, następnie następuje rzeczywiste rozpoznanie rdzenia.
+- E228: sama komenda nie daje dowodu aktywacji, uprawnień, dostępności ani dodatkowej ukończonej jednostki.
+
+## Diagnostyka CI 0.35
+- E229: Brak zaobserwowanego przebiegu.
+- E230: Zielony przebieg innego SHA nie jest dowodem.
+- E231: Oczekujące CI — WAITING.
+- E232: Brak wymaganego zadania — INCOMPLETE.
+- E233: Wszystkie wymagane zadania zakończone sukcesem.
+- E234: Pominięte wymagane zadanie nie daje PASS.
+- E235: Powielona nazwa zadania — niejednoznaczność.
+- E236: Niepełna lista zadań — brak PASS.
+- E237: Nieustalona przyczyna błędu nie jest regresją.
+- E238: Potwierdzony błąd testu — CODE_FAILURE.
+- E239: Potwierdzona awaria infrastruktury.
+- E240: Przerwane CI — INTERRUPTED.
+- E241: Niespójność run i job — INCOMPLETE.
+- E242: Błędna lista wymagań — odrzuć.
+- E243: Raport zachowuje identyfikatory źródłowe.
+- E244: Brak dowodów — INSPECT.
+- E245: Oczekiwanie utrzymuje VERIFY.
+- E246: PASS — sprawdź kryteria.
+- E247: Naprawa wymaga reprodukcji i zakresu.
+- E248: Brak zgody — BLOCKED.
+- E249: Ograniczone ponowienia infrastruktury.
+- E250: Przerwanie nie uzasadnia ślepego ponowienia.
+- E251: Trzy operacje bez postępu — zmień strategię.
+- E252: Niepotwierdzony zakres — REVIEW_SCOPE.
+- E253: Błędne obserwacje — odrzuć.
+
+## Integralność wyników CI i pakietu 0.35
+- E254: Job innego run ID — INCOMPLETE.
+- E255: Job starszej próby — INCOMPLETE.
+- E256: Job innego SHA — INCOMPLETE.
+- E257: Brak metadanych pochodzenia joba — INCOMPLETE.
+- E258: Job zgodnej nowej próby — dopuszczalny dowód.
+- E259: Komenda startowa występuje przed Bootstrap i we wszystkich ścieżkach inicjalizacji.
+- E260: Instrukcja diagnostyki CI jest powiązana z główną umiejętnością, weryfikacją i odzyskiwaniem.
+
+## Ponowne rozpoznanie integracji 0.35
+- E261: Dostępny rdzeń — bez ponowienia.
+- E262: Brak kilku integracji — kolejność rdzenia i wzmianki @.
+- E263: Wcześniejsza próba z aliasem — nie dubluj.
+- E264: Świeże AVAILABLE rozwiązuje brak.
+- E265: Instalacja i połączenie wymagają działania użytkownika.
+- E266: Brak GitHub — nie deklaruj gotowości repozytorium.
+- E267: Tylko niezbędne dodatkowe integracje, bez duplikatów.
+- E268: Plugin Creator tylko przy jawnym poleceniu.
+- E269: Nieprawidłowa lista prób — odrzuć.
+- E270: Plan ponowienia nie nadaje uprawnień.
+- E271: Wszystkie ścieżki inicjalizacji odsyłają do procedury.
+- E272: Ponowienie nie jest ukończonym zadaniem ani nową sesją.

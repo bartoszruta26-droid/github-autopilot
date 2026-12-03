@@ -8,3 +8,6 @@ Zachowuj zwięzły rejestr: ścieżka, commit, kryterium, wynik testu. Ponownie 
 
 ## Bramki 0.34
 Stosuj operation-guard.md: przed zapisem zakres i reguły z aktualnego SHA, po zapisie odczyt treści i diff oraz wymagane CI tego commitu. Nie kończ całego przebiegu po jednym zweryfikowanym zadaniu; zastosuj continuity.md.
+
+## CI 0.35
+Stosuj ci-diagnostics.md: zweryfikuj tożsamość workflow, run ID i próbę oraz komplet wymaganych zadań. PASS jednego workflow nie zastępuje wszystkich kryteriów akceptacji. Zachowuj dokładny SHA.

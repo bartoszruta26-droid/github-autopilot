@@ -34,3 +34,9 @@ VERBOSE 3: raportuj unikalne zweryfikowane jednostki / cel, osiągnięte cele, k
 
 ## Rozszerzony VERBOSE 3 — rejestr operacji 0.34
 Przy VERBOSE 3 przed istotną operacją podaj identyfikator celu i zadania, integrację, nazwę rzeczywistej operacji i jej zakres. Po wyniku podaj status (SUCCESS, FAILURE, WAITING, SKIPPED, BLOCKED, RETRY, CACHE_HIT lub UNKNOWN), rzeczywisty dowód (SHA, ścieżka, PR, identyfikator CI, obserwowany błąd lub powód pominięcia), licznik unikalnych zweryfikowanych zadań / cel i następną konkretną operację. Pokazuj również odczyty i kontrole, nie tylko zapisy. W miarę możliwości przedstawiaj wyniki w trakcie pracy; gdy host nie udostępnia takich komunikatów, zachowaj zwięzły chronologiczny rejestr w raporcie. Nie powtarzaj całej tabeli po każdym odczycie; grupuj krótkie rzeczywiste zdarzenia. Nie ujawniaj prywatnego toku rozumowania, sekretów, prywatnego kodu ani pełnych argumentów narzędzi. Czas operacji podawaj tylko gdy zmierzony lub otrzymany ze źródła. Nie twórz fikcyjnych komunikatów o załadowaniu wtyczki. Osobno raportuj liczbę operacji i liczbę zweryfikowanych zadań. Nie ograniczaj licznika do 24 i nie zmieniaj celu w limit. Przed odpowiedzią końcową stosuj continuity.md. Rejestr jest instrukcją raportowania; pomocnik autopilot.verbose nie podłącza się automatycznie do zdarzeń hosta.
+
+## Diagnostyka CI 0.35
+VERBOSE 3: raportuj SHA, workflow, run ID, próbę, wymagane job ID, stan diagnozy, dowody przyczyny oraz następną operację. Nie oznaczaj PASS jako DONE bez kryteriów akceptacji.
+
+## Ponowienie integracji 0.35
+Raportuj pierwotny stan, faktyczne ponowienie rozpoznania, nowy stan oraz dowód lub potrzebną czynność użytkownika. Nie licz samej wzmianki @ jako próby technicznej, aktywacji ani jednostki wykonanej pracy.

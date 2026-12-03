@@ -85,6 +85,37 @@ class PluginPackageTests(unittest.TestCase):
         for number in range(73, 83):
             self.assertIn(f"E{number}:", evaluation)
 
+    def test_startup_banner_consistent_in_skill_fallback_and_schedules(self):
+        banner = "@GitHub @Superpowers @Replit @Context7"
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertLess(skill.index(banner), skill.index("## Bootstrap"))
+        for path in (REFS / "initialization.md", REFS / "integrations.md",
+                     REFS / "automation.md", ROOT.parent / "BOOTSTRAP.md",
+                     ROOT.parent / "CUSTOM_INSTRUCTIONS.md"):
+            with self.subTest(path=path):
+                self.assertIn(banner, path.read_text(encoding="utf-8"))
+
+    def test_ci_diagnostics_reference_is_loaded(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/ci-diagnostics.md", skill)
+        for name in ("verification.md","recovery.md"):
+            self.assertIn("ci-diagnostics.md",(REFS / name).read_text(encoding="utf-8"))
+
+    def test_integration_retry_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/integration-retry.md", skill)
+        for name in ("initialization.md", "integrations.md", "automation.md"):
+            self.assertIn("integration-retry.md", (REFS / name).read_text(encoding="utf-8"))
+        guide = (REFS / "integration-retry.md").read_text(encoding="utf-8")
+        self.assertIn("Jedna dodatkowa próba", guide)
+        self.assertIn("Nie instaluj", guide)
+        self.assertIn("Nie używaj tekstowych wzmianek", guide)
+
+    def test_retry_not_counted_as_work(self):
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        self.assertIn("ani jednostki wykonanej pracy", guide)
+        self.assertIn("faktyczne ponowienie rozpoznania", guide)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))
