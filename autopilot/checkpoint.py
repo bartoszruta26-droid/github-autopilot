@@ -231,12 +231,14 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
             if task["state"] == state:
                 return {"action": action, "taskId": task["id"]}
     done = {task["id"] for task in tasks if task["state"] == "DONE"}
-    for task in tasks:
-        if (task["state"] == "READY" and set(task["dependsOn"]) <= done
-                and not task.get("externalDependsOn")):
-            if task.get("operationKey") in confirmed:
-                return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
-            return {"action": "EXECUTE", "taskId": task["id"]}
+    ready = [task for task in tasks
+             if task["state"] == "READY" and set(task["dependsOn"]) <= done
+             and not task.get("externalDependsOn")]
+    for task in ready:
+        if task.get("operationKey") in confirmed:
+            return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
+    if ready:
+        return {"action": "EXECUTE", "taskId": ready[0]["id"]}
     if len(done) == len(tasks):
         return {"action": "COMPLETE", "taskId": None}
     return {"action": "BLOCKED", "taskId": None}

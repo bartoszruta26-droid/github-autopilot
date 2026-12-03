@@ -120,6 +120,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
             # Do not change this branch while its evidence is being verified.
             continue
         done = {t["id"] for t in queue if t["state"] == "DONE"}
+        ready = []
         for task in queue:
             if task["state"] != "READY" or not set(task["dependsOn"]) <= done:
                 continue
@@ -127,9 +128,13 @@ def select_next(projects, last_repository=None, observed_heads=None,
                    or stale(d.split("#", 1)[0])
                    for d in task.get("externalDependsOn", [])):
                 continue
+            ready.append(task)
+        # Reconcile a known effect on this branch before another mutation.
+        for task in ready:
             if task.get("operationKey") in confirmed_operations:
                 return result("VERIFY_EXISTING", key, task)
-            return result("EXECUTE", key, task)
+        if ready:
+            return result("EXECUTE", key, ready[0])
     if pending:
         return result("VERIFY_REMOTE", *pending[0])
     if all(t["state"] == "DONE" for t in tasks.values()):
