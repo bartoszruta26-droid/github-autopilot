@@ -50,3 +50,6 @@ Pełny checkpoint z zapisanym HEAD wymaga świeżej obserwacji HEAD przed wybore
 
 ## Rozliczenie nowo zweryfikowanych jednostek 0.39.5
 Zachowaj autoryzowany snapshot początkowy przebiegu, osobno od bieżącego. Nie zastępuj go starszą historią po restarcie. autopilot.continuity.record_run_outcome porównuje tożsamość obu snapshotów, zachowanie historycznych DONE, świeży HEAD oraz dokładną różnicę ID DONE; zwraca adaptation zgodne z dotychczasowym schematem. Powtarzalne wyliczenie nie wykonuje zapisu ani nie zwiększa celu drugi raz. Zapisz wynik z właściwą rewizją; nie usuwaj dowodów, a niezgodność stanu najpierw uzgodnij.
+
+## 0.39.5 — odczyt i dowód rozpoczętego zapisu
+Lokalny odczyt odrzuca dowiązania symboliczne, pliki nieregularne oraz liczby JSON, których wykładnik daje nieskończoność. Wymaga bezpiecznego otwarcia O_NOFOLLOW w zaufanym katalogu. Zachowuj commitSha i zgromadzone dowody także przed DONE. Zadanie ze znanym zapisanym commitem wymaga weryfikacji lub uzgodnienia, nie ponownego przejścia READY/ACTIVE. Regresje rozwiązuj osobnym zadaniem. Nie utożsamiaj lokalnego flock z blokadą zdalną.

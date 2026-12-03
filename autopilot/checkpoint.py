@@ -7,7 +7,9 @@ that cannot be expressed as ordinary JSON Schema constraints.
 from collections import deque
 from copy import deepcopy
 import json
+import math
 import os
+import stat
 from pathlib import Path
 import re
 import tempfile
@@ -266,11 +268,27 @@ def _reject_json_constant(value):
     raise ValueError(f"Nonfinite JSON constant: {value}")
 
 
+def _finite_json_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("Nonfinite JSON number")
+    return parsed
+
+
 def load_checkpoint_file(path):
-    """Load and validate a durable JSON snapshot from local disk."""
-    with Path(path).open("r", encoding="utf-8") as handle:
-        checkpoint = json.load(handle, object_pairs_hook=_unique_json_object,
-                               parse_constant=_reject_json_constant)
+    """Read a regular, non-symlink snapshot in a trusted local directory."""
+    if not hasattr(os, "O_NOFOLLOW"):
+        raise RuntimeError("Safe checkpoint read unavailable")
+    fd = os.open(Path(path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Checkpoint must be a regular file")
+        with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as handle:
+            checkpoint = json.load(handle, object_pairs_hook=_unique_json_object,
+                                   parse_constant=_reject_json_constant,
+                                   parse_float=_finite_json_float)
+    finally:
+        os.close(fd)
     validate_checkpoint(checkpoint)
     return checkpoint
 
@@ -309,7 +327,8 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
             current = updated_tasks.get(prior["id"])
             if current is None:
                 if (prior["state"] in {"ACTIVE", "VERIFY", "DONE"}
-                        or "operationKey" in prior or prior.get("attempts", 0) > 0):
+                        or "operationKey" in prior or "commitSha" in prior
+                        or prior.get("attempts", 0) > 0):
                     raise ValueError("Cannot remove task with execution evidence")
                 continue
             if prior["state"] == "DONE":
@@ -321,6 +340,13 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
                     raise ValueError("Completed task evidence cannot be removed")
                 if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
                     raise ValueError("Completed commit identity cannot change")
+            if "commitSha" in prior:
+                if current.get("commitSha") != prior["commitSha"]:
+                    raise ValueError("Observed commit identity cannot change")
+                if current["state"] in {"READY", "ACTIVE"}:
+                    raise ValueError("Observed commit must be verified, not replayed")
+                if not set(prior["evidence"]) <= set(current["evidence"]):
+                    raise ValueError("Observed write evidence cannot be removed")
             if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
                 raise ValueError("Existing operationKey cannot change")
             if ("attempts" in prior and ("attempts" not in current

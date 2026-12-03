@@ -20,8 +20,11 @@ def timestamp(observed_at, *, zone=DEFAULT_ZONE):
 
 
 def time_marker(budget, observed_at, *, last_marker_at=None,
-                interval_minutes=DEFAULT_INTERVAL_MINUTES, zone=DEFAULT_ZONE):
+                interval_minutes=DEFAULT_INTERVAL_MINUTES, zone=DEFAULT_ZONE,
+                ascii_only=False):
     """Return at most one marker at a real observation, without replaying missed ticks."""
+    if type(ascii_only) is not bool:
+        raise ValueError("Expected explicit ASCII preference")
     if type(interval_minutes) is not int or not 2 <= interval_minutes <= 5:
         raise ValueError("Expected marker interval of 2–5 whole minutes")
     observation = observe_budget(budget, observed_at)
@@ -40,7 +43,8 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
-    result["marker"] = {**stamp, "text": "🕒 " + stamp["localTime"],
+    prefix = "[TIME] " if ascii_only else "🕒 "
+    result["marker"] = {**stamp, "text": prefix + stamp["localTime"],
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
