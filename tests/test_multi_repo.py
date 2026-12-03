@@ -196,3 +196,9 @@ class KnownEffectFreshnessTests(unittest.TestCase):
         result = select_observed([a,b], confirmed_dependencies={"o/a#source"},
                                  confirmed_operations={"known"})
         self.assertEqual(result, {"action":"VERIFY_EXISTING","repository":"o/b","taskId":"existing"})
+
+    def test_verify_cannot_depend_on_unfinished_external_task(self):
+        for state in ("READY", "ACTIVE", "VERIFY", "BLOCKED"):
+            with self.subTest(state=state), self.assertRaises(ValueError):
+                select_observed([project("o/a", 1, [task("one", "VERIFY", external=["o/b#two"])]),
+                                 project("o/b", 1, [task("two", state)])])

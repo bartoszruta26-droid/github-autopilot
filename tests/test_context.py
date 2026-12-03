@@ -106,3 +106,18 @@ class ContextTests(unittest.TestCase):
         p = self.plan([row(".aws/credentials",required=True)])
         self.assertFalse(p["ready"])
         self.assertEqual(p["omitted"][0]["reason"], "EXCLUDED_PATH")
+
+    def test_invalid_metadata_types_and_ranges(self):
+        for item in (row("a.py", -1), row("a.py", "10"), row("a.py", priority=101),
+                     row("a.py", priority=-1), row("a.py", required="yes"),
+                     row("a.py", head="not-a-sha")):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.plan([item])
+
+    def test_byte_budget_is_not_token_measurement(self):
+        p = self.plan([row("a.py", size=7, tokens=999999)], budget=7)
+        self.assertTrue(p["ready"])
+        self.assertEqual(p["budgetBytes"], 7)
+        self.assertEqual(p["usedBytes"], 7)
+        self.assertNotIn("tokens", p["selected"][0])
+        self.assertFalse(any("token" in key.lower() for key in p))
