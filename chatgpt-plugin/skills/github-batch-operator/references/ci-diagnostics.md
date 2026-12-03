@@ -7,3 +7,6 @@
 5. W VERBOSE 3 podaj źródłowy SHA, workflow, run ID, próbę, wymagane job ID, klasyfikację, uzasadnienie, wynik operacji i następny krok. Nie uznawaj PASS za DONE bez pozostałych kryteriów. Weryfikuj nowy commit i wymagane CI po poprawce. Podczas oczekiwania na CI wykorzystuj niezależne zadania w zatwierdzonym zakresie bez mutacji gałęzi z nieuzgodnionym VERIFY.
 
 Pomocniki autopilot.ci_diagnostics.diagnose_ci i plan_repair klasyfikują przekazane obserwacje. Nie pobierają logów, nie uruchamiają testów, nie nadają uprawnień i nie są technicznym mechanizmem hosta. Inspiracja Aider i Qwen Code; kod własny.
+
+## Utrzymanie 0.39.5
+Potwierdzony przerwany run dla właściwego SHA i próby (cancelled/timed_out/stale) może nie mieć uruchomionych wymaganych jobów. Klasyfikuj jako INTERRUPTED, nie jako błąd kodu i nie jako PASS; sprawdź pochodzenie wszelkich dostarczonych obserwacji. Nieprawidłowe typy statusu, wyniku, przyczyny i diagnozy odrzucaj kontrolowanym ValueError w lokalnym pomocniku.

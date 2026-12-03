@@ -10,3 +10,6 @@ Po initialization.md utwórz rejestr bieżącej sesji. Zapisz nazwę i stabilną
 6. Raportuj wybrane integracje, pokryte możliwości, braki i podstawę pominięcia. Zmiana sesji, uprawnień lub zakresu wymaga ponownej weryfikacji. Nie zapisuj poufnych dowodów w publicznym repozytorium.
 
 Pomocniczy autopilot.registry.select_capabilities realizuje deterministyczną heurystykę na danych wejściowych. Nie jest mechanizmem hosta i nie uwierzytelnia samodzielnie obserwacji. Inspiracje koncepcyjne: Qwen Code (wybór umiejętności), Goose (rejestr rozszerzeń), Codex CLI (selektywne instrukcje). Implementacja własna, bez zapożyczeń kodu.
+
+## Utrzymanie 0.39.5
+Identyfikatory możliwości mają kanoniczne małe segmenty ASCII, oddzielone kropkami; nie poprawiaj niekanonicznych wejść przez zgadywanie. Całe przestrzenie repo i ci, także nazwy bez kropki, wymagają oficjalnego GitHub; plugin wymaga Plugin Creator i jawnego polecenia. Nazwy dostawców z niedozwolonymi znakami sterującymi odrzuć. To ograniczenie doboru, nie uwierzytelnienie dostawcy.

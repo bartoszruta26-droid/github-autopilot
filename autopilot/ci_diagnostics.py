@@ -28,7 +28,9 @@ def _status(row):
     if not isinstance(row, dict):
         raise ValueError("Expected CI observation")
     state, outcome = row.get("status"), row.get("conclusion")
-    if state not in PENDING | {"completed"} or outcome not in CONCLUSIONS | {None}:
+    if (not isinstance(state, str) or state not in PENDING | {"completed"}
+            or (outcome is not None and
+                (not isinstance(outcome, str) or outcome not in CONCLUSIONS))):
         raise ValueError("Invalid CI observation")
     return state, outcome
 
@@ -41,7 +43,9 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
             or any(not isinstance(n, str) or not n.strip() for n in required_jobs)
             or len(set(required_jobs)) != len(required_jobs)):
         raise ValueError("Expected unique required job names")
-    if type(jobs_complete) is not bool or failure_cause not in CAUSES:
+    if (type(jobs_complete) is not bool
+            or (failure_cause is not None and not isinstance(failure_cause, str))
+            or failure_cause not in CAUSES):
         raise ValueError("Invalid evidence flags")
     if not isinstance(jobs, (list, tuple)):
         raise ValueError("Expected job observations")
@@ -75,6 +79,8 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
             raise ValueError("Invalid job identity")
         seen.add(jid)
         by_name.setdefault(name, []).append((jid, js, jc))
+    if outcome in {"cancelled", "timed_out", "stale"}:
+        return finish("INTERRUPTED", "RUN_INTERRUPTED")
     if not jobs_complete:
         return finish("INCOMPLETE", "JOB_LIST_INCOMPLETE")
     if any(len(by_name.get(name, [])) != 1 for name in required_jobs):
@@ -87,8 +93,6 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
         if all(jc == "success" for _, _, jc in required):
             return finish("PASS", "REQUIRED_JOBS_PASSED")
         return finish("INCOMPLETE", "REQUIRED_JOB_NOT_SUCCESSFUL")
-    if outcome in {"cancelled", "timed_out", "stale"}:
-        return finish("INTERRUPTED", "RUN_INTERRUPTED")
     if outcome in {"failure", "startup_failure"}:
         if failure_cause == "INFRASTRUCTURE":
             return finish("INFRA_FAILURE", "OBSERVED_INFRASTRUCTURE_FAILURE")
@@ -102,7 +106,8 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
 def plan_repair(diagnosis, *, authorized=False, reproduced=False,
                 scope_confirmed=False, retries=0, no_progress=0):
     """Select one next action; no automatic authorization, retry or code edit."""
-    if not isinstance(diagnosis, dict) or diagnosis.get("state") not in STATES:
+    if (not isinstance(diagnosis, dict) or not isinstance(diagnosis.get("state"), str)
+            or diagnosis["state"] not in STATES):
         raise ValueError("Invalid diagnosis")
     if any(type(x) is not bool for x in (authorized, reproduced, scope_confirmed)):
         raise ValueError("Expected boolean observations")

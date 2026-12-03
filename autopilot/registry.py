@@ -2,11 +2,13 @@
 
 Developer-side helper; it cannot discover or activate host tools on its own.
 """
+import re
 from autopilot.initialization import STATUSES
 
 
 def _name(value):
-    if not isinstance(value, str):
+    if (not isinstance(value, str) or
+            any(ord(c) < 32 or ord(c) == 127 for c in value)):
         raise ValueError("Invalid name")
     key = " ".join(value.strip().lstrip("@").replace("-", " ").replace("_", " ").casefold().split())
     if not key:
@@ -16,7 +18,7 @@ def _name(value):
 
 def _capabilities(values):
     if not isinstance(values, (list, tuple)) or any(
-            not isinstance(v, str) or not v or v != v.strip() for v in values):
+            not isinstance(v, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)*", v) for v in values):
         raise ValueError("Expected capability identifiers")
     return set(values)
 
@@ -66,10 +68,10 @@ def select_capabilities(required, candidates, *, session, creator_requested=Fals
         if reason:
             excluded.append({"name": name, "reason": reason})
             continue
-        if key != "github":
-            caps.discard("repo.write")
-        if key != "plugin creator" or not creator_requested:
-            caps.discard("plugin.update")
+        caps = {cap for cap in caps
+                if (cap.split(".", 1)[0] not in {"repo", "ci"} or key == "github")
+                and (cap.split(".", 1)[0] != "plugin"
+                     or (key == "plugin creator" and creator_requested))}
         eligible.append((key, name, caps, cost))
     selected, coverage = [], {}
     while missing:
