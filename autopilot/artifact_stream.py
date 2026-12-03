@@ -70,13 +70,15 @@ def prepare_stream(stream, *, expected_size, expected_sha256, repository,
                     rules_reviewed=rules_reviewed)
     if not scope["ready"]:
         raise PermissionError("Artifact path or project rules not authorized")
+    # Validate all declared metadata before consuming potentially expensive input.
+    intent=dict(repository=repository,branch=branch,head=head,path=path,
+                producer=producer,artifactId=artifact_id,operationKey=operation_key,
+                size=expected_size,sha256=expected_sha256,blobSha="0"*40)
+    _intent(intent,max_bytes=max_bytes)
     sha,blob=_digest(stream,expected_size,max_bytes,budget_seconds)
     if sha!=expected_sha256:
         raise ValueError("Source digest mismatch")
-    intent=dict(repository=repository,branch=branch,head=head,path=path,
-                producer=producer,artifactId=artifact_id,operationKey=operation_key,
-                size=expected_size,sha256=sha,blobSha=blob)
-    _intent(intent,max_bytes=max_bytes)
+    intent["blobSha"]=blob
     return intent
 
 
