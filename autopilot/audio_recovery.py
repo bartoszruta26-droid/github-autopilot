@@ -10,7 +10,7 @@ import math
 import os
 from pathlib import Path
 import re
-from autopilot.audio_export import audio_profile, DEFAULT_BITS, DEFAULT_RATE, FORMATS
+from autopilot.audio_export import audio_profile, DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS
 from autopilot.browser_audio import _open_regular, _unique_pairs
 
 _MAX_MANIFEST = 65536
@@ -37,7 +37,7 @@ def _digest(path, expected_size):
         return digest.hexdigest()
 
 
-def verify_imported_export(output_dir, stem, *, source_sha256, formats=FORMATS,
+def verify_imported_export(output_dir, stem, *, source_sha256, formats=DEFAULT_FORMATS,
                            bits=DEFAULT_BITS, rate=DEFAULT_RATE):
     """Check all requested files, source identity and profile; never write."""
     if not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem):

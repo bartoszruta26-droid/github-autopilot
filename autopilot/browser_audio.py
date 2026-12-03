@@ -14,7 +14,7 @@ import tempfile
 import time
 
 from autopilot.audio_export import (
-    DEFAULT_BITS, DEFAULT_RATE, FORMATS, IMPORT_FORMATS, PCM, RATES, import_audio,
+    DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, IMPORT_FORMATS, PCM, RATES, import_audio,
 )
 
 _MAX_BYTES = 256 * 1024 * 1024
@@ -185,7 +185,7 @@ def wait_for_receipt(inbox, job_id, *, timeout=120):
         time.sleep(min(0.25, remaining))
 
 
-def process_download(inbox, receipt, output_dir, stem, *, job_id, formats=FORMATS,
+def process_download(inbox, receipt, output_dir, stem, *, job_id, formats=DEFAULT_FORMATS,
                      bits=DEFAULT_BITS, rate=DEFAULT_RATE):
     """Convert a verified immutable snapshot, keeping the original untouched."""
     root = _inbox(inbox)
@@ -219,7 +219,7 @@ def main():
     receive.add_argument("--output-dir", required=True, type=Path)
     receive.add_argument("--stem", required=True)
     receive.add_argument("--timeout", type=int, default=120)
-    receive.add_argument("--formats", nargs="+", choices=FORMATS, default=list(FORMATS))
+    receive.add_argument("--formats", nargs="+", choices=FORMATS, default=list(DEFAULT_FORMATS))
     receive.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     receive.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
     args = parser.parse_args()

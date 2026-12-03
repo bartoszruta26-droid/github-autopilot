@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 from autopilot.browser_work import browser_work_decision, resume_browser_audio, recover_browser_audio
-from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, FORMATS
+from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS
 from autopilot.browseract_executor import observe_state, click_once, inspect_click_journal
 from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES, _inbox, _source, _snapshot
 from autopilot.browseract_session import prepare_local_session, read_local_session
@@ -170,7 +170,7 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
                          observed_job_id, observed_response_id, download_action,
                          download_completed, file_correlated, filename,
                          expected_bytes, expected_sha256, output_dir, stem,
-                         output_authorized, recover=False, formats=FORMATS,
+                         output_authorized, recover=False, formats=DEFAULT_FORMATS,
                          bits=DEFAULT_BITS, rate=DEFAULT_RATE, **observations):
     """Convert or recover an existing bound receipt. No new browser operations.
 

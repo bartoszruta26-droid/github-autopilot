@@ -6,7 +6,7 @@ and persist WORK_PENDING before clicking.
 """
 from autopilot.handoff import handoff_decision
 from autopilot.browser_audio import _job_id, _validate_receipt, process_download
-from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, FORMATS
+from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS
 from autopilot.audio_recovery import verify_imported_export
 
 
@@ -90,7 +90,7 @@ def browser_work_decision(packet, *, observed_head, observed_revision,
 
 
 def resume_browser_audio(packet, receipt, inbox, output_dir, stem, *,
-                         formats=FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE,
+                         formats=DEFAULT_FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE,
                          **observations):
     """Return control after actual verified conversion; never click again.
 
@@ -108,7 +108,7 @@ def resume_browser_audio(packet, receipt, inbox, output_dir, stem, *,
 
 
 def recover_browser_audio(packet, receipt, output_dir, stem, *,
-                          formats=FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE,
+                          formats=DEFAULT_FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE,
                           **observations):
     """Explicit read-only recovery of a previously exported, trusted batch.
 

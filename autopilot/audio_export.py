@@ -15,6 +15,8 @@ import subprocess
 import tempfile
 
 FORMATS = ("wav", "mp3", "aac", "flac")
+# Supported formats and default outputs are deliberately separate.
+DEFAULT_FORMATS = ("mp3",)
 PCM = {8: "pcm_u8", 16: "pcm_s16le", 24: "pcm_s24le", 32: "pcm_s32le", 64: "pcm_f64le"}
 RATES = (22050, 44100, 96000, 192000, 320000)
 DEFAULT_BITS = 24
@@ -56,7 +58,7 @@ def _synthesize_piper(text, model, config, wav):
          input=text.encode("utf-8"))
 
 
-def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS,
+def export_audio(text, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
                  rate=DEFAULT_RATE, engine="piper", model=None, config=None):
     """Synthesize locally using a user-selected model; eSpeak is explicit only."""
     if not isinstance(text, str) or not text.strip() or len(text) > 20000 or "\x00" in text:
@@ -89,7 +91,7 @@ def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS,
                    provider=engine, language="pl")
 
 
-def import_audio(source, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS,
+def import_audio(source, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
                  rate=DEFAULT_RATE):
     """Convert an existing completed audio download; never fetch or claim its origin."""
     source = _local_file(source)
@@ -224,7 +226,7 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--stem", default="narration")
-    parser.add_argument("--formats", nargs="+", choices=FORMATS, default=list(FORMATS))
+    parser.add_argument("--formats", nargs="+", choices=FORMATS, default=list(DEFAULT_FORMATS))
     parser.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     parser.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
     args = parser.parse_args()

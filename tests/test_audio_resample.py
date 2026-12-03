@@ -31,6 +31,9 @@ class ResampleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
             p=export_audio("Próba.",root,"default",engine="espeak")
+            self.assertEqual([f["format"] for f in p["files"]],["mp3"])
+            self.assertEqual(p["files"][0]["sampleRate"],44100)
+            self.assertIsNone(p["files"][0]["bitDepth"])
             self.assertEqual(p["resampler"],"soxr-vhq")
             self.assertEqual(p["requested"],{"bitDepth":24,"sampleRate":96000})
             for f in p["files"]:

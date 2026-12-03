@@ -33,7 +33,8 @@ class ProviderTests(unittest.TestCase):
             # Adapter contract only: a fixture stands in for real Piper output.
             # This does not constitute a real neural inference test.
             with patch("autopilot.audio_export._synthesize_piper",side_effect=lambda text, m, c, wav: shutil.copyfile(source,wav)) as adapter:
-                result=export_audio("Próba",root,"piper",engine="piper",model=model)
+                result=export_audio("Próba",root,"piper",engine="piper",model=model,
+                                    formats=["wav"])
                 adapter.assert_called_once()
             self.assertEqual(result["provider"],"piper")
             self.assertEqual(result["files"][0]["sampleRate"],96000)

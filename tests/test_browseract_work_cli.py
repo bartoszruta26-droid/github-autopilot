@@ -157,3 +157,38 @@ class WorkCliTests(unittest.TestCase):
             self.assertEqual({f.name:f.stat().st_mtime_ns for f in out.iterdir()},before)
             self.assertEqual(run.call_count,count)
             self.assertEqual((self.inbox/"voice.wav").read_bytes(),data)
+
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg") and __import__("shutil").which("ffprobe"),
+                         "FFmpeg required")
+    def test_terminal_default_mp3_and_recovery(self):
+        import wave
+        execute_request(self.request("prepare"))
+        out=self.root/"output"; out.mkdir()
+        with patch("autopilot.browseract_executor._run",return_value=CLICK_PAGE) as run:
+            snap=execute_request(self.request("observe"))
+            execute_request(self.request("click",{"state_sha256":snap["stateSha256"],
+                "action":"export-audio","index":7,"label":"Download audio"}))
+            with wave.open(str(self.inbox/"voice.wav"),"wb") as w:
+                w.setparams((1,2,22050,0,"NONE","not compressed"))
+                w.writeframes(b"\0\0"*2205)
+            data=(self.inbox/"voice.wav").read_bytes()
+            local={k:v for k,v in self.context.items() if k not in
+                   ("session_matches","guide_verified","exclusive_session")}
+            local.update(options(host="CHAT",browser_control=False,export_available=False))
+            p={"download_action":"export-audio","download_completed":True,
+               "file_correlated":True,"filename":"voice.wav","expected_bytes":len(data),
+               "expected_sha256":hashlib.sha256(data).hexdigest()}
+            execute_request(self.request("record",p,local))
+            p.update(output_dir=str(out),stem="lesson",output_authorized=True)
+            count=run.call_count
+            result=execute_request(self.request("export",p,local))
+            self.assertEqual(result["action"],"CONTINUE_AUTOPILOT")
+            self.assertEqual([f["format"] for f in result["manifest"]["files"]],["mp3"])
+            self.assertEqual(set(f.name for f in out.iterdir()),{"lesson.mp3","lesson.json"})
+            self.assertEqual(result["manifest"]["files"][0]["sampleRate"],44100)
+            self.assertIsNone(result["manifest"]["files"][0]["bitDepth"])
+            self.assertEqual(execute_request(self.request("recover-export",p,local))["manifest"],
+                             result["manifest"])
+            self.assertEqual(run.call_count,count)
+            self.assertEqual((self.inbox/"voice.wav").read_bytes(),data)
