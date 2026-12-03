@@ -1,0 +1,116 @@
+"""Local reference implementation for durable Julia/Work orchestration."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+from autopilot.work_store import WorkStore, Conflict
+
+def order(**overrides):
+    return dict(dict(orderId="J1", sessionId="session-a", taskId="T1",
+                     operationKey="owner/repo:dev:T1", repository="owner/repo",
+                     branch="dev", head="a"*40, revision=1, scope="fix UI",
+                     criteria=["test UI"]), **overrides)
+
+def caps(**overrides):
+    return dict(dict(authorized=True, native_available=True,
+                     julia_available=False, confirmation_required=False), **overrides)
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "state.sqlite"
+        self.store = WorkStore(self.path)
+        self.key = order()["operationKey"]
+
+    def submit(self):
+        return self.store.submit(order(), authorized=True)
+
+    def test_persistence(self):
+        initial = self.submit()
+        self.assertEqual(WorkStore(self.path).read(self.key), initial)
+
+    def test_idempotent_submission(self):
+        initial = self.submit()
+        self.assertEqual(self.submit(), initial)
+        self.assertEqual(len(self.store.events(self.key)), 1)
+
+    def test_identity_conflict(self):
+        self.submit()
+        with self.assertRaises(Conflict):
+            self.store.submit(order(scope="different scope"), authorized=True)
+
+    def test_unauthorized_duplicate(self):
+        self.submit()
+        with self.assertRaises(PermissionError):
+            self.store.submit(order(), authorized=False)
+
+    def test_cas_conflict(self):
+        initial = self.submit()
+        self.store.reserve(self.key, initial["version"], **caps())
+        with self.assertRaises(Conflict):
+            WorkStore(self.path).reserve(self.key, initial["version"], **caps())
+
+    def test_missing_capability_no_attempt(self):
+        initial = self.submit()
+        result = self.store.reserve(self.key, initial["version"],
+                                    **caps(native_available=False))
+        self.assertEqual(result["packet"]["attempts"], 0)
+
+    def test_confirmation_does_not_dispatch(self):
+        initial = self.submit()
+        launch = Mock()
+        result = self.store.dispatch(self.key, initial["version"], launch,
+                                     **caps(confirmation_required=True))
+        launch.assert_not_called()
+        self.assertEqual(result["packet"]["state"], "AWAIT_PLATFORM_CONFIRMATION")
+
+    def test_persist_before_call_and_no_replay(self):
+        initial = self.submit()
+        def launch(packet):
+            self.assertEqual(self.store.read(self.key)["packet"], packet)
+            self.assertEqual(packet["state"], "DISPATCH_PENDING")
+        callback = Mock(side_effect=launch)
+        result = self.store.dispatch(self.key, initial["version"], callback, **caps())
+        self.store.dispatch(self.key, result["version"], callback, **caps())
+        callback.assert_called_once()
+
+    def test_exception_preserves_pending(self):
+        initial = self.submit()
+        callback = Mock(side_effect=TimeoutError("secret details"))
+        with self.assertRaises(TimeoutError):
+            self.store.dispatch(self.key, initial["version"], callback, **caps())
+        self.assertEqual(self.store.read(self.key)["packet"]["state"], "DISPATCH_PENDING")
+        self.assertEqual(len(self.store.events(self.key)), 2)
+
+    def test_recovery_requires_authoritative_absence(self):
+        initial = self.submit()
+        p = self.store.reserve(self.key, initial["version"], **caps())
+        r = self.store.recover(self.key, p["version"], effect="UNKNOWN", authorized=True)
+        self.assertEqual(r, p)
+        r = self.store.recover(self.key, p["version"], effect="ABSENT", authorized=True)
+        self.assertEqual(r["packet"]["state"], "HANDOFF_READY")
+        self.assertEqual(r["packet"]["attempts"], 1)
+
+    def test_monitor_requires_authentication_and_verification(self):
+        initial = self.submit()
+        p = self.store.reserve(self.key, initial["version"], **caps())
+        o = {k:p["packet"][k] for k in ("orderId","sessionId","taskId","operationKey",
+                                       "repository","branch","head","revision")}
+        o.update(attempt=1,workId="W1",status="SUCCEEDED",resultHead="b"*40)
+        with self.assertRaises(PermissionError):
+            self.store.monitor(self.key, p["version"], o, authenticated=False)
+        v = self.store.monitor(self.key, p["version"], o, authenticated=True)
+        self.assertEqual(v["packet"]["state"], "VERIFY_PENDING")
+        v = self.store.monitor(self.key, v["version"], o, authenticated=True,
+                               verified_head="b"*40, criteria_verified=True)
+        self.assertEqual(v["packet"]["state"], "VERIFIED")
+
+    def test_events_do_not_expose_scope_or_session(self):
+        self.submit()
+        events = str(self.store.events(self.key))
+        self.assertNotIn("fix UI", events)
+        self.assertNotIn("session-a", events)
+
+if __name__ == "__main__":
+    unittest.main()
