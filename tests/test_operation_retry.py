@@ -1,0 +1,82 @@
+"""Retry policy regression tests; no external services or sleeps."""
+import unittest
+from autopilot import scheduled_start
+
+
+class OperationRetryTests(unittest.TestCase):
+    def decide(self, **kw):
+        planner = getattr(scheduled_start, "operation_retry", None)
+        self.assertTrue(callable(planner), "Missing operation retry planner")
+        return planner(**{"stage": "TARGET_READ", "attempts": 1,
+                          "failure": "TRANSIENT", "authorized": True, **kw})
+
+    def test_transient_read_retry_second_and_third(self):
+        for attempts in (1, 2):
+            with self.subTest(attempts=attempts):
+                result = self.decide(attempts=attempts)
+                self.assertEqual((result["action"], result["nextAttempt"]),
+                                 ("RETRY", attempts + 1))
+
+    def test_generation_failure_retries_without_external_write(self):
+        self.assertEqual(self.decide(stage="GENERATE", attempts=2)["action"], "RETRY")
+
+    def test_source_read_retry_distinct_from_plugin_activation(self):
+        self.assertEqual(self.decide(stage="INITIALIZATION_READ")["action"], "RETRY")
+
+    def test_third_failure_ends_retries(self):
+        self.assertEqual(self.decide(attempts=3)["action"], "CHANGE_STRATEGY")
+        self.assertIsNone(self.decide(attempts=4)["nextAttempt"])
+
+    def test_ambiguous_write_never_replayed_without_readback(self):
+        for failure in ("TRANSIENT", "AMBIGUOUS", "UNKNOWN", "RATE_LIMIT"):
+            with self.subTest(failure=failure):
+                self.assertEqual(self.decide(stage="WRITE", failure=failure)["action"],
+                                 "RECONCILE_WRITE")
+
+    def test_existing_write_verified_even_after_third_attempt(self):
+        result = self.decide(stage="WRITE", attempts=3, failure="AMBIGUOUS", effect="PRESENT")
+        self.assertEqual(result["action"], "VERIFY_EXISTING")
+        self.assertIsNone(result["nextAttempt"])
+
+    def test_absence_without_fresh_head_is_not_permission_to_retry(self):
+        self.assertEqual(self.decide(stage="WRITE", effect="ABSENT")["action"],
+                         "REPLAN_WRITE")
+
+    def test_confirmed_absence_and_fresh_head_allow_retry(self):
+        self.assertEqual(self.decide(stage="WRITE", effect="ABSENT",
+                                    head_fresh=True)["nextAttempt"], 2)
+
+    def test_conflict_requires_replan_even_with_fresh_head(self):
+        self.assertEqual(self.decide(stage="WRITE", failure="CONFLICT",
+                                    effect="ABSENT", head_fresh=True)["action"], "REPLAN_WRITE")
+
+    def test_denial_and_confirmation_never_trigger_retry(self):
+        self.assertEqual(self.decide(failure="ACCESS_DENIED")["action"], "BLOCKED")
+        self.assertEqual(self.decide(failure="CONFIRMATION_REQUIRED")["action"],
+                         "AWAIT_CONFIRMATION")
+        self.assertEqual(self.decide(authorized=False)["action"], "BLOCKED")
+
+    def test_expired_budget_preserves_unresolved_write(self):
+        result = self.decide(stage="WRITE", failure="AMBIGUOUS", within_budget=False)
+        self.assertEqual(result["action"], "TIME_END")
+        self.assertTrue(result["reconcileRequired"])
+        self.assertIsNone(result["nextAttempt"])
+
+    def test_rate_limit_requires_observed_retry_after(self):
+        self.assertEqual(self.decide(failure="RATE_LIMIT")["action"], "OBSERVE_RETRY_AFTER")
+        result = self.decide(failure="RATE_LIMIT", retry_after_seconds=30)
+        self.assertEqual((result["action"], result["delaySeconds"], result["nextAttempt"]),
+                         ("WAIT_RETRY_AFTER", 30, None))
+        self.assertEqual(self.decide(failure="RATE_LIMIT", retry_after_seconds=0)["action"], "RETRY")
+
+    def test_unknown_and_invalid_failure_not_blindly_retried(self):
+        self.assertEqual(self.decide(failure="UNKNOWN")["action"], "INSPECT")
+        self.assertEqual(self.decide(failure="INVALID_INPUT")["action"], "REVIEW_INPUT")
+
+    def test_explicit_types_and_stage_specific_observations(self):
+        for kw in ({"attempts": True}, {"attempts": 0}, {"within_budget": 1},
+                   {"effect": "PRESENT"}, {"head_fresh": True},
+                   {"retry_after_seconds": 2}, {"failure": "FICTION"},
+                   {"failure": "RATE_LIMIT", "retry_after_seconds": -1}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.decide(**kw)
