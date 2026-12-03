@@ -176,5 +176,45 @@ class TransportTests(unittest.TestCase):
             self.coordinator(self.adapter()).dispatch(self.key,initial["version"],confirmation_required=False)
         self.launch.assert_not_called()
 
+    def test_revocation_after_reservation_stops_launch(self):
+        initial = self.accept()
+        self.authorize.side_effect = lambda action, p: p["state"] != "DISPATCH_PENDING"
+        with self.assertRaises(PermissionError):
+            self.coordinator(self.adapter()).dispatch(self.key,initial["version"],confirmation_required=False)
+        self.launch.assert_not_called()
+        self.assertEqual(self.store.read(self.key)["packet"]["state"],"DISPATCH_PENDING")
+
+    def test_malformed_work_receipts_are_rejected(self):
+        for i, changes in enumerate((dict(workId=""), dict(status=[]),
+                                     dict(status="SUCCEEDED",resultHead="bad"),
+                                     dict(workId="a\n b"))):
+            key = "malformed-"+str(i)
+            record = self.gateway.accept(order(operationKey=key,branch="dev-"+str(i)))
+            self.launch.side_effect = lambda p: receipt(p, **changes)
+            with self.subTest(changes=changes), self.assertRaises(ReceiptError):
+                self.coordinator(self.adapter()).dispatch(key,record["version"],confirmation_required=False)
+            self.assertEqual(self.store.read(key)["packet"]["state"],"DISPATCH_PENDING")
+
+    def test_wrong_work_id_rejected_after_binding(self):
+        initial = self.accept()
+        c = self.coordinator(self.adapter())
+        r = c.dispatch(self.key,initial["version"],confirmation_required=False)
+        self.observe.side_effect = lambda p: receipt(p,workId="W2")
+        with self.assertRaises(ReceiptError):
+            c.poll(self.key,r["version"])
+        self.assertEqual(self.store.read(self.key),r)
+
+    def test_revocation_before_recovery_probe(self):
+        initial = self.accept()
+        self.launch.side_effect = None
+        self.launch.return_value = None
+        c = self.coordinator(self.adapter())
+        p = c.dispatch(self.key,initial["version"],confirmation_required=False)
+        self.authorize.side_effect = [True, False]
+        with self.assertRaises(PermissionError):
+            c.recover(self.key,p["version"])
+        self.probe.assert_not_called()
+        self.assertEqual(self.store.read(self.key),p)
+
 if __name__ == "__main__":
     unittest.main()
