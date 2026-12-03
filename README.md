@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-1 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -160,3 +160,6 @@ Odrębne przestrzenie stanu i gałęzi, blokady lokalnego checkpointu i wykonawc
 ## Kandydat 0.39.5 — utrzymanie i zaległości historyczne
 
 Wzmocniono walidację i odzyskiwanie checkpointów, adaptację, portfel projektów, rejestr możliwości, mapę i selekcję kontekstu, bramki operacji i przeglądu, raportowanie oraz integralność obu pakietów ZIP. Szczegóły: [zakres](docs/development/LEGACY_0395.md), [dowody implementacyjne](docs/verification/LEGACY_IMPLEMENTATION_EVIDENCE.md) i [oddzielna ewaluacja hosta](docs/verification/HOST_EVALUATION.md). To wersja źródłowa kandydata, nie potwierdzenie publikacji ani aktualizacji instalacji.
+
+## Wydanie etapowe 0.39.5.1
+Zachowuje pełny historyczny kod 0.39.5. Manifest 0.39.5-1 jest prerelease, nie potwierdzeniem publikacji. Macierz testów rzeczywistego hosta dla stabilnego 0.39.5 nie przyjmuje automatycznie dowodów prerelease. Kolejność: [plan integracji](docs/development/RECONCILE_0395_V2.md).
