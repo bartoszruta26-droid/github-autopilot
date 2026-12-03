@@ -1,0 +1,85 @@
+"""Verify existing converted audio without starting a browser or conversion."""
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from autopilot.audio_recovery import verify_imported_export
+
+class AudioRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.source_hash="a"*64
+        self.payload=b"fixture audio"
+        self.audio=self.root/"lesson.wav"
+        self.audio.write_bytes(self.payload)
+        self.manifest=self.root/"lesson.json"
+        self.data={"provider":"imported_audio","language":None,"resampler":"soxr-vhq",
+            "precision":28,"requested":{"bitDepth":24,"sampleRate":96000},
+            "source":{"sha256":self.source_hash,"sampleRate":22050,"bitDepth":16,"codec":"pcm_s16le"},
+            "files":[{"file":"lesson.wav","format":"wav","codec":"pcm_s24le",
+                "durationSeconds":1.0,"sampleRate":96000,"channels":1,"bitDepth":24,
+                "bytes":len(self.payload),"sha256":hashlib.sha256(self.payload).hexdigest()}]}
+        self.write()
+
+    def write(self):
+        self.manifest.write_text(json.dumps(self.data),encoding="utf-8")
+
+    def verify(self,**kw):
+        return verify_imported_export(self.root,"lesson",**{
+            "source_sha256":self.source_hash,"formats":["wav"],**kw})
+
+    def test_existing_manifest_and_files_reused_read_only(self):
+        before=self.audio.stat().st_mtime_ns
+        self.assertEqual(self.verify(),self.data)
+        self.assertEqual(self.audio.stat().st_mtime_ns,before)
+
+    def test_wrong_source_or_profile_rejected(self):
+        for kw in ({"source_sha256":"b"*64},{"rate":44100},{"bits":16},{"formats":["flac"]}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.verify(**kw)
+
+    def test_changed_file_rejected(self):
+        self.audio.write_bytes(b"fixture audix")
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_path_traversal_rejected(self):
+        self.data["files"][0]["file"]="../lesson.wav"
+        self.write()
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_missing_manifest_is_not_success(self):
+        self.manifest.unlink()
+        with self.assertRaises(FileNotFoundError): self.verify()
+        self.assertTrue(self.audio.exists())
+
+    def test_duplicate_format_rejected(self):
+        self.data["files"].append(dict(self.data["files"][0]))
+        self.write()
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_symlink_audio_rejected(self):
+        self.audio.unlink()
+        other=self.root/"other.wav"
+        other.write_bytes(self.payload)
+        self.audio.symlink_to(other)
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_invalid_numeric_metadata_rejected(self):
+        for key,value in (("channels",True),("durationSeconds",float("nan")),("bytes",True)):
+            original=self.data["files"][0][key]
+            self.data["files"][0][key]=value
+            self.write()
+            with self.assertRaises(ValueError): self.verify()
+            self.data["files"][0][key]=original
+
+    def test_duplicate_json_keys_rejected(self):
+        self.manifest.write_text(self.manifest.read_text()[:-1]+',"provider":"imported_audio"}')
+        with self.assertRaises(ValueError): self.verify()
+
+    def test_no_claim_for_other_provider(self):
+        self.data["provider"]="piper"
+        self.write()
+        with self.assertRaises(ValueError): self.verify()
