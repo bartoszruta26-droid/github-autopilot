@@ -69,6 +69,9 @@ Stosuj references/release-gates.md: przed scaleniem sprawdź jawne upoważnienie
 ## RETRY-0.39.4 — rzeczywiste ponowienia i trwałość
 Stosuj references/recovery.md: maksymalnie trzy rzeczywiste próby tej samej operacji w autoryzowanym zakresie, z zachowaniem operationKey i licznika. Po niejednoznacznym zapisie uzgodnij skutek przed ponowieniem. Respektuj Retry-After także przed odczytem kontrolnym, TIME_END i odmowę dostępu. Rozpoznanie wtyczek pozostaje odrębną procedurą. Nie zgłaszaj WORK_VERIFIED z niespójnego stanu inicjalizacji; po wznowieniu nie zmieniaj zapisanego terminu ani nie cofaj ostatniej obserwacji zegara. To procedura wykonawcza, nie gwarancja uruchomienia hosta.
 
+## Równoległe rozmowy i harmonogramy
+Stosuj references/concurrency.md przed wyborem kolejki i każdą współdzieloną mutacją. Oddziel sessionId, checkpoint, raport, budżet oraz gałąź zadaniową; nie zakładaj dostępu do innych rozmów. Przy wspólnym ref wymagaj warunkowego expected_sha i force=false, a przy konflikcie uzgodnij rzeczywisty stan przed ponowieniem. Nie twierdź, że skill zapewnia globalną blokadę lub samodzielny dostęp do ID rozmowy.
+
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.
 2. Wybierz jedno READY, oznacz ACTIVE, wykonaj, zapisz na gałęzi zadaniowej z kontrolą SHA, zweryfikuj według references/verification.md, utrwal dowody i przejdź do następnego zadania. Najwyżej jedno ACTIVE; bez zagnieżdżonych przebiegów. Nie twórz sztucznych commitów.

@@ -10,3 +10,6 @@
 Pomocniki autopilot.release_gates.merge_gate, publication_gate i readback_gate oceniają przekazane obserwacje; nie ustalają prawdziwości dowodów, nie nadają zgody i nie wykonują operacji hosta. Kod własny, bez importowania kodu AgentSys.
 
 Nie wykorzystuj tego samego run ID ani job ID jako dowodu dwóch odrębnych wymaganych workflow. Jeśli jeden workflow zawiera wiele wymaganych zadań, weryfikuj je razem jako jeden przebieg. CI_EVIDENCE_REUSED blokuje scalenie do uzgodnienia źródeł; odrębność identyfikatorów nie zastępuje niezależnej kontroli tożsamości workflow.
+
+## Współbieżne wydania
+Stosuj concurrency.md. Odczytaj świeże head/base PR i expected_release_id; nie anuluj obcych CI, nie scalaj cudzego PR poza zakresem. Powtórzenie nieznanej aktualizacji wtyczki wymaga uzgodnienia z niezależnym odczytem wydania.

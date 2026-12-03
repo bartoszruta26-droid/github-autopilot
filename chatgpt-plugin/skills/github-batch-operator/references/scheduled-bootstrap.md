@@ -40,3 +40,6 @@ Pomocnik `autopilot.scheduled_start.execution_gate` wskazuje pierwszą nieukońc
 
 ## Spójność dowodów i migracji 0.39.4
 WORK_VERIFIED wymaga trybu NATIVE, FALLBACK lub DIRECT_GITHUB, wykonalnego planu READ_TARGET / EXECUTE_NEXT_TASK, rzeczywistego odczytu docelowego i zweryfikowanych jednostek. PENDING i BLOCKED nie są trybami wykonawczymi. Przeciwny zestaw obserwacji wymaga uzgodnienia, nie raportu sukcesu. Migracja znanego polecenia zachowuje zarówno krótki nagłówek @GitHub AutoPilot @GitHub @Superpowers, jak i pełny z @Replit @Context7 oraz jawny wariant z dodatkowym @BrowserAct. Zachowuje LF lub CRLF nagłówka i nie zmienia treści zakresu poza rozpoznanymi regułami raportowania. Nieznane wtyczki w nagłówku wymagają przeglądu; nie zmienia samodzielnie harmonogramów ani nie nadaje uprawnień BrowserAct. Po rzeczywistym błędzie stosuj RETRY-0.39.4 w recovery.md i pomocnik operation_retry, jeśli dostępny. Nie powtarzaj samego odkrywania wtyczek ani nie wyliczaj prób z tekstowych wzmianek.
+
+## Równoległe przebiegi
+Stosuj concurrency.md. Każdy nowy przebieg otrzymuje odrębny stan, a wznowienie zachowuje sessionId, zakres, termin i dowody. Nie kopiuj kolejki innego harmonogramu ani nie zakładaj, że ta sama nazwa repozytorium oznacza tę samą sesję. Konflikt CAS nie jest awarią wtyczki.

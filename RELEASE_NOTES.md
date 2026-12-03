@@ -21,3 +21,5 @@
 - Existing private plugin identity, onboarding prompts and audience preserved. Public draft remains incomplete and is not submitted.
 - No guarantee of automatic native plugin availability. Live BrowserAct account and native Read Aloud export remain unverified; offline HTTP fixtures and real FFmpeg conversion are covered by CI.
 - Python helpers are developer tooling; the installed package is skills-only. Publishing does not create an always-running process or modify schedules.
+
+- Współbieżność: osobne przestrzenie nazw sesji i gałęzi, warunkowe zapisy współdzielonych ref, lokalne blokady checkpointu i runnera, zachowanie identyfikatora sesji w kolejnych rewizjach. Bez deklaracji globalnej blokady rozmów ChatGPT.

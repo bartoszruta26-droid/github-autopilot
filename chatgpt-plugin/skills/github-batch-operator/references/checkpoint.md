@@ -41,3 +41,6 @@ W kolejnej rewizji tego samego checkpointu zachowuj przypisane operationKey i ni
 Ukończone zadanie DONE zachowuje stan, kryteria akceptacji, zapisany commitSha oraz wcześniejsze dowody. Można dopisać nowe dowody. W razie regresji dodaj osobne zadanie naprawcze z własnym ID i operationKey; nie przywracaj historycznego DONE do READY. Nie jest to dowód, że późniejszy HEAD nadal spełnia dawne kryteria.
 
 Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym attempts >= 3 nie wybieraj go do nowego EXECUTE. Nadal uzgadniaj ACTIVE, VERIFY i znany skutek VERIFY_EXISTING. Wybierz inne kwalifikujące się zadanie; jeśli ich brak, zgłoś BLOCKED i zaplanuj odrębne rozwiązanie bez resetowania licznika. Starsze zadania bez attempts zachowują domyślną wartość 0.
+
+## Sesje równoległe
+Stosuj concurrency.md. Opcjonalne sessionId jest niezmienną częścią prywatnej tożsamości checkpointu; brak pola w starszym formacie zachowuje zgodność. Lokalny zapis obejmuje teraz odczyt rewizji i podmianę wspólną blokadą POSIX. Nie traktuj jej jako blokady GitHub.

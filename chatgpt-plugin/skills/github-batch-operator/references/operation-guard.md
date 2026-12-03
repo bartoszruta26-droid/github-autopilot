@@ -5,3 +5,6 @@ Przed zapisem: sprawdź konkretną autoryzację, tożsamość repozytorium i ga�
 Po zapisie: odczytaj faktyczny commit z niezmiennego SHA, porównaj zawartość i diff z celem, sprawdź wymagane testy oraz CI przypisane do tego samego commitu. Przy niezgodności lub oczekiwaniu utrwal VERIFY albo BLOCKED z dowodem. Nie oznaczaj DONE przed spełnieniem wszystkich kryteriów; nie ponawiaj zapisu bez uzgodnienia zdalnego stanu. Jeżeli testy nie są wymagane, jawnie uzasadnij to w planie; znana regresja nie jest sukcesem. Scalanie i publikację kontroluj oddzielnie.
 
 Pomocniki autopilot.operation_guard.preflight i verify_write są lokalnymi klasyfikatorami przekazanych obserwacji. Nie sprawdzają samodzielnie dostępu, nie blokują narzędzi hosta, nie wykonują testów i nie potwierdzają prawdziwości dowodów. W ChatGPT wykonuj rzeczywiste odczyty i kontrole; nie deklaruj automatycznej bramki platformy.
+
+## Współbieżność
+Stosuj concurrency.md: świeży HEAD, stabilny operationKey, warunkowy expected_sha i force=false dla współdzielonej gałęzi. Przy nieznanym skutku lub zmianie HEAD najpierw uzgodnij stan. Brak warunkowej mutacji oznacza izolację w autoryzowanej gałęzi albo blokadę.
