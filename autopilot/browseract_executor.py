@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import time
 
@@ -141,11 +142,8 @@ def click_once(snapshot, *, session, expected_url, response_id, job_id, action,
     if (not isinstance(action, str) or action not in _LABELS or not isinstance(label, str)
             or label not in _LABELS[action] or type(index) is not int or index < 0):
         raise ExecutorError('Unapproved audio control')
-    root = Path(journal_dir)
-    if root.is_symlink() or not root.is_dir():
-        raise ValueError('Expected dedicated private journal directory')
-    marker = root / (job_id + '.' + action + '.json')
-    if marker.exists() or marker.is_symlink():
+    marker, returned = _journal_paths(journal_dir, job_id, action)
+    if any(p.exists() or p.is_symlink() for p in (marker, returned)):
         raise FileExistsError('Existing click journal requires reconciliation')
     if not isinstance(snapshot, dict) or snapshot.get('session') != session or snapshot.get('url') != expected_url:
         raise ExecutorError('Snapshot does not match session and conversation')
@@ -154,16 +152,96 @@ def click_once(snapshot, *, session, expected_url, response_id, job_id, action,
     _remaining(deadline)
     if fresh['stateSha256'] != snapshot.get('stateSha256') or not _matches(fresh['state'], index, label):
         raise ExecutorError('Changed state or unverified control; inspect again')
-    record = {'state': 'CLICK_PENDING', 'jobId': job_id, 'responseId': response_id,
+    record = {'version': 1, 'state': 'CLICK_PENDING', 'jobId': job_id, 'responseId': response_id,
               'session': session, 'operation': action, 'stateSha256': fresh['stateSha256'],
+              'conversationSha256': hashlib.sha256(expected_url.encode('utf-8')).hexdigest(),
               'index': index}
     _remaining(deadline)
-    fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    _write_marker(marker, record)
+    # Never erase a pending marker after a failure or after a returned command.
+    _run(session, ['click', str(index)], _remaining(deadline))
+    _remaining(deadline)
+    result = {**record, 'state': 'CLICK_COMMAND_RETURNED'}
+    _write_marker(returned, result)
+    return {**result, 'action': 'CLICK_COMMAND_RETURNED', 'audioVerified': False}
+
+
+
+def _journal_paths(journal_dir, job_id, action):
+    root = Path(journal_dir)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('Expected dedicated private journal directory')
+    prefix = job_id + '.' + action
+    return root / (prefix + '.json'), root / (prefix + '.returned.json')
+
+
+def _write_marker(path, record):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as stream:
         json.dump(record, stream)
         stream.flush()
         os.fsync(stream.fileno())
-    # Never erase a pending marker after a failure or after a returned command.
-    _run(session, ['click', str(index)], _remaining(deadline))
-    _remaining(deadline)
-    return {**record, 'action': 'CLICK_COMMAND_RETURNED'}
+
+
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate journal field')
+        result[key] = value
+    return result
+
+
+def _read_marker(path):
+    try:
+        if path.is_symlink():
+            raise ValueError('Unexpected journal link')
+        fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+        with os.fdopen(fd, 'rb') as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError('Expected regular journal file')
+            raw = stream.read(4097)
+        if len(raw) > 4096:
+            raise ValueError('Journal exceeds size limit')
+        value = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_pairs)
+    except (OSError, ValueError, RecursionError):
+        raise ExecutorError('Invalid or incomplete click journal; reconcile manually') from None
+    if not isinstance(value, dict):
+        raise ExecutorError('Invalid click journal')
+    return value
+
+
+def inspect_click_journal(*, session, expected_url, response_id, job_id, action,
+                          journal_dir, authorized):
+    """Read local command evidence without browser access or replay.
+
+    A returned command is not evidence that the audio played or was exported.
+    Caller must independently reconcile the actual session and download.
+    A missing marker is not evidence that a click never happened.
+    """
+    _gate(session, expected_url, authorized, True, True)
+    if any(not isinstance(v, str) or not _ID.fullmatch(v) for v in (job_id, response_id)):
+        raise ValueError('Invalid operation identity')
+    if not isinstance(action, str) or action not in _LABELS:
+        raise ValueError('Invalid audio operation')
+    marker, returned = _journal_paths(journal_dir, job_id, action)
+    if not any(p.exists() or p.is_symlink() for p in (marker, returned)):
+        return {'action': 'NO_CLICK_RECORD', 'audioVerified': False}
+    pending = _read_marker(marker)
+    expected = {'version': 1, 'state': 'CLICK_PENDING', 'jobId': job_id,
+                'responseId': response_id, 'session': session, 'operation': action,
+                'conversationSha256': hashlib.sha256(expected_url.encode('utf-8')).hexdigest()}
+    if (set(pending) != set(expected) | {'index', 'stateSha256'}
+            or type(pending.get('version')) is not int
+            or any(pending.get(k) != v for k, v in expected.items())
+            or type(pending.get('index')) is not int or pending['index'] < 0
+            or not isinstance(pending.get('stateSha256'), str)
+            or not re.fullmatch(r'[a-f0-9]{64}', pending['stateSha256'])):
+        raise ExecutorError('Click journal identity mismatch')
+    if not returned.exists() and not returned.is_symlink():
+        return {**pending, 'action': 'RECONCILE_CLICK', 'audioVerified': False}
+    result = _read_marker(returned)
+    if (type(result.get('version')) is not int or type(result.get('index')) is not int
+            or result != {**pending, 'state': 'CLICK_COMMAND_RETURNED'}):
+        raise ExecutorError('Returned command journal mismatch')
+    return {**result, 'action': 'CLICK_COMMAND_RETURNED', 'audioVerified': False}

@@ -143,3 +143,60 @@ class ExecutorTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 self.observe(budget_seconds=value)
         self.run.assert_not_called()
+
+
+    def inspect(self, **kw):
+        from autopilot.browseract_executor import inspect_click_journal
+        return inspect_click_journal(**{'session':'existing-1','expected_url':URL,
+            'response_id':'response-1','job_id':'lesson-1','action':'read-aloud',
+            'journal_dir':self.root,'authorized':True,**kw})
+
+    def test_returned_command_journal_is_read_only_not_audio_completion(self):
+        snapshot = self.observe()
+        self.click(snapshot)
+        self.run.reset_mock()
+        before = {p.name:p.read_bytes() for p in self.root.iterdir()}
+        self.assertEqual(len(before),2)
+        result = self.inspect()
+        self.assertEqual(result['action'],'CLICK_COMMAND_RETURNED')
+        self.assertFalse(result['audioVerified'])
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.root.iterdir()})
+        self.run.assert_not_called()
+
+    def test_pending_record_requires_reconciliation_without_replay(self):
+        snapshot = self.observe()
+        self.run.side_effect = [PAGE,ExecutorError('uncertain')]
+        with self.assertRaises(ExecutorError): self.click(snapshot)
+        self.run.reset_mock()
+        result=self.inspect()
+        self.assertEqual(result['action'],'RECONCILE_CLICK')
+        self.assertFalse(result['audioVerified'])
+        self.run.assert_not_called()
+
+    def test_journal_requires_exact_identity(self):
+        snapshot=self.observe()
+        self.click(snapshot)
+        self.run.reset_mock()
+        for kw in ({'expected_url':'https://chatgpt.com/c/other'},
+                   {'response_id':'response-2'},{'session':'other-2'}):
+            with self.subTest(kw=kw),self.assertRaises(ExecutorError): self.inspect(**kw)
+        self.run.assert_not_called()
+
+    def test_corrupt_or_duplicate_return_marker_fails_closed(self):
+        snapshot=self.observe()
+        self.click(snapshot)
+        marker=self.root/'lesson-1.read-aloud.returned.json'
+        marker.write_text('{"state":"CLICK_COMMAND_RETURNED","state":"CLICK_PENDING"}')
+        with self.assertRaises(ExecutorError): self.inspect()
+        marker.unlink()
+        marker.symlink_to(self.root/'lesson-1.read-aloud.json')
+        with self.assertRaises(ExecutorError): self.inspect()
+
+    def test_orphan_return_marker_blocks_new_click(self):
+        snapshot=self.observe()
+        self.click(snapshot)
+        (self.root/'lesson-1.read-aloud.json').unlink()
+        with self.assertRaises(ExecutorError): self.inspect()
+        count=self.run.call_count
+        with self.assertRaises(FileExistsError): self.click(snapshot)
+        self.assertEqual(count,self.run.call_count)
