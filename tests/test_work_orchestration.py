@@ -96,6 +96,15 @@ class OrchestrationTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 julia_gateway(order(**changes), authorized=True)
 
+    def test_gateway_reuses_legacy_literal_resource_validation(self):
+        for repository in ("owner/..", "./repo", "owner/."):
+            with self.subTest(repository=repository), self.assertRaises(ValueError):
+                julia_gateway(order(repository=repository), authorized=True)
+        for branch in ("HEAD", "-bad", "dev..other", "refs/@{1}", "a/.hidden", "a.lock", "a b", "a//b"):
+            with self.subTest(branch=branch), self.assertRaises(ValueError):
+                julia_gateway(order(branch=branch), authorized=True)
+        self.assertEqual(julia_gateway(order(branch="feat/valid"), authorized=True)["branch"], "feat/valid")
+
     def test_unbound_pending_requires_no_work_id(self):
         p = dict(pending(), workId="unexpected")
         with self.assertRaises(ValueError):
