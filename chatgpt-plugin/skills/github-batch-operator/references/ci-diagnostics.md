@@ -16,3 +16,6 @@ Zakończony nieprzerwany run z kompletną listą zadań nie może zawierać zada
 
 ## 0.39.5 — szybki dowód przed zależnościami audio
 Workflow verify uruchamia najpierw celowany zestaw regresji rdzenia bez instalowania audio, aby usterka schematów, pakietu lub bramek CI była widoczna przed potencjalnym opóźnieniem apt. Następnie zachowuje pełny zestaw unittest, smoke test, budowę obu archiwów oraz oddzielny job bwe-cpu. Sukces preflight jest dowodem cząstkowym, nie PASS całego workflow; nie używaj go do obchodzenia obowiązkowych bramek. Nie sumuj powtórzonych metod jako nowych zadań.
+
+## 0.39.5 — ograniczenie instalacji zależności CI
+Na podstawie obserwowanych opóźnień apt w poprzednich przebiegach ograniczono instalację audio w verify do 6 minut, instalację fixture BWE oraz audio BWE do 4 minut każda. Apt ma jawne 30-sekundowe limity połączeń HTTP/HTTPS i dwa ponowienia; pip ma 30-sekundowy timeout sieci i dwa ponowienia. Limity są polityką tego repozytorium i mogą zakończyć wolne, lecz poprawne pobieranie; nie są gwarancją czasu całego CI ani mechanizmem hosta. Nie zmieniono przypiętych wersji, obowiązkowych testów i artefaktów. Przekroczony limit instalacji dokumentuj jako przerwanie lub awarię infrastruktury na podstawie logu, nie regresję bez dowodu.
