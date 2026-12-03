@@ -202,3 +202,40 @@ class LocalRecoveryTests(unittest.TestCase):
             candidate["tasks"][0]["evidence"].append("tests passed")
             checkpoint.save_checkpoint_file(candidate,path,expected_revision=0)
             self.assertEqual(checkpoint.load_checkpoint_file(path),candidate)
+
+    def test_lock_rejects_existing_nonprivate_file(self):
+        from autopilot.concurrency import exclusive_file_lock
+        with tempfile.TemporaryDirectory() as d:
+            target=Path(d)/"state.json"
+            lock=Path(d)/"state.json.lock"
+            lock.write_bytes(b"existing")
+            lock.chmod(0o644)
+            with self.assertRaises(ValueError):
+                with exclusive_file_lock(target):
+                    pass
+            self.assertEqual(lock.read_bytes(),b"existing")
+
+    def test_lock_rejects_hardlinked_file(self):
+        from autopilot.concurrency import exclusive_file_lock
+        with tempfile.TemporaryDirectory() as d:
+            target=Path(d)/"state.json"
+            lock=Path(d)/"state.json.lock"
+            original=Path(d)/"original"
+            original.write_bytes(b"unchanged")
+            original.chmod(0o600)
+            lock.hardlink_to(original)
+            with self.assertRaises(ValueError):
+                with exclusive_file_lock(target):
+                    pass
+            self.assertEqual(original.read_bytes(),b"unchanged")
+
+    def test_lock_reuses_private_inode_without_unlinking(self):
+        from autopilot.concurrency import exclusive_file_lock
+        with tempfile.TemporaryDirectory() as d:
+            target=Path(d)/"state.json"
+            lock=Path(d)/"state.json.lock"
+            with exclusive_file_lock(target):
+                before=lock.stat()
+                self.assertEqual(before.st_mode & 0o777,0o600)
+            with exclusive_file_lock(target):
+                self.assertEqual(lock.stat().st_ino,before.st_ino)
