@@ -28,6 +28,7 @@ PCM = {8: "pcm_u8", 16: "pcm_s16le", 24: "pcm_s24le", 32: "pcm_s32le", 64: "pcm_
 RATES = (22050, 44100, 96000, 192000, 320000)
 DEFAULT_BITS = 24
 DEFAULT_RATE = 96000
+MAX_IMPORT_BYTES = 256 * 1024 * 1024
 IMPORT_FORMATS = {'.wav':'wav', '.mp3':'mp3', '.aac':'aac', '.flac':'flac',
                   '.m4a':'mov', '.mp4':'mov', '.ogg':'ogg', '.opus':'ogg', '.webm':'matroska'}
 
@@ -134,20 +135,56 @@ def import_audio(source, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFA
                          rate=rate, deadline=_deadline(budget_seconds), bwe=bwe)
 
 
+def _copy_import_source(source, dest, *, deadline):
+    """Bound the private snapshot; do not follow a swapped leaf symlink.
+
+    Parent directories must belong to the authorized executor. This is not
+    protection against an untrusted process with the same filesystem access.
+    """
+    _remaining(deadline)
+    source, dest = Path(source), Path(dest)
+    if source.is_symlink():
+        raise ValueError("Symbolic link not allowed")
+    fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(fd, "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or not 1 <= before.st_size <= MAX_IMPORT_BYTES:
+            raise ValueError("Expected bounded nonempty regular audio file")
+        def identity(info):
+            return (info.st_dev, info.st_ino, info.st_size,
+                    info.st_mtime_ns, info.st_ctime_ns)
+        if identity(source.lstat()) != identity(before):
+            raise ValueError("Source identity changed before import")
+        total = 0
+        with dest.open("xb") as out:
+            while True:
+                _remaining(deadline)
+                chunk = stream.read(min(1024 * 1024, before.st_size - total + 1))
+                _remaining(deadline)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > before.st_size:
+                    raise ValueError("Source grew during import")
+                out.write(chunk)
+            if (total != before.st_size or identity(os.fstat(stream.fileno())) != identity(before)
+                    or identity(source.lstat()) != identity(before)):
+                raise ValueError("Source changed during import")
+        _remaining(deadline)
+
+
 def _import_audio(source, output_dir, stem, *, formats, bits, rate, deadline, bwe=None):
     _remaining(deadline)
-    source = _local_file(source)
+    if source is None:
+        raise ValueError("A local file is required")
+    source = Path(source)
     if source.suffix.lower() not in IMPORT_FORMATS:
         raise ValueError("Unsupported imported media type")
 
     def provide(stage):
         copy = stage / ("source" + source.suffix.lower())
-        before = source.stat()
-        shutil.copyfile(source, copy)
-        after = source.stat()
-        if (before.st_size, before.st_mtime_ns, before.st_ino) != (
-                after.st_size, after.st_mtime_ns, after.st_ino):
-            raise ValueError("Source changed during import")
+        _copy_import_source(source, copy, deadline=deadline)
         return copy
 
     return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,

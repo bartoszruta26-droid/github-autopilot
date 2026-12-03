@@ -74,3 +74,6 @@ Po odrębnej weryfikacji pochodzenia, licencji i oczekiwanego SHA-256 wag urucho
 
 ## Artifact Transfer
 Do rzeczywistego zapisu wygenerowanych plików audio stosuj artifact-transfer.md; nie traktuj adresu do odtwarzacza jako eksportu. Duże pliki wymagają odrębnego autoryzowanego transportu.
+
+## AP-020 — bezpieczny import i macierz formatów
+Bezpośredni import lokalnego pliku używa ograniczonej kopii w prywatnym staging, do 256 MiB, odczyt porcjami do 1 MiB, wspólny deadline, bez dowiązania symbolicznego na końcowym pliku i z kontrolą tożsamości inode/dev/size/mtime/ctime przed i po odczycie. Katalog nadrzędny musi być zaufany. Nie uznawaj niepełnego zapisu staging za wynik. Testy `test_audio_profile_matrix.py` obejmują kontrakt 25 profili WAV (5 głębi × 5 częstotliwości) oraz rzeczywistą konwersję FFmpeg i kontrolę FLAC/MP3/AAC przy pięciu profilach częstotliwości. Nie jest to dowód jakości lektora Piper, obsługi modelu ani natywnego Read Aloud. Żądane 64 bit WAV oznacza float64, nie 64-bitową dokładność oryginalnego nagrania.
