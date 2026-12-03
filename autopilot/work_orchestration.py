@@ -47,14 +47,30 @@ def _packet(packet):
     n = packet.get("attempts")
     if type(n) is not int or not 0 <= n <= MAX_ATTEMPTS:
         raise ValueError("Invalid attempt count")
-    if packet.get("workId") is not None and not _label(packet["workId"]):
-        raise ValueError("Invalid Work ID")
-    if packet.get("state") in {"RUNNING", "VERIFY_PENDING", "VERIFIED", "FAILED"} and not packet.get("workId"):
-        raise ValueError("Missing Work ID")
-    if packet.get("state") == "DISPATCH_PENDING" and (n < 1 or packet.get("route") not in {"NATIVE_WORK", "JULIA_DELEGATION"}):
+    state = packet["state"]
+    route = packet.get("route")
+    wid = packet.get("workId")
+    result = packet.get("resultHead")
+    routes = {"NATIVE_WORK", "JULIA_DELEGATION"}
+    bound = {"RUNNING", "VERIFY_PENDING", "VERIFIED", "FAILED"}
+    if state in bound:
+        if not _label(wid) or n < 1 or route not in routes:
+            raise ValueError("Invalid bound Work state")
+    elif wid is not None:
+        raise ValueError("Unexpected Work ID")
+    if state == "DISPATCH_PENDING" and (n < 1 or route not in routes):
         raise ValueError("Missing dispatch intent")
-    if packet.get("state") in {"VERIFY_PENDING", "VERIFIED"} and not _sha(packet.get("resultHead")):
-        raise ValueError("Missing result SHA")
+    if state == "AWAIT_PLATFORM_CONFIRMATION" and (route not in routes or n >= MAX_ATTEMPTS):
+        raise ValueError("Invalid confirmation state")
+    if state in {"RECEIVED", "HANDOFF_READY"} and route is not None:
+        raise ValueError("Unexpected route before dispatch")
+    if state == "RECEIVED" and n != 0:
+        raise ValueError("New order has previous attempts")
+    if state in {"VERIFY_PENDING", "VERIFIED"}:
+        if not _sha(result):
+            raise ValueError("Missing result SHA")
+    elif result is not None:
+        raise ValueError("Unexpected result SHA")
     return deepcopy(packet)
 
 def julia_gateway(order, *, authorized):
@@ -93,15 +109,12 @@ def work_dispatcher(packet, *, authorized, native_available, julia_available,
         p.update(state="DISPATCH_PENDING", route=route, attempts=p["attempts"]+1)
     return p
 
-def work_monitor(packet, observation, *, verified_head=None, criteria_verified=False):
-    """Apply a correlated host observation and independently verified result.
+def work_monitor(packet, observation):
+    """Apply a correlated host observation, never independently certify it.
 
-    Caller must authenticate observations and independently check the repository,
-    changed files, tests and acceptance criteria. No evidence is fetched here.
+    Caller authenticates observations; only verify_work_evidence can produce
+    VERIFIED. This function does not fetch external evidence.
     """
-    _bools(criteria_verified)
-    if verified_head is not None and not _sha(verified_head):
-        raise ValueError("Invalid verified head")
     p = _packet(packet)
     if p["state"] not in {"DISPATCH_PENDING", "RUNNING", "VERIFY_PENDING"}:
         return p
@@ -124,8 +137,6 @@ def work_monitor(packet, observation, *, verified_head=None, criteria_verified=F
         if p["state"] == "VERIFY_PENDING" and p["resultHead"] != result:
             return p
         p.update(state="VERIFY_PENDING", workId=wid, resultHead=result)
-        if criteria_verified and verified_head == result:
-            p["state"] = "VERIFIED"
     return p
 
 def work_recovery(packet, *, effect, authorized):
