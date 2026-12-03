@@ -86,3 +86,6 @@ Oba klienty HTTP jawnie wyłączają automatyczne proxy środowiska; konfiguracj
 
 ## Walidacja hostów magazynu
 Lista dozwolonych hostów jest ograniczona do 64 dokładnych nazw DNS (ASCII, poprawne etykiety, bez adresów IP, wildcardów i lokalnych końcówek). Nadal musi pochodzić z niezależnie zweryfikowanej konfiguracji operatora, nie z odpowiedzi dostawcy. Nie jest to pełna ochrona przed DNS rebinding: środowisko wykonawcze musi egzekwować zaufany DNS i reguły wyjściowego ruchu sieciowego. Nie stosuj tego modułu jako ogólnego serwera pobierającego URL od niezaufanych użytkowników.
+
+## Trwały lokalny dowód pobrania
+Po pobraniu i sprawdzeniu rozmiaru powstaje .browseract-transfer.json z minimalnym wynikiem i SHA-256, bez podpisanego URL. Marker publikowany jest przed kompletnym plikiem, bez nadpisywania. Przy przerwaniu po publikacji markera nie ponawiaj transferu. recover_download_evidence odczytuje ograniczony marker, sprawdza konkretne task/GUID, historyczną obserwację i lokalny rozmiar/SHA-256. Brak pliku, rozbieżność lub marker bez dowodu nie oznacza sukcesu. Katalog dedykowany jednemu wykonawcy; nie jest to transakcja odporna na utratę zasilania ani blokada współbieżności. Zaufany lokalny marker nie dowodzi samodzielnie pochodzenia głosu.

@@ -5,6 +5,7 @@ No API key, cookies, redirect following, proxy or remote task creation.
 The approved exact storage host must be independently verified by the operator.
 """
 import hashlib
+import json
 from http.client import HTTPException
 import os
 from pathlib import Path
@@ -13,8 +14,12 @@ import tempfile
 import time
 from urllib import error, parse, request
 from autopilot.browseract import reconcile_task, _identifier
-from autopilot.browser_audio import _inbox, _source
+from autopilot.browser_audio import _inbox, _source, _open_regular, _snapshot, _unique_pairs
 from autopilot.browseract_client import _NoRedirect, _read_task_raw
+
+
+_EVIDENCE_NAME = ".browseract-transfer.json"
+_MAX_EVIDENCE_BYTES = 16384
 
 
 class DownloadError(RuntimeError):
@@ -111,7 +116,8 @@ def _fetch_selected(task_id, observation, *, selected_guid, transfer_dir,
     info = plan["download"]
     root = _inbox(transfer_dir)
     target = _source(root, info["file"])
-    if target.exists() or target.is_symlink():
+    evidence = root / _EVIDENCE_NAME
+    if any(p.exists() or p.is_symlink() for p in (target, evidence)):
         raise FileExistsError("Existing transfer requires reconciliation")
     req = request.Request(url, method="GET", headers={"Accept-Encoding":"identity"})
     digest = hashlib.sha256()
@@ -146,15 +152,22 @@ def _fetch_selected(task_id, observation, *, selected_guid, transfer_dir,
             raise DownloadError("Transfer failed") from None
         if size != info["bytes"]:
             raise DownloadError("Incomplete transfer")
+        selected = {k: row[k] for k in ("guid", "file_name", "file_size", "status",
+                    "progress", "expires_at") if k in row}
+        observed = {"task_id": task_id, "status": plan["status"], "download_files": [selected]}
+        if "files_expires_at" in observation:
+            observed["files_expires_at"] = observation["files_expires_at"]
+        result = {**plan, "action":"TRANSFER_DOWNLOADED", "sha256":digest.hexdigest(),
+                  "observedAtMs":now_ms, "observation":observed}
+        # Publish evidence before the file, never overwrite. A marker without
+        # its file is incomplete, not permission to re-fetch. This is not a
+        # crash-durable transaction across files or a multi-writer lock.
+        evidence_stage = Path(tmp) / _EVIDENCE_NAME
+        evidence_stage.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
         _check_deadline(deadline)
+        os.link(evidence_stage, evidence)
         os.link(stage, target)
-    selected = {k: row[k] for k in ("guid", "file_name", "file_size", "status",
-                "progress", "expires_at") if k in row}
-    observed = {"task_id": task_id, "status": plan["status"], "download_files": [selected]}
-    if "files_expires_at" in observation:
-        observed["files_expires_at"] = observation["files_expires_at"]
-    return {**plan, "action":"TRANSFER_DOWNLOADED", "sha256":digest.hexdigest(),
-            "observedAtMs":now_ms, "observation":observed}
+    return result
 
 
 def fetch_task_download(task_id, *, selected_guid, api_key, transfer_dir,
@@ -184,3 +197,50 @@ def fetch_task_download(task_id, *, selected_guid, api_key, transfer_dir,
                   transfer_dir=transfer_dir, approved_hosts=approved_hosts,
                   authorized=authorized, within_budget=within_budget, timeout=timeout,
                   deadline=deadline)
+
+
+def recover_download_evidence(task_id, *, selected_guid, transfer_dir,
+                              authorized, within_budget):
+    """Read saved transfer evidence and verify exact local bytes, without HTTP.
+
+    The caller must independently verify the saved binding and authorization.
+    A marker is not a signature and does not prove remote origin.
+    """
+    if any(type(x) is not bool for x in (authorized, within_budget)):
+        raise ValueError("Invalid authorization or budget")
+    if not authorized:
+        raise PermissionError("Transfer recovery not authorized")
+    if not within_budget:
+        raise TimeoutError("No remaining transfer budget")
+    if not _identifier(task_id) or not _identifier(selected_guid):
+        raise ValueError("Invalid remote identity")
+    root = _inbox(transfer_dir)
+    with _open_regular(root / _EVIDENCE_NAME) as stream:
+        raw = stream.read(_MAX_EVIDENCE_BYTES + 1)
+    if len(raw) > _MAX_EVIDENCE_BYTES:
+        raise ValueError("Transfer evidence exceeds limit")
+    saved = json.loads(raw, object_pairs_hook=_unique_pairs)
+    if not isinstance(saved, dict) or set(saved) != {
+            "action", "remoteTaskId", "status", "download", "sha256",
+            "observedAtMs", "observation"} or saved["action"] != "TRANSFER_DOWNLOADED":
+        raise ValueError("Invalid transfer evidence")
+    obs = saved["observation"]
+    if (not isinstance(obs, dict) or set(obs) - {
+            "task_id", "status", "download_files", "files_expires_at"}):
+        raise ValueError("Invalid saved observation")
+    rows = obs.get("download_files")
+    if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+            or set(rows[0]) - {"guid", "file_name", "file_size", "status", "progress", "expires_at"}):
+        raise ValueError("Invalid saved download metadata")
+    plan = reconcile_task(task_id, obs, authorized=True, within_budget=True,
+                selected_guid=selected_guid, now_ms=saved["observedAtMs"])
+    if (plan["action"] != "FETCH_SELECTED_DOWNLOAD" or saved["remoteTaskId"] != task_id
+            or saved["status"] != plan["status"] or saved["download"] != plan["download"]):
+        raise ValueError("Transfer evidence identity mismatch")
+    expected = saved["sha256"]
+    if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{64}", expected):
+        raise ValueError("Invalid saved digest")
+    size, digest = _snapshot(_source(root, plan["download"]["file"]))
+    if size != plan["download"]["bytes"] or digest != expected:
+        raise ValueError("Transfer evidence differs from local file")
+    return saved

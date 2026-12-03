@@ -112,3 +112,39 @@ class DownloadTests(unittest.TestCase):
             with self.subTest(hosts=hosts),self.assertRaises(ValueError):
                 self.fetch(approved_hosts=hosts)
         self.open.assert_not_called()
+
+    def test_persisted_evidence_recovers_without_http(self):
+        from autopilot.browseract_download import recover_download_evidence
+        result=self.fetch()
+        marker=self.root/".browseract-transfer.json"
+        self.assertTrue(marker.exists())
+        self.assertNotIn("signature",marker.read_text())
+        self.assertEqual(recover_download_evidence("t1",selected_guid="g1",
+            transfer_dir=self.root,authorized=True,within_budget=True),result)
+        self.assertEqual(self.open.call_count,1)
+        with self.assertRaises(FileExistsError): self.fetch()
+        self.assertEqual(self.open.call_count,1)
+
+    def test_incomplete_or_tampered_transfer_not_recovered(self):
+        from autopilot.browseract_download import recover_download_evidence
+        self.fetch()
+        dest=self.root/"voice.mp3"
+        dest.unlink()
+        with self.assertRaises(FileNotFoundError):
+            recover_download_evidence("t1",selected_guid="g1",transfer_dir=self.root,
+                                      authorized=True,within_budget=True)
+        with self.assertRaises(FileExistsError): self.fetch()
+        dest.write_bytes(b"tampered")
+        with self.assertRaises(ValueError):
+            recover_download_evidence("t1",selected_guid="g1",transfer_dir=self.root,
+                                      authorized=True,within_budget=True)
+
+    def test_saved_evidence_wrong_guid_or_denied_scope(self):
+        from autopilot.browseract_download import recover_download_evidence
+        self.fetch()
+        for kw,err in (({"selected_guid":"wrong"},ValueError),({"authorized":False},PermissionError),
+                       ({"within_budget":False},TimeoutError)):
+            with self.subTest(kw=kw),self.assertRaises(err):
+                recover_download_evidence("t1",**{"selected_guid":"g1","transfer_dir":self.root,
+                  "authorized":True,"within_budget":True,**kw})
+        self.assertEqual(self.open.call_count,1)
