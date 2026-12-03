@@ -89,3 +89,6 @@ Lista dozwolonych hostów jest ograniczona do 64 dokładnych nazw DNS (ASCII, po
 
 ## Trwały lokalny dowód pobrania
 Po pobraniu i sprawdzeniu rozmiaru powstaje .browseract-transfer.json z minimalnym wynikiem i SHA-256, bez podpisanego URL. Marker publikowany jest przed kompletnym plikiem, bez nadpisywania. Przy przerwaniu po publikacji markera nie ponawiaj transferu. recover_download_evidence odczytuje ograniczony marker, sprawdza konkretne task/GUID, historyczną obserwację i lokalny rozmiar/SHA-256. Brak pliku, rozbieżność lub marker bez dowodu nie oznacza sukcesu. Katalog dedykowany jednemu wykonawcy; nie jest to transakcja odporna na utratę zasilania ani blokada współbieżności. Zaufany lokalny marker nie dowodzi samodzielnie pochodzenia głosu.
+
+## Wznowienie przed odbiorem przez Work
+Jeżeli utracono wynik wywołania fetch_bound_transfer, ale pozostał lokalny katalog, zastosuj recover_bound_download z wcześniej utrwalonym bindingiem. Funkcja najpierw sprawdza aktualny zakres, rewizję i tożsamość zadania, następnie odczytuje i weryfikuje zapisany dowód pobrania. Po zgodnym wyniku można użyć complete_bound_transfer, o ile odbiór nie był wcześniej rozpoczęty. Jeżeli był, użyj recover_bound_transfer. Bez markera nie wnioskuj o zakończeniu pobrania z samej nazwy lub rozmiaru. Nie powtarzaj GET automatycznie.

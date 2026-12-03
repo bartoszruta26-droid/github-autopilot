@@ -6,7 +6,7 @@ correlation, persist the binding, and obtain an actual transfer result.
 """
 from autopilot.browseract import _identifier, reconcile_task
 from autopilot.browseract_transfer import accept_local_transfer, recover_local_transfer
-from autopilot.browseract_download import fetch_task_download
+from autopilot.browseract_download import fetch_task_download, recover_download_evidence
 from autopilot.browser_audio import _inbox
 from autopilot.browser_work import browser_work_decision
 
@@ -114,3 +114,16 @@ def recover_bound_transfer(packet, binding, transfer_result, *, inbox,
                 "remoteDownloadGuid": guid}
     return {"action": "LOCAL_DOWNLOAD_READY", "recovered": True,
             "receipt": _receipt(packet, task, guid, result)}
+
+
+def recover_bound_download(packet, binding, *, transfer_dir, **observations):
+    """Recover the saved transfer result for the exact pending binding.
+
+    The transfer directory and binding must belong to this operation.
+    Never contact the API or regenerate a missing result from file size alone.
+    """
+    task, guid = _bound_identity(packet, binding, observations)
+    result = recover_download_evidence(task, selected_guid=guid,
+                transfer_dir=transfer_dir, authorized=True, within_budget=True)
+    _transfer_context(packet, binding, result, observations)
+    return result
