@@ -12,6 +12,7 @@
 - Prywatny ZIP jest weryfikowany przed atomową podmianą; odrzuca niejednoznaczne manifesty, ukryte zagnieżdżone pliki i dowiązania wyjściowe.
 - Lokalny wykonawca odczytuje dosłowne ścieżki Git w formacie NUL, uwzględnia obie strony przeniesień, kontroluje HEAD i gałąź po powrocie z procesu oraz sprawdza zakres indeksu przed commitem. Stan rzeczywistego lokalnego wykonania musi być poza worktree lub ignorowany przez Git i nie może trafiać do metadanych Git. Nie jest to piaskownica dla nieufnego wykonawcy.
 - Współbieżność: osobne przestrzenie nazw sesji i gałęzi, warunkowe zapisy współdzielonych ref, lokalne blokady checkpointu i runnera, zachowanie identyfikatora sesji w kolejnych rewizjach oraz kontrola pochodzenia receipt Work. Bez deklaracji globalnej blokady rozmów ChatGPT.
+- Przeniesiono poprawkę 0.38.1 dotyczącą kanonicznych identyfikatorów operacji i zastrzeżonych dostawców; dodano backlog rozwoju 0.39.x/0.40.x.
 - Manifesty i instrukcje źródłowe są przygotowane do kontroli pakietu; to nie jest potwierdzenie scalenia, publikacji ani wdrożenia do harmonogramów.
 - Nie potwierdzono działania natywnego eksportu lektora, wytrenowanych wag BWE ani inferencji na Androidzie. Pakiet pozostaje skills-only, Python stanowi pomocnicze narzędzia deweloperskie.
 

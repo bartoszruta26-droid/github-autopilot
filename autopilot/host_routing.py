@@ -1,5 +1,7 @@
 """Advisory operation routing; no host switching, delegation or quota API."""
 
+import re
+
 HOSTS = {"CHAT", "WORK", "UNKNOWN"}
 
 
@@ -16,7 +18,7 @@ def route_operation(*, host, host_observed, operation, authorized,
     if any(type(x) is not bool for x in (host_observed, authorized, direct_available,
                                         direct_sufficient, work_available, work_authorized)):
         raise ValueError("Expected boolean observations")
-    if not isinstance(operation, str) or not operation.strip() or operation != operation.strip():
+    if not isinstance(operation, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)*", operation):
         raise ValueError("Invalid operation")
     if direct_provider is not None and (not isinstance(direct_provider, str)
                                         or not direct_provider.strip()):
@@ -29,8 +31,8 @@ def route_operation(*, host, host_observed, operation, authorized,
 
     if not authorized:
         return result("BLOCKED", "NOT_AUTHORIZED")
-    required_provider = ("GitHub" if operation.startswith(("repo.", "ci."))
-                         else "Plugin Creator" if operation.startswith("plugin.")
+    required_provider = ("GitHub" if operation.split(".", 1)[0] in ("repo", "ci")
+                         else "Plugin Creator" if operation.split(".", 1)[0] == "plugin"
                          else None)
     if required_provider is not None and direct_provider != required_provider:
         return result("BLOCKED", "REQUIRED_PROVIDER_UNCONFIRMED")

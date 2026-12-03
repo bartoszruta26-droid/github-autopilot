@@ -27,3 +27,6 @@ Praca sekwencyjna w Chat i Work, zależna od udostępnionych narzędzi. Preferuj
 | 1.0.0 | Wydanie stabilne | Audyt końcowy |
 
 Źródła to kandydaci do analizy, nie lista skopiowanych komponentów. Przed importem kodu zweryfikuj konkretny SHA, licencję pliku, zależności i wymagane oznaczenia; zapisz pochodzenie. Nie uruchamiaj kodu zewnętrznego bez autoryzacji. Brak własnego wykonawcy nie jest podstawą do deklarowania funkcji systemowych jako działających w ChatGPT.
+
+## Kolejka uzupełniająca 0.39.x–0.40.x
+[DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md) zawiera zaległości wcześniejszych linii, rozwój współbieżności, Julia Bridge i zachowany zakres EDGE-40. Stosuj tę kolejkę w kolejnych sesjach; nie zmienia ona autoryzacji ani istniejących bramek wydania.
