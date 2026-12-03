@@ -1,0 +1,132 @@
+"""Core CI evidence must be available before slow audio dependencies."""
+from pathlib import Path
+import unittest
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/autopilot.yml"
+
+
+class CIWorkflowContractTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.verify, self.bwe = self.workflow.split("\n  bwe-cpu:", 1)
+
+    def test_core_preflight_precedes_audio_install(self):
+        self.assertIn("- name: Core preflight (no audio dependencies)", self.verify)
+        self.assertLess(self.verify.index("- name: Core preflight"),
+                        self.verify.index("- name: Install audio test dependencies"))
+
+    def test_core_preflight_checks_real_regression_suites(self):
+        start = self.verify.index("- name: Core preflight") if "- name: Core preflight" in self.verify else -1
+        self.assertGreaterEqual(start, 0)
+        end = self.verify.index("- name: Install audio test dependencies")
+        step = self.verify[start:end]
+        for suite in ("test_schema_identity.py", "test_package_source_integrity.py",
+                      "test_public_listing_integrity.py", "test_ci_release_consistency.py",
+                      "test_plugin_package.py", "test_private_package.py", "test_public_draft.py",
+                      "test_ci_diagnostics.py", "test_release_gates.py", "test_adaptation.py",
+                      "test_evidence_ledger.py", "test_discovery.py", "test_work_orchestration.py",
+                      "test_work_store.py", "test_work_evidence.py", "test_work_transport.py", "test_work_watchdog.py",
+                      "test_multi_repo.py", "test_time_budget.py", "test_portfolio_budget.py",
+                      "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py"):
+            with self.subTest(suite=suite):
+                self.assertIn(suite, step)
+        self.assertIn("python -m unittest discover -s tests -p", step)
+        self.assertIn("set -euo pipefail", step)
+        self.assertNotIn("continue-on-error", step)
+
+    def test_full_ci_and_bwe_are_still_required_evidence(self):
+        order = ("- name: Install audio test dependencies", "- name: Unit tests",
+                 "- name: Run legacy dry-run smoke test", "- name: Build exact private package",
+                 "- name: Build separate public draft")
+        positions = [self.verify.index(name) for name in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("run: python -m unittest discover -s tests -v", self.verify)
+        self.assertIn("Test BWE with actual CPU inference on synthetic graph", self.bwe)
+        self.assertNotIn("continue-on-error", self.workflow)
+
+
+class DependencyInstallBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow=WORKFLOW.read_text(encoding="utf-8")
+
+    def step(self, name):
+        start=self.workflow.index("      - name: "+name+"\n")
+        end=self.workflow.find("\n      - name:",start+1)
+        return self.workflow[start:] if end==-1 else self.workflow[start:end]
+
+    def test_dependency_steps_have_bounded_execution(self):
+        for name, minutes in (("Install audio test dependencies (ephemeral CI runner)",10),
+                              ("Install isolated BWE fixture dependencies",4),
+                              ("Install audio conversion test dependency",8)):
+            with self.subTest(name=name):
+                self.assertIn(f"        timeout-minutes: {minutes}\n",self.step(name))
+
+    def test_apt_network_retries_and_timeouts_are_bounded(self):
+        for name in ("Install audio test dependencies (ephemeral CI runner)",
+                     "Install audio conversion test dependency"):
+            with self.subTest(name=name):
+                commands=[line for line in self.step(name).splitlines() if "sudo apt-get" in line]
+                self.assertEqual(len(commands),2)
+                for command in commands:
+                    self.assertIn("Acquire::Retries=2",command)
+                    self.assertIn("Acquire::http::Timeout=30",command)
+                    self.assertIn("Acquire::https::Timeout=30",command)
+
+    def test_runner_and_preinstalled_audio_checks(self):
+        self.assertEqual(self.workflow.count("runs-on: ubuntu-24.04"), 2)
+        for name in ("Install audio test dependencies (ephemeral CI runner)",
+                     "Install audio conversion test dependency"):
+            step = self.step(name)
+            with self.subTest(name=name):
+                self.assertIn("set -euo pipefail", step)
+                self.assertIn("if ! (command -v", step)
+                self.assertIn("command -v ffmpeg", step)
+                self.assertIn("command -v ffprobe", step)
+                self.assertIn("grep soxr", step)
+                self.assertIn("          fi", step.splitlines())
+        self.assertIn("command -v espeak", self.step("Install audio test dependencies (ephemeral CI runner)"))
+
+    def test_pip_retries_bounded_without_unpinning_fixture(self):
+        step=self.step("Install isolated BWE fixture dependencies")
+        self.assertIn("--timeout 30 --retries 2",step)
+        for package in ("numpy==2.2.6","onnx==1.18.0","onnxruntime==1.22.1"):
+            self.assertIn(package,step)
+        self.assertIn("--only-binary=:all:",step)
+
+
+class ExactCheckoutContractTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow=WORKFLOW.read_text(encoding="utf-8")
+        self.jobs=self.workflow.split("\n  bwe-cpu:",1)
+
+    def test_both_jobs_pin_event_source_sha(self):
+        expected="ref: ${{ github.event.pull_request.head.sha || github.sha }}"
+        for section in self.jobs:
+            self.assertIn(expected,section)
+            self.assertIn("persist-credentials: false",section)
+        self.assertIn("contents: read",self.workflow)
+        self.assertNotIn("pull_request_target:",self.workflow)
+
+    def test_both_jobs_verify_checkout_before_tests_or_dependencies(self):
+        for section, next_step in zip(self.jobs,("Core preflight","Install isolated BWE fixture dependencies")):
+            name="- name: Verify exact candidate checkout"
+            self.assertIn(name,section)
+            start=section.index(name)
+            end=section.index("- name: "+next_step,start)
+            step=section[start:end]
+            self.assertIn("EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",step)
+            self.assertIn('actual_sha="$(git rev-parse HEAD)"',step)
+            self.assertIn('test "$actual_sha" = "$EXPECTED_SOURCE_SHA"',step)
+            self.assertIn("git rev-parse 'HEAD^{tree}'",step)
+            self.assertIn("git status --porcelain --untracked-files=all",step)
+            self.assertIn("source-provenance.json",step)
+            self.assertIn("GITHUB_RUN_ID",step)
+            self.assertIn("GITHUB_RUN_ATTEMPT",step)
+            self.assertIn("GITHUB_JOB",step)
+
+    def test_public_draft_receipt_retained_alongside_private(self):
+        verify=self.jobs[0]
+        self.assertIn("> .autopilot-state/public-draft.json",verify)
+        self.assertIn("cat .autopilot-state/public-draft.json",verify)
+        self.assertIn("> .autopilot-state/private-package.json",verify)
+        self.assertIn("path: .autopilot-state/",verify)

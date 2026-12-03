@@ -1,0 +1,99 @@
+import unittest
+from copy import deepcopy
+from autopilot.run_reporting import summarize_runs, mobile_summary, METRICS
+
+SHA="a"*40
+NEXT="b"*40
+def task(key,state="READY",**kw):
+    return dict(dict(id=key,state=state,dependsOn=[],acceptance=["review"],
+                     evidence=["receipt"] if state=="DONE" else []),**kw)
+def run(key="one",repo="owner/repo",**kw):
+    before=dict(version=1,repository=repo,branch="dev",sessionId="session-"+key,
+                head=SHA,checkpointRevision=0,tasks=[task(key)])
+    after=dict(before,head=NEXT,checkpointRevision=1,tasks=[task(key,"DONE",operationKey="op-"+key)])
+    return dict(dict(runId="run-"+key,baseline=before,checkpoint=after,observedHead=NEXT,
+                     verifiedIds=[key],startedAt="2026-12-03T18:00:00Z",endedAt="2026-12-03T18:01:00Z",
+                     termination="COMPLETE",terminationRef="reason:"+key,
+                     metrics=dict.fromkeys(METRICS,1),observation="SYNTHETIC",evidenceRef="proof:"+key),**kw)
+
+class ReportingTests(unittest.TestCase):
+    def summary(self,*rows,**kw):
+        return summarize_runs(rows,**dict(dict(authorized=True,observation="SYNTHETIC"),**kw))
+    def test_counts_new_units_and_measured_duration(self):
+        r=self.summary(run(),run("two"))
+        self.assertEqual((r["runs"],r["verifiedUnits"],r["summedRunSeconds"]["total"]),(2,2,120))
+        self.assertEqual(r["unitsPerRunHour"],60)
+    def test_no_raw_private_fields(self):
+        r=str(self.summary(run()))
+        for secret in ("owner/repo","session-one","op-one","proof:one",NEXT):
+            self.assertNotIn(secret,r)
+    def test_input_unchanged(self):
+        a=run();before=deepcopy(a);self.summary(a);self.assertEqual(a,before)
+    def test_unknown_counts_not_zero(self):
+        a=run();a["metrics"]["reads"]=None
+        r=self.summary(a,run("two"))
+        self.assertEqual(r["metrics"]["reads"],dict(total=None,observedRuns=1,totalRuns=2))
+    def test_unknown_duration_no_rate(self):
+        r=self.summary(run(endedAt=None))
+        self.assertIsNone(r["summedRunSeconds"]["total"]);self.assertIsNone(r["unitsPerRunHour"])
+    def test_zero_time_no_rate(self):
+        self.assertIsNone(self.summary(run(endedAt="2026-12-03T18:00:00Z"))["unitsPerRunHour"])
+    def test_no_inferred_quota_or_speedup(self):
+        r=self.summary(run())
+        self.assertIsNone(r["quotaSavings"]);self.assertIsNone(r["hostSpeedup"])
+    def test_empty_report_unknown_measurements(self):
+        r=self.summary()
+        self.assertEqual(r["verifiedUnits"],0);self.assertIsNone(r["metrics"]["reads"]["total"])
+    def test_duplicate_run_or_receipt(self):
+        a=run()
+        for b in (run(),run("two",evidenceRef=a["evidenceRef"]),run("two",runId=a["runId"])):
+            with self.subTest(b=b),self.assertRaises(ValueError): self.summary(a,b)
+    def test_duplicate_logical_unit_across_sessions(self):
+        a=run();b=run(runId="other",evidenceRef="other")
+        for cp in (b["baseline"],b["checkpoint"]):cp.update(sessionId="other",branch="another")
+        with self.assertRaises(ValueError): self.summary(a,b)
+    def test_same_id_other_repository_allowed(self):
+        a=run();b=run(repo="owner/other",runId="other",evidenceRef="other")
+        self.assertEqual(self.summary(a,b)["verifiedUnits"],2)
+    def test_duplicate_operation_across_task_ids(self):
+        a=run();b=run("two");b["checkpoint"]["tasks"][0]["operationKey"]="op-one"
+        with self.assertRaises(ValueError): self.summary(a,b)
+    def test_preexisting_done_not_counted(self):
+        a=run()
+        a["baseline"]["tasks"].append(task("old","DONE"))
+        a["checkpoint"]["tasks"].append(task("old","DONE"))
+        self.assertEqual(self.summary(a)["verifiedUnits"],1)
+        a["verifiedIds"].append("old")
+        with self.assertRaises(ValueError):self.summary(a)
+    def test_missing_verified_id_rejected(self):
+        with self.assertRaises(ValueError):self.summary(run(verifiedIds=[]))
+    def test_stale_head_rejected(self):
+        with self.assertRaises(ValueError):self.summary(run(observedHead=SHA))
+    def test_changed_revision_rejected(self):
+        a=run();a["checkpoint"]["checkpointRevision"]=0
+        with self.assertRaises(ValueError):self.summary(a)
+    def test_false_complete_rejected(self):
+        a=run();a["checkpoint"]["tasks"].append(task("next"))
+        with self.assertRaises(ValueError):self.summary(a)
+        a["termination"]="BATCH_END"
+        self.assertEqual(self.summary(a)["verifiedUnits"],1)
+    def test_mixed_observation_rejected(self):
+        with self.assertRaises(ValueError):self.summary(run(observation="HOST"))
+    def test_authorization_required(self):
+        with self.assertRaises(PermissionError):self.summary(run(),authorized=1)
+    def test_invalid_metric_or_clock(self):
+        a=run();a["metrics"]["reads"]=True
+        with self.assertRaises(ValueError):self.summary(a)
+        with self.assertRaises(ValueError):self.summary(run(endedAt="2026-12-03T17:59:59Z"))
+    def test_mobile_summary_keeps_unknown_and_termination(self):
+        lines=mobile_summary([run(endedAt=None)],authorized=True,observation="SYNTHETIC")
+        self.assertEqual(len(lines),3)
+        self.assertIn("1 verified units",lines[0])
+        self.assertIn("unknown",lines[1])
+        self.assertIn("COMPLETE:1",lines[2])
+    def test_mobile_summary_does_not_bypass_authorization(self):
+        with self.assertRaises(PermissionError):
+            mobile_summary([run()],authorized=False,observation="SYNTHETIC")
+    def test_run_identity_immutable(self):
+        a=run();a["checkpoint"]["sessionId"]="changed"
+        with self.assertRaises(ValueError):self.summary(a)

@@ -122,3 +122,25 @@ class PrivatePackageTests(unittest.TestCase):
             prepare_private(source, output)
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(archive.read("skills/example/SKILL.md"), b"changed")
+
+
+    def test_nonfinite_exponents_rejected_before_private_package_write(self):
+        for number in ("1e309", "-1e309"):
+            with self.subTest(number=number), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                source = self.fixture(root)
+                for name in ("plugin.json", ".codex-plugin/plugin.json"):
+                    manifest = source / name
+                    raw = manifest.read_text(encoding="utf-8")
+                    manifest.write_text(raw.replace('"displayName": "Example"',
+                        '"displayName": ' + number), encoding="utf-8")
+                output = root / "private.zip"
+                output.write_bytes(b"previous")
+                with self.assertRaises(ValueError):
+                    prepare_private(source, output)
+                self.assertEqual(output.read_bytes(), b"previous")
+
+    def test_finite_manifest_numbers_preserved(self):
+        from publication.prepare_private import _manifest
+        self.assertEqual(_manifest(b'{"a":1e308,"b":-0.25,"c":4}'),
+                         {"a":1e308,"b":-0.25,"c":4})

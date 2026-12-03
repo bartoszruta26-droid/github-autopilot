@@ -1,6 +1,6 @@
 """Scoped, evidence-bound project records, never executable instructions."""
 from copy import deepcopy
-from autopilot.bootstrap import immutable_read_key
+from autopilot.bootstrap import immutable_read_key, validate_branch_name
 from autopilot.repo_map import _excluded
 
 KINDS = {"DECISION", "FACT", "CONSTRAINT", "LESSON"}
@@ -31,7 +31,7 @@ def _records(records):
                 or type(row.get("verified")) is not bool):
             raise ValueError("Invalid record classification")
         summary = _label(row.get("summary"))
-        branch = _label(row.get("branch"), 255)
+        branch = validate_branch_name(_label(row.get("branch"), 255))
         repo, head = row.get("repository"), row.get("head")
         repo, _, _ = immutable_read_key(repo, head, "README.md")
         sources = row.get("sources")
@@ -57,7 +57,7 @@ def _records(records):
 def classify_memory(records, *, repository, branch, head, observed_blobs, authorized):
     """Reuse only records from the same authorized scope and exact observed SHA."""
     repo, _, _ = immutable_read_key(repository, head, "README.md")
-    _label(branch, 255)
+    validate_branch_name(_label(branch, 255))
     if type(authorized) is not bool or not isinstance(observed_blobs, dict):
         raise ValueError("Invalid access or observations")
     for path, blob in observed_blobs.items():
@@ -79,14 +79,18 @@ def classify_memory(records, *, repository, branch, head, observed_blobs, author
             reason = "SOURCE_CHANGED"
         if reason:
             # Do not expose private summaries or paths from another scope.
-            deferred.append({"id": record["id"], "reason": reason})
+            item = {"reason": reason}
+            if reason not in ("NOT_AUTHORIZED", "OUTSIDE_SCOPE"):
+                item["id"] = record["id"]
+            deferred.append(item)
         else:
             usable.append(deepcopy(record))
     return {"repository": repo, "branch": branch, "head": head,
             "usable": usable, "deferred": deferred}
 
 
-def prepare_memory(records, *, authorized, destination_visibility, privacy_reviewed):
+def prepare_memory(records, *, authorized, destination_visibility, privacy_reviewed,
+                   repository=None, branch=None, head=None, observed_blobs=None):
     """Evaluate a proposed write; do not persist data or infer privacy safety."""
     if type(authorized) is not bool or type(privacy_reviewed) is not bool:
         raise ValueError("Expected boolean observations")
@@ -102,5 +106,16 @@ def prepare_memory(records, *, authorized, destination_visibility, privacy_revie
         reasons.append("UNVERIFIED")
     if destination_visibility == "PUBLIC" and any(x["visibility"] != "PUBLIC_SAFE" for x in clean):
         reasons.append("PRIVATE_RECORD")
+    scope = (repository, branch, head, observed_blobs)
+    if all(value is None for value in scope):
+        reasons.append("SCOPE_UNCONFIRMED")
+    elif any(value is None for value in scope):
+        raise ValueError("Incomplete destination scope")
+    else:
+        assessment = classify_memory(
+            clean, repository=repository, branch=branch, head=head,
+            observed_blobs=observed_blobs, authorized=authorized)
+        reasons.extend(sorted({row["reason"] for row in assessment["deferred"]}
+                              - set(reasons)))
     return {"ready": not reasons, "reasons": reasons,
             "records": clean if not reasons else []}

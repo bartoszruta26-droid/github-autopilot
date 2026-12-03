@@ -271,5 +271,105 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(report["task"], task)
             self.assertFalse((Path(state) / "report.json").exists())
 
+    def test_existing_real_report_and_checkpoint_never_overwritten(self):
+        import json
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", return_value={"summary":"nothing", "changed":False}) as invoked:
+            result = run(self.root, "a/b", "first", 1, 1, 1, dry_run=False)
+            self.assertEqual(result["status"], "partial")
+            root=Path(state)
+            before={p.name:p.read_bytes() for p in (root/"report.json",root/"checkpoint.json")}
+            for dry in (True,False):
+                second=run(self.root,"a/b","second",1,1,1,dry_run=dry)
+                self.assertEqual(second["reason"],"STATE_RECONCILIATION_REQUIRED")
+                self.assertEqual(second["status"],"blocked")
+                self.assertEqual({name:(root/name).read_bytes() for name in before},before)
+            invoked.assert_called_once()
+
+    def test_pending_intent_exists_before_executor_and_survives_failure(self):
+        import json
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR":state}):
+            def executor(prompt,cwd):
+                cp=json.loads((Path(state)/"checkpoint.json").read_text())
+                self.assertEqual(cp["phase"],"EXECUTOR_PENDING")
+                self.assertEqual(cp["head_sha"],subprocess.check_output(
+                    ["git","rev-parse","HEAD"],cwd=cwd,text=True).strip())
+                raise RuntimeError("interrupted")
+            with patch("autopilot.runner.invoke",side_effect=executor) as invoked:
+                result=run(self.root,"a/b","task",1,1,1,dry_run=False)
+                self.assertEqual(result["status"],"failed")
+                cp=(Path(state)/"checkpoint.json").read_bytes()
+                self.assertEqual(json.loads(cp)["phase"],"EXECUTOR_PENDING")
+                self.assertEqual(run(self.root,"a/b","task",1,1,1,dry_run=False)["status"],"blocked")
+                self.assertEqual((Path(state)/"checkpoint.json").read_bytes(),cp)
+                invoked.assert_called_once()
+
+    def test_orphan_checkpoint_blocks_new_execution(self):
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}):
+            cp=Path(state)/"checkpoint.json"
+            cp.write_text("{}")
+            cp.chmod(0o600)
+            with patch("autopilot.runner.invoke") as invoked:
+                self.assertEqual(run(self.root,"a/b","task",1,1,1,dry_run=False)["status"],"blocked")
+                invoked.assert_not_called()
+            self.assertEqual(cp.read_text(),"{}")
+
+    def test_dry_run_cannot_write_git_metadata(self):
+        state=self.root/".git/state"
+        with patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":str(state)}):
+            self.assertEqual(run(self.root,"a/b","task",1,1,1)["status"],"failed")
+        self.assertFalse(state.exists())
+
+    def test_dry_run_cannot_overwrite_tracked_private_state(self):
+        self.state.mkdir()
+        report=self.state/"report.json"
+        report.write_text("tracked")
+        report.chmod(0o600)
+        self.git("add","state/report.json")
+        self.git("commit","-m","fixture")
+        with patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":str(self.state)}):
+            self.assertEqual(run(self.root,"a/b","task",1,1,1)["status"],"failed")
+        self.assertEqual(report.read_text(),"tracked")
+
+    def test_rejects_symlink_hardlink_and_world_readable_state(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            target=root/"target"
+            target.write_text("preserve")
+            target.chmod(0o600)
+            state=root/"state";state.mkdir()
+            p=state/"report.json"
+            for kind in ("symlink","hardlink","readable"):
+                if kind=="symlink":p.symlink_to(target)
+                elif kind=="hardlink":os.link(target,p)
+                else:p.write_text("not private");p.chmod(0o644)
+                with self.subTest(kind=kind),patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":str(state)}):
+                    self.assertEqual(run(self.root,"a/b","task",1,1,1)["status"],"failed")
+                p.unlink()
+            self.assertEqual(target.read_text(),"preserve")
+
+    def test_durable_json_rejects_nonfinite_and_cleans_temporary_file(self):
+        from autopilot.runner import write_json
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/"report.json"
+            write_json(p,{"ok":1})
+            before=p.read_bytes()
+            with self.assertRaises(ValueError):write_json(p,{"bad":float("nan")})
+            self.assertEqual(p.read_bytes(),before)
+            self.assertEqual(list(Path(folder).iterdir()),[p])
+
+    def test_invalid_repo_segments_and_boolean_budget(self):
+        for repo in ("./b","a/..",None):
+            with self.assertRaises(ValueError):verify_repo(repo)
+        for args in ({"passes":True},{"cycles":1.5},{"dry_run":1}):
+            with self.assertRaises(ValueError):run(self.root,"a/b","task",**args)
+
+    def test_executor_test_claim_is_not_independent_evidence(self):
+        with tempfile.TemporaryDirectory() as state,patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
+                patch("autopilot.runner.invoke",return_value={"summary":"no change","changed":False,"tests":"PASS"}):
+            result=run(self.root,"a/b","task",1,1,1,dry_run=False)
+            self.assertEqual(result["results"][0]["test_evidence"],"UNVERIFIED_EXECUTOR_REPORT")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -114,3 +114,86 @@ def debug_event(*, sequence, stage, status, code, attempted, attempt=None,
     return {**timestamp(observed_at), "sequence": sequence, "stage": stage, "status": status, "code": code,
             "attempted": attempted, "attempt": attempt, "commitSha": commit_sha,
             "runId": run_id, "elapsedMs": elapsed_ms}
+
+
+_STATUS_MARKERS = {
+    "STARTED": ("▶️", "[START]"),
+    "SUCCESS": ("✅", "[OK]"),
+    "FAILURE": ("❌", "[ERR]"),
+    "WAITING": ("⏳", "[WAIT]"),
+    "SKIPPED": ("⏭️", "[SKIP]"),
+    "BLOCKED": ("⚠️", "[BLOCKED]"),
+    "RETRY": ("🔄", "[RETRY]"),
+    "CACHE_HIT": ("📚", "[CACHE]"),
+    "UNKNOWN": ("❔", "[UNKNOWN]"),
+}
+
+
+def status_marker(status, *, ascii_only=False):
+    """Render an observed status without changing evidence, level or authority."""
+    if type(ascii_only) is not bool:
+        raise ValueError("Expected explicit ASCII preference")
+    if not isinstance(status, str) or status not in STATUSES:
+        raise ValueError("Invalid operation status")
+    return _STATUS_MARKERS[status][1 if ascii_only else 0]
+
+
+# Only known read operations are eligible. Unknown operations, even ones
+# named like reads, retain their own visible event.
+_BATCHABLE_READS = frozenset({"fetch_file", "fetch_tree", "fetch_blob", "read_file",
+                              "get_file", "get_tree", "get_blob"})
+
+
+def presentation_batches(events, *, verbose=None, debug=None,
+                         checkpoint_sequences=(), max_batch=8):
+    """Plan a compact presentation without modifying the original ledger.
+
+    A batch contains references to original sequence numbers, not substitute
+    evidence. The executor renders these references at observed checkpoints.
+    No timer, UI hook, or execution control is provided.
+    """
+    levels = reporting_levels(verbose=verbose, debug=debug)
+    summary = summarize_events(events)
+    if type(max_batch) is not int or not 1 <= max_batch <= 100:
+        raise ValueError("Invalid presentation batch size")
+    sequences = {e["sequence"] for e in events}
+    if (not isinstance(checkpoint_sequences, (list, tuple))
+            or any(type(n) is not int for n in checkpoint_sequences)
+            or len(set(checkpoint_sequences)) != len(checkpoint_sequences)
+            or not set(checkpoint_sequences) <= sequences):
+        raise ValueError("Invalid checkpoint sequences")
+    checkpoints = set(checkpoint_sequences)
+    batches, pending = [], []
+    previous = None
+
+    def flush():
+        if pending:
+            batches.append({"kind": "READ_BATCH" if len(pending) > 1 else "EVENT",
+                            "sequences": [e["sequence"] for e in pending]})
+            pending.clear()
+
+    def signature(e):
+        return tuple(e[k] for k in ("goalId", "taskId", "integration", "commitSha",
+                                    "verifiedUnits", "targetUnits"))
+
+    for event in events:
+        progress_changed = (previous is not None and
+                            (event["verifiedUnits"], event["targetUnits"]) !=
+                            (previous["verifiedUnits"], previous["targetUnits"]))
+        eligible = (levels["verbose"] == 1
+                    and event["operation"] in _BATCHABLE_READS
+                    and event["status"] in {"SUCCESS", "CACHE_HIT"}
+                    and event["sequence"] not in checkpoints
+                    and not progress_changed)
+        if eligible:
+            if pending and signature(event) != signature(pending[-1]):
+                flush()
+            pending.append(event)
+            if len(pending) >= max_batch:
+                flush()
+        else:
+            flush()
+            batches.append({"kind": "EVENT", "sequences": [event["sequence"]]})
+        previous = event
+    flush()
+    return {"levels": levels, "summary": summary, "batches": batches}

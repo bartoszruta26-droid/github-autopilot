@@ -14,7 +14,7 @@ class PluginPackageTests(unittest.TestCase):
         for key in ("name", "version", "description", "author"):
             self.assertEqual(a[key], b[key])
         self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
-        self.assertRegex(a["version"], r"^\d+\.\d+\.\d+$")
+        self.assertRegex(a["version"], r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[1-9]\d*)?$")
 
     def test_repository_readme_consistent_with_chatgpt_plugin(self):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
@@ -527,7 +527,11 @@ class ResumeQueueTests(unittest.TestCase):
         task = schema["properties"]["tasks"]["items"]["properties"]
         self.assertEqual(task["operationKey"]["minLength"], 1)
         self.assertEqual(task["attempts"]["minimum"], 0)
-        self.assertEqual(task["commitSha"]["pattern"], "^[a-f0-9]{40}$")
+        pattern = task["commitSha"]["pattern"]
+        self.assertIsNotNone(re.search(pattern, "a" * 40))
+        for invalid in ("a" * 40 + "\n", "A" * 40, "a" * 39, "a" * 41):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(re.search(pattern, invalid))
 
 
 class ScheduledBootstrapPackageTests(unittest.TestCase):

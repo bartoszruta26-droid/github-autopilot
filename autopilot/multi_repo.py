@@ -1,11 +1,11 @@
 """Pure multi-repository planner. No GitHub writes or implicit authorization."""
 
 import re
-from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS
+from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS, requires_verification
 
 
 def select_next(projects, last_repository=None, observed_heads=None,
-                confirmed_dependencies=(), confirmed_operations=()):
+                confirmed_dependencies=(), confirmed_operations=(), execute_keys=None):
     """Select one action. External evidence must be verified by the caller.
 
     Project entries contain resolved checkpoint objects, not checkpoint paths.
@@ -71,6 +71,10 @@ def select_next(projects, last_repository=None, observed_heads=None,
             if task["state"] == "ACTIVE":
                 active.append((key, task))
     validate_dependencies(graph)
+    if execute_keys is not None:
+        if not isinstance(execute_keys, (set, frozenset, list, tuple)) or any(not isinstance(k, str) or k not in tasks for k in execute_keys):
+            raise ValueError("Invalid execution admission keys")
+        execute_keys = set(execute_keys)
     if len(active) > 1:
         raise ValueError("Only one ACTIVE task across projects")
     for row in graph:
@@ -98,6 +102,8 @@ def select_next(projects, last_repository=None, observed_heads=None,
         key, task = active[0]
         if stale(key):
             return result("RECONCILE_HEAD", key)
+        if key not in heads:
+            return result("OBSERVE_HEAD", key)
         return result("RECONCILE_ACTIVE", key, task)
 
     # Stable round-robin within priority tiers, starting after saved cursor.
@@ -112,32 +118,62 @@ def select_next(projects, last_repository=None, observed_heads=None,
             return result("RECONCILE_HEAD", key)
 
     pending = []
+    missing_heads = []
     for key in order:
         queue = by_repo[key]["checkpoint"]["tasks"]
-        verification = next((t for t in queue if t["state"] == "VERIFY"), None)
+        verification = next((t for t in queue if requires_verification(t)), None)
         if verification is not None:
             pending.append((key, verification))
             # Do not change this branch while its evidence is being verified.
             continue
         done = {t["id"] for t in queue if t["state"] == "DONE"}
         ready = []
+        known_waiting_for_head = False
         for task in queue:
-            if task["state"] != "READY" or not set(task["dependsOn"]) <= done:
+            known = task.get("operationKey") in confirmed_operations
+            if (task["state"] != "READY" and not (task["state"] == "BLOCKED" and known)) or not set(task["dependsOn"]) <= done:
                 continue
             if any(tasks[d]["state"] != "DONE" or d not in confirmed_dependencies
                    or stale(d.split("#", 1)[0])
                    for d in task.get("externalDependsOn", [])):
+                continue
+            if (not known and execute_keys is not None and key + "#" + task["id"] not in execute_keys):
+                continue
+            if (not known
+                    and task.get("attempts", 0) >= MAX_OPERATION_ATTEMPTS):
+                continue
+            needed = [d.split("#", 1)[0] for d in task.get("externalDependsOn", [])
+                      if d.split("#", 1)[0] not in heads]
+            if key not in heads:
+                needed.insert(0, key)
+            if needed:
+                missing_heads.extend(needed)
+                if known:
+                    known_waiting_for_head = True
                 continue
             ready.append(task)
         # Reconcile a known effect on this branch before another mutation.
         for task in ready:
             if task.get("operationKey") in confirmed_operations:
                 return result("VERIFY_EXISTING", key, task)
+        if known_waiting_for_head:
+            # Keep this branch unchanged until the known effect can be reconciled.
+            # Other projects may still perform independent work.
+            continue
         for task in ready:
-            if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
+            if (task["state"] == "READY" and task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS
+                    and (execute_keys is None or key + "#" + task["id"] in execute_keys)):
                 return result("EXECUTE", key, task)
+    if missing_heads:
+        return result("OBSERVE_HEAD", missing_heads[0])
     if pending:
-        return result("VERIFY_REMOTE", *pending[0])
+        key, task = pending[0]
+        if key not in heads:
+            return result("OBSERVE_HEAD", key)
+        return result("VERIFY_REMOTE", key, task)
     if all(t["state"] == "DONE" for t in tasks.values()):
+        for key in order:
+            if key not in heads:
+                return result("OBSERVE_HEAD", key)
         return result("COMPLETE")
     return result("BLOCKED")

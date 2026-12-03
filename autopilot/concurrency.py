@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from autopilot.bootstrap import validate_branch_name
 
 try:
     import fcntl
@@ -31,9 +32,9 @@ def session_state_key(repository, branch, session_id):
     """Stable namespace for an explicitly selected logical run, not a host ID."""
     if not isinstance(repository, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Invalid repository")
-    if (not isinstance(branch, str) or not branch.strip()
-            or any(ord(c) < 32 or ord(c) == 127 for c in branch)):
-        raise ValueError("Invalid branch")
+    if any(part in (".", "..") for part in repository.split("/")):
+        raise ValueError("Invalid repository")
+    validate_branch_name(branch)
     validate_session_id(session_id)
     payload = json.dumps([repository.lower(), branch, session_id], ensure_ascii=True,
                          separators=(",", ":")).encode("ascii")
@@ -56,9 +57,13 @@ def exclusive_file_lock(path):
     if fcntl is None or not hasattr(os, "O_NOFOLLOW"):
         raise RuntimeError("Safe local file locking unavailable")
     path = Path(path)
+    if path.name.endswith(".lock"):
+        raise ValueError("Reserved lock-file namespace")
     if path.is_symlink():
         raise ValueError("Cannot lock a symlink target")
     path = path.resolve()
+    if path.name.endswith(".lock"):
+        raise ValueError("Reserved lock-file namespace")
     lock = path.with_name(path.name + ".lock")
     fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     try:

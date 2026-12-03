@@ -13,3 +13,12 @@ Nie wykorzystuj tego samego run ID ani job ID jako dowodu dwóch odrębnych wyma
 
 ## Współbieżne wydania
 Stosuj concurrency.md. Odczytaj świeże head/base PR i expected_release_id; nie anuluj obcych CI, nie scalaj cudzego PR poza zakresem. Powtórzenie nieznanej aktualizacji wtyczki wymaga uzgodnienia z niezależnym odczytem wydania.
+
+## Utrzymanie 0.39.5 — tożsamość przeglądu
+Bramka MERGE wymaga zgodności review.baseSha z aktualną przeglądaną bazą, review.headSha z głową PR oraz jawnie potwierdzonego coverageComplete i reviewComplete. Nie podstawiaj bazowego SHA do starego raportu bez ponownego przeglądu. Sama flaga nie zastępuje dowodów przejrzenia wszystkich ścieżek.
+
+## 0.39.5 — integralność etykiet wydania
+Nazwy wymaganych workflow i identyfikatory plugin/release nie mogą zawierać znaków sterujących ASCII ani DEL. Odrzucenie nieprawidłowej etykiety jest kontrolą danych, nie potwierdzeniem autoryzacji lub rzeczywistej tożsamości dostawcy. Zachowuj dokładne odczyty identyfikatorów i świeże dowody.
+
+## GitHub Releases
+Stosuj github-releases.md dla jawnie autoryzowanej publikacji na GitHub. Oddziel release, tag, asset i Plugin Creator; weryfikuj pełne bajty przed i po publikacji, nie publikuj całego artefaktu CI, nie nadpisuj konfliktów. Brak bezpośredniego narzędzia oznacza wybór zatwierdzonego workflow lub BLOCKED.

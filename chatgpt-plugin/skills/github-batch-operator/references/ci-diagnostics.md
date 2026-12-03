@@ -7,3 +7,18 @@
 5. W VERBOSE 3 podaj źródłowy SHA, workflow, run ID, próbę, wymagane job ID, klasyfikację, uzasadnienie, wynik operacji i następny krok. Nie uznawaj PASS za DONE bez pozostałych kryteriów. Weryfikuj nowy commit i wymagane CI po poprawce. Podczas oczekiwania na CI wykorzystuj niezależne zadania w zatwierdzonym zakresie bez mutacji gałęzi z nieuzgodnionym VERIFY.
 
 Pomocniki autopilot.ci_diagnostics.diagnose_ci i plan_repair klasyfikują przekazane obserwacje. Nie pobierają logów, nie uruchamiają testów, nie nadają uprawnień i nie są technicznym mechanizmem hosta. Inspiracja Aider i Qwen Code; kod własny.
+
+## Utrzymanie 0.39.5
+Potwierdzony przerwany run dla właściwego SHA i próby (cancelled/timed_out/stale) może nie mieć uruchomionych wymaganych jobów. Klasyfikuj jako INTERRUPTED, nie jako błąd kodu i nie jako PASS; sprawdź pochodzenie wszelkich dostarczonych obserwacji. Nieprawidłowe typy statusu, wyniku, przyczyny i diagnozy odrzucaj kontrolowanym ValueError w lokalnym pomocniku.
+
+## 0.39.5 — sprzeczność pełnej obserwacji
+Zakończony nieprzerwany run z kompletną listą zadań nie może zawierać zadania oczekującego ani zakończonego bez wyniku, także opcjonalnego. Sukces run z przekazaną przyczyną błędu jest sprzecznym dowodem. Oba przypadki dają INCOMPLETE i INSPECT; nie zmieniaj ich na PASS. Zachowaj osobne INTERRUPTED dla anulowanych/przerwanych run oraz dopuszczalne pominięcie zadania niewymaganego. Odrzuć znaki sterujące w nazwach zadań.
+
+## 0.39.5 — szybki dowód przed zależnościami audio
+Workflow verify uruchamia najpierw celowany zestaw regresji rdzenia bez instalowania audio, aby usterka schematów, pakietu lub bramek CI była widoczna przed potencjalnym opóźnieniem apt. Następnie zachowuje pełny zestaw unittest, smoke test, budowę obu archiwów oraz oddzielny job bwe-cpu. Sukces preflight jest dowodem cząstkowym, nie PASS całego workflow; nie używaj go do obchodzenia obowiązkowych bramek. Nie sumuj powtórzonych metod jako nowych zadań.
+
+## 0.39.5 — ograniczenie instalacji zależności CI
+Na podstawie obserwowanych opóźnień apt w poprzednich przebiegach ograniczono instalację audio w verify do 6 minut, instalację fixture BWE oraz audio BWE do 4 minut każda. Apt ma jawne 30-sekundowe limity połączeń HTTP/HTTPS i dwa ponowienia; pip ma 30-sekundowy timeout sieci i dwa ponowienia. Limity są polityką tego repozytorium i mogą zakończyć wolne, lecz poprawne pobieranie; nie są gwarancją czasu całego CI ani mechanizmem hosta. Nie zmieniono przypiętych wersji, obowiązkowych testów i artefaktów. Przekroczony limit instalacji dokumentuj jako przerwanie lub awarię infrastruktury na podstawie logu, nie regresję bez dowodu.
+
+## 0.39.5 — rzeczywisty checkout kandydata
+Oba zadania CI jawnie pobierają github.event.pull_request.head.sha (PR) lub github.sha (pozostałe zdarzenia), bez zachowywania poświadczeń. Przed testami porównują rzeczywisty HEAD, wymagają czystego stanu śledzonych i nieignorowanych plików, rejestrują SHA drzewa, run ID, próbę i nazwę zadania. Samo API head_sha nie jest dowodem checkout; odczytaj obserwację z logu i źródłowy zapis artefaktu. Historyczne 20 zadań skontrolowano pod kątem tożsamości drzewa (CI_CHECKOUT_AUDIT_0395.md). Test dokładnego kandydata nie zastępuje niezależnej kontroli scalenia z aktualną bazą; w przypadku zmiany bazy uzgodnij drzewo, przegląd i testy. Sukces Core preflight nie zastępuje pełnego CI.

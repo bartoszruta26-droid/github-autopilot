@@ -1,5 +1,8 @@
 """Evidence-based run boundary policy; no control over host lifecycle."""
-from autopilot.checkpoint import restored_target
+from copy import deepcopy
+from autopilot.bootstrap import immutable_read_key
+from autopilot.checkpoint import (restored_target, validate_checkpoint, next_adaptive_target,
+                                 validate_task_history)
 from autopilot.next_task import choose_next
 from autopilot.time_budget import observe_budget
 
@@ -7,7 +10,7 @@ from autopilot.time_budget import observe_budget
 def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
                hard_limit=None, scope_exhausted=False, blocker_evidence=None,
                stop_reason=None, stop_evidence=None, confirmed_operations=(),
-               observed_at=None, reserve_seconds=0):
+               observed_at=None, reserve_seconds=0, blocked_tasks=()):
     """Decide whether work should continue, without writing or creating tasks.
 
     verified_ids are distinct tasks verified in this run; callers must check
@@ -55,7 +58,8 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
         if clock["state"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED"}:
             return result(clock["state"])
     decision = choose_next(checkpoint, observed_head=observed_head,
-                           confirmed_operations=confirmed_operations)
+                           confirmed_operations=confirmed_operations,
+                           blocked_tasks=blocked_tasks)
     action, task = decision["action"], decision["taskId"]
     if action in {"OBSERVE_HEAD", "RECONCILE_HEAD", "RECONCILE_ACTIVE",
                   "VERIFY_REMOTE", "VERIFY_EXISTING"}:
@@ -73,3 +77,51 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
     if blocker_evidence is not None:
         return result("BLOCKED", terminal=True)
     return result("REVIEW_BLOCKERS")
+
+
+
+def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
+                       target=None, regressions=0, interventions=0,
+                       overloaded=False, external_failure=False):
+    """Build an adaptation snapshot from two independently verified states.
+
+    Baseline is the retained start-of-run snapshot, not an arbitrary earlier
+    checkpoint. The caller must independently verify each newly DONE task.
+    This pure helper does not persist the outcome or observe the host.
+    """
+    validate_checkpoint(baseline)
+    validate_checkpoint(checkpoint)
+    for field in ("version", "repository", "branch", "sessionId"):
+        if baseline.get(field) != checkpoint.get(field):
+            raise ValueError(f"Run identity changed: {field}")
+    if not isinstance(checkpoint.get("branch"), str):
+        raise ValueError("A scoped checkpoint is required")
+    immutable_read_key(baseline.get("repository"), baseline.get("head"), "README.md")
+    immutable_read_key(checkpoint.get("repository"), checkpoint.get("head"), "README.md")
+    if observed_head != checkpoint["head"]:
+        raise ValueError("Current HEAD is not confirmed")
+    if checkpoint.get("checkpointRevision", 0) < baseline.get("checkpointRevision", 0):
+        raise ValueError("Checkpoint revision regressed")
+    before = {t["id"]: t for t in baseline["tasks"] if t["state"] == "DONE"}
+    after = {t["id"]: t for t in checkpoint["tasks"] if t["state"] == "DONE"}
+    validate_task_history(baseline["tasks"], checkpoint["tasks"])
+    if (not isinstance(verified_ids, (list, tuple))
+            or any(not isinstance(key, str) or not key.strip() for key in verified_ids)
+            or len(set(verified_ids)) != len(verified_ids)
+            or set(verified_ids) != set(after) - set(before)):
+        raise ValueError("Verified IDs must match distinct newly DONE tasks")
+    target = restored_target(baseline) if target is None else target
+    next_target, reason = next_adaptive_target(
+        target, len(verified_ids), regressions, interventions, overloaded,
+        external_failure)
+    outcome = {"target": target, "verifiedUnits": len(verified_ids),
+               "regressions": regressions, "interventions": interventions,
+               "overloaded": overloaded, "externalFailure": external_failure,
+               "nextTarget": next_target, "reason": reason}
+    existing = checkpoint.get("adaptation")
+    if existing != baseline.get("adaptation") and existing != outcome:
+        raise ValueError("Run outcome already changed; reconcile the baseline")
+    updated = deepcopy(checkpoint)
+    updated["adaptation"] = outcome
+    validate_checkpoint(updated)
+    return updated

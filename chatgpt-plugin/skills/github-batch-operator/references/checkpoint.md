@@ -44,3 +44,24 @@ Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym att
 
 ## Sesje równoległe
 Stosuj concurrency.md. Opcjonalne sessionId jest niezmienną częścią prywatnej tożsamości checkpointu; brak pola w starszym formacie zachowuje zgodność. Lokalny zapis obejmuje teraz odczyt rewizji i podmianę wspólną blokadą POSIX. Nie traktuj jej jako blokady GitHub.
+
+## Utrzymanie 0.39.5 — obserwacja i integralność
+Pełny checkpoint z zapisanym HEAD wymaga świeżej obserwacji HEAD przed wyborem akcji (OBSERVE_HEAD, jeżeli brak). Starszy częściowy dokument bez head pozostaje pomocniczym modelem kolejki, nie podstawą autoryzacji zapisu. Nie wykonuj zdalnych operacji na podstawie takiego dokumentu bez niezależnej bramki HEAD i zakresu. Odrzuć segmenty repozytorium . i .., powtórzone klucze oraz niestandardowe stałe NaN/Infinity w JSON. Lokalny zapis nie serializuje wartości niekończonych; zachowuje poprzedni snapshot przy błędzie.
+
+## Rozliczenie nowo zweryfikowanych jednostek 0.39.5
+Zachowaj autoryzowany snapshot początkowy przebiegu, osobno od bieżącego. Nie zastępuj go starszą historią po restarcie. autopilot.continuity.record_run_outcome porównuje tożsamość obu snapshotów, zachowanie historycznych DONE, świeży HEAD oraz dokładną różnicę ID DONE; zwraca adaptation zgodne z dotychczasowym schematem. Powtarzalne wyliczenie nie wykonuje zapisu ani nie zwiększa celu drugi raz. Zapisz wynik z właściwą rewizją; nie usuwaj dowodów, a niezgodność stanu najpierw uzgodnij.
+
+## 0.39.5 — odczyt i dowód rozpoczętego zapisu
+Lokalny odczyt odrzuca dowiązania symboliczne, pliki nieregularne oraz liczby JSON, których wykładnik daje nieskończoność. Wymaga bezpiecznego otwarcia O_NOFOLLOW w zaufanym katalogu. Zachowuj commitSha i zgromadzone dowody także przed DONE. Zadanie ze znanym zapisanym commitem wymaga weryfikacji lub uzgodnienia, nie ponownego przejścia READY/ACTIVE. Regresje rozwiązuj osobnym zadaniem. Nie utożsamiaj lokalnego flock z blokadą zdalną.
+
+## 0.39.5 — zgodność odzyskiwania stanu
+Starszy snapshot z commitSha w READY lub BLOCKED wymaga VERIFY_REMOTE, nie EXECUTE, niezależnie od licznika prób. ACTIVE nadal ma pierwszeństwo. Przed DONE zweryfikuj zdalne pochodzenie, treść, CI i wszystkie zależności; sam zapis SHA nie dowodzi wykonania. Zachowaj pierwotne kryteria akceptacji dla zadania ze znanym commitem. Nie usuwaj dowodów; nowe wymagania lub naprawę zapisz jako odrębne zadanie. Identyfikatory taskId, operationKey i branch nie mogą zawierać znaków sterujących ASCII.
+
+## 0.39.5 — historia wykonania przed uzyskaniem SHA
+Zadanie ACTIVE, VERIFY, DONE lub z dowodami, commitem albo dodatnim licznikiem prób zachowuje kryteria akceptacji, zbiór zależności lokalnych i zewnętrznych oraz wszystkie wcześniejsze wpisy evidence. Nie wolno usuwać takiego zadania także przed uzyskaniem commitSha. Można dopisywać dowody i uzgadniać stan bez resetowania tożsamości. Sam zaplanowany operationKey pozostaje niezmienny, ale nie blokuje przeplanowania przed pierwszym wykonaniem. Zmianę kryteriów rozpoczętej pracy zaplanuj jako nowe zadanie. Odrzuć nieprawidłowe segmenty repozytorium i znaki sterujące w identyfikatorach zależności zewnętrznych. Rozliczenie adaptacji również nie może zmieniać zależności historycznych DONE.
+
+## 0.39.5 — zgodność ograniczeń tekstowych schematu
+Schematy checkpoint i portfela odrzucają nieprawidłowe dosłowne nazwy repozytoriów i gałęzi, znaki sterujące w identyfikatorach, puste wpisy kryteriów i dowodów, błędne kwalifikowane zależności oraz niedokładne SHA. DONE wymaga różnych wpisów evidence. Zachowano format v1. Wzorce tekstowe nie zastępują walidatora semantycznego: nadal sprawdź graf, liczbę dowodów względem kryteriów, historię rewizji, uprawnienia i rzeczywiste obserwacje. Testy wzorców porównują zachowanie Python re i przypadki Git; nie są pełnym audytem silników JSON Schema.
+
+## 0.39.5 — wspólna ochrona historii
+Zapis lokalny i rozliczenie adaptacji wywołują tę samą funkcję validate_task_history po semantycznej walidacji obu snapshotów. Zachowuje ona tożsamość operationKey, commitSha, liczniki prób, kryteria akceptacji i zależności rozpoczętych zadań oraz wcześniejsze dowody, także dla BLOCKED i VERIFY. Nie jest wystarczającym dowodem zdalnego wykonania.

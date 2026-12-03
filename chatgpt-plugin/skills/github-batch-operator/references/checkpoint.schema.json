@@ -14,15 +14,16 @@
     },
     "repository": {
       "type": "string",
-      "pattern": "^[^/]+/[^/]+$"
+      "pattern": "^(?!\\.{1,2}/)[A-Za-z0-9_.-]+/(?!\\.{1,2}$)[A-Za-z0-9_.-]+$(?![\\s\\S])"
     },
     "branch": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "^(?!HEAD$)(?!-)(?![\\s\\S]*\\.\\.)(?![\\s\\S]*@\\{)(?![\\s\\S]*\\.$)(?![\\s\\S]*\\.lock(?:/|$))(?!\\.)(?![\\s\\S]*/\\.)(?:[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\/]+/)*[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\/]+$(?![\\s\\S])"
     },
     "head": {
       "type": "string",
-      "pattern": "^[a-f0-9]{40}$"
+      "pattern": "^[a-f0-9]{40}$(?![\\s\\S])"
     },
     "tasks": {
       "type": "array",
@@ -38,7 +39,8 @@
         "properties": {
           "id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f]+$(?![\\s\\S])"
           },
           "state": {
             "enum": [
@@ -53,25 +55,29 @@
             "type": "array",
             "uniqueItems": true,
             "items": {
-              "type": "string"
+              "type": "string",
+              "pattern": "\\S"
             }
           },
           "acceptance": {
             "type": "array",
             "minItems": 1,
             "items": {
-              "type": "string"
+              "type": "string",
+              "pattern": "\\S"
             }
           },
           "evidence": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "pattern": "\\S"
             }
           },
           "operationKey": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f]+$(?![\\s\\S])"
           },
           "attempts": {
             "type": "integer",
@@ -79,14 +85,14 @@
           },
           "commitSha": {
             "type": "string",
-            "pattern": "^[a-f0-9]{40}$"
+            "pattern": "^[a-f0-9]{40}$(?![\\s\\S])"
           },
           "externalDependsOn": {
             "type": "array",
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "pattern": "^[a-z0-9_.-]+/[a-z0-9_.-]+#[^#]+$"
+              "pattern": "^(?!\\.{1,2}/)[a-z0-9_.-]+/(?!\\.{1,2}#)[a-z0-9_.-]+#(?=[^#]*\\S)[^#\\u0000-\\u001f\\u007f]+$(?![\\s\\S])"
             },
             "description": "Kwalifikowane ID zadania innego repozytorium, wymagające aktualnego potwierdzenia dowodów."
           },
@@ -121,7 +127,8 @@
             "then": {
               "properties": {
                 "evidence": {
-                  "minItems": 1
+                  "minItems": 1,
+                  "uniqueItems": true
                 }
               }
             }
@@ -215,7 +222,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 256,
-      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f]+$(?![\\s\\S])",
       "description": "Niepubliczny identyfikator logicznego przebiegu, nie identyfikator rozmowy hosta."
     }
   }

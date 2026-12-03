@@ -17,3 +17,6 @@ Rozpoznaj również BrowserAct, jeśli jest dostępna; wybieraj przez kryteria b
 
 ## Utrzymanie 0.38.x
 Identyfikatory operacji muszą być kanoniczne (małe litery ASCII, cyfry, `_` i `-` w segmentach oddzielonych kropką). Nie normalizuj błędnego identyfikatora do innej trasy. Przestrzenie `repo`, `ci` i `plugin` są zastrzeżone także bez kropki; wymagają właściwego bezpośredniego dostawcy.
+
+## 0.39.5 — integralność nazwy wykonawcy
+Odrzuć nieprawidłową nazwę dostawcy zawierającą znaki sterujące ASCII lub DEL również dla operacji spoza zastrzeżonych przestrzeni repo/ci/plugin. Nie oznacza to potwierdzenia tożsamości ani autoryzacji narzędzia.

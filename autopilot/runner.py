@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -24,15 +25,28 @@ def git(cwd, *args):
 
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-        temp = f.name
-    os.replace(temp, path)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as f:
+            temp = f.name
+            json.dump(data, f, ensure_ascii=False, indent=2, allow_nan=False)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, path)
+        fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        if temp is not None:
+            Path(temp).unlink(missing_ok=True)
 
 
 def verify_repo(repo):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+    if (not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo)
+            or any(part in (".", "..") for part in repo.split("/"))):
         raise ValueError("Repository must have owner/name format")
     return repo
 
@@ -90,7 +104,7 @@ def _stage_reviewed_paths(cwd, files):
         raise RuntimeError("Staged changes do not match reviewed path scope")
 
 
-def _check_state_location(worktree, state):
+def _check_state_location(worktree, state, *, require_ignored=True):
     """Refuse to write private state into Git metadata or tracked worktree paths."""
     if state != state.resolve():
         raise ValueError("State directory identity changed")
@@ -98,12 +112,25 @@ def _check_state_location(worktree, state):
     common_dir = (worktree / git(worktree, "rev-parse", "--git-common-dir")).resolve()
     if state.is_relative_to(git_dir) or state.is_relative_to(common_dir):
         raise ValueError("State directory cannot be in Git metadata")
-    if not state.is_relative_to(worktree):
-        return
+    # Protect even dry-run state and reject nonregular entries before writes.
     for name in ("report.json", "checkpoint.json", "runner.lock"):
-        path = (state / name).relative_to(worktree).as_posix()
+        entry = state / name
+        try:
+            metadata = entry.lstat()
+        except FileNotFoundError:
+            metadata = None
+        if metadata is not None and (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1
+                                     or metadata.st_uid != os.getuid() or metadata.st_mode & 0o077):
+            raise ValueError("State entry must be a private regular file")
+        if not state.is_relative_to(worktree):
+            continue
+        path = entry.relative_to(worktree).as_posix()
         if _protected(path):
             raise ValueError("State directory cannot be in protected paths")
+        if path in _nul_paths(worktree, "--literal-pathspecs", "ls-files", "-z", "--cached", "--", path):
+            raise ValueError("State entry cannot be tracked")
+        if not require_ignored:
+            continue
         status = subprocess.run(["git", "check-ignore", "-q", "--", path],
                                 cwd=worktree, capture_output=True).returncode
         if status != 0:
@@ -125,9 +152,10 @@ def invoke(prompt, cwd):
 
 def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
     verify_repo(repo)
-    if not 1 <= passes <= 8 or not 1 <= cycles <= 8 or not 1 <= launches <= 8 or passes * cycles * launches > 16:
+    if (any(type(n) is not int or not 1 <= n <= 8 for n in (passes, cycles, launches))
+            or passes * cycles * launches > 16 or type(dry_run) is not bool):
         raise ValueError("Bounded runner requires 1–16 launches")
-    if not task.strip() or len(task) > 4000:
+    if not isinstance(task, str) or not task.strip() or len(task) > 4000:
         raise ValueError("Task must contain 1–4000 characters")
     worktree = Path(worktree).resolve()
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
@@ -149,18 +177,22 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run):
     total = passes * cycles * launches
     report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
                   base_sha=start, planned=total, committed=0, dry_run=dry_run, status="running", results=[])
-    if not dry_run:
-        try:
-            _check_state_location(worktree, state)
-        except (ValueError, subprocess.CalledProcessError) as exc:
-            report.update(status="failed", error=f"Invalid state location: {exc}",
-                          finished_at=stamp(), head_sha=start)
-            return report
-    state.mkdir(parents=True, exist_ok=True)
+    try:
+        _check_state_location(worktree, state, require_ignored=not dry_run)
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        report.update(status="failed", error=f"Invalid state location: {exc}",
+                      finished_at=stamp(), head_sha=start)
+        return report
+    state.mkdir(parents=True, exist_ok=True, mode=0o700)
     # A shared report directory also needs exclusion across distinct worktrees.
     with exclusive_file_lock(state / "runner"):
-        if not dry_run:
-            _check_state_location(worktree, state)
+        _check_state_location(worktree, state, require_ignored=not dry_run)
+        # Never destroy the only evidence of a prior (possibly interrupted)
+        # operation. A new execution needs a new, explicitly chosen namespace.
+        if report_path.exists() or checkpoint_path.exists():
+            report.update(status="blocked", reason="STATE_RECONCILIATION_REQUIRED",
+                          finished_at=stamp(), head_sha=start)
+            return report
         return _execute_locked(worktree, repo, task, passes, cycles, launches,
                                dry_run, state, report_path, checkpoint_path, report)
 
@@ -182,6 +214,11 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                         entry = dict(pass_number=p, cycle=c, launch=l, status="dry-run", files=[], sha=None, tests="not-run")
                     else:
                         ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
+                        # Persist intention before the external effect; an
+                        # interrupted executor is not automatically replayable.
+                        write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start,
+                            head_sha=head, pass_number=p, cycle=c, launch=l,
+                            phase="EXECUTOR_PENDING", recorded_at=stamp()))
                         response = invoke(prompt, worktree)
                         if (git(worktree, "rev-parse", "HEAD") != head
                                 or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
@@ -203,12 +240,14 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                         entry = dict(pass_number=p, cycle=c, launch=l,
                                      status="committed" if sha else "no-change",
                                      summary=response["summary"], files=files, sha=sha,
-                                     tests=str(response.get("tests", "not-run")))
+                                     tests=str(response.get("tests", "not-run")),
+                                     test_evidence="UNVERIFIED_EXECUTOR_REPORT")
                     report["results"].append(entry)
                     if not dry_run:
                         _check_state_location(worktree, state)
                     write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start, head_sha=git(worktree, "rev-parse", "HEAD"),
-                                                     pass_number=p, cycle=c, launch=l, recorded_at=stamp()))
+                                                     pass_number=p, cycle=c, launch=l, phase="RECORDED",
+                                                     recorded_at=stamp()))
                     write_json(report_path, report)
         report["status"] = "completed" if dry_run or report["committed"] == total else "partial"
     except Exception as exc:

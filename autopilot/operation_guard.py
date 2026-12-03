@@ -1,6 +1,6 @@
 """Advisory gates for scoped writes and evidence checks."""
 import re
-from autopilot.bootstrap import immutable_read_key
+from autopilot.bootstrap import immutable_read_key, validate_branch_name
 
 
 def _flags(*values):
@@ -12,8 +12,7 @@ def preflight(*, repository, branch, planned_head, observed_head, authorized,
               mode, allowed_paths, changed_paths, rules_reviewed):
     """Check declared scope and evidence. The caller verifies real permissions."""
     _flags(authorized, rules_reviewed)
-    if not isinstance(branch, str) or not branch.strip():
-        raise ValueError("Invalid branch")
+    validate_branch_name(branch)
     immutable_read_key(repository, planned_head, "AGENTS.md")
     if observed_head is not None:
         immutable_read_key(repository, observed_head, "AGENTS.md")
@@ -54,8 +53,7 @@ def verify_write(*, commit_sha, observed_commit, content_match, diff_in_scope,
         reasons.append("CONTENT_MISMATCH")
     if not diff_in_scope:
         reasons.append("DIFF_OUTSIDE_SCOPE")
-    if tests_required and (ci_head != commit_sha or ci_status != "success"):
-        reasons.append("CI_NOT_VERIFIED")
-    elif ci_head == commit_sha and ci_status not in (None, "success"):
+    if (tests_required or ci_head is not None or ci_status is not None) and (
+            ci_head != commit_sha or ci_status != "success"):
         reasons.append("CI_NOT_VERIFIED")
     return {"verified": not reasons, "reasons": reasons}

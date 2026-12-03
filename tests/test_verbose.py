@@ -94,3 +94,80 @@ class DebugReportingTests(unittest.TestCase):
 
     def test_no_invented_timing(self):
         self.assertIsNone(self.event()["elapsedMs"])
+
+
+class TextPaletteTests(unittest.TestCase):
+    def test_every_event_has_ascii_fallback(self):
+        from autopilot.verbose import status_marker, STATUSES
+        for status in STATUSES:
+            with self.subTest(status=status):
+                marker = status_marker(status, ascii_only=True)
+                self.assertTrue(marker.isascii())
+                self.assertRegex(marker, r"^\[[A-Z_]+\]$")
+
+    def test_success_failure_and_unknown_are_distinct(self):
+        from autopilot.verbose import status_marker
+        self.assertEqual(status_marker("SUCCESS", ascii_only=True), "[OK]")
+        self.assertEqual(status_marker("FAILURE", ascii_only=True), "[ERR]")
+        self.assertEqual(status_marker("UNKNOWN", ascii_only=True), "[UNKNOWN]")
+        self.assertEqual(status_marker("BLOCKED", ascii_only=True), "[BLOCKED]")
+        self.assertEqual(status_marker("WAITING", ascii_only=True), "[WAIT]")
+        self.assertEqual(status_marker("RETRY", ascii_only=True), "[RETRY]")
+        self.assertEqual(status_marker("SUCCESS"), "✅")
+
+    def test_invalid_status_and_render_mode_rejected(self):
+        from autopilot.verbose import status_marker
+        for status, mode in (("invented", True), ("SUCCESS", 1), ([], True)):
+            with self.subTest(status=status, mode=mode), self.assertRaises(ValueError):
+                status_marker(status, ascii_only=mode)
+
+class MobileReportTests(unittest.TestCase):
+    event = VerboseTests.event
+    def batches(self, events, **kwargs):
+        from autopilot.verbose import presentation_batches
+        return presentation_batches(events, **kwargs)
+
+    def test_mobile_groups_adjacent_observed_reads_only(self):
+        rows=[self.event(sequence=i,operation="fetch_file") for i in range(1,5)]
+        p=self.batches(rows,verbose=1)
+        self.assertEqual(p["batches"],[{"kind":"READ_BATCH","sequences":[1,2,3,4]}])
+        self.assertEqual(p["summary"],summarize_events(rows))
+
+    def test_full_verbose_retains_every_event(self):
+        rows=[self.event(sequence=i) for i in range(1,4)]
+        self.assertEqual(self.batches(rows,verbose=3)["batches"],
+            [{"kind":"EVENT","sequences":[i]} for i in range(1,4)])
+
+    def test_failure_and_progress_flush_pending_reads(self):
+        rows=[self.event(sequence=1),self.event(sequence=2),
+              self.event(sequence=3,status="FAILURE"),
+              self.event(sequence=4,verified_units=3),self.event(sequence=5,verified_units=3)]
+        self.assertEqual(self.batches(rows,verbose=1)["batches"],
+            [{"kind":"READ_BATCH","sequences":[1,2]},
+             {"kind":"EVENT","sequences":[3]},
+             {"kind":"EVENT","sequences":[4]},
+             {"kind":"EVENT","sequences":[5]}])
+
+    def test_unknown_operations_writes_and_checkpoints_are_never_hidden(self):
+        rows=[self.event(sequence=1),self.event(sequence=2,operation="write_file"),
+              self.event(sequence=3),self.event(sequence=4,operation="unknown_read"),
+              self.event(sequence=5),self.event(sequence=6)]
+        self.assertEqual(self.batches(rows,verbose=1,checkpoint_sequences=[5])["batches"],
+            [{"kind":"EVENT","sequences":[i]} for i in range(1,7)])
+
+    def test_grouping_does_not_change_ledger_or_levels(self):
+        from copy import deepcopy
+        rows=[self.event(sequence=i,status="CACHE_HIT") for i in range(1,4)]
+        original=deepcopy(rows)
+        p=self.batches(rows,verbose=1,debug=3,max_batch=2)
+        self.assertEqual(rows,original)
+        self.assertEqual(p["levels"],{"verbose":1,"debug":3})
+        self.assertEqual(p["batches"],[{"kind":"READ_BATCH","sequences":[1,2]},
+                                       {"kind":"EVENT","sequences":[3]}])
+
+    def test_reject_invalid_batch_settings(self):
+        rows=[self.event()]
+        for kwargs in ({"max_batch":True},{"max_batch":0},{"checkpoint_sequences":[99]},
+                       {"checkpoint_sequences":[1,1]},{"checkpoint_sequences":"1"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                self.batches(rows,verbose=1,**kwargs)

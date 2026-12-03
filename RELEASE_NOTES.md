@@ -1,4 +1,22 @@
-# GitHub AutoPilot 0.39.4 — kandydat
+# GitHub AutoPilot 0.39.5-7 — kandydat wydania etapowego
+
+- Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
+- Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
+- Rozpoznawanie aliasów integracji, obsługa blokad zasobów, bezpieczne przekazanie Work oraz mobilne grupowanie raportów bez utraty dowodów.
+- Prywatny i publiczny ZIP: kontrola manifestów i niejawnych plików, odrzucanie nieskończonych liczb JSON, weryfikacja bajtów przed atomową podmianą.
+- Rejestr historycznych dowodów implementacyjnych jest oddzielony od testów rzeczywistych hostów. Brak deklaracji zaliczenia Android, Work, harmonogramów, natywnego eksportu lektora lub wytrenowanych wag BWE bez niezależnych dowodów.
+- Wersja źródłowa kandydata; instalacja 0.39.4 pozostaje odrębna. Scalenie i publikacja wymagają osobnej autoryzacji.
+
+- Dynamiczne rozpoznawanie dostępnych narzędzi i umiejętności przy każdym przebiegu, z autoryzacją per czynność i bez zamkniętej listy dostawców. Lokalny selektor jest referencyjny; host nadal odpowiada za odkrycie i wykonanie.
+- CI: stabilny obraz Ubuntu 24.04, warunkowa instalacja zależności audio oraz jawne sprawdzenie FFmpeg, FFprobe, SoXR i eSpeak; zachowane obowiązkowe testy.
+
+## Granice wydania 0.39.5.1
+
+- Zachowane wszystkie historyczne zmiany z d54a11fce56f241b147dfa3721c706854d91e978; nowe moduły V2 mają osobną gałąź integracyjną.
+- Wyniki rzeczywistych hostów, niewykonane scenariusze i braki dowodów pozostają jawne. Prerelease nie zastępuje testu stabilnego 0.39.5.
+- Kontrolę pakietu i prywatną publikację potwierdza się osobno.
+
+## Historia 0.39.4
 
 - Zachowuje wydanie 0.39.3: live status, znaczniki czasu, domyślny MP3/SoXR, Piper, kontrolowany transfer BrowserAct i eksperymentalny HiFi-GAN BWE.
 - Rozpoznaje pełny nagłówek migracji harmonogramu i odrzuca deklaracje sukcesu z niewykonalnego lub niespójnego planu startowego.
@@ -23,3 +41,40 @@
 - Existing private plugin identity, onboarding prompts and audience preserved. Public draft remains incomplete and is not submitted.
 - No guarantee of automatic native plugin availability. Live BrowserAct account and native Read Aloud export remain unverified; offline HTTP fixtures and real FFmpeg conversion are covered by CI.
 - Python helpers are developer tooling; the installed package is skills-only. Publishing does not create an always-running process or modify schedules.
+
+## 0.39.5.2 — Julia Gateway i Work
+- Zintegrowano cztery referencyjne moduły V2 i zestawy testów na bazie wydania 0.39.5-1.
+- Trwały zamiar, CAS, izolacja gałęzi, zaufana polityka CI, autoryzacja przy wywołaniu, korelacja Work ID i numeru próby, niezależne dowody.
+- Ponowna kontrola HEAD po rezerwacji, przed wywołaniem adaptera; brak transportu nie jest wykonaniem.
+- Dynamiczne rozpoznawanie integracji i wszystkie historyczne funkcje pozostają zachowane; testy hosta i rzeczywiste adaptery nadal wymagają osobnego dowodu.
+
+## 0.39.5.3 — Portfel, priorytety i budżet
+- Zgodne wstecznie filtrowanie nowych EXECUTE bez blokowania uzgadniania wcześniejszych skutków.
+- Limity globalne i per projekt, rezerwa na zapis, dopasowanie szacowanego czasu i opcjonalne ograniczone starzenie priorytetu.
+- Rezerwacje z numerem próby, rewizją oraz zakazem automatycznego odnowienia zużytego limitu; ochrona gałęzi przed nowym zapisem przy nieuzgodnionym skutku.
+- Profil etapów Moodle i rozróżnienie ukończonych jednostek od rozpoczęć, odczytów i commitów.
+- Trwałość, autoryzacja, zegar, dowody i rzeczywiste uruchomienia pozostają obowiązkiem wykonawcy. Nie zmieniono harmonogramów ani istniejących kursów.
+
+## 0.39.5.4 — Watchdog, Monitor i Recovery
+- Kooperacyjna diagnostyka stanu Work z powiązaniem tożsamości, rewizji, prób, znaczącego postępu i rzeczywistych obserwacji czasu.
+- Rozróżnienie oczekiwania, braku adaptera, potwierdzenia platformy, nieuzgodnionego skutku, weryfikacji i zakończenia budżetu; respektowanie Retry-After.
+- Kwarantanna gałęzi po FAILED do niezależnego uzgodnienia zakończenia i skutków; zachowanie FAILED, bez automatycznego ponowienia.
+- Odmowa nowego dispatch z brakującą lub nieprawidłową polityką weryfikacji.
+- Instrukcje dla bezpośrednich operacji GitHub i kursów Moodle. Brak deklaracji samoczynnego uruchomienia hosta, harmonogramu, działania w tle lub importu Moodle.
+
+## 0.39.5.5 — Raportowanie, Android i wydajność
+- Agregacja różnicy checkpointów z ochroną przed powtórnym liczeniem przebiegów, zadań i operacji; pokrycie pomiarów i jawne null.
+- Zwięzła prezentacja mobilna i odrębny benchmark FULL/MOBILE bez mieszania symulacji i hosta.
+- Rozdzielenie standardu liczbowego i jakości Moodle, aktualności dowodów oraz rzeczywistego importu.
+- Protokół raportu do Julii bez automatycznego transportu ani ujawniania prywatnych identyfikatorów. Nie deklaruje poprawy wydajności Androida bez rzeczywistych danych.
+
+## 0.39.5.6 — etapowy transfer artefaktów i weryfikacja
+- Kontrakt bezstratnego transferu, ostrożny limit 1 MiB, bezpieczne ścieżki, brak nadpisywania konfliktów, pełny odczyt i sumy.
+- Rzeczywista próba zapisu binarnego PNG na izolowanej gałęzi za pomocą GitHub create_blob/tree/commit/update_ref i odczytu base64. Lokalny test względnego odsyłacza oraz rejestru multimediów.
+- Uzupełnienie instrukcji odkrywania integracji, Moodle, audio i raportowania. Brak dostępnego mostu bajtów oznacza blokadę, nie sukces.
+- Wydanie etapowe nie zamyka historycznej macierzy ewaluacji hosta, nie potwierdza eksportu poszczególnych dostawców ani natywnego importu Moodle. Pozostają dalsze testy integracji.
+
+## 0.39.5.7 — GitHub Releases i finalizacja
+- Autoryzowany protokół GitHub Releases: przygotowanie, draft, kontrola plików, publikacja prerelease i niezależny readback. Brak nadpisywania tagów i konfliktów.
+- Przyrostowe poprawki runnera, strumieniowa kontrola plików, ograniczony import audio, macierz Hi-Res i pomiar porównawczy BWE z gałęzi finalizacyjnej.
+- CI na main po scaleniu; wydania wymagają odrębnego jawnego żądania. Brak deklaracji zaliczenia ewaluacji hosta i stabilnego wydania.

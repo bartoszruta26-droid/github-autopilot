@@ -3,3 +3,9 @@ Porównuj identyczne zadania na osobnych gałęziach z tego samego SHA, z tym sa
 
 ## Wydajność 0.27
 Dla porównania NATIVE/FALLBACK zapisuj rzeczywisty tryb i źródłowy SHA w notatkach pomiaru; porównuj sesje o równoważnych uprawnieniach. Rozdziel rzeczywiste odczyty od wykorzystania niezmiennej treści. Nie licz CACHE_HIT jako nowego odczytu. Algorytm grafu jest testowany także na długim łańcuchu, lecz nie jest to dowód większej przepustowości ChatGPT.
+
+## 0.39.5 — analiza par i granice dowodów
+Pomocnik autopilot.benchmark.analyze_benchmark porównuje pary A/B z tym samym SHA, modelem, hostem, zakresem i protokołem pomiaru (obejmującym budżet oraz ustawienia). Używaj oddzielnych gałęzi, niepowtarzalnych logicznych sessionId i odrębnych odnośników evidenceRef. Nie zapisuj rzeczywistych prywatnych identyfikatorów rozmów w publicznym raporcie. observation=HOST oznacza udokumentowaną obserwację, SYNTHETIC oznacza symulację. Wykonawca niezależnie sprawdza dowody; sam znacznik HOST niczego nie dowodzi. Starsze rekordy bez metadanych pozostają odczytywalne, ale nie kwalifikują się do porównania. Minimum trzy kompletne pary o jednolitym kontekście i wersji B dla bramki hostEvidenceReady. Brak danych nie jest zerem; każda metryka ma własną liczbę par, medianę A, medianę B i medianę różnic B-A. Zero ukończonych jednostek nie jest mianownikiem. Nie mieszaj wyników symulacji i hosta. Bramka nie potwierdza przewagi, przyczynowości ani istotności statystycznej; osobno oceniaj regresje i ograniczenia. Testy E54–58 wymagają rzeczywistego Androida, a nie danych syntetycznych.
+
+## 0.39.5-5
+Stosuj android-measurement.md do osobnego porównania FULL/MOBILE. Nie mieszaj go z A/B AutoPilot ani wynikami syntetycznymi; nie deklaruj rzeczywistej poprawy bez pomiarów.

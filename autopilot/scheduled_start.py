@@ -3,7 +3,7 @@
 This is not a host activation API. All observations and authorization must
 come from the executor. DIRECT_GITHUB is independent work, not AutoPilot.
 """
-from autopilot.bootstrap import bootstrap_mode
+from autopilot.bootstrap import bootstrap_mode, _VERSION, _SHA
 from autopilot.checkpoint import MAX_OPERATION_ATTEMPTS
 
 _SOURCE = "bartoszruta26-droid/github-autopilot"
@@ -71,9 +71,29 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
             "STOP_DEPENDENT_WORK", "READ_FALLBACK_SOURCE", "READ_TARGET", "EXECUTE_NEXT_TASK",
             "CHECK_TARGET_ACCESS"):
         raise ValueError("Invalid startup plan")
-    if verified_units and (not target_read or plan["nextAction"] not in
-                           ("READ_TARGET", "EXECUTE_NEXT_TASK") or
-                           plan.get("mode") not in ("NATIVE", "FALLBACK", "DIRECT_GITHUB")):
+    action, mode = plan["nextAction"], plan.get("mode")
+    version, sha, reason = (plan.get(k) for k in ("version", "sourceSha", "reason"))
+    version_valid = isinstance(version, str) and _VERSION.fullmatch(version) is not None
+    sha_valid = isinstance(sha, str) and _SHA.fullmatch(sha) is not None
+    if mode == "NATIVE":
+        valid = version_valid and sha is None and reason == "SKILL_OBSERVED"
+    elif mode == "FALLBACK":
+        valid = version_valid and sha_valid and reason == "PINNED_SOURCE_OBSERVED"
+    elif mode == "DIRECT_GITHUB":
+        valid = version is None and sha is None and reason == "INDEPENDENT_SCOPE_AUTHORIZED"
+    elif mode in ("PENDING", "BLOCKED"):
+        valid = version is None and sha is None
+    else:
+        valid = False
+    expected_modes = (("NATIVE", "FALLBACK", "DIRECT_GITHUB")
+                      if action in ("READ_TARGET", "EXECUTE_NEXT_TASK")
+                      else ("BLOCKED",) if action == "STOP_DEPENDENT_WORK"
+                      else ("PENDING",))
+    if (not valid or mode not in expected_modes
+            or (action == "EXECUTE_NEXT_TASK" and not target_read)):
+        raise ValueError("Inconsistent startup observations")
+    if verified_units and (not target_read or action not in
+                           ("READ_TARGET", "EXECUTE_NEXT_TASK")):
         raise ValueError("Cannot verify target work without executable startup and target evidence")
     if verified_units:
         return "WORK_VERIFIED"

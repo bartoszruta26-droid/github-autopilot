@@ -56,3 +56,25 @@ class RegistryTests(unittest.TestCase):
 
     def test_empty_needs_no_selection(self):
         self.assertEqual(self.route([], [candidate("A", ["test"])])["selected"], [])
+
+    def test_all_reserved_namespaces_require_designated_provider(self):
+        for capability in ("repo", "repo.read", "repo.write.tree", "ci", "ci.read", "ci.retry"):
+            with self.subTest(capability=capability):
+                self.assertEqual(self.route([capability], [candidate("Other", [capability])])["missing"], [capability])
+                self.assertEqual(self.route([capability], [candidate("GitHub", [capability])])["selected"], ["GitHub"])
+        for capability in ("plugin", "plugin.read", "plugin.publish", "plugin.update"):
+            with self.subTest(capability=capability):
+                self.assertEqual(self.route([capability], [candidate("GitHub", [capability])], creator_requested=True)["missing"], [capability])
+                self.assertEqual(self.route([capability], [candidate("Plugin Creator", [capability])], creator_requested=True)["selected"], ["Plugin Creator"])
+
+    def test_noncanonical_capability_names_rejected(self):
+        for capability in ("Repo.write", "repo..write", "repo/write", "repo.write\n", "repo. write"):
+            with self.subTest(capability=capability):
+                with self.assertRaises(ValueError):
+                    self.route([capability], [])
+                with self.assertRaises(ValueError):
+                    self.route(["test"], [candidate("Other", [capability])])
+
+    def test_control_characters_in_provider_name_rejected(self):
+        with self.assertRaises(ValueError):
+            self.route(["repo.read"], [candidate("GitHub\n", ["repo.read"])])

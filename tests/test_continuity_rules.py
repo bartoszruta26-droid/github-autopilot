@@ -61,8 +61,8 @@ class RulesTests(unittest.TestCase):
         p=self.resolve(["src/a/b.py"],[entry("AGENTS.md"),entry("src/AGENTS.md"),entry("src/a/AGENTS.md"),entry("other/AGENTS.md")])
         self.assertEqual([x["path"] for x in p["rules"]],["AGENTS.md","src/AGENTS.md","src/a/AGENTS.md"])
     def test_root_cline_and_contributing(self):
-        p=self.resolve(["a.py"],[entry(".clinerules"),entry(".clinerules/style.md"),entry("CONTRIBUTING.md"),entry("AGENTS.md")])
-        self.assertEqual(set(x["path"] for x in p["rules"]),{"AGENTS.md",".clinerules",".clinerules/style.md","CONTRIBUTING.md"})
+        p=self.resolve(["a.py"],[entry(".clinerules","040000","tree"),entry(".clinerules/style.md"),entry("CONTRIBUTING.md"),entry("AGENTS.md")])
+        self.assertEqual(set(x["path"] for x in p["rules"]),{"AGENTS.md",".clinerules/style.md","CONTRIBUTING.md"})
     def test_no_symlink_rule(self):
         p=self.resolve(["a.py"],[entry("AGENTS.md","120000")])
         self.assertFalse(p["complete"])
@@ -113,3 +113,45 @@ class GateTests(unittest.TestCase):
             self.pre(authorized=1)
         with self.assertRaises(ValueError):
             self.post(content_match=1)
+
+
+class RuleTreeIntegrityTests(unittest.TestCase):
+    def resolve(self, entries, paths=("src/a.py",), **kwargs):
+        return resolve_rules("o/r", SHA, paths, entries, **kwargs)
+
+    def test_plain_clinerules_file_remains_supported(self):
+        result = self.resolve([entry(".clinerules")])
+        self.assertTrue(result["complete"])
+        self.assertEqual([x["path"] for x in result["rules"]], [".clinerules"])
+
+    def test_symlink_ancestor_cannot_supply_nested_rules(self):
+        for rows in ([entry("src", "120000"), entry("src/AGENTS.md")],
+                     [entry("src/AGENTS.md"), entry("src", "120000")]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                self.resolve(rows)
+
+    def test_regular_file_ancestor_cannot_supply_nested_rules(self):
+        for rows in ([entry(".clinerules"), entry(".clinerules/style.md")],
+                     [entry(".clinerules/style.md"), entry(".clinerules")]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                self.resolve(rows)
+
+    def test_submodule_ancestor_cannot_supply_nested_rules(self):
+        for rows in ([entry("src", "160000", "commit"), entry("src/AGENTS.md")],
+                     [entry("src/AGENTS.md"), entry("src", "160000", "commit")]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                self.resolve(rows)
+
+    def test_malformed_tree_mode_is_not_a_directory(self):
+        with self.assertRaises(ValueError):
+            self.resolve([entry("src", "100644", "tree"), entry("src/AGENTS.md")])
+
+    def test_omitted_ancestor_in_partial_tree_remains_incomplete(self):
+        result = self.resolve([entry("src/AGENTS.md")], truncated=True)
+        self.assertFalse(result["complete"])
+        self.assertEqual([x["path"] for x in result["rules"]], ["src/AGENTS.md"])
+
+    def test_valid_directory_ancestor_preserves_rule_scope(self):
+        result = self.resolve([entry("src", "040000", "tree"), entry("src/AGENTS.md")])
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["rules"][0]["scope"], "src")

@@ -48,3 +48,15 @@ def immutable_read_key(repository, commit_sha, path):
             any(part in ("", ".", "..") for part in path.split("/"))):
         raise ValueError("Expected normalized relative file path")
     return (repository.lower(), commit_sha, path)
+
+
+def validate_branch_name(value):
+    """Validate a literal Git branch name, never expand checkout/revision syntax."""
+    if (not isinstance(value, str) or not value or value == "HEAD"
+            or value.startswith("-") or value.endswith(".")
+            or ".." in value or "@{" in value
+            or any(ord(ch) <= 32 or ord(ch) == 127 or ch in "~^:?*[\\" for ch in value)
+            or any(not part or part.startswith(".") or part.endswith(".lock")
+                   for part in value.split("/"))):
+        raise ValueError("Invalid literal branch name")
+    return value

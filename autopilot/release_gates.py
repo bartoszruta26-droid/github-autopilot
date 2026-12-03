@@ -18,7 +18,8 @@ def _flag(*values):
 
 
 def _label(*values):
-    if any(not isinstance(x, str) or not x.strip() for x in values):
+    if any(not isinstance(x, str) or not x.strip()
+           or any(ord(ch) < 32 or ord(ch) == 127 for ch in x) for x in values):
         raise ValueError("Expected nonempty identity")
 
 
@@ -80,7 +81,9 @@ def merge_gate(*, expected_head, observed_head, reviewed_base, observed_base,
             reasons.append("CI_EVIDENCE_REUSED:" + name)
         seen_runs.add(row["runId"])
         seen_jobs.update(ids)
-    if (review.get("headSha") != expected_head or review.get("reviewComplete") is not True
+    if (review.get("headSha") != expected_head or review.get("baseSha") != reviewed_base
+            or review.get("coverageComplete") is not True
+            or review.get("reviewComplete") is not True
             or review.get("hasBlockingFindings") is not False
             or review.get("hasUnresolvedHigh") is not False):
         reasons.append("REVIEW_UNVERIFIED")

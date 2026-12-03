@@ -23,7 +23,8 @@ def _label(value):
         raise ValueError("Expected nonempty label")
 
 
-def review_plan(expected_head, findings, *, changed_paths, coverage_complete=False):
+def review_plan(expected_head, findings, *, changed_paths, coverage_complete=False,
+                reviewed_paths=None, base_head=None):
     """Deduplicate observed findings, retaining evidence and review limitations.
 
     The caller verifies the diff, scope, coverage, evidence and authorization.
@@ -37,6 +38,22 @@ def review_plan(expected_head, findings, *, changed_paths, coverage_complete=Fal
     for path in changed_paths:
         _path(path)
     scope = set(changed_paths)
+    if len(scope) != len(changed_paths):
+        raise ValueError("Duplicate changed paths")
+    if base_head is not None:
+        _sha(base_head)
+    if reviewed_paths is None:
+        reviewed = set()
+    else:
+        if not isinstance(reviewed_paths, (list, tuple)):
+            raise ValueError("Expected reviewed path list")
+        for path in reviewed_paths:
+            _path(path)
+        reviewed = set(reviewed_paths)
+        if len(reviewed) != len(reviewed_paths) or not reviewed <= scope:
+            raise ValueError("Duplicate or outside-scope reviewed paths")
+    missing = sorted(scope - reviewed)
+    complete = coverage_complete and reviewed_paths is not None and not missing
     seen, groups, deferred = set(), {}, []
     for row in findings:
         if not isinstance(row, dict):
@@ -45,6 +62,8 @@ def review_plan(expected_head, findings, *, changed_paths, coverage_complete=Fal
         severity, category, summary = (row.get(k) for k in ("severity", "category", "summary"))
         evidence, confirmed = row.get("evidence"), row.get("confirmed")
         _label(key)
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+            raise ValueError("Invalid finding identity")
         _sha(head)
         _path(path)
         _label(summary)
@@ -93,8 +112,10 @@ def review_plan(expected_head, findings, *, changed_paths, coverage_complete=Fal
     actionable.sort(key=rank)
     deferred.sort(key=rank)
     unresolved_high = any(SEVERITY[x["severity"]] <= 1 for x in deferred)
-    return {"headSha": expected_head, "actionable": actionable, "deferred": deferred,
-            "coverageComplete": coverage_complete,
-            "reviewComplete": coverage_complete and not unresolved_high,
+    return {"headSha": expected_head, "baseSha": base_head,
+            "actionable": actionable, "deferred": deferred,
+            "reviewedPaths": sorted(reviewed), "missingPaths": missing,
+            "coverageComplete": complete,
+            "reviewComplete": complete and not unresolved_high,
             "hasBlockingFindings": any(SEVERITY[x["severity"]] <= 1 for x in actionable),
             "hasUnresolvedHigh": unresolved_high}

@@ -21,11 +21,12 @@
         "properties": {
           "repository": {
             "type": "string",
-            "pattern": "^[^/]+/[^/]+$"
+            "pattern": "^(?!\\.{1,2}/)[A-Za-z0-9_.-]+/(?!\\.{1,2}$)[A-Za-z0-9_.-]+$(?![\\s\\S])"
           },
           "branch": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^(?!HEAD$)(?!-)(?![\\s\\S]*\\.\\.)(?![\\s\\S]*@\\{)(?![\\s\\S]*\\.$)(?![\\s\\S]*\\.lock(?:/|$))(?!\\.)(?![\\s\\S]*/\\.)(?:[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\/]+/)*[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\/]+$(?![\\s\\S])"
           },
           "priority": {
             "type": "integer",
@@ -43,7 +44,7 @@
     },
     "lastRepository": {
       "type": "string",
-      "pattern": "^[^/]+/[^/]+$",
+      "pattern": "^(?!\\.{1,2}/)[A-Za-z0-9_.-]+/(?!\\.{1,2}$)[A-Za-z0-9_.-]+$(?![\\s\\S])",
       "description": "Ostatnio obsłużone repozytorium; kursor rotacji przy równym priorytecie."
     },
     "portfolioRevision": {

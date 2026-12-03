@@ -21,7 +21,9 @@ def route_operation(*, host, host_observed, operation, authorized,
     if not isinstance(operation, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)*", operation):
         raise ValueError("Invalid operation")
     if direct_provider is not None and (not isinstance(direct_provider, str)
-                                        or not direct_provider.strip()):
+                                        or not direct_provider.strip()
+                                        or any(ord(ch) < 32 or ord(ch) == 127
+                                               for ch in direct_provider)):
         raise ValueError("Invalid provider")
     observed = host if host_observed else "UNKNOWN"
 

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "materials": [
+    {
+      "path": "pixel.png",
+      "kind": "image/png",
+      "bytes": 69,
+      "sha256": "04960cc7f3b3bc7d873fc4edf42279fee2bcfc73b0ee86a736855d93cade91ba",
+      "blobSha": "2a7212d17a32986409a3f8046af024174a197991",
+      "initialCommit": "2df976d6735552d93252ea8bb5095f393ff6d131",
+      "source": "local synthetic fixture",
+      "license": "test fixture",
+      "importStatus": "NOT_RUN"
+    }
+  ]
+}

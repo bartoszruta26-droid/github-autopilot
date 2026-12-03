@@ -2,21 +2,25 @@
 
 Developer-side helper; it cannot discover or activate host tools on its own.
 """
-from autopilot.initialization import STATUSES
+import re
+from autopilot.initialization import STATUSES, _key
 
 
 def _name(value):
-    if not isinstance(value, str):
+    if (not isinstance(value, str) or
+            any(ord(c) < 32 or ord(c) == 127 for c in value)):
         raise ValueError("Invalid name")
-    key = " ".join(value.strip().lstrip("@").replace("-", " ").replace("_", " ").casefold().split())
-    if not key:
-        raise ValueError("Empty name")
-    return key
+    return _key(value)
+
+
+def _session_identity(value):
+    return (isinstance(value, str) and bool(value.strip())
+            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
 
 
 def _capabilities(values):
     if not isinstance(values, (list, tuple)) or any(
-            not isinstance(v, str) or not v or v != v.strip() for v in values):
+            not isinstance(v, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)*", v) for v in values):
         raise ValueError("Expected capability identifiers")
     return set(values)
 
@@ -28,7 +32,7 @@ def select_capabilities(required, candidates, *, session, creator_requested=Fals
     are necessary, not proof by themselves. The caller must independently verify
     that evidence and authorization cover each advertised capability.
     """
-    if not isinstance(session, str) or not session.strip():
+    if not _session_identity(session):
         raise ValueError("Session identity required")
     if type(creator_requested) is not bool or not isinstance(candidates, (list, tuple)):
         raise ValueError("Invalid routing request")
@@ -50,7 +54,7 @@ def select_capabilities(required, candidates, *, session, creator_requested=Fals
         if type(cost) is not int or cost < 0 or type(item.get("authorized")) is not bool:
             raise ValueError("Invalid cost or authorization")
         evidence = item.get("evidence")
-        if not isinstance(evidence, str) or not isinstance(item.get("session"), str):
+        if not isinstance(evidence, str) or not _session_identity(item.get("session")):
             raise ValueError("Invalid observation")
         reason = None
         if status != "AVAILABLE":
@@ -66,10 +70,10 @@ def select_capabilities(required, candidates, *, session, creator_requested=Fals
         if reason:
             excluded.append({"name": name, "reason": reason})
             continue
-        if key != "github":
-            caps.discard("repo.write")
-        if key != "plugin creator" or not creator_requested:
-            caps.discard("plugin.update")
+        caps = {cap for cap in caps
+                if (cap.split(".", 1)[0] not in {"repo", "ci"} or key == "github")
+                and (cap.split(".", 1)[0] != "plugin"
+                     or (key == "plugin creator" and creator_requested))}
         eligible.append((key, name, caps, cost))
     selected, coverage = [], {}
     while missing:

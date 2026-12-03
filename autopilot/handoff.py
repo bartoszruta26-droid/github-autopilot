@@ -3,7 +3,7 @@ import re
 from autopilot.concurrency import validate_session_id
 
 def _label(x):
-    return isinstance(x,str) and bool(x.strip()) and not any(ord(c)<32 for c in x)
+    return isinstance(x,str) and bool(x.strip()) and not any(ord(c)<32 or ord(c)==127 for c in x)
 
 def _sha(x):
     return isinstance(x,str) and re.fullmatch(r"[a-f0-9]{40}",x) is not None
@@ -49,9 +49,12 @@ def handoff_decision(*, packet, observed_head, observed_revision, scope_authoriz
                 ("taskId","operationKey","revision","head"))
                 and ("sessionId" in receipt) == ("sessionId" in packet)
                 and receipt.get("sessionId") == packet.get("sessionId")
+                and ("sessionId" not in packet or receipt.get("scope") == packet["scope"])
+                and ("scope" not in receipt or receipt["scope"] == packet["scope"])
                 and type(receipt.get("revision")) is int and receipt.get("verified") is True
                 and isinstance(receipt.get("evidence"),list) and receipt["evidence"]
-                and all(_label(e) for e in receipt["evidence"])):
+                and all(_label(e) for e in receipt["evidence"])
+                and len(set(receipt["evidence"])) == len(receipt["evidence"])):
             return result("RETURN_AUTOPILOT")
         return result("VERIFY_WORK")
     if receipt is not None:

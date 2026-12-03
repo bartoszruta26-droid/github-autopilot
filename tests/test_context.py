@@ -71,3 +71,87 @@ class ContextTests(unittest.TestCase):
         p = self.plan([], 0)
         self.assertTrue(p["ready"])
         self.assertEqual(p["usedBytes"], 0)
+
+
+    def test_missing_required_source_cannot_silently_disappear(self):
+        p = self.plan([row("optional.py")], required_paths=["required.py"])
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["selected"], [])
+        self.assertIn({"path":"required.py","reason":"MISSING_REQUIRED","required":True},p["omitted"])
+
+    def test_explicit_required_path_overrides_optional_flag(self):
+        p = self.plan([row("required.py",15,0),row("optional.py",10,99)],
+                      required_paths=["required.py"])
+        self.assertEqual([x["path"] for x in p["selected"]], ["required.py"])
+        self.assertTrue(p["selected"][0]["required"])
+
+    def test_foreign_repo_metadata_cannot_satisfy_required_source(self):
+        p = self.plan([row("a.py",required=True,repository="another/repo")])
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["omitted"][0]["reason"], "FOREIGN_REPOSITORY")
+
+    def test_explicit_nonregular_source_is_excluded(self):
+        for meta in ({"mode":"120000"},{"type":"commit"},{"mode":"160000"}):
+            with self.subTest(meta=meta):
+                p = self.plan([row("a.py",required=True,**meta)])
+                self.assertFalse(p["ready"])
+                self.assertEqual(p["omitted"][0]["reason"], "NON_REGULAR_SOURCE")
+
+    def test_invalid_required_path_list_rejected(self):
+        for paths in ("a.py", ["../a"], ["a.py","a.py"]):
+            with self.subTest(paths=paths), self.assertRaises(ValueError):
+                self.plan([],required_paths=paths)
+
+    def test_credential_backups_excluded_from_required_context(self):
+        p = self.plan([row(".aws/credentials",required=True)])
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["omitted"][0]["reason"], "EXCLUDED_PATH")
+
+    def test_invalid_metadata_types_and_ranges(self):
+        for item in (row("a.py", -1), row("a.py", "10"), row("a.py", priority=101),
+                     row("a.py", priority=-1), row("a.py", required="yes"),
+                     row("a.py", head="not-a-sha")):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.plan([item])
+
+    def test_byte_budget_is_not_token_measurement(self):
+        p = self.plan([row("a.py", size=7, tokens=999999)], budget=7)
+        self.assertTrue(p["ready"])
+        self.assertEqual(p["budgetBytes"], 7)
+        self.assertEqual(p["usedBytes"], 7)
+        self.assertNotIn("tokens", p["selected"][0])
+        self.assertFalse(any("token" in key.lower() for key in p))
+
+
+class ContextAncestorTests(unittest.TestCase):
+    def plan(self, rows, **kw):
+        return select_context("owner/repo", SHA, rows, budget_bytes=100, **kw)
+
+    def test_same_commit_file_ancestor_is_contradictory(self):
+        for ancestor in (row("src"), row("src",type="blob",mode="100644"),
+                         row("src",type="blob",mode="120000"),
+                         row("src",type="commit",mode="160000"),
+                         row("src",type="tree",mode="100644")):
+            for rows in ([ancestor,row("src/a.py",required=True)],
+                         [row("src/a.py",required=True),ancestor]):
+                with self.subTest(ancestor=ancestor,rows=rows), self.assertRaises(ValueError):
+                    self.plan(rows)
+
+    def test_deep_descendant_checks_all_observed_ancestors(self):
+        with self.assertRaises(ValueError):
+            self.plan([row("src",mode="120000"),row("src/deep/a.py")])
+
+    def test_real_tree_or_omitted_ancestor_preserves_partial_context(self):
+        for rows in ([row("src/a.py",required=True)],
+                     [row("src",type="tree",mode="040000"),row("src/a.py",required=True)]):
+            with self.subTest(rows=rows):
+                report=self.plan(rows)
+                self.assertTrue(report["ready"])
+                self.assertEqual([x["path"] for x in report["selected"]],["src/a.py"])
+
+    def test_stale_or_foreign_ancestor_is_not_current_tree_proof(self):
+        for ancestor in (row("src",head="c"*40),row("src",repository="other/repo")):
+            with self.subTest(ancestor=ancestor):
+                report=self.plan([ancestor,row("src/a.py",required=True)])
+                self.assertTrue(report["ready"])
+                self.assertEqual([x["path"] for x in report["selected"]],["src/a.py"])

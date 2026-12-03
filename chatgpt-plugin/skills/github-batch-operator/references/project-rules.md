@@ -6,3 +6,6 @@
 4. Nie oznaczaj rulesReviewed, gdy obowiązujące reguły nie zostały odczytane lub konflikt uniemożliwia bezpieczne wykonanie. Jeśli brak reguł został potwierdzony, odnotuj to i kontynuuj według uzgodnionego planu. Nie zatrzymuj całej kolejki z powodu niezależnej blokady.
 
 Pomocnik autopilot.project_rules.resolve_rules wybiera ścieżki kandydatów z obserwowanych metadanych. Nie odczytuje ani nie interpretuje plików, nie zapewnia pełnej detekcji sekretów lub instrukcji w repozytorium. Inspiracja Codex AGENTS.md oraz Cline Rules — implementacja własna.
+
+## Integralność drzewa 0.39.5
+Odrzuć sprzeczne metadane, w których obserwowany przodek ścieżki nie jest katalogiem Git (type=tree, mode=040000), niezależnie od kolejności wpisów. Nie odczytuj instrukcji znajdujących się rzekomo pod zwykłym plikiem, dowiązaniem lub submodułem. Brak przodka w obciętym drzewie nie jest potwierdzeniem kompletności. Obsługuj .clinerules jako plik albo katalog, nie oba jednocześnie.

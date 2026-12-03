@@ -31,7 +31,7 @@ class ReliabilityTests(unittest.TestCase):
                 validate_checkpoint(checkpoint(tasks=[task(externalDependsOn=value)]))
 
     def test_missing_external_dependency_field_remains_compatible(self):
-        self.assertEqual(plan_resume(checkpoint())["action"], "EXECUTE")
+        self.assertEqual(plan_resume(checkpoint(), observed_head="a"*40)["action"], "EXECUTE")
 
     def test_malformed_external_dependency_cannot_allow_execution(self):
         with self.assertRaises(ValueError):
@@ -46,7 +46,8 @@ class ReliabilityTests(unittest.TestCase):
     def test_distinct_global_keys_allow_verification(self):
         a = project("o/a", [task(operationKey="o/a:main:one")])
         b = project("o/b", [task(operationKey="o/b:main:one")])
-        self.assertEqual(select_next([a, b], confirmed_operations={"o/a:main:one"})["action"],
+        self.assertEqual(select_next([a, b], observed_heads={"o/a":"a"*40, "o/b":"a"*40},
+                                     confirmed_operations={"o/a:main:one"})["action"],
                          "VERIFY_EXISTING")
 
     def test_active_task_cannot_depend_on_unfinished_local_task(self):
@@ -282,16 +283,39 @@ class ReliabilityTests(unittest.TestCase):
 
     def test_resume_skips_exhausted_ready_task(self):
         cp = checkpoint(tasks=[task("old", attempts=3), task("new", attempts=2)])
-        self.assertEqual(plan_resume(cp), {"action": "EXECUTE", "taskId": "new"})
+        self.assertEqual(plan_resume(cp, observed_head="a"*40), {"action": "EXECUTE", "taskId": "new"})
 
     def test_resume_blocks_if_only_exhausted_ready_tasks(self):
         cp = checkpoint(tasks=[task(attempts=3)])
-        self.assertEqual(plan_resume(cp)["action"], "BLOCKED")
+        self.assertEqual(plan_resume(cp, observed_head="a"*40)["action"], "BLOCKED")
 
     def test_resume_verifies_known_effect_after_retry_exhaustion(self):
         cp = checkpoint(tasks=[task(attempts=3, operationKey="known")])
-        self.assertEqual(plan_resume(cp, confirmed_operations=["known"])["action"],
+        self.assertEqual(plan_resume(cp, observed_head="a"*40, confirmed_operations=["known"])["action"],
                          "VERIFY_EXISTING")
+
+
+    def test_scoped_resume_requires_fresh_head_before_any_action(self):
+        for state in ("READY", "ACTIVE", "VERIFY", "BLOCKED"):
+            with self.subTest(state=state):
+                cp = checkpoint(tasks=[task(state=state)])
+                self.assertEqual(plan_resume(cp)["action"], "OBSERVE_HEAD")
+
+    def test_legacy_partial_resume_remains_compatible(self):
+        self.assertEqual(plan_resume({"tasks": [task()]})["action"], "EXECUTE")
+
+    def test_dot_repository_segments_rejected(self):
+        for repo in ("./r", "o/..", "../r"):
+            with self.subTest(repo=repo), self.assertRaises(ValueError):
+                validate_checkpoint(checkpoint(repo=repo))
+
+    def test_nonfinite_json_rejected_on_disk(self):
+        for value in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                path.write_text('{"tasks": [], "extra": ' + value + '}', encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_checkpoint_file(path)
 
 if __name__ == "__main__":
     unittest.main()

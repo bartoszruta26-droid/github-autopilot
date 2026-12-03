@@ -10,6 +10,8 @@ def finding(key="F1",**kw):
 
 class ReviewTests(unittest.TestCase):
     def plan(self, findings,**kw):
+        # Explicit synthetic reviewed paths, not an inferred production observation.
+        kw.setdefault("reviewed_paths", ["src/a.py"])
         return review_plan(SHA,findings,changed_paths=["src/a.py"],**kw)
 
     def test_confirmed_critical_prioritized(self):
@@ -91,3 +93,45 @@ class ReviewTests(unittest.TestCase):
         p=self.plan([finding(severity="MEDIUM")],coverage_complete=True)
         self.assertFalse(p["hasBlockingFindings"])
         self.assertEqual(len(p["actionable"]),1)
+
+
+class ReviewCoverageTests(unittest.TestCase):
+    def test_flag_without_paths_cannot_prove_coverage(self):
+        p=review_plan(SHA,[],changed_paths=["a.py"],coverage_complete=True)
+        self.assertFalse(p["reviewComplete"])
+        self.assertEqual(p["missingPaths"],["a.py"])
+
+    def test_partial_review_never_passes(self):
+        p=review_plan(SHA,[],changed_paths=["a.py","b.py"],coverage_complete=True,
+                      reviewed_paths=["a.py"],base_head=OLD)
+        self.assertFalse(p["reviewComplete"])
+        self.assertEqual(p["missingPaths"],["b.py"])
+
+    def test_full_review_retains_base_and_coverage(self):
+        p=review_plan(SHA,[],changed_paths=["a.py","b.py"],coverage_complete=True,
+                      reviewed_paths=["b.py","a.py"],base_head=OLD)
+        self.assertTrue(p["reviewComplete"])
+        self.assertEqual(p["baseSha"],OLD)
+        self.assertEqual(p["missingPaths"],[])
+
+    def test_coverage_paths_are_unique_and_in_scope(self):
+        for paths in (["a.py","a.py"],["outside.py"],"a.py"):
+            with self.subTest(paths=paths),self.assertRaises(ValueError):
+                review_plan(SHA,[],changed_paths=["a.py"],reviewed_paths=paths)
+
+
+class ReviewIdentityTests(unittest.TestCase):
+    def test_duplicate_changed_paths_rejected(self):
+        with self.assertRaises(ValueError):
+            review_plan(SHA,[],changed_paths=["a.py","a.py"],
+                        reviewed_paths=["a.py"],coverage_complete=True,base_head=OLD)
+
+    def test_finding_identity_cannot_contain_control_characters(self):
+        for key in ("F\n1","F\t1","F\x7f1"):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                review_plan(SHA,[finding(key)],changed_paths=["src/a.py"])
+
+    def test_multiline_evidence_remains_supported(self):
+        result=review_plan(SHA,[finding(evidence=["line one\nline two"])],
+                           changed_paths=["src/a.py"])
+        self.assertEqual(result["actionable"][0]["evidence"],["line one\nline two"])

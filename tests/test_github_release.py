@@ -1,0 +1,132 @@
+import copy
+import hashlib
+import io
+import json
+import unittest
+import zipfile
+from unittest.mock import patch
+from publication.github_release import (REPO, WORKFLOW, validate_request, validate_ci,
+    verify_package, release_files, check_release, publish, sha256)
+
+SHA="a"*40
+TREE="b"*40
+def packed(files):
+    o=io.BytesIO()
+    with zipfile.ZipFile(o,"w") as z:
+        for name,data in files.items():z.writestr(name,data)
+    return o.getvalue()
+def fixture():
+    version="0.39.5-7"
+    m=dict(name="github-autopilot",version=version)
+    files={"plugin.json":json.dumps(dict(m,extensions={"com.openai":{"interface":{}}})).encode(),
+           ".codex-plugin/plugin.json":json.dumps(dict(m,interface={})).encode(),
+           "skills/test/SKILL.md":b"test"}
+    inner=packed(files)
+    r=dict(schemaVersion=1,repository=REPO,version=version,sourceSha=SHA,sourceTree=TREE,
+           runId=10,runAttempt=1,artifactId=20,artifactSha256="0"*64,zipSha256=sha256(inner),
+           publicDistributionAuthorized=True)
+    p=dict(headSha=SHA,treeSha=TREE,runId=10,runAttempt=1,job="verify")
+    receipt=dict(status="PACKAGE_VERIFIED",version=version,sha256=sha256(inner),files=len(files),
+                 fileSha256={n:sha256(d) for n,d in files.items()})
+    outerfiles={"source-provenance.json":json.dumps(p),"private-package.json":json.dumps(receipt),
+                "github-autopilot-private.zip":inner}
+    outer=packed(outerfiles);r["artifactSha256"]=sha256(outer)
+    return r,inner,outer,outerfiles
+def observations(r):
+    run=dict(id=10,run_attempt=1,head_sha=SHA,head_branch="main",event="push",path=WORKFLOW,
+             status="completed",conclusion="success",repository={"full_name":REPO},head_repository={"full_name":REPO})
+    jobs=[dict(id=i,run_id=10,run_attempt=1,head_sha=SHA,status="completed",conclusion="success",name=n)
+          for i,n in enumerate(("verify","bwe-cpu"),100)]
+    art=dict(id=20,expired=False,name="autopilot-report-10",digest="sha256:"+r["artifactSha256"],
+             size_in_bytes=1000,workflow_run=dict(id=10,head_sha=SHA,head_branch="main"))
+    return run,jobs,art
+def release(r,files,draft=True):
+    return dict(id=45,tag_name="v"+r["version"],prerelease=True,draft=draft,target_commitish=SHA,
+                assets=[dict(id=i,name=n,state="uploaded",size=len(d),digest="sha256:"+sha256(d))
+                        for i,(n,d) in enumerate(files.items(),1)])
+class GitHubReleaseTests(unittest.TestCase):
+    def test_exact_package_and_two_assets(self):
+        r,i,o,_=fixture();self.assertEqual(verify_package(r,o),i)
+        self.assertEqual(len(release_files(r,i)),2)
+    def test_prerelease_only_and_explicit_authorization(self):
+        r,*_=fixture()
+        for change in ({"version":"0.39.5"},{"version":"0.39.5-07"},{"version":"x;rm"},
+                       {"publicDistributionAuthorized":False},{"publicDistributionAuthorized":1},
+                       {"repository":"other/repo"},{"runId":True},{"sourceSha":"main"}):
+            with self.subTest(change=change),self.assertRaises(ValueError):validate_request(dict(r,**change))
+    def test_ci_exact_attempt(self):
+        r,*_=fixture();validate_ci(r,*observations(r))
+        for change in ({"head_sha":TREE},{"head_branch":"other"},{"event":"pull_request"},
+                       {"path":"other.yml"},{"run_attempt":2},{"conclusion":"failure"}):
+            run,jobs,art=observations(r);run.update(change)
+            with self.subTest(change=change),self.assertRaises(ValueError):validate_ci(r,run,jobs,art)
+    def test_required_jobs_and_duplicate_rejected(self):
+        r,*_=fixture()
+        for bad in ("missing","duplicate","failed","stale"):
+            run,jobs,art=observations(r)
+            if bad=="missing":jobs.pop()
+            elif bad=="duplicate":jobs[1]["id"]=jobs[0]["id"]
+            elif bad=="failed":jobs[1]["conclusion"]="failure"
+            else:jobs[1]["run_attempt"]=2
+            with self.subTest(bad=bad),self.assertRaises(ValueError):validate_ci(r,run,jobs,art)
+    def test_artifact_expired_or_wrong_binding(self):
+        r,*_=fixture()
+        for change in ({"expired":True},{"id":21},{"digest":"sha256:"+"f"*64},{"workflow_run":{}}):
+            run,jobs,art=observations(r);art.update(change)
+            with self.subTest(change=change),self.assertRaises(ValueError):validate_ci(r,run,jobs,art)
+    def test_outer_digest_mismatch(self):
+        r,i,o,_=fixture()
+        with self.assertRaises(ValueError):verify_package(r,o+b"x")
+    def test_provenance_wrong_attempt(self):
+        r,i,o,f=fixture()
+        p=json.loads(f["source-provenance.json"]);p["runAttempt"]=2
+        f["source-provenance.json"]=json.dumps(p);o=packed(f);r["artifactSha256"]=sha256(o)
+        with self.assertRaises(ValueError):verify_package(r,o)
+    def test_member_digest_mismatch(self):
+        r,i,o,f=fixture();p=json.loads(f["private-package.json"]);p["fileSha256"]["plugin.json"]="f"*64
+        f["private-package.json"]=json.dumps(p);o=packed(f);r["artifactSha256"]=sha256(o)
+        with self.assertRaises(ValueError):verify_package(r,o)
+    def test_unsafe_outer_path(self):
+        r,i,o,f=fixture();f["../bad"]=b"x";o=packed(f);r["artifactSha256"]=sha256(o)
+        with self.assertRaises(ValueError):verify_package(r,o)
+    def test_release_identity_and_assets(self):
+        r,i,*_=fixture();files=release_files(r,i);d=release(r,files);check_release(r,d,files,draft=True)
+        for change in ({"draft":False},{"prerelease":False},{"target_commitish":TREE},{"assets":[]}):
+            with self.subTest(change=change),self.assertRaises(ValueError):check_release(r,dict(d,**change),files,draft=True)
+    def test_asset_digest_rejected(self):
+        r,i,*_=fixture();files=release_files(r,i);d=release(r,files)
+        d["assets"][0]["digest"]="sha256:"+"f"*64
+        with self.assertRaises(ValueError):check_release(r,d,files,draft=True)
+    def test_denial_before_any_api(self):
+        r,*_=fixture();r["publicDistributionAuthorized"]=False
+        with patch("publication.github_release.gh") as gh:
+            with self.assertRaises(ValueError):publish(r)
+            gh.assert_not_called()
+    def test_existing_draft_never_overwritten(self):
+        r,i,o,_=fixture();files=release_files(r,i);run,jobs,art=observations(r)
+        with patch("publication.github_release.main_head"),patch("publication.github_release.api",side_effect=[run,{"total_count":2,"jobs":jobs},art]),patch("publication.github_release.gh",return_value=o) as gh,patch("publication.github_release.release_matches",return_value=[release(r,files)]),patch("publication.github_release.tag_matches",return_value=[]):
+            with self.assertRaises(ValueError):publish(r)
+            self.assertEqual(gh.call_count,1)
+    def test_published_idempotent_readback_only(self):
+        r,i,o,_=fixture();files=release_files(r,i);run,jobs,art=observations(r)
+        with patch("publication.github_release.main_head"),patch("publication.github_release.api",side_effect=[run,{"total_count":2,"jobs":jobs},art]),patch("publication.github_release.gh",return_value=o) as gh,patch("publication.github_release.release_matches",return_value=[release(r,files,False)]),patch("publication.github_release.tag_matches",return_value=[{"object":{"sha":SHA}}]),patch("publication.github_release.readback") as verify:
+            self.assertEqual(publish(r)["status"],"ALREADY_VERIFIED")
+            self.assertEqual(gh.call_count,1);verify.assert_called_once()
+    def test_readback_binary_mismatch(self):
+        from publication.github_release import readback
+        r,i,*_=fixture();files=release_files(r,i)
+        with patch("publication.github_release.gh",return_value=b"wrong"):
+            with self.assertRaises(ValueError):readback(r,release(r,files),files,draft=True)
+    def test_draft_verified_before_publish(self):
+        r,i,o,_=fixture();files=release_files(r,i);run,jobs,art=observations(r)
+        d=release(r,files);p=release(r,files,False);events=[]
+        def g(*args):
+            events.append(args)
+            return o if args[0]=="api" and "artifacts" in args[-1] else b""
+        with patch("publication.github_release.main_head"),patch("publication.github_release.api",side_effect=[run,{"total_count":2,"jobs":jobs},art]),patch("publication.github_release.gh",side_effect=g),patch("publication.github_release.release_matches",side_effect=[[],[],[d],[d],[p]]),patch("publication.github_release.tag_matches",side_effect=[[],[],[],[{"object":{"sha":SHA}}]]),patch("publication.github_release.readback",side_effect=lambda *a,**kw:events.append(("readback",kw["draft"]))):
+            self.assertEqual(publish(r)["status"],"RELEASE_READBACK_VERIFIED")
+        draft=next(i for i,e in enumerate(events) if e[:2]==("release","create"))
+        check=events.index(("readback",True))
+        mutation=next(i for i,e in enumerate(events) if e[:3]==("api","--method","PATCH"))
+        self.assertLess(draft,check);self.assertLess(check,mutation)
+        self.assertEqual(events[-1],("readback",False))

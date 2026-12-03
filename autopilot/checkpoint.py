@@ -7,15 +7,43 @@ that cannot be expressed as ordinary JSON Schema constraints.
 from collections import deque
 from copy import deepcopy
 import json
+import math
 import os
+import stat
 from pathlib import Path
 import re
 import tempfile
 
+from autopilot.bootstrap import validate_branch_name
 from autopilot.time_budget import validate_budget, _instant
 from autopilot.concurrency import exclusive_file_lock, validate_session_id
 
 MAX_OPERATION_ATTEMPTS = 3
+
+
+def _identity(value):
+    return (isinstance(value, str) and bool(value.strip())
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value))
+
+
+def has_execution_history(task):
+    """Distinguish a planned operation key from observed execution history."""
+    return (task["state"] in {"ACTIVE", "VERIFY", "DONE"}
+            or bool(task["evidence"]) or "commitSha" in task
+            or task.get("attempts", 0) > 0)
+
+
+def same_dependencies(prior, current):
+    """Dependency order is not semantic; a changed dependency set is."""
+    return (set(prior["dependsOn"]) == set(current["dependsOn"])
+            and set(prior.get("externalDependsOn", []))
+            == set(current.get("externalDependsOn", [])))
+
+
+def requires_verification(task):
+    """Recorded effect is a recovery obligation, not independent proof."""
+    return task["state"] == "VERIFY" or (
+        task["state"] in {"READY", "BLOCKED"} and "commitSha" in task)
 
 
 def validate_dependencies(tasks):
@@ -28,8 +56,8 @@ def validate_dependencies(tasks):
             raise ValueError("Each task must be an object")
         key = task.get("id")
         deps = task.get("dependsOn")
-        if not isinstance(key, str) or not key.strip():
-            raise ValueError("Task ID must be a non-empty string")
+        if not _identity(key):
+            raise ValueError("Invalid task identity")
         if key in graph:
             raise ValueError(f"Duplicate task: {key}")
         if not isinstance(deps, list) or any(
@@ -104,9 +132,10 @@ def validate_checkpoint(checkpoint):
         if field in checkpoint and (not isinstance(checkpoint[field], str) or
                                     not re.fullmatch(pattern, checkpoint[field])):
             raise ValueError(f"Invalid checkpoint {field}")
-    if "branch" in checkpoint and (not isinstance(checkpoint["branch"], str) or
-                                   not checkpoint["branch"].strip()):
-        raise ValueError("Invalid checkpoint branch")
+    if "repository" in checkpoint and any(part in (".", "..") for part in checkpoint["repository"].split("/")):
+        raise ValueError("Invalid checkpoint repository")
+    if "branch" in checkpoint:
+        validate_branch_name(checkpoint["branch"])
     if "sessionId" in checkpoint:
         validate_session_id(checkpoint["sessionId"])
     tasks = checkpoint.get("tasks")
@@ -123,7 +152,9 @@ def validate_checkpoint(checkpoint):
             if not isinstance(external, list) or any(
                     not isinstance(dep, str) or not re.fullmatch(
                         r"[a-z0-9_.-]+/[a-z0-9_.-]+#[^#]+", dep) or
-                    not dep.split("#", 1)[1].strip() for dep in external):
+                    not _identity(dep.split("#", 1)[1]) or
+                    any(part in (".", "..") for part in dep.split("#", 1)[0].split("/"))
+                    for dep in external):
                 raise ValueError("Invalid external dependencies")
             if len(external) != len(set(external)):
                 raise ValueError("Duplicate external dependency")
@@ -135,8 +166,8 @@ def validate_checkpoint(checkpoint):
                 raise ValueError(f"Invalid task {field}")
         key = task.get("operationKey")
         if "operationKey" in task:
-            if not isinstance(key, str) or not key.strip():
-                raise ValueError("operationKey must be a non-empty string")
+            if not _identity(key):
+                raise ValueError("Invalid operationKey")
             if key in operation_keys:
                 raise ValueError("Duplicate operationKey")
             operation_keys.add(key)
@@ -220,6 +251,8 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
     This planner never marks a task DONE or assumes exactly-once execution.
     """
     validate_checkpoint(checkpoint)
+    if checkpoint.get("head") is not None and observed_head is None:
+        return {"action": "OBSERVE_HEAD", "taskId": None}
     if observed_head is not None:
         if not isinstance(observed_head, str) or not re.fullmatch(
                 r"[a-f0-9]{40}", observed_head):
@@ -231,16 +264,21 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
         raise ValueError("confirmed_operations must contain non-empty strings")
     confirmed = set(confirmed_operations)
     tasks = checkpoint["tasks"]
-    for state, action in (("ACTIVE", "RECONCILE_ACTIVE"), ("VERIFY", "VERIFY_REMOTE")):
-        for task in tasks:
-            if task["state"] == state:
-                return {"action": action, "taskId": task["id"]}
+    for task in tasks:
+        if task["state"] == "ACTIVE":
+            return {"action": "RECONCILE_ACTIVE", "taskId": task["id"]}
+    for task in tasks:
+        if requires_verification(task):
+            return {"action": "VERIFY_REMOTE", "taskId": task["id"]}
     done = {task["id"] for task in tasks if task["state"] == "DONE"}
     ready = [task for task in tasks
              if task["state"] == "READY" and set(task["dependsOn"]) <= done
              and not task.get("externalDependsOn")]
-    for task in ready:
-        if task.get("operationKey") in confirmed:
+    for task in tasks:
+        if (task["state"] in {"READY", "BLOCKED"}
+                and task.get("operationKey") in confirmed
+                and set(task["dependsOn"]) <= done
+                and not task.get("externalDependsOn")):
             return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
     for task in ready:
         if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
@@ -258,12 +296,75 @@ def _unique_json_object(pairs):
     return result
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"Nonfinite JSON constant: {value}")
+
+
+def _finite_json_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("Nonfinite JSON number")
+    return parsed
+
+
 def load_checkpoint_file(path):
-    """Load and validate a durable JSON snapshot from local disk."""
-    with Path(path).open("r", encoding="utf-8") as handle:
-        checkpoint = json.load(handle, object_pairs_hook=_unique_json_object)
+    """Read a regular, non-symlink snapshot in a trusted local directory."""
+    if not hasattr(os, "O_NOFOLLOW"):
+        raise RuntimeError("Safe checkpoint read unavailable")
+    fd = os.open(Path(path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Checkpoint must be a regular file")
+        with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as handle:
+            checkpoint = json.load(handle, object_pairs_hook=_unique_json_object,
+                                   parse_constant=_reject_json_constant,
+                                   parse_float=_finite_json_float)
+    finally:
+        os.close(fd)
     validate_checkpoint(checkpoint)
     return checkpoint
+
+
+def validate_task_history(previous_tasks, current_tasks):
+    """Preserve durable execution history between semantically validated snapshots."""
+    # Prevent a restart from losing durable operation identity and attempts.
+    updated_tasks = {task["id"]: task for task in current_tasks}
+    for prior in previous_tasks:
+        current = updated_tasks.get(prior["id"])
+        if current is None:
+            if has_execution_history(prior) or "operationKey" in prior:
+                raise ValueError("Cannot remove task with execution evidence")
+            continue
+        if has_execution_history(prior):
+            if current["acceptance"] != prior["acceptance"]:
+                raise ValueError("Started task acceptance cannot change")
+            if not same_dependencies(prior, current):
+                raise ValueError("Started task dependencies cannot change")
+            if not set(prior["evidence"]) <= set(current["evidence"]):
+                raise ValueError("Execution evidence cannot be removed")
+        if prior["state"] == "DONE":
+            if current["state"] != "DONE":
+                raise ValueError("Completed task cannot be requeued")
+            if current["acceptance"] != prior["acceptance"]:
+                raise ValueError("Completed acceptance criteria cannot change")
+            if not set(prior["evidence"]) <= set(current["evidence"]):
+                raise ValueError("Completed task evidence cannot be removed")
+            if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
+                raise ValueError("Completed commit identity cannot change")
+        if "commitSha" in prior:
+            if current["acceptance"] != prior["acceptance"]:
+                raise ValueError("Observed write acceptance cannot change")
+            if current.get("commitSha") != prior["commitSha"]:
+                raise ValueError("Observed commit identity cannot change")
+            if current["state"] in {"READY", "ACTIVE"}:
+                raise ValueError("Observed commit must be verified, not replayed")
+            if not set(prior["evidence"]) <= set(current["evidence"]):
+                raise ValueError("Observed write evidence cannot be removed")
+        if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
+            raise ValueError("Existing operationKey cannot change")
+        if ("attempts" in prior and ("attempts" not in current
+                or current["attempts"] < prior["attempts"])):
+            raise ValueError("Saved attempt counter cannot regress or disappear")
 
 
 def save_checkpoint_file(checkpoint, path, expected_revision=None):
@@ -294,29 +395,7 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
                 raise ValueError("Existing time budget cannot be reset")
             if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
                 raise ValueError("Saved clock observation cannot regress")
-        # Prevent a restart from losing durable operation identity and attempts.
-        updated_tasks = {task["id"]: task for task in checkpoint["tasks"]}
-        for prior in previous["tasks"]:
-            current = updated_tasks.get(prior["id"])
-            if current is None:
-                if (prior["state"] in {"ACTIVE", "VERIFY", "DONE"}
-                        or "operationKey" in prior or prior.get("attempts", 0) > 0):
-                    raise ValueError("Cannot remove task with execution evidence")
-                continue
-            if prior["state"] == "DONE":
-                if current["state"] != "DONE":
-                    raise ValueError("Completed task cannot be requeued")
-                if current["acceptance"] != prior["acceptance"]:
-                    raise ValueError("Completed acceptance criteria cannot change")
-                if not set(prior["evidence"]) <= set(current["evidence"]):
-                    raise ValueError("Completed task evidence cannot be removed")
-                if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
-                    raise ValueError("Completed commit identity cannot change")
-            if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
-                raise ValueError("Existing operationKey cannot change")
-            if ("attempts" in prior and ("attempts" not in current
-                    or current["attempts"] < prior["attempts"])):
-                raise ValueError("Saved attempt counter cannot regress or disappear")
+        validate_task_history(previous["tasks"], checkpoint["tasks"])
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)
@@ -333,7 +412,8 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
             mode="w", encoding="utf-8", dir=path.parent, delete=False
         ) as handle:
             temporary = Path(handle.name)
-            json.dump(checkpoint, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            json.dump(checkpoint, handle, ensure_ascii=False, indent=2, sort_keys=True,
+                      allow_nan=False)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())

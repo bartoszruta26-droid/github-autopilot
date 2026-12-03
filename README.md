@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.4).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-7 — kandydat wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -156,3 +156,30 @@ Dodatkowe zabezpieczenia kandydata: trwała historia DONE, limit prób we wszyst
 
 ## Równoległe przebiegi 0.39.4
 Odrębne przestrzenie stanu i gałęzi, blokady lokalnego checkpointu i wykonawcy (POSIX flock), warunkowy zapis GitHub i protokół konfliktu. [Instrukcja współbieżności](chatgpt-plugin/skills/github-batch-operator/references/concurrency.md). Opcjonalne AUTOPILOT_SESSION_ID izoluje raporty lokalnego runnera. Wtyczka skills-only nie uruchamia centralnego koordynatora, nie odczytuje automatycznie innych czatów i nie zapewnia rozproszonego exactly-once.
+
+## Kandydat 0.39.5 — utrzymanie i zaległości historyczne
+
+Wzmocniono walidację i odzyskiwanie checkpointów, adaptację, portfel projektów, rejestr możliwości, mapę i selekcję kontekstu, bramki operacji i przeglądu, raportowanie oraz integralność obu pakietów ZIP. Szczegóły: [zakres](docs/development/LEGACY_0395.md), [dowody implementacyjne](docs/verification/LEGACY_IMPLEMENTATION_EVIDENCE.md) i [oddzielna ewaluacja hosta](docs/verification/HOST_EVALUATION.md). To wersja źródłowa kandydata, nie potwierdzenie publikacji ani aktualizacji instalacji.
+
+## Wydanie etapowe 0.39.5.1
+Zachowuje pełny historyczny kod 0.39.5. Manifest 0.39.5-1 jest prerelease, nie potwierdzeniem publikacji. Macierz testów rzeczywistego hosta dla stabilnego 0.39.5 nie przyjmuje automatycznie dowodów prerelease. Kolejność: [plan integracji](docs/development/RECONCILE_0395_V2.md).
+
+Dynamiczne odkrywanie integracji: `references/dynamic-discovery.md` oraz lokalny `autopilot/discovery.py`. Każdy przebieg odświeża katalog aktualnie udostępnionych możliwości, a dobór działań uwzględnia zakres, autoryzację i dowody. Nie wymusza aktywacji wtyczek ani nie zastępuje testu hosta.
+
+## Wydanie etapowe 0.39.5.2
+Na podstawie wydania 0.39.5-1 zachowano dynamiczne odkrywanie i wszystkie historyczne commity. Dodano lokalny kontrakt JuliaGateway/WorkCoordinator, WorkStore SQLite, monitor, recovery i niezależne dowody. Natywne API Julia/Work nie jest częścią pakietu; dostępność i uprawnienia hosta muszą być potwierdzone. Testy: `python -m unittest discover -s tests -p 'test_work*.py' -v`.
+
+## Wydanie etapowe 0.39.5.3
+Nowy lokalny kontrakt `autopilot.portfolio_budget` łączy istniejący planer wielorepozytoryjny z rzeczywistymi obserwacjami czasu, twardym limitem rozpoczęć (także retry), opcjonalnymi limitami per projekt i szacunkami zadań. Priorytety bazowe pozostają niezmienne; opcjonalne starzenie jest ograniczone do 100. Współpracujący wykonawca zapisuje rezerwację przez CAS przed mutacją, uzgadnia skutek i oddziela rozpoczęcia od ukończonych celów. Profil Moodle znajduje się w `chatgpt-plugin/skills/github-batch-operator/references/portfolio-budget.md`. To kontrakt instruktażowy i lokalny, nie zegar hosta ani wdrożony globalny scheduler.
+
+## Wydanie etapowe 0.39.5.4
+`autopilot.work_watchdog` rozróżnia brak postępu od awarii, chroni ciągłość obserwacji, respektuje budżet i Retry-After. `WorkCoordinator.diagnose` nie uruchamia adaptera; `reconcile_failed` wymaga niezależnego dowodu zakończenia i uzgodnienia skutków, zanim lokalny WorkStore dopuści dalszą pracę tej samej gałęzi. Zachowuje FAILED, nie certyfikuje zadania. Zobacz `chatgpt-plugin/skills/github-batch-operator/references/watchdog.md`. To kontrakt referencyjny i instrukcje, nie niezależny proces, zegar lub wdrożony transport hosta.
+
+## Wydanie etapowe 0.39.5.5
+Moduły referencyjne `run_reporting`, `android_benchmark` i `course_progress` rozdzielają unikalne ukończenia od operacji, pomiary od szacunków i bramki ilościowe od jakościowych. Raport zbiorczy nie ujawnia surowych identyfikatorów; prezentacja mobilna zachowuje wynik. Android wymaga rzeczywistych par pomiarowych; Moodle osobnego dowodu importu. Brak natywnego kanału Julia, telemetrii urządzenia lub importu nie jest potwierdzeniem wykonania.
+
+## Rozwój 0.39.5-6 — Artifact Transfer
+Kontrakt `autopilot.artifact_transfer` oraz `references/artifact-transfer.md` opisują bezstratny transfer plików generowanych przez wtyczki, odczyt kontrolny i odsyłacze Moodle. Dostępność bajtów i uprawnienia zależą od rzeczywistych narzędzi. Próbę binarną PNG zapisano przez GitHub blob/tree/commit/CAS i odczytano z dokładnego commitu; nie jest to dowód eksportu z każdego dostawcy. Wersja -6 pozostaje robocza do zaliczenia integracji i bramek wydania.
+
+## GitHub Releases — 0.39.5-7
+Autoryzowana publikacja na GitHub przez `publication.github_release` i `.github/workflows/github-release.yml`: dokładny main, dwa zadania CI, przypięty artefakt, pełna weryfikacja ZIP, draft, odczyt plików i publikacja prerelease. Workflow wymaga odrębnego żądania `release/request/v<wersja>`; zwykły push i scalenie nie publikują wydania. Instrukcja: `chatgpt-plugin/skills/github-batch-operator/references/github-releases.md`. Nie jest to publiczne zgłoszenie do katalogu ChatGPT ani stabilne wydanie 0.39.5.
