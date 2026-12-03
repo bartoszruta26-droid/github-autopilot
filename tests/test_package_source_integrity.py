@@ -10,11 +10,13 @@ from shutil import copytree
 from publication.prepare_private import prepare_private
 from publication import prepare_public as public
 
+SOURCE_PLUGIN = public.PLUGIN
+
 
 class PackageSourceIntegrityTests(unittest.TestCase):
     def fixture(self, root):
         source = root / "source"
-        copytree(public.PLUGIN, source)
+        copytree(SOURCE_PLUGIN, source)
         self.enterContext(patch.object(public, "PLUGIN", source))
         return source
 
