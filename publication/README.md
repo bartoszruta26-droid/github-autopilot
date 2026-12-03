@@ -27,3 +27,6 @@ Optional: --logo-png path/to/verified-logo.png. This is a deliberately incomplet
 
 ## Private package integrity — 0.39.4
 `prepare_private.py` rejects duplicate manifest keys, non-finite JSON constants, nested hidden files and output symlinks. It builds and verifies a temporary ZIP in the destination directory before atomic replacement; a failed build or readback leaves the previous package intact. This is local file integrity, not a publication receipt or a cross-process lock.
+
+## Public draft integrity — 0.39.5 development
+The public overlay now applies strict manifest JSON parsing and checks source manifest name, version and interface equality before overlaying the public listing. It rejects hidden files except the required compatibility manifest, and rejects an output symlink. It verifies ZIP inventory, duplicate entries and byte-for-byte contents in a temporary archive before replacing the destination. A failed verification preserves the previous draft. This is local artifact integrity only; submission blockers remain unchanged.

@@ -2,9 +2,16 @@
 import argparse
 import copy
 import json
+import os
+import tempfile
 from pathlib import Path
 import struct
 import zipfile
+
+if __package__:
+    from .prepare_private import _manifest
+else:
+    from prepare_private import _manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "chatgpt-plugin"
@@ -12,12 +19,21 @@ LISTING = ROOT / "publication" / "listing-draft.json"
 
 
 def prepare_public(output, logo_png=None):
-    output = Path(output).resolve()
+    output = Path(output)
+    if output.is_symlink():
+        raise ValueError("Unexpected output symlink")
+    output = output.resolve()
     if output.is_relative_to(PLUGIN.resolve()):
         raise ValueError("Keep public archive outside private source")
-    manifest = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
-    compat = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
-    draft = json.loads(LISTING.read_text(encoding="utf-8"))
+    manifest = _manifest((PLUGIN / "plugin.json").read_bytes())
+    compat = _manifest((PLUGIN / ".codex-plugin/plugin.json").read_bytes())
+    draft = _manifest(LISTING.read_bytes())
+    try:
+        if (manifest["name"] != compat["name"] or manifest["version"] != compat["version"]
+                or manifest["extensions"]["com.openai"]["interface"] != compat["interface"]):
+            raise ValueError("Manifest mismatch")
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Missing or invalid manifests") from exc
     public = copy.deepcopy(manifest)
     ext = public["extensions"]["com.openai"]
     if public.get("apps") is not None or ext.get("apps") is not None or compat.get("apps") is not None:
@@ -58,18 +74,30 @@ def prepare_public(output, logo_png=None):
             rel = path.relative_to(PLUGIN).as_posix()
             if rel not in (".codex-plugin/plugin.json", "plugin.json") and not rel.startswith(("skills/", "assets/")):
                 raise ValueError("Unexpected file in plugin source: " + rel)
+            if rel != ".codex-plugin/plugin.json" and any(part.startswith(".") for part in rel.split("/")):
+                raise ValueError("Unexpected hidden file: " + rel)
             contents[rel] = path.read_bytes()
     for path, data in (("plugin.json", public), (".codex-plugin/plugin.json", compat)):
         contents[path] = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if logo_bytes is not None:
         contents["assets/public-logo.png"] = logo_bytes
     output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path, data in sorted(contents.items()):
-            archive.writestr(path, data)
-    with zipfile.ZipFile(output) as archive:
-        if archive.testzip() is not None or set(archive.namelist()) != set(contents):
-            raise ValueError("Archive verification failed")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=output.parent, suffix=".zip", delete=False) as handle:
+            temporary = Path(handle.name)
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path, data in sorted(contents.items()):
+                archive.writestr(path, data)
+        with zipfile.ZipFile(temporary) as archive:
+            if (archive.testzip() is not None or len(archive.namelist()) != len(contents)
+                    or set(archive.namelist()) != set(contents)
+                    or any(archive.read(path) != data for path, data in contents.items())):
+                raise ValueError("Archive verification failed")
+        os.replace(temporary, output)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return {"status": "DRAFT_NOT_SUBMISSION_READY", "files": len(contents),
             "version": public["version"], "png_supplied": logo_bytes is not None,
             "missing": ["verified publisher", "four verified URLs", "countries and commerce",
