@@ -13,6 +13,7 @@ Raport końcowy: mode, observedSkillVersion, sourceSha (tylko FALLBACK), rzeczyw
 
 ## Krótkie polecenie do wklejenia przed właściwym zakresem harmonogramu
 @GitHub AutoPilot @GitHub @Superpowers
+VERBOSE 3, DEBUG 3.
 
 Wykonaj pracę, nie raport samej inicjalizacji. Sprawdź raz dostępność natywnego github-batch-operator i narzędzi GitHub. Jeżeli rejestr umiejętności jest pusty, a GitHub działa, natychmiast odczytaj pełny SHA main repozytorium bartoszruta26-droid/github-autopilot i z tego SHA chatgpt-plugin/plugin.json oraz chatgpt-plugin/skills/github-batch-operator/SKILL.md z potrzebnymi referencjami. Jeżeli źródło nie jest dostępne, wykonaj bezpośrednio przez GitHub poniższy autoryzowany zakres, zgodnie z jego wymaganiami; oznacz DIRECT_GITHUB. Po odczycie instrukcji następną operacją ma być odczyt HEAD i właściwych plików repozytorium docelowego. Nie kończ na sprawdzaniu wtyczek. Wykonaj kolejne zadania sekwencyjnie, zapisuj i weryfikuj commity, cel 24. Raportuj NATIVE, FALLBACK lub DIRECT_GITHUB, rzeczywiste SHA, testy i blokady. Nie zmieniaj uprawnień, nie obchodź zgód i nie uruchamiaj dodatkowych sesji.
 
@@ -20,3 +21,5 @@ Zachowaj właściwy zakres projektu pod tym poleceniem. Wzmianka @ nie jest dowo
 
 ## Pomocnik diagnostyczny
 Autopilot.scheduled_start.scheduled_start_plan klasyfikuje niezależnie zaobserwowane fakty i wskazuje READ_FALLBACK_SOURCE, READ_TARGET, EXECUTE_NEXT_TASK lub STOP_DEPENDENT_WORK. Nie wykonuje tych operacji ani nie aktywuje wtyczki. DIRECT_GITHUB wymaga wyraźnej zgody na niezależny zakres oraz kompletnych instrukcji. startup_completion rozróżnia INITIALIZATION_NOT_ADVANCED, NO_VERIFIED_WORK, WORK_VERIFIED i BLOCKED. W sesji bez lokalnego Pythona stosuj reguły tekstowo, nie blokuj się na niedostępności pomocnika.
+
+Domyślnie VERBOSE 3 i DEBUG 3. Raportuj chronologię rzeczywistych operacji z bezpiecznymi dowodami, statusami, próbami i następnym krokiem. Nie zamieniaj diagnostyki w przeszkodę rozpoczęcia pracy.

@@ -54,14 +54,14 @@ Rozpoznanie dostępności raz na sesję, ponawiane po zmianie warunków. UNKNOWN
 |---|---|
 | `VERBOSE 0` | Raport końcowy i krytyczne błędy |
 | `VERBOSE 1` | MOBILE-VERBOSE: punkty kontrolne |
-| `VERBOSE 2` | Domyślny: istotne operacje i wyniki |
-| `VERBOSE 3` | Każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
+| `VERBOSE 2` | Istotne operacje i wyniki |
+| `VERBOSE 3` | Domyślny: każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
 
 Przykład: `@GitHub AutoPilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 3.`
-Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 2; MOBILE-VERBOSE oznacza poziom 1. Aktualizacje na żywo zależą od hosta.
+Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 3; MOBILE-VERBOSE oznacza poziom 1. Aktualizacje na żywo zależą od hosta.
 
 ## Trwała kolejka 0.23
-Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 24. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie pozostaje VERBOSE 2, a użytkownik może wybrać VERBOSE 0–3.
+Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 24. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie to VERBOSE 3 i DEBUG 3, a użytkownik może wybrać VERBOSE 0–3.
 
 ## Dynamiczny dobór integracji 0.24
 Rdzeń GitHub, Superpowers, Replit i Context7 pozostaje dostępny zależnie od sesji. AutoPilot rozpoznaje dostępne umiejętności i narzędzia, a w razie brakującej możliwości wyszukuje dodatkowe wtyczki według potrzeb zadania. Nie wymaga ręcznego wymieniania wszystkich nazw. Wybiera tylko adekwatne, dostępne i uprawnione integracje, ponawia odkrywanie przy zmianie potrzeb i nie dubluje pracy. Plugin Creator wyłącznie na jawne polecenie. Szczegóły: `chatgpt-plugin/skills/github-batch-operator/references/integrations.md`. Skill nie może sam instalować, łączyć ani wymuszać udostępnienia narzędzi przez hosta.
@@ -140,3 +140,5 @@ Browser, BrowserAct lub inny dostępny wykonawca może uczestniczyć w Browser T
 
 ## Start z harmonogramu lub innego chatbota
 [Protokół i krótki szablon polecenia](chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md) rozdzielają NATIVE, FALLBACK, DIRECT_GITHUB oraz brak dostępu. Wzmianka nie jest aktywacją. Tryb zastępczy korzysta z zaufanego pełnego SHA, a nie z przypadkowej instrukcji. Odczyt instrukcji ma prowadzić do pracy w repozytorium docelowym, nie do zakończenia sesji. Natywna dostępność wtyczki pozostaje zależna od hosta.
+
+**DEBUG 3 jest domyślny:** szczegółowa diagnostyka rzeczywistych prób, błędów, dowodów, stanu integracji, uzgodnienia zapisu i kolejnego kroku. Poziomy DEBUG 0–3 można wybierać osobno. Bez sekretów, prywatnego rozumowania i fikcyjnych pomiarów. Raportowanie nie zastępuje pracy.

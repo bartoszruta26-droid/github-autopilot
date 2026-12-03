@@ -65,8 +65,13 @@ class PluginPackageTests(unittest.TestCase):
         for level in range(4):
             for source in (skill, guide, readme, description):
                 self.assertIn(f"VERBOSE {level}", source)
-        self.assertIn("Domyślnie VERBOSE 2", skill)
-        self.assertIn("Domyślnie VERBOSE 2", guide)
+        self.assertIn("Domyślnie VERBOSE 3", skill)
+        self.assertIn("Domyślnie VERBOSE 3", guide)
+        for source in (skill, guide, readme, description):
+            self.assertIn("DEBUG 3", source)
+        self.assertIn("Samo VERBOSE oznacza VERBOSE 3", guide)
+        self.assertIn("Samo DEBUG oznacza DEBUG 3", guide)
+        self.assertTrue(all("VERBOSE 3, DEBUG 3" in p for p in manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"]))
         self.assertIn("Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu", skill)
 
     def test_dynamic_integration_contract(self):

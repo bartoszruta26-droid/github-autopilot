@@ -1,15 +1,15 @@
 # Raportowanie 0.22
-Domyślnie VERBOSE 2. Rozpoznawaj jawne polecenia VERBOSE 0–3, także w trakcie sesji; ostatni jawny wybór ma pierwszeństwo. Samo VERBOSE oznacza VERBOSE 2, MOBILE-VERBOSE oznacza VERBOSE 1.
+Domyślnie VERBOSE 3 i DEBUG 3. Rozpoznawaj jawne polecenia VERBOSE 0–3, także w trakcie sesji; ostatni jawny wybór ma pierwszeństwo. Samo VERBOSE oznacza VERBOSE 3, MOBILE-VERBOSE oznacza VERBOSE 1.
 - VERBOSE 0: raport końcowy i krytyczne błędy.
 - VERBOSE 1: MOBILE-VERBOSE, komunikaty w punktach kontrolnych, do trzech krótkich zdań, bez dużych tabel.
 - VERBOSE 2: status integracji, cel zadania, komunikat przed istotną operacją i po wyniku, dowód SHA/CI, następny krok.
-- VERBOSE 3: dodatkowo każdy rzeczywisty odczyt, wywołanie, pominięcie integracji z przyczyną, ponowienie i oczekiwanie; bez sekretów i prywatnego toku rozumowania.
+- VERBOSE 3 (domyślny): dodatkowo każdy rzeczywisty odczyt, wywołanie, pominięcie integracji z przyczyną, ponowienie i oczekiwanie; bez sekretów i prywatnego toku rozumowania.
 Każdy poziom zachowuje pełne dowody w checkpointach bez utraty dowodów; nie ogranicza liczby zadań, operacji ani czasu pracy. Nie generuj sztucznych operacji. Jeśli host nie umożliwia aktualizacji na żywo, zachowaj chronologiczny rejestr. Nie deklaruj naprawy zacięć Androida bez pomiaru.
 Ikony: 🤖 AutoPilot, 🐙 GitHub, 🧠 Superpowers, 📚 Context7, 💻 Replit, 📦 Plugin Creator (tylko na polecenie), 🧪 testy, ⏳ oczekiwanie, 🔄 ponowienie, 🔙 regresja, 🔀 scalenie, 📈 wzrost celu, 📉 spadek celu.
 Raport końcowy: zakres, ukończone jednostki, SHA, PR, CI, blokady, następna operacja, cel adaptacyjny i przyczyna zakończenia (COMPLETE, BATCH_END, BLOCKED, HOST_LIMIT, USER_STOP, UNKNOWN). Nie zgaduj limitu. Raport cząstkowy nie kończy pracy. Bramka końcowa jest określona w SKILL.md.
 
 ## Raport Bootstrap 0.27
-Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/BLOCKED), wersję instrukcji, sourceSha dla FALLBACK i dowody dostępności GitHub. Przy VERBOSE 3 odróżnij CACHE_HIT od rzeczywistego odczytu. Nie przypisuj braku dostępności konkretnej przyczynie bez dowodu.
+Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/DIRECT_GITHUB/BLOCKED), wersję instrukcji, sourceSha dla FALLBACK i dowody dostępności GitHub. Przy VERBOSE 3 odróżnij CACHE_HIT od rzeczywistego odczytu. Nie przypisuj braku dostępności konkretnej przyczynie bez dowodu.
 
 ## Raport INITIALIZATION 0.28
 Przed zadaniem przedstaw tryb, wersję i status z dowodem dla czterech integracji rdzenia, następnie wybrane sugerowane integracje i przyczyny. VERBOSE 3 rozróżnia rozpoznanie, odczyt umiejętności, dostępność schematu oraz faktyczne wywołanie. Nie nazywaj samego odkrycia wykonaniem operacji. Po raporcie kontynuuj kolejkę.
@@ -61,3 +61,10 @@ Podaj silnik TTS, źródłową głębię i częstotliwość, żądany profil, rz
 
 ## Browser TTS 0.39.1
 Raportuj stan Browser, kontekst logowania, kontrolę interfejsu, WORK_PENDING, dopasowanie receipt i rzeczywistą konwersję jako odrębne etapy. Nie deklaruj natywnego głosu na podstawie nazwy pliku ani oszczędności limitu. CONTINUE_AUTOPILOT po sprawdzeniu manifestu i źródłowej sumy.
+
+## DEBUG 0–3 (domyślnie DEBUG 3)
+- DEBUG 0: krytyczne błędy, blokady oraz obowiązkowe dowody wyniku; nie ukrywaj niepowodzeń.
+- DEBUG 1: podsumowanie faktycznych błędów i ich skutków.
+- DEBUG 2: dodatkowo etap, identyfikator zadania, numer próby, bezpieczny kod błędu i wynik ponowienia.
+- DEBUG 3: dodatkowo chronologiczna diagnostyka inicjalizacji, braków integracji, wyboru trybu, uzgodnienia, odczytów, zapisów, SHA, PR, CI, checkpointów i rzeczywiście zmierzonych czasów. Samo DEBUG oznacza DEBUG 3. Ostatni jawny wybór DEBUG 0–3 ma pierwszeństwo niezależnie od VERBOSE. Żaden poziom nie upoważnia do ujawnienia poufnych danych, surowych argumentów, pełnych odpowiedzi dostawców ani prywatnego rozumowania.
+Wpis diagnostyczny: etap | integracja | taskId | próba (jeśli rzeczywiście wykonana) | status | bezpieczny kod lub powód | ostatni potwierdzony dowód | następna operacja. Rozróżnij brak próby, błąd narzędzia, niepotwierdzoną dostępność i błąd modelu. Po ponowieniu pokaż wynik, nie tylko zamiar. W trybie automatycznym INITIALIZATION_NOT_ADVANCED oznacza brak rzeczywistego odczytu docelowego repozytorium po dostępnej ścieżce startu. Nie licz wpisów DEBUG jako pracy. Raport końcowy grupuje zdarzenia chronologicznie; jeśli host nie umożliwia komunikatów na żywo, nie deklaruj ich emisji. Nie kończ sesji na samej diagnostyce, jeżeli istnieje gotowa autoryzowana praca.
