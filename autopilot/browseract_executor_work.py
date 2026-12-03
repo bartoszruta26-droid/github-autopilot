@@ -1,7 +1,9 @@
 """Use the local BrowserAct executor only for a current pending Work operation."""
 from pathlib import Path
+import re
 from autopilot.browser_work import browser_work_decision
-from autopilot.browseract_executor import observe_state, click_once
+from autopilot.browseract_executor import observe_state, click_once, inspect_click_journal
+from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES
 from autopilot.browseract_session import prepare_local_session, read_local_session
 
 
@@ -66,3 +68,70 @@ def click_work_control(packet, snapshot, *, session, expected_url, journal_dir, 
                     authorized=True, within_budget=True, guide_verified=True,
                     correlation_verified=True, confirmation_required=False,
                     export_verified=True, budget_seconds=budget_seconds)
+
+
+
+def _download_context(packet, observations, *, session, expected_url, journal_dir,
+                      inbox, observed_job_id, observed_response_id, download_action,
+                      download_completed, file_correlated, expected_bytes, expected_sha256):
+    # A completed local download can be received after leaving Work; it does not
+    # require any browser access. The current task and authorization still apply.
+    plan = browser_work_decision(packet, **observations)
+    if plan["action"] != "VERIFY_WORK" or packet["phase"] != "WORK_PENDING":
+        raise ValueError("Expected current authorized pending Work handoff")
+    if observations.get("platform_confirmation_required") is not False:
+        raise PermissionError("Platform confirmation required")
+    if (observed_job_id != packet["jobId"] or observed_response_id != packet["responseId"]
+            or download_completed is not True or file_correlated is not True):
+        raise ValueError("Actual completed download correlation required")
+    if (type(expected_bytes) is not int or not 1 <= expected_bytes <= _MAX_BYTES
+            or not isinstance(expected_sha256, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)):
+        raise ValueError("Exact independently observed size and hash required")
+    read_local_session(packet, session=session, expected_url=expected_url,
+                       journal_dir=journal_dir, inbox=inbox, authorized=True)
+    evidence = inspect_click_journal(session=session, expected_url=expected_url,
+                    response_id=packet["responseId"], job_id=packet["jobId"],
+                    action=download_action, journal_dir=journal_dir, authorized=True)
+    if evidence["action"] not in ("CLICK_COMMAND_RETURNED", "RECONCILE_CLICK"):
+        raise ValueError("Missing associated click journal")
+    return evidence["action"]
+
+
+def _receipt(packet, download, command_state):
+    return {**{k: packet[k] for k in ("taskId", "operationKey", "revision", "head",
+                                     "jobId", "responseId")},
+            "verified": True, "download": download, "provider": "BrowserAct local CLI",
+            "evidence": ["independently observed response-correlated completed download",
+                         "local source size and SHA-256 verified", command_state]}
+
+
+def complete_work_download(packet, *, session, expected_url, journal_dir, inbox,
+                           observed_job_id, observed_response_id, download_action,
+                           download_completed, file_correlated, filename,
+                           expected_bytes, expected_sha256, **observations):
+    """Record an actual completed local download, never infer it from a click."""
+    state = _download_context(packet, observations, session=session, expected_url=expected_url,
+                journal_dir=journal_dir, inbox=inbox, observed_job_id=observed_job_id,
+                observed_response_id=observed_response_id, download_action=download_action,
+                download_completed=download_completed, file_correlated=file_correlated,
+                expected_bytes=expected_bytes, expected_sha256=expected_sha256)
+    download = record_completed_download(inbox, filename, job_id=packet["jobId"],
+                        expected_bytes=expected_bytes, expected_sha256=expected_sha256)
+    return _receipt(packet, download, state)
+
+
+def recover_work_download(packet, *, session, expected_url, journal_dir, inbox,
+                          observed_job_id, observed_response_id, download_action,
+                          download_completed, file_correlated, filename,
+                          expected_bytes, expected_sha256, **observations):
+    """Read an existing receipt and local source, never replay a click or write."""
+    state = _download_context(packet, observations, session=session, expected_url=expected_url,
+                journal_dir=journal_dir, inbox=inbox, observed_job_id=observed_job_id,
+                observed_response_id=observed_response_id, download_action=download_action,
+                download_completed=download_completed, file_correlated=file_correlated,
+                expected_bytes=expected_bytes, expected_sha256=expected_sha256)
+    download = reconcile_completed_download(inbox, filename, job_id=packet["jobId"])
+    if (download["bytes"], download["sha256"]) != (expected_bytes, expected_sha256):
+        raise ValueError("Recovered receipt differs from observed download")
+    return _receipt(packet, download, state)
