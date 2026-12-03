@@ -108,3 +108,6 @@ Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jedn
 
 ## 0.39.5 — zegar tekstowy
 Pomocnik time_marker przy jawnej preferencji ascii_only=True emituje [TIME] i ten sam obserwowany lokalny czas. Nie zmienia terminów, częstotliwości, kolejki ani dowodów. Brak obserwacji zegara nadal nie pozwala emitować fikcyjnego znacznika.
+
+## 0.39.5 — grupowanie komunikatów mobilnych
+Pomocnik presentation_batches planuje grupy na podstawie istniejącego rejestru. Tylko VERBOSE 1 grupuje sąsiadujące, jawnie rozpoznane, udane odczyty lub CACHE_HIT tej samej jednostki, integracji, SHA i postępu. Błąd, nieznana operacja, zapis, checkpoint lub zmiana licznika zamyka grupę i pozostaje oddzielnym zdarzeniem. Domyślna grupa obejmuje do 8 wpisów. Każda grupa wskazuje oryginalne numery sekwencji; pełny rejestr pozostaje niezmieniony. DEBUG pozostaje niezależny. Nie odkładaj pilnego błędu do końca grupy; grupuj tylko rzeczywiście zaobserwowane zdarzenia. To planer prezentacji, nie automatyczny interfejs Androida ani dowód przyspieszenia hosta.

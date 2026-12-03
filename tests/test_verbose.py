@@ -121,7 +121,8 @@ class TextPaletteTests(unittest.TestCase):
             with self.subTest(status=status, mode=mode), self.assertRaises(ValueError):
                 status_marker(status, ascii_only=mode)
 
-class MobileReportTests(VerboseTests):
+class MobileReportTests(unittest.TestCase):
+    event = VerboseTests.event
     def batches(self, events, **kwargs):
         from autopilot.verbose import presentation_batches
         return presentation_batches(events, **kwargs)
