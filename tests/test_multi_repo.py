@@ -126,3 +126,39 @@ class MultiRepoTests(unittest.TestCase):
         a = project("o/a", 100, [{**task("old"), "attempts": 3, "operationKey": "known"}])
         self.assertEqual(multi_repo.select_next([a], confirmed_operations=["known"])["action"],
                          "VERIFY_EXISTING")
+
+class PortfolioFreshnessTests(unittest.TestCase):
+    def test_ready_project_without_observed_head_requires_read(self):
+        p = project("o/a", 1, [task("one")])
+        self.assertEqual(multi_repo.select_next([p], observed_heads={}),
+                         {"action": "OBSERVE_HEAD", "repository": "o/a", "taskId": None})
+
+    def test_active_recovery_requires_current_head(self):
+        p = project("o/a", 1, [task("one", "ACTIVE")])
+        self.assertEqual(multi_repo.select_next([p])["action"], "OBSERVE_HEAD")
+
+    def test_verification_requires_current_head(self):
+        p = project("o/a", 1, [task("one", "VERIFY")])
+        self.assertEqual(multi_repo.select_next([p])["action"], "OBSERVE_HEAD")
+
+    def test_external_proof_requires_observed_source_head(self):
+        a = project("o/a", 1, [task("one", "DONE")])
+        b = project("o/b", 100, [task("two", external=["o/a#one"])])
+        self.assertEqual(multi_repo.select_next([a,b], observed_heads={"o/b":"a"*40},
+                         confirmed_dependencies={"o/a#one"}),
+                         {"action": "OBSERVE_HEAD", "repository": "o/a", "taskId": None})
+
+    def test_known_operation_requires_observed_target_head(self):
+        p = project("o/a", 1, [{**task("one"), "operationKey":"known"}])
+        self.assertEqual(multi_repo.select_next([p], confirmed_operations={"known"})["action"],
+                         "OBSERVE_HEAD")
+
+    def test_complete_requires_fresh_observations(self):
+        p = project("o/a", 1, [task("one", "DONE")])
+        self.assertEqual(multi_repo.select_next([p])["action"], "OBSERVE_HEAD")
+
+    def test_independent_observed_project_can_proceed_while_other_verifies(self):
+        a = project("o/a", 100, [task("one", "VERIFY")])
+        b = project("o/b", 1, [task("two")])
+        self.assertEqual(multi_repo.select_next([a,b], observed_heads={"o/b":"a"*40}),
+                         {"action":"EXECUTE", "repository":"o/b", "taskId":"two"})
