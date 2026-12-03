@@ -71,3 +71,38 @@ class ContextTests(unittest.TestCase):
         p = self.plan([], 0)
         self.assertTrue(p["ready"])
         self.assertEqual(p["usedBytes"], 0)
+
+
+    def test_missing_required_source_cannot_silently_disappear(self):
+        p = self.plan([row("optional.py")], required_paths=["required.py"])
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["selected"], [])
+        self.assertIn({"path":"required.py","reason":"MISSING_REQUIRED","required":True},p["omitted"])
+
+    def test_explicit_required_path_overrides_optional_flag(self):
+        p = self.plan([row("required.py",15,0),row("optional.py",10,99)],
+                      required_paths=["required.py"])
+        self.assertEqual([x["path"] for x in p["selected"]], ["required.py"])
+        self.assertTrue(p["selected"][0]["required"])
+
+    def test_foreign_repo_metadata_cannot_satisfy_required_source(self):
+        p = self.plan([row("a.py",required=True,repository="another/repo")])
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["omitted"][0]["reason"], "FOREIGN_REPOSITORY")
+
+    def test_explicit_nonregular_source_is_excluded(self):
+        for meta in ({"mode":"120000"},{"type":"commit"},{"mode":"160000"}):
+            with self.subTest(meta=meta):
+                p = self.plan([row("a.py",required=True,**meta)])
+                self.assertFalse(p["ready"])
+                self.assertEqual(p["omitted"][0]["reason"], "NON_REGULAR_SOURCE")
+
+    def test_invalid_required_path_list_rejected(self):
+        for paths in ("a.py", ["../a"], ["a.py","a.py"]):
+            with self.subTest(paths=paths), self.assertRaises(ValueError):
+                self.plan([],required_paths=paths)
+
+    def test_credential_backups_excluded_from_required_context(self):
+        p = self.plan([row(".aws/credentials",required=True)])
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["omitted"][0]["reason"], "EXCLUDED_PATH")

@@ -69,3 +69,24 @@ class RepositoryMapTests(unittest.TestCase):
         row = item("a.py")
         del row["size"]
         self.assertIsNone(self.make([row])["files"][0]["size"])
+
+
+    def test_known_credential_directories_and_backup_keys_excluded(self):
+        names = [".ssh/config", ".aws/credentials", ".gnupg/private-keys-v1.d/x",
+                 "secrets.json.bak", "keys/id_ed25519.old", "private.pem/archive.txt",
+                 "config/service.key.bak"]
+        result = self.make([item(name) for name in names] + [item("src/a.py")])
+        self.assertEqual([x["path"] for x in result["files"]], ["src/a.py"])
+
+    def test_non_tree_ancestor_is_contradictory(self):
+        for ancestor in (item("link", mode="120000"), item("regular"),
+                         item("submodule", mode="160000", kind="commit")):
+            path = ancestor["path"]
+            for entries in ([ancestor, item(path+"/child.py")],
+                            [item(path+"/child.py"), ancestor]):
+                with self.subTest(entries=entries), self.assertRaises(ValueError):
+                    self.make(entries)
+
+    def test_partial_tree_can_omit_ancestor(self):
+        self.assertEqual(self.make([item("src/a.py")], truncated=True)["files"][0]["path"],
+                         "src/a.py")
