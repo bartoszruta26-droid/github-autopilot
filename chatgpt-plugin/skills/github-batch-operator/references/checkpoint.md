@@ -53,3 +53,6 @@ Zachowaj autoryzowany snapshot początkowy przebiegu, osobno od bieżącego. Nie
 
 ## 0.39.5 — odczyt i dowód rozpoczętego zapisu
 Lokalny odczyt odrzuca dowiązania symboliczne, pliki nieregularne oraz liczby JSON, których wykładnik daje nieskończoność. Wymaga bezpiecznego otwarcia O_NOFOLLOW w zaufanym katalogu. Zachowuj commitSha i zgromadzone dowody także przed DONE. Zadanie ze znanym zapisanym commitem wymaga weryfikacji lub uzgodnienia, nie ponownego przejścia READY/ACTIVE. Regresje rozwiązuj osobnym zadaniem. Nie utożsamiaj lokalnego flock z blokadą zdalną.
+
+## 0.39.5 — zgodność odzyskiwania stanu
+Starszy snapshot z commitSha w READY lub BLOCKED wymaga VERIFY_REMOTE, nie EXECUTE, niezależnie od licznika prób. ACTIVE nadal ma pierwszeństwo. Przed DONE zweryfikuj zdalne pochodzenie, treść, CI i wszystkie zależności; sam zapis SHA nie dowodzi wykonania. Zachowaj pierwotne kryteria akceptacji dla zadania ze znanym commitem. Nie usuwaj dowodów; nowe wymagania lub naprawę zapisz jako odrębne zadanie. Identyfikatory taskId, operationKey i branch nie mogą zawierać znaków sterujących ASCII.

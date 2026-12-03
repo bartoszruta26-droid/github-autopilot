@@ -13,3 +13,6 @@ Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym att
 
 ## 0.39.5 — brak zasobów
 Przekaż potwierdzone identyfikatory zadań blokowanych przez bieżące braki zasobów lub uprawnień jako blocked_tasks. Nie wybieraj ich do nowego EXECUTE ani nie zwiększaj punktacji za odblokowanie takiego zadania. Zachowaj uzgadnianie ACTIVE, VERIFY i znanego skutku VERIFY_EXISTING. Nie zmieniaj trwale stanu kolejki bez uzasadnienia; odśwież obserwacje przy zmianie warunków. Kontynuuj niezależne zadania.
+
+## 0.39.5 — starsze snapshoty z dowodem zapisu
+READY lub BLOCKED z zapisanym commitSha jest obowiązkiem odzyskania VERIFY_REMOTE przed nową mutacją, a nie gotową jednostką wykonania. Zapisany SHA wymaga niezależnego potwierdzenia, nie oznacza DONE.

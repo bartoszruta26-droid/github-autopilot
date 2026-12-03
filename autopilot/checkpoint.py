@@ -20,6 +20,17 @@ from autopilot.concurrency import exclusive_file_lock, validate_session_id
 MAX_OPERATION_ATTEMPTS = 3
 
 
+def _identity(value):
+    return (isinstance(value, str) and bool(value.strip())
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value))
+
+
+def requires_verification(task):
+    """Recorded effect is a recovery obligation, not independent proof."""
+    return task["state"] == "VERIFY" or (
+        task["state"] in {"READY", "BLOCKED"} and "commitSha" in task)
+
+
 def validate_dependencies(tasks):
     """Return all task IDs, or raise ValueError for invalid dependency graphs."""
     if not isinstance(tasks, list):
@@ -30,8 +41,8 @@ def validate_dependencies(tasks):
             raise ValueError("Each task must be an object")
         key = task.get("id")
         deps = task.get("dependsOn")
-        if not isinstance(key, str) or not key.strip():
-            raise ValueError("Task ID must be a non-empty string")
+        if not _identity(key):
+            raise ValueError("Invalid task identity")
         if key in graph:
             raise ValueError(f"Duplicate task: {key}")
         if not isinstance(deps, list) or any(
@@ -108,8 +119,7 @@ def validate_checkpoint(checkpoint):
             raise ValueError(f"Invalid checkpoint {field}")
     if "repository" in checkpoint and any(part in (".", "..") for part in checkpoint["repository"].split("/")):
         raise ValueError("Invalid checkpoint repository")
-    if "branch" in checkpoint and (not isinstance(checkpoint["branch"], str) or
-                                   not checkpoint["branch"].strip()):
+    if "branch" in checkpoint and not _identity(checkpoint["branch"]):
         raise ValueError("Invalid checkpoint branch")
     if "sessionId" in checkpoint:
         validate_session_id(checkpoint["sessionId"])
@@ -139,8 +149,8 @@ def validate_checkpoint(checkpoint):
                 raise ValueError(f"Invalid task {field}")
         key = task.get("operationKey")
         if "operationKey" in task:
-            if not isinstance(key, str) or not key.strip():
-                raise ValueError("operationKey must be a non-empty string")
+            if not _identity(key):
+                raise ValueError("Invalid operationKey")
             if key in operation_keys:
                 raise ValueError("Duplicate operationKey")
             operation_keys.add(key)
@@ -237,10 +247,12 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
         raise ValueError("confirmed_operations must contain non-empty strings")
     confirmed = set(confirmed_operations)
     tasks = checkpoint["tasks"]
-    for state, action in (("ACTIVE", "RECONCILE_ACTIVE"), ("VERIFY", "VERIFY_REMOTE")):
-        for task in tasks:
-            if task["state"] == state:
-                return {"action": action, "taskId": task["id"]}
+    for task in tasks:
+        if task["state"] == "ACTIVE":
+            return {"action": "RECONCILE_ACTIVE", "taskId": task["id"]}
+    for task in tasks:
+        if requires_verification(task):
+            return {"action": "VERIFY_REMOTE", "taskId": task["id"]}
     done = {task["id"] for task in tasks if task["state"] == "DONE"}
     ready = [task for task in tasks
              if task["state"] == "READY" and set(task["dependsOn"]) <= done
@@ -341,6 +353,8 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
                 if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
                     raise ValueError("Completed commit identity cannot change")
             if "commitSha" in prior:
+                if current["acceptance"] != prior["acceptance"]:
+                    raise ValueError("Observed write acceptance cannot change")
                 if current.get("commitSha") != prior["commitSha"]:
                     raise ValueError("Observed commit identity cannot change")
                 if current["state"] in {"READY", "ACTIVE"}:

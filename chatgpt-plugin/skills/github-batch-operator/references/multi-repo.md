@@ -25,3 +25,6 @@ Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym att
 
 ## Świeże obserwacje 0.39.5
 Brak aktualnego HEAD nie jest równoznaczny ze zgodnością. Planer zwraca OBSERVE_HEAD dla projektu wymagającego odczytu przed ACTIVE, VERIFY, EXECUTE, VERIFY_EXISTING lub zamknięciem portfela. Zależność zewnętrzna potrzebuje dowodu i aktualnego HEAD projektu źródłowego. Jeżeli inny niezależny READY ma wszystkie potrzebne obserwacje, wolno go wykonać bez oczekiwania na brakujący odczyt, o ile nie ma globalnego ACTIVE ani znanej rozbieżności HEAD. Nie wstawiaj zapisanego SHA jako rzekomej świeżej obserwacji. Pomocnik nie wykonuje sieciowych odczytów.
+
+## 0.39.5 — stan oczekującej weryfikacji
+Projekt z READY/BLOCKED i zachowanym commitSha traktuj jak oczekujący VERIFY. Nie rozpoczynaj nowej mutacji tej gałęzi przed uzgodnieniem; niezależne projekty mogą kontynuować pracę. Wymagaj aktualnego HEAD przed VERIFY_REMOTE i faktycznych dowodów przed DONE.

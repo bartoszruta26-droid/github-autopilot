@@ -1,7 +1,7 @@
 """Pure multi-repository planner. No GitHub writes or implicit authorization."""
 
 import re
-from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS
+from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS, requires_verification
 
 
 def select_next(projects, last_repository=None, observed_heads=None,
@@ -117,7 +117,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
     missing_heads = []
     for key in order:
         queue = by_repo[key]["checkpoint"]["tasks"]
-        verification = next((t for t in queue if t["state"] == "VERIFY"), None)
+        verification = next((t for t in queue if requires_verification(t)), None)
         if verification is not None:
             pending.append((key, verification))
             # Do not change this branch while its evidence is being verified.

@@ -1,5 +1,5 @@
 """Priority-aware single-repository planner. Original implementation."""
-from autopilot.checkpoint import validate_checkpoint, MAX_OPERATION_ATTEMPTS
+from autopilot.checkpoint import validate_checkpoint, MAX_OPERATION_ATTEMPTS, requires_verification
 from autopilot.bootstrap import immutable_read_key
 
 
@@ -37,10 +37,12 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
     immutable_read_key(repo, observed_head, "README.md")
     if observed_head != head:
         return result("RECONCILE_HEAD")
-    for state, action in (("ACTIVE", "RECONCILE_ACTIVE"), ("VERIFY", "VERIFY_REMOTE")):
-        pending = sorted((t for t in tasks if t["state"] == state), key=lambda t: t["id"])
-        if pending:
-            return result(action, pending[0])
+    pending = sorted((t for t in tasks if t["state"] == "ACTIVE"), key=lambda t: t["id"])
+    if pending:
+        return result("RECONCILE_ACTIVE", pending[0])
+    pending = sorted((t for t in tasks if requires_verification(t)), key=lambda t: t["id"])
+    if pending:
+        return result("VERIFY_REMOTE", pending[0])
     done = {t["id"] for t in tasks if t["state"] == "DONE"}
     # Reconcile a previously observed mutation before initiating a new one.
     known = sorted((t for t in tasks if t["state"] == "READY"
