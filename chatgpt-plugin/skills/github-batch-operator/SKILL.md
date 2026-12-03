@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.8-1
+# AutoPilot 0.39.9-1
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -130,3 +130,6 @@ Stosuj references/github-releases.md przy jawnym żądaniu wydania GitHub: RELEA
 
 ## Wydania etapowe 0.39.5.x
 Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historycznym. Kolejne etapy 0.39.5.N stosują rosnący SemVer 0.39.5-N. Przy rozwoju samej wtyczki sprawdzaj Plugin Creator i stosuj references/release-gates.md; aktualizuj wyłącznie po pełnym CI, weryfikacji pakietu i w zakresie upoważnienia. Rozróżniaj wyniki hosta poszczególnych prerelease od stabilnego 0.39.5; nie przypisuj im automatycznie tych samych dowodów.
+
+## Ewaluacja kandydata 0.39.9
+Zachowaj oddzielne macierze rzeczywistych hostów dla dokładnej wersji pakietu i pełnego SHA. Nie przenoś PASS z wcześniejszego wydania ani z CI. Pomocnik `audit_candidate_host` w lokalnym kodzie referencyjnym sprawdza strukturę, tożsamość i statusy wszystkich E01–E447; nie potwierdza samodzielnie autentyczności dowodu. Nawet komplet deklaracji PASS wymaga niezależnej kontroli. Testy A/B, audio, transport, przegląd i bramki wydawnicze pozostają odrębne.

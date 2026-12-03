@@ -31,3 +31,8 @@ Nie zmieniono oryginalnych identyfikatorów, zależności, macierzy hosta ani re
 - [PR #45](https://github.com/bartoszruta26-droid/github-autopilot/pull/45): CI 47228914993 success.
 - [PR #46](https://github.com/bartoszruta26-droid/github-autopilot/pull/46): CI 47230353563 success.
 - Commit integracyjny `90af630cfa0d08dd6b4db7e96aa5e74e6654c9e2`; pełne drzewo porównane z sumą rozłącznych zmian. CI integracji i publikacja nie są jeszcze potwierdzone. Odczytana prywatna wersja: 0.39.5-7. AP-023 i AP-024 pozostają PARTIAL; AP-025 BLOCKED.
+
+## Kandydat 0.39.9 — 2026-12-04
+
+- [PR #47](https://github.com/bartoszruta26-droid/github-autopilot/pull/47), 0.39.8-1, SHA `25ca31efb782eecaa60fc111c24133e73cd665a2`, CI 47231328425 success.
+- Audyt macierzy konkretnego kandydata: `5020f70e83b9e9e7db25abd4d70edeb60e3da905`, siedem nowych metod testowych; wymagane osobne CI 0.39.9-1. Historia E01–E447 pozostaje zachowana; brak deklaracji nowych PASS hosta. AP-025 BLOCKED do niezależnego potwierdzenia wszystkich wymaganych środowisk i kryteriów.

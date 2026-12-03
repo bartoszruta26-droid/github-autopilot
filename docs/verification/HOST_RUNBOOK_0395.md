@@ -66,3 +66,7 @@
 ## Automatyczna kontrola procedur
 
 `python -m autopilot.evidence_ledger` sprawdza dokładny podział procedur na oczekujące grupy H, kanoniczne i unikalne ID, niepuste wymagania dowodowe oraz zgodność z planem braków. Lokalne grupy M nie są procedurami hosta. Wynik audytu jest kontrolą dokumentacji, nie zaliczeniem scenariuszy.
+
+## Odrębne macierze następnych kandydatów
+
+Nie edytuj historycznej macierzy 0.39.5, aby przypisać jej wyniki nowej wersji. Na potrzeby konkretnego kandydata utwórz kopię inwentarza E01–E447, z wszystkimi statusami NOT_RUN, bez tożsamości i dowodów. Po niezależnie udokumentowanych obserwacjach uzupełnij wyłącznie dotyczące ich wiersze z rzeczywistą wersją pakietu, pełnym SHA i środowiskiem. Audyt: `python -m autopilot.evidence_ledger --candidate-host <macierz> --candidate-version <wersja> --candidate-sha <pełny SHA>`. Wynik allRecordedPass oznacza tylko komplet deklaracji PASS, a externallyVerified pozostaje false. Nie zastępuje niezależnego audytu bezpieczeństwa, A/B, audio, transferu i wymaganych bramek publikacji.
