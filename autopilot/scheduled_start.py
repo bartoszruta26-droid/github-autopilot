@@ -163,6 +163,16 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
         return result("TIME_END")
     if failure == "CONFIRMATION_REQUIRED":
         return result("AWAIT_CONFIRMATION")
+    # A provider embargo applies to verification and reconciliation reads too.
+    # After the final failed attempt, only unresolved write effects may need
+    # later reconciliation; never schedule a fourth execution attempt.
+    if failure == "RATE_LIMIT":
+        if attempts >= 3 and not unresolved:
+            return result("CHANGE_STRATEGY")
+        if retry_after_seconds is None:
+            return result("OBSERVE_RETRY_AFTER")
+        if retry_after_seconds > 0:
+            return result("WAIT_RETRY_AFTER", delay=retry_after_seconds)
     if stage == "WRITE" and effect == "PRESENT":
         return result("VERIFY_EXISTING")
     if failure == "INVALID_INPUT":
@@ -176,9 +186,4 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
         return result("CHANGE_STRATEGY")
     if failure in ("UNKNOWN", "CONFLICT"):
         return result("INSPECT")
-    if failure == "RATE_LIMIT":
-        if retry_after_seconds is None:
-            return result("OBSERVE_RETRY_AFTER")
-        if retry_after_seconds > 0:
-            return result("WAIT_RETRY_AFTER", delay=retry_after_seconds)
     return result("RETRY", next_attempt=attempts + 1)
