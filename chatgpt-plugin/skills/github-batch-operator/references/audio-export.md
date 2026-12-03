@@ -31,3 +31,13 @@ Przed LAME użyj `aresample=44100:resampler=soxr:precision=28`, następnie `-c:a
 
 ### Metadane eksportu
 Eksport mapuje wyłącznie pierwszy strumień audio i wyłącza automatyczne kopiowanie metadanych oraz rozdziałów (`-map_metadata -1 -map_chapters -1`). Nie zmienia bajtów oryginału. Enkoder może nadal dodawać własne znaczniki techniczne; dźwięk może zawierać dane osobowe, więc nie traktuj usunięcia metadanych jako anonimizacji.
+
+## Kolejka prac 0.39.x — neuronowe rozszerzanie pasma (BWE)
+Status: zaplanowane, niezaimplementowane. Nie utożsamiaj BWE z odzyskaniem oryginalnie utraconych częstotliwości. Model estymuje brakujące składowe i może zmienić barwę lub zrozumiałość.
+
+1. Porównaj lokalne modele speech bandwidth extension / audio super-resolution, ich kod, wagi, licencje, zgodność językową, wymagania CPU/GPU/RAM i rzeczywisty zakres częstotliwości. Nie zakładaj licencji wag na podstawie licencji kodu. Ustal wersję i skróty plików.
+2. Zaprojektuj opcjonalny lokalny adapter z jawnym wyborem modelu, bez automatycznych pobrań, wykonywania nieznanych skryptów ani wysyłania nagrań do usług zewnętrznych. Domyślna ścieżka pozostaje SoXR VHQ → MP3 320 kb/s CBR. Włączenie BWE ma być jawne do czasu potwierdzenia jakości i kosztu.
+3. Potok: zachowany oryginał → dekodowanie PCM → wymagane próbkowanie wejściowe modelu → inferencja BWE → kontrola pasma, długości, kanałów, skończonych próbek i przesterowania → SoXR VHQ precision=28 do 44100 Hz → LAME 320000 bit/s CBR → FFprobe → SHA-256 i manifest. Nie twórz stratnego pliku pośredniego. Wspólny budżet czasu i ograniczenia zasobów obejmują inferencję.
+4. Zapisuj identyfikator/wersję/SHA modelu, rzeczywiste parametry wejścia i wyjścia, informację o syntetycznym rozszerzeniu, czas i status w manifeście. Oryginał pozostaje niezmieniony; awaria modelu nie może zostać przedstawiona jako udana rekonstrukcja ani potajemnie zastąpiona innym silnikiem.
+5. Testy: syntetyczne sygnały ograniczone pasmowo i autoryzowane próbki polskiej narracji, porównanie BWE z samym SoXR (A/B, widmo, błędy czasowe, jakość mowy, przesterowania, odsłuch). Weryfikuj zgodność treści, nie tylko obecność energii wysokoczęstotliwościowej. Testy adaptera z atrapą nie dowodzą rzeczywistej inferencji.
+6. Kryterium odbioru: faktyczny lokalny model i licencja, powtarzalny test inferencji i weryfikacji MP3, odsłuch, brak modyfikacji oryginału, bezpieczne odzyskiwanie i poprawna identyfikacja BWE. Bez tego status pozostaje nieukończony. Nie przechodź do 0.40 kosztem rzeczywistego eksportu lektora.
