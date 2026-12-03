@@ -121,3 +121,37 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(p["usedBytes"], 7)
         self.assertNotIn("tokens", p["selected"][0])
         self.assertFalse(any("token" in key.lower() for key in p))
+
+
+class ContextAncestorTests(unittest.TestCase):
+    def plan(self, rows, **kw):
+        return select_context("owner/repo", SHA, rows, budget_bytes=100, **kw)
+
+    def test_same_commit_file_ancestor_is_contradictory(self):
+        for ancestor in (row("src"), row("src",type="blob",mode="100644"),
+                         row("src",type="blob",mode="120000"),
+                         row("src",type="commit",mode="160000"),
+                         row("src",type="tree",mode="100644")):
+            for rows in ([ancestor,row("src/a.py",required=True)],
+                         [row("src/a.py",required=True),ancestor]):
+                with self.subTest(ancestor=ancestor,rows=rows), self.assertRaises(ValueError):
+                    self.plan(rows)
+
+    def test_deep_descendant_checks_all_observed_ancestors(self):
+        with self.assertRaises(ValueError):
+            self.plan([row("src",mode="120000"),row("src/deep/a.py")])
+
+    def test_real_tree_or_omitted_ancestor_preserves_partial_context(self):
+        for rows in ([row("src/a.py",required=True)],
+                     [row("src",type="tree",mode="040000"),row("src/a.py",required=True)]):
+            with self.subTest(rows=rows):
+                report=self.plan(rows)
+                self.assertTrue(report["ready"])
+                self.assertEqual([x["path"] for x in report["selected"]],["src/a.py"])
+
+    def test_stale_or_foreign_ancestor_is_not_current_tree_proof(self):
+        for ancestor in (row("src",head="c"*40),row("src",repository="other/repo")):
+            with self.subTest(ancestor=ancestor):
+                report=self.plan([ancestor,row("src/a.py",required=True)])
+                self.assertTrue(report["ready"])
+                self.assertEqual([x["path"] for x in report["selected"]],["src/a.py"])
