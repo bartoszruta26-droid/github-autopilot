@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–14
+# Dowody implementacyjne E01–E375 — etapy 1–15
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -428,5 +428,15 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 | E121 | [test_initialization.test_catalog_presence_not_availability](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_initialization.py) | CI_TEST_OK | Brak GitHub nie daje repositoryReady; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 | E125 | [test_initialization.test_no_install_suggestion_for_unknown](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_initialization.py) | CI_TEST_OK | Nie sugeruj bez potwierdzenia; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 
-Łącznie: 334 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 41 pozostaje bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 15 — domknięcie lokalnych kontraktów M1
+
+Kod: ce730e5f36120b98cebcc8c6fe73dad39daa8d12; [CI 47174801936](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47174801936), 988 testów, 19 pominiętych; oba zadania zaliczone. Trzy konkretne wyniki ok w jobie 144497606163. Nie stanowi to zaliczenia hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E99 | [test_multi_repo.test_verify_cannot_depend_on_unfinished_external_task](https://github.com/bartoszruta26-droid/github-autopilot/blob/ce730e5f36120b98cebcc8c6fe73dad39daa8d12/tests/test_multi_repo.py) | CI_TEST_OK | VERIFY wymaga ukończonej zależności; pomocnik lokalny, nie dowód hosta. |
+| E158 | [test_context.test_invalid_metadata_types_and_ranges](https://github.com/bartoszruta26-droid/github-autopilot/blob/ce730e5f36120b98cebcc8c6fe73dad39daa8d12/tests/test_context.py) | CI_TEST_OK | Walidacja typów i zakresów metadanych; pomocnik lokalny, nie dowód hosta. |
+| E160 | [test_context.test_byte_budget_is_not_token_measurement](https://github.com/bartoszruta26-droid/github-autopilot/blob/ce730e5f36120b98cebcc8c6fe73dad39daa8d12/tests/test_context.py) | CI_TEST_OK | Budżet bajtów nie jest pomiarem tokenów; pomocnik lokalny, nie dowód hosta. |
+
+Łącznie: 337 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 38 pozostaje bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 

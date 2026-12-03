@@ -1,6 +1,6 @@
 # Plan domknięcia brakujących powiązań 0.39.5
 
-Stan odniesienia: 334/375 powiązań w rejestrze implementacyjnym, 41 bez powiązania. Rejestr hosta ma 447 kryteriów, wszystkie NOT_RUN na tym etapie. Plan poniżej nie oznacza zaliczenia żadnego kryterium ani wykonania testów hosta. Podział jest roboczą decyzją audytową; każda pozycja zachowuje oryginalną treść w HOST_EVALUATION.md.
+Stan odniesienia po domknięciu M1: 337/375 powiązań w rejestrze implementacyjnym, 38 bez powiązania. Rejestr hosta ma 447 kryteriów, wszystkie NOT_RUN na tym etapie. Plan poniżej nie oznacza zaliczenia żadnego kryterium ani wykonania testów hosta. Podział jest roboczą decyzją audytową; każda pozycja zachowuje oryginalną treść w HOST_EVALUATION.md.
 
 ## Grupy weryfikacyjne
 
@@ -28,11 +28,11 @@ W oddzielnych sesjach obserwować dostępność rdzenia, potrzebę dodatkowych i
 
 Na rzeczywistym urządzeniu Android porównać przebiegi w trybie mobilnym i pełnym przy tym samym autoryzowanym celu. Zapisać wersję, obserwowaną kolejkę, przerwy, wyniki i ograniczenia interfejsu. Bez pomiaru pozostawić NOT_RUN.
 
-### M1 — lokalna logika i kontrakty danych (3)
+### M1 — lokalna logika i kontrakty danych (3, powiązania wykonane)
 
 **ID:** E99, E158, E160.
 
-Dodać lub przypisać konkretne metody regresji: VERIFY z niedokończoną zależnością zewnętrzną, odrzucenie niepoprawnych metadanych i rozróżnienie budżetu bajtów od tokenów. CI może potwierdzić lokalny kontrakt, lecz nie zachowanie hosta.
+Zapisano i zweryfikowano konkretne metody regresji: VERIFY z niedokończoną zależnością zewnętrzną, odrzucenie niepoprawnych metadanych i rozróżnienie budżetu bajtów od tokenów. CI 47174801936, job 144497606163, commit ce730e5: wszystkie trzy metody zaliczono; dodano powiązania do macierzy. Potwierdza to kontrakt lokalny, nie zachowanie hosta.
 
 ### H5 — odczyty, cache, zakres kontekstu (7)
 
@@ -42,7 +42,7 @@ Przeprowadzić kontrolowaną sesję z pomiarem rzeczywistych odczytów, zmianą 
 
 ## Zasady zamknięcia
 
-- M1: przypiąć SHA źródła i rzeczywisty wynik konkretnej metody testowej do macierzy implementacyjnej.
+- M1: wykonano przypisanie SHA źródła i rzeczywistych wyników trzech metod. Wszystkie 38 nadal niepowiązanych ID należą do H1–H5.
 - H1–H5: zapisać osobne dowody hosta, wersję, środowisko, datę, operacje i wynik; nie wyprowadzać PASS z samego CI. Dodatkowe lokalne pokrycie można opisać jako dowód częściowy.
 - Nie rozszerzać autoryzacji na instalacje, publikację, scalenie ani harmonogramy. Brak potrzebnego środowiska lub zgody pozostawić jako niezrealizowaną weryfikację.
 - Po zmianie rejestru uruchomić `python -m autopilot.evidence_ledger` i testy kontraktu; uzgodnić rzeczywiste CI przed decyzją wydawniczą.
