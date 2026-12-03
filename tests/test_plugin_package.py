@@ -527,7 +527,11 @@ class ResumeQueueTests(unittest.TestCase):
         task = schema["properties"]["tasks"]["items"]["properties"]
         self.assertEqual(task["operationKey"]["minLength"], 1)
         self.assertEqual(task["attempts"]["minimum"], 0)
-        self.assertEqual(task["commitSha"]["pattern"], "^[a-f0-9]{40}$")
+        pattern = task["commitSha"]["pattern"]
+        self.assertIsNotNone(re.search(pattern, "a" * 40))
+        for invalid in ("a" * 40 + "\n", "A" * 40, "a" * 39, "a" * 41):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(re.search(pattern, invalid))
 
 
 class ScheduledBootstrapPackageTests(unittest.TestCase):
