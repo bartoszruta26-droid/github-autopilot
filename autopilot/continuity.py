@@ -2,7 +2,7 @@
 from copy import deepcopy
 from autopilot.bootstrap import immutable_read_key
 from autopilot.checkpoint import (restored_target, validate_checkpoint, next_adaptive_target,
-                                 same_dependencies)
+                                 validate_task_history)
 from autopilot.next_task import choose_next
 from autopilot.time_budget import observe_budget
 
@@ -104,14 +104,7 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
         raise ValueError("Checkpoint revision regressed")
     before = {t["id"]: t for t in baseline["tasks"] if t["state"] == "DONE"}
     after = {t["id"]: t for t in checkpoint["tasks"] if t["state"] == "DONE"}
-    for key, prior in before.items():
-        current = after.get(key)
-        if (current is None or current["acceptance"] != prior["acceptance"]
-                or not same_dependencies(prior, current)
-                or not set(prior["evidence"]) <= set(current["evidence"])
-                or any(field in prior and prior[field] != current.get(field)
-                       for field in ("commitSha", "operationKey"))):
-            raise ValueError("Historical completion changed or disappeared")
+    validate_task_history(baseline["tasks"], checkpoint["tasks"])
     if (not isinstance(verified_ids, (list, tuple))
             or any(not isinstance(key, str) or not key.strip() for key in verified_ids)
             or len(set(verified_ids)) != len(verified_ids)

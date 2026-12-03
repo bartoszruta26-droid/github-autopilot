@@ -325,6 +325,48 @@ def load_checkpoint_file(path):
     return checkpoint
 
 
+def validate_task_history(previous_tasks, current_tasks):
+    """Preserve durable execution history between semantically validated snapshots."""
+    # Prevent a restart from losing durable operation identity and attempts.
+    updated_tasks = {task["id"]: task for task in current_tasks}
+    for prior in previous_tasks:
+        current = updated_tasks.get(prior["id"])
+        if current is None:
+            if has_execution_history(prior) or "operationKey" in prior:
+                raise ValueError("Cannot remove task with execution evidence")
+            continue
+        if has_execution_history(prior):
+            if current["acceptance"] != prior["acceptance"]:
+                raise ValueError("Started task acceptance cannot change")
+            if not same_dependencies(prior, current):
+                raise ValueError("Started task dependencies cannot change")
+            if not set(prior["evidence"]) <= set(current["evidence"]):
+                raise ValueError("Execution evidence cannot be removed")
+        if prior["state"] == "DONE":
+            if current["state"] != "DONE":
+                raise ValueError("Completed task cannot be requeued")
+            if current["acceptance"] != prior["acceptance"]:
+                raise ValueError("Completed acceptance criteria cannot change")
+            if not set(prior["evidence"]) <= set(current["evidence"]):
+                raise ValueError("Completed task evidence cannot be removed")
+            if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
+                raise ValueError("Completed commit identity cannot change")
+        if "commitSha" in prior:
+            if current["acceptance"] != prior["acceptance"]:
+                raise ValueError("Observed write acceptance cannot change")
+            if current.get("commitSha") != prior["commitSha"]:
+                raise ValueError("Observed commit identity cannot change")
+            if current["state"] in {"READY", "ACTIVE"}:
+                raise ValueError("Observed commit must be verified, not replayed")
+            if not set(prior["evidence"]) <= set(current["evidence"]):
+                raise ValueError("Observed write evidence cannot be removed")
+        if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
+            raise ValueError("Existing operationKey cannot change")
+        if ("attempts" in prior and ("attempts" not in current
+                or current["attempts"] < prior["attempts"])):
+            raise ValueError("Saved attempt counter cannot regress or disappear")
+
+
 def save_checkpoint_file(checkpoint, path, expected_revision=None):
     """Serialize cooperating local writers around revision check and replace."""
     path = Path(path)
@@ -353,44 +395,7 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
                 raise ValueError("Existing time budget cannot be reset")
             if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
                 raise ValueError("Saved clock observation cannot regress")
-        # Prevent a restart from losing durable operation identity and attempts.
-        updated_tasks = {task["id"]: task for task in checkpoint["tasks"]}
-        for prior in previous["tasks"]:
-            current = updated_tasks.get(prior["id"])
-            if current is None:
-                if has_execution_history(prior) or "operationKey" in prior:
-                    raise ValueError("Cannot remove task with execution evidence")
-                continue
-            if has_execution_history(prior):
-                if current["acceptance"] != prior["acceptance"]:
-                    raise ValueError("Started task acceptance cannot change")
-                if not same_dependencies(prior, current):
-                    raise ValueError("Started task dependencies cannot change")
-                if not set(prior["evidence"]) <= set(current["evidence"]):
-                    raise ValueError("Execution evidence cannot be removed")
-            if prior["state"] == "DONE":
-                if current["state"] != "DONE":
-                    raise ValueError("Completed task cannot be requeued")
-                if current["acceptance"] != prior["acceptance"]:
-                    raise ValueError("Completed acceptance criteria cannot change")
-                if not set(prior["evidence"]) <= set(current["evidence"]):
-                    raise ValueError("Completed task evidence cannot be removed")
-                if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
-                    raise ValueError("Completed commit identity cannot change")
-            if "commitSha" in prior:
-                if current["acceptance"] != prior["acceptance"]:
-                    raise ValueError("Observed write acceptance cannot change")
-                if current.get("commitSha") != prior["commitSha"]:
-                    raise ValueError("Observed commit identity cannot change")
-                if current["state"] in {"READY", "ACTIVE"}:
-                    raise ValueError("Observed commit must be verified, not replayed")
-                if not set(prior["evidence"]) <= set(current["evidence"]):
-                    raise ValueError("Observed write evidence cannot be removed")
-            if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
-                raise ValueError("Existing operationKey cannot change")
-            if ("attempts" in prior and ("attempts" not in current
-                    or current["attempts"] < prior["attempts"])):
-                raise ValueError("Saved attempt counter cannot regress or disappear")
+        validate_task_history(previous["tasks"], checkpoint["tasks"])
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)

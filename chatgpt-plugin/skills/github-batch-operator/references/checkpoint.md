@@ -62,3 +62,6 @@ Zadanie ACTIVE, VERIFY, DONE lub z dowodami, commitem albo dodatnim licznikiem p
 
 ## 0.39.5 — zgodność ograniczeń tekstowych schematu
 Schematy checkpoint i portfela odrzucają nieprawidłowe dosłowne nazwy repozytoriów i gałęzi, znaki sterujące w identyfikatorach, puste wpisy kryteriów i dowodów, błędne kwalifikowane zależności oraz niedokładne SHA. DONE wymaga różnych wpisów evidence. Zachowano format v1. Wzorce tekstowe nie zastępują walidatora semantycznego: nadal sprawdź graf, liczbę dowodów względem kryteriów, historię rewizji, uprawnienia i rzeczywiste obserwacje. Testy wzorców porównują zachowanie Python re i przypadki Git; nie są pełnym audytem silników JSON Schema.
+
+## 0.39.5 — wspólna ochrona historii
+Zapis lokalny i rozliczenie adaptacji wywołują tę samą funkcję validate_task_history po semantycznej walidacji obu snapshotów. Zachowuje ona tożsamość operationKey, commitSha, liczniki prób, kryteria akceptacji i zależności rozpoczętych zadań oraz wcześniejsze dowody, także dla BLOCKED i VERIFY. Nie jest wystarczającym dowodem zdalnego wykonania.
