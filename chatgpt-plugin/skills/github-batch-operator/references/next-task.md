@@ -10,3 +10,6 @@
 Pomocnik autopilot.next_task.choose_next jest czystym planerem lokalnym; nie pobiera HEAD ani zgód, nie uruchamia narzędzi i nie modyfikuje checkpointu. W ChatGPT stosuj procedurę z rzeczywistymi obserwacjami. Inspiracja: https://github.com/agent-sh/agentsys — bez kopiowania kodu.
 
 Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym attempts >= 3 nie wybieraj go do nowego EXECUTE. Nadal uzgadniaj ACTIVE, VERIFY i znany skutek VERIFY_EXISTING. Wybierz inne kwalifikujące się zadanie; jeśli ich brak, zgłoś BLOCKED i zaplanuj odrębne rozwiązanie bez resetowania licznika. Starsze zadania bez attempts zachowują domyślną wartość 0.
+
+## 0.39.5 — brak zasobów
+Przekaż potwierdzone identyfikatory zadań blokowanych przez bieżące braki zasobów lub uprawnień jako blocked_tasks. Nie wybieraj ich do nowego EXECUTE ani nie zwiększaj punktacji za odblokowanie takiego zadania. Zachowaj uzgadnianie ACTIVE, VERIFY i znanego skutku VERIFY_EXISTING. Nie zmieniaj trwale stanu kolejki bez uzasadnienia; odśwież obserwacje przy zmianie warunków. Kontynuuj niezależne zadania.

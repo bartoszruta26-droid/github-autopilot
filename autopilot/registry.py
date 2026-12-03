@@ -3,17 +3,14 @@
 Developer-side helper; it cannot discover or activate host tools on its own.
 """
 import re
-from autopilot.initialization import STATUSES
+from autopilot.initialization import STATUSES, _key
 
 
 def _name(value):
     if (not isinstance(value, str) or
             any(ord(c) < 32 or ord(c) == 127 for c in value)):
         raise ValueError("Invalid name")
-    key = " ".join(value.strip().lstrip("@").replace("-", " ").replace("_", " ").casefold().split())
-    if not key:
-        raise ValueError("Empty name")
-    return key
+    return _key(value)
 
 
 def _capabilities(values):

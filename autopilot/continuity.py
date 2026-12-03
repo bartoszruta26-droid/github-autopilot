@@ -9,7 +9,7 @@ from autopilot.time_budget import observe_budget
 def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
                hard_limit=None, scope_exhausted=False, blocker_evidence=None,
                stop_reason=None, stop_evidence=None, confirmed_operations=(),
-               observed_at=None, reserve_seconds=0):
+               observed_at=None, reserve_seconds=0, blocked_tasks=()):
     """Decide whether work should continue, without writing or creating tasks.
 
     verified_ids are distinct tasks verified in this run; callers must check
@@ -57,7 +57,8 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
         if clock["state"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED"}:
             return result(clock["state"])
     decision = choose_next(checkpoint, observed_head=observed_head,
-                           confirmed_operations=confirmed_operations)
+                           confirmed_operations=confirmed_operations,
+                           blocked_tasks=blocked_tasks)
     action, task = decision["action"], decision["taskId"]
     if action in {"OBSERVE_HEAD", "RECONCILE_HEAD", "RECONCILE_ACTIVE",
                   "VERIFY_REMOTE", "VERIFY_EXISTING"}:

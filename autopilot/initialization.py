@@ -14,7 +14,9 @@ def _key(name):
     normalized = " ".join(normalized.replace("-", " ").replace("_", " ").split())
     if not normalized:
         raise ValueError("Invalid integration name")
-    return normalized
+    # Explicit known aliases, not arbitrary name concatenation.
+    return {"browser act": "browseract", "plugincreator": "plugin creator",
+            "githubautopilot": "github autopilot"}.get(normalized, normalized)
 
 
 

@@ -16,3 +16,6 @@ Przekazuj wyłącznie konieczne sterowanie i pobranie konkretnej odpowiedzi, z j
 
 ## Sesja logiczna 0.39.4
 Pakiet i receipt nowego przebiegu zawierają ten sam prywatny sessionId. Przed użyciem pakietu odczytaj tożsamość bieżącego checkpointu (observed_session_id w pomocniku); różnica lub brak oczekiwanego identyfikatora oznacza RECONCILE. Wynik innej sesji nie pozwala na RETURN_AUTOPILOT. Starszy pakiet i receipt bez identyfikatora mogą współpracować tylko w potwierdzonym starszym, nieizolowanym kontekście. Nie kopiuj prywatnego sessionId do publicznych raportów.
+
+## 0.39.5 — dowód zakresu
+Nowy receipt zawierający sessionId musi zawierać dokładnie ten sam scope co pakiet. Rozbieżny zakres, powtórzone identyczne dowody i niedozwolone znaki sterujące w identyfikatorach nie pozwalają na potwierdzenie operacji. Starszy nieizolowany receipt bez scope może służyć wyłącznie uzgadnianiu w dawnym kontekście po niezależnej kontroli. Nie traktuj zgodności pól jako samodzielnego dowodu wykonania.

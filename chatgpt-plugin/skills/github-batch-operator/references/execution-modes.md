@@ -18,3 +18,6 @@ Tryb dotyczy fazy pracy, nie poziomu uprawnień hosta, liczby agentów ani pozio
 5. W VERBOSE 3 podaj zamiar, fazę, uzasadnienie przejścia, SHA i wyniki bramek, bez ujawniania prywatnego toku rozumowania. Nie oznaczaj zadania DONE na podstawie samego planu. Scalanie i publikacja wymagają właściwych odrębnych upoważnień i kontroli.
 
 Pomocnik autopilot.modes.mode_decision jest lokalnym klasyfikatorem przekazanych obserwacji. Nie sprawdza samodzielnie autoryzacji, zakresu ani HEAD; nie blokuje narzędzi hosta technicznie. Inspiracje: https://github.com/cline/cline i https://github.com/Aider-AI/aider — implementacja własna, bez kopiowania kodu.
+
+## 0.39.5 — potwierdzenie platformy
+Jeżeli platforma wymaga potwierdzenia konkretnej mutacji, writeReady musi pozostać false, nawet przy wcześniejszym upoważnieniu do zakresu. PLATFORM_CONFIRMATION_REQUIRED oznacza oczekiwanie na rzeczywiste potwierdzenie, nie polecenie obejścia. ASK, PLAN i ARCHITECT zachowują charakter odczytowy.

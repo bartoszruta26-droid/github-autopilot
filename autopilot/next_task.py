@@ -3,7 +3,7 @@ from autopilot.checkpoint import validate_checkpoint, MAX_OPERATION_ATTEMPTS
 from autopilot.bootstrap import immutable_read_key
 
 
-def choose_next(checkpoint, *, observed_head, confirmed_operations=()):
+def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_tasks=()):
     """Return one decision, never mutate checkpoint or infer remote evidence."""
     validate_checkpoint(checkpoint)
     repo, head = checkpoint.get("repository"), checkpoint.get("head")
@@ -13,6 +13,12 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=()):
         raise ValueError("Invalid confirmed operations")
     confirmed = set(confirmed_operations)
     tasks = checkpoint["tasks"]
+    if (not isinstance(blocked_tasks, (list, tuple, set, frozenset))
+            or any(not isinstance(key, str) or not key.strip() for key in blocked_tasks)
+            or len(set(blocked_tasks)) != len(blocked_tasks)
+            or not set(blocked_tasks) <= {t["id"] for t in tasks}):
+        raise ValueError("Invalid resource-blocked task IDs")
+    blocked = set(blocked_tasks)
     scores = {}
     for task in tasks:
         priority, impact, effort = (task.get("priority", 50), task.get("impact", 50),
@@ -44,13 +50,15 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=()):
     if known:
         return result("VERIFY_EXISTING", known[0])
     ready = [t for t in tasks if t["state"] == "READY"
+             and t["id"] not in blocked
              and t.get("attempts", 0) < MAX_OPERATION_ATTEMPTS
              and set(t["dependsOn"]) <= done and not t.get("externalDependsOn")]
     if not ready:
         return result("COMPLETE" if len(done) == len(tasks) else "BLOCKED")
     unlocks = {t["id"]: 0 for t in ready}
     for dependent in tasks:
-        if (dependent["state"] != "READY" or dependent.get("externalDependsOn")
+        if (dependent["state"] != "READY" or dependent["id"] in blocked
+                or dependent.get("externalDependsOn")
                 or dependent.get("attempts", 0) >= MAX_OPERATION_ATTEMPTS):
             continue
         remaining = set(dependent["dependsOn"]) - done

@@ -7,3 +7,6 @@
 5. W VERBOSE 3 rozróżnij początkową obserwację, wypisaną komendę, faktyczną próbę rozpoznania i jej wynik. Nie licz rozpoznawania jako zrealizowanego zadania merytorycznego. Zachowuj tylko istotne informacje w checkpointcie.
 
 Pomocnik autopilot.initialization.retry_plan planuje ponowienie na podstawie świeżych obserwacji i wcześniej wykonanych prób; nie wywołuje wtyczek. Wymaga rzeczywistej kontroli hosta przez wykonawcę. Nie ma gwarancji udostępnienia nowych narzędzi w istniejącej rozmowie.
+
+## 0.39.5 — aliasy integracji
+Normalizuj jawnie znane aliasy BrowserAct/Browser Act/browser-act/browser_act oraz PluginCreator/Plugin Creator. Nie obchodź bramki Plugin Creator przez alternatywną pisownię. Próba ponowienia dotyczy jednej znormalizowanej integracji, nie każdej jej nazwy. Nie utożsamiaj aliasu z potwierdzeniem tożsamości dostawcy.

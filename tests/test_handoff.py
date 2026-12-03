@@ -72,7 +72,7 @@ class HandoffTests(unittest.TestCase):
             self.assertEqual(choose(packet=packet, observed_session_id="session-a",
                                     receipt=other)["action"], "VERIFY_WORK")
         self.assertEqual(choose(packet=packet, observed_session_id="session-a",
-                                receipt=receipt(sessionId="session-a"))["action"],
+                                receipt=receipt(sessionId="session-a",scope=packet["scope"]))["action"],
                          "RETURN_AUTOPILOT")
 
     def test_unscoped_legacy_packet_cannot_receive_scoped_receipt(self):
