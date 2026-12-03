@@ -91,3 +91,28 @@ class ReviewTests(unittest.TestCase):
         p=self.plan([finding(severity="MEDIUM")],coverage_complete=True)
         self.assertFalse(p["hasBlockingFindings"])
         self.assertEqual(len(p["actionable"]),1)
+
+
+class ReviewCoverageTests(unittest.TestCase):
+    def test_flag_without_paths_cannot_prove_coverage(self):
+        p=review_plan(SHA,[],changed_paths=["a.py"],coverage_complete=True)
+        self.assertFalse(p["reviewComplete"])
+        self.assertEqual(p["missingPaths"],["a.py"])
+
+    def test_partial_review_never_passes(self):
+        p=review_plan(SHA,[],changed_paths=["a.py","b.py"],coverage_complete=True,
+                      reviewed_paths=["a.py"],base_head=OLD)
+        self.assertFalse(p["reviewComplete"])
+        self.assertEqual(p["missingPaths"],["b.py"])
+
+    def test_full_review_retains_base_and_coverage(self):
+        p=review_plan(SHA,[],changed_paths=["a.py","b.py"],coverage_complete=True,
+                      reviewed_paths=["b.py","a.py"],base_head=OLD)
+        self.assertTrue(p["reviewComplete"])
+        self.assertEqual(p["baseSha"],OLD)
+        self.assertEqual(p["missingPaths"],[])
+
+    def test_coverage_paths_are_unique_and_in_scope(self):
+        for paths in (["a.py","a.py"],["outside.py"],"a.py"):
+            with self.subTest(paths=paths),self.assertRaises(ValueError):
+                review_plan(SHA,[],changed_paths=["a.py"],reviewed_paths=paths)

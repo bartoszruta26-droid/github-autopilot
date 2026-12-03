@@ -124,3 +124,14 @@ class ReadbackTests(unittest.TestCase):
     def test_wrong_version_or_files(self):
         self.assertFalse(self.check(observed_version="0.36.0")["verified"])
         self.assertFalse(self.check(files_match=False)["verified"])
+
+
+class ReviewIdentityTests(unittest.TestCase):
+    def test_review_requires_exact_base_and_coverage(self):
+        for updates in ({"baseSha":OTHER},{"baseSha":None},
+                        {"coverageComplete":False},{"coverageComplete":None}):
+            with self.subTest(updates=updates):
+                self.assertFalse(merge_gate(**merge(review=review(**updates)))["ready"])
+
+    def test_review_matching_head_base_and_coverage_can_pass(self):
+        self.assertTrue(merge_gate(**merge(review=review(baseSha=BASE,coverageComplete=True)))["ready"])
