@@ -148,3 +148,6 @@ Funkcje process_download i resume_browser_audio przekazują opcjonalny parametr 
 
 ### Opcjonalne BWE w Work i BrowserAct
 Polecenie `export` w prywatnym JSON Work przyjmuje dodatkowe `bwe` z polami model, model_sha256, device i authorized; wymagany jest zaufany lokalny model i zgodny WAV mono PCM16 16 kHz. Domyślna ścieżka pozostaje bez BWE (MP3 320 kb/s, SoXR VHQ). Zachowaj źródłowy receipt i potwierdzenie BWE z zakończonego eksportu w zaufanym prywatnym checkpoincie. `recover-export` przyjmuje wyłącznie `expected_bwe` z tego checkpointu, nie uruchamia modelu ani przeglądarki. Nie zamieniaj tych pól; nie pobieraj oczekiwanego dowodu z badanego manifestu. Brak zgodnego źródła, modelu lub zgody blokuje tylko żądany etap BWE. Nie deklaruj jakości rekonstrukcji ani natywnego eksportu lektora na podstawie testu offline.
+
+### BWE w bezpośrednim odbiorniku terminalowym
+`python -m autopilot.browser_audio receive` przyjmuje również opcjonalne `--bwe-model`, `--bwe-model-sha256`, `--bwe-device cpu|cuda` i `--bwe-authorized`. Niepełna konfiguracja jest odrzucana przed oczekiwaniem na receipt. Bez tych opcji zachowaj MP3 320 kb/s i SoXR VHQ bez BWE. Wymagania lokalnego modelu oraz zgodnego WAV 16 kHz pozostają bez zmian. Przy odzyskiwaniu partii BWE korzystaj z zaufanego checkpointu, nie uruchamiaj ponownie odbioru.

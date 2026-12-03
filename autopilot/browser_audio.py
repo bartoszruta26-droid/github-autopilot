@@ -244,6 +244,10 @@ def main():
     receive.add_argument("--formats", nargs="+", choices=FORMATS, default=list(DEFAULT_FORMATS))
     receive.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     receive.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
+    receive.add_argument("--bwe-model", type=Path)
+    receive.add_argument("--bwe-model-sha256")
+    receive.add_argument("--bwe-device", choices=("cpu", "cuda"))
+    receive.add_argument("--bwe-authorized", action="store_true")
     args = parser.parse_args()
     if args.command == "record":
         result = record_completed_download(args.inbox, args.file, job_id=args.job_id,
@@ -251,10 +255,18 @@ def main():
     elif args.command == "verify":
         result = reconcile_completed_download(args.inbox, args.file, job_id=args.job_id)
     else:
+        bwe = None
+        if any((args.bwe_model, args.bwe_model_sha256, args.bwe_device, args.bwe_authorized)):
+            if not (args.bwe_model and args.bwe_model_sha256 and args.bwe_authorized):
+                parser.error("BWE requires local model, SHA-256 and explicit authorization")
+            bwe = {"model": args.bwe_model, "model_sha256": args.bwe_model_sha256,
+                   "device": args.bwe_device or "cpu", "authorized": True}
+            from autopilot.audio_bwe_pipeline import validate_spec
+            validate_spec(bwe)
         receipt = wait_for_receipt(args.inbox, args.job_id, timeout=args.timeout)
         result = process_download(args.inbox, receipt, args.output_dir, args.stem,
                                   job_id=args.job_id, formats=args.formats, bits=args.bits, rate=args.rate,
-                                  budget_seconds=args.budget_seconds)
+                                  budget_seconds=args.budget_seconds, bwe=bwe)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
