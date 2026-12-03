@@ -141,6 +141,23 @@ class PluginPackageTests(unittest.TestCase):
         guide = (REFS / "reporting.md").read_text(encoding="utf-8")
         self.assertIn("Nie deklaruj publikacji po samym przygotowaniu pakietu", guide)
 
+    def test_host_routing_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/host-routing.md", skill)
+        self.assertIn("quotaSavings = null", (REFS / "host-routing.md").read_text(encoding="utf-8"))
+
+    def test_project_memory_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/project-memory.md", skill)
+        self.assertIn("PRIVATE nie trafia do publicznego repozytorium", (REFS / "project-memory.md").read_text(encoding="utf-8"))
+
+    def test_work_handoff_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/work-handoff.md", skill)
+        guide = (REFS / "work-handoff.md").read_text(encoding="utf-8")
+        for value in ("HANDOFF_READY", "WORK_PENDING", "RETURN_AUTOPILOT", "AWAIT_PLATFORM_CONFIRMATION"):
+            self.assertIn(value, guide)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))

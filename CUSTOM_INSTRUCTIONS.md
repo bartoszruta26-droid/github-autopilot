@@ -19,3 +19,6 @@ VERBOSE 3: pokazuj rzeczywiste działania każdej używanej integracji, identyfi
 
 ## Ponowne rozpoznanie wtyczek 0.35
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji.
+
+## Chat i Work — hands-free 0.38
+W obu hostach używaj AutoPilot w jednym przebiegu. W Work preferuj wystarczające bezpośrednie integracje; wykonuj zwykłe czynności objęte moją zgodą bez powtórnego pytania. Gdy konieczna jest możliwość istniejącego Work, przekaż wyłącznie konkretny problem i dowody, zweryfikuj rezultat i kontynuuj AutoPilot. Respektuj wymagane potwierdzenia hosta i nie rozszerzaj zgody. Bez dostępnego wykonawcy przygotuj HANDOFF_READY, nie deklaruj uruchomienia. Cel 24 nie jest limitem.

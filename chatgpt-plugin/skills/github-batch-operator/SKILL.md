@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.37
+# AutoPilot 0.38
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -21,6 +21,9 @@ Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.m
 ## Ponowne rozpoznanie integracji
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
 
+## Chat i Work — hands-free w uzgodnionym zakresie
+Stosuj references/host-routing.md i references/work-handoff.md. W obu hostach preferuj wystarczające bezpośrednie integracje; w Work ograniczaj zbędne delegowanie. Nie ponawiaj zgody na zwykłe czynności już autoryzowane, ale respektuj wymagane potwierdzenia platformy. W istniejącym Work wykonaj tylko konieczną operację, utrwal pakiet przekazania, zweryfikuj wynik i wróć do kolejki AutoPilot. Nie uruchamiaj nowych sesji ani nie deklaruj oszczędności limitów bez pomiaru. HANDOFF_READY nie oznacza uruchomienia Work.
+
 ## Rejestr możliwości
 Po inicjalizacji zastosuj references/capability-registry.md: przypisz potrzebne możliwości do aktualnie zaobserwowanych, uprawnionych narzędzi; nie dubluj integracji i odczytuj tylko potrzebne umiejętności. Raportuj braki oraz dowody, a potem wykonuj kolejkę.
 
@@ -29,6 +32,9 @@ Przed szerokim audytem, nieznaną strukturą lub zadaniem wieloplikowym zastosuj
 
 ## Selekcja kontekstu
 Zastosuj references/context-selection.md przy dużym zbiorze źródeł: najpierw wymagane dowody, następnie opcjonalne pliki w budżecie, zachowując SHA i przyczyny pominięcia. Streszczaj zweryfikowane ustalenia bez utraty dowodów. Nie deklaruj automatycznej kompresji kontekstu hosta ani pomiarów tokenów bez danych.
+
+## Pamięć projektowa
+Stosuj references/project-memory.md: zweryfikowane rekordy z konkretnym repozytorium, gałęzią, SHA i źródłowymi blobami. Przed użyciem sprawdź stan i dostęp. Zapisuj wyłącznie w uzgodnionym miejscu po kontroli prywatności.
 
 ## Wybór kolejnego zadania
 Stosuj references/next-task.md: aktualny HEAD, odzyskanie ACTIVE, VERIFY i potwierdzonych wcześniejszych zapisów przed nową mutacją; potem READY ze spełnionymi zależnościami, ranking priorytetu, odblokowań, wpływu, nakładu i ID. Nie omijaj zakresu ani uprawnień. Przy wielu repozytoriach zachowaj multi-repo.md.
@@ -62,7 +68,7 @@ Stosuj references/release-gates.md: przed scaleniem sprawdź jawne upoważnienie
 Domyślny cel początkowy 24 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
 
 ## Integracje
-Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Context7 (dokumentacja API), Replit (autoryzowane projekty webowe). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
+Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Replit (autoryzowane projekty webowe), Context7 (dokumentacja API). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
 
 ## Raportowanie
 Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji. VERBOSE 3: rejestruj faktyczne odczyty, zapisy, testy i pominięcia wraz z ID celu/zadania, integracją, wynikiem, dowodem SHA/CI, licznikiem i następną operacją. Grupuj krótkie komunikaty, nie przerywaj wykonywania kolejki.

@@ -27,3 +27,6 @@ Po code-review.md przenieś potwierdzone usterki do kolejki z kryteriami akcepta
 
 ## Wydanie 0.37
 W kolejce rozróżnij przygotowanie, scalenie, pakiet, publikację i odczyt kontrolny według release-gates.md. Wymagaj odrębnej autoryzacji działań zewnętrznych. Blokada jednej bramki nie kończy niezależnej pracy.
+
+## Chat/Work i pamięć 0.38
+Stosuj host-routing.md, project-memory.md i work-handoff.md. Wykonuj gotowe zadania bez powtórnej zgody w uzgodnionym zakresie. Przekazuj wyłącznie konieczną operację Work; zweryfikuj powrót i kontynuuj kolejkę.
