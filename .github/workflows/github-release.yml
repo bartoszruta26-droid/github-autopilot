@@ -1,0 +1,58 @@
+name: AutoPilot GitHub Releases
+on:
+  push:
+    branches:
+      - 'release/request/**'
+    paths:
+      - '.autopilot-release/request.json'
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: autopilot-github-releases
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'bartoszruta26-droid/github-autopilot' && startsWith(github.ref, 'refs/heads/release/request/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout exact request
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate request-only commit and reviewed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_SHA: ${{ github.sha }}
+          REQUEST_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, pathlib, re, subprocess
+          from publication.github_release import validate_request, REQUEST_PATH, REPO, require
+          from publication.prepare_private import _manifest
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          r = _manifest(pathlib.Path(REQUEST_PATH).read_bytes())
+          tag = validate_request(r)
+          require(os.environ["REQUEST_REF"] == "refs/heads/release/request/" + tag, "Unexpected request branch")
+          require(git("rev-parse","HEAD") == os.environ["REQUEST_SHA"], "Request checkout mismatch")
+          require(git("rev-list","--parents","-n","1","HEAD").split()[1:] == [r["sourceSha"]], "Request must be one commit directly from reviewed source")
+          require(git("diff","--name-status","HEAD^","HEAD") == "A\t"+REQUEST_PATH, "Request commit may only add the request file")
+          remote=json.loads(subprocess.check_output(["gh","api","repos/"+REPO+"/git/ref/heads/main"],timeout=30))
+          require(remote["object"]["sha"] == r["sourceSha"], "main moved")
+          require(git("rev-parse","HEAD^{tree}") != r["sourceTree"], "Missing request addition")
+          require(git("rev-parse","HEAD^^{tree}") == r["sourceTree"], "Parent tree mismatch")
+          PY
+      - name: Publish exact verified prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m publication.github_release --request .autopilot-release/request.json --publish

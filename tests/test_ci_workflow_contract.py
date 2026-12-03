@@ -27,7 +27,7 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_evidence_ledger.py", "test_discovery.py", "test_work_orchestration.py",
                       "test_work_store.py", "test_work_evidence.py", "test_work_transport.py", "test_work_watchdog.py",
                       "test_multi_repo.py", "test_time_budget.py", "test_portfolio_budget.py",
-                      "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_ci_workflow_contract.py"):
+                      "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py"):
             with self.subTest(suite=suite):
                 self.assertIn(suite, step)
         self.assertIn("python -m unittest discover -s tests -p", step)

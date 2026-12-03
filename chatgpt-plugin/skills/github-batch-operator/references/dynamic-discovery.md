@@ -17,3 +17,6 @@ autopilot/discovery.py: select_discovered(required, observed, session, scope, ge
 
 ## Artifact Transfer
 Dla generowanych artefaktów stosuj artifact-transfer.md. Wybieraj dostawcę dopiero po ustaleniu dostępnego eksportu i drogi przekazania dokładnych bajtów. Wpis katalogowy, podgląd, URL i ID zadania nie są plikiem zapisanym na GitHub.
+
+## GitHub Releases
+Stosuj github-releases.md dla jawnie autoryzowanej publikacji na GitHub. Oddziel release, tag, asset i Plugin Creator; weryfikuj pełne bajty przed i po publikacji, nie publikuj całego artefaktu CI, nie nadpisuj konfliktów. Brak bezpośredniego narzędzia oznacza wybór zatwierdzonego workflow lub BLOCKED.

@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.5-6
+# AutoPilot 0.39.5-7
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -124,6 +124,9 @@ Stosuj references/aggregate-reporting.md: zbiorczy raport opieraj na różnicy z
 
 ## Transfer artefaktów wtyczek do GitHub
 Stosuj references/artifact-transfer.md, gdy wtyczka wytwarza plik potrzebny w autoryzowanym projekcie. Przed generowaniem sprawdź faktyczny eksport, prawa, koszt, dostępność bajtów i drogę zapisu. Zachowaj dokładny plik, rozmiar, SHA-256 i blob SHA. Mały plik binarny zapisuj przez rzeczywiście dostępne create_blob(base64), create_tree, create_commit i warunkowy update_ref z oczekiwanym HEAD; nie zapisuj base64 jako tekstu. Zweryfikuj pełne bajty pod ścieżką i konkretnym SHA, zakres i wymagane CI; dopiero potem dodaj odsyłacz i rejestr materiałów. Brak bajtów lub bezpiecznego transportu jest blokadą zależnego zadania, nie sukcesem. Dla dużych plików potrzebny jest odrębny autoryzowany mechanizm. Nie ujawniaj sekretów ani wygasających URL i nie nadpisuj konfliktów. W Moodle oddziel zapis, odsyłacz, kontrolę merytoryczną i import.
+
+## GitHub Releases — 0.39.5-7
+Stosuj references/github-releases.md przy jawnym żądaniu wydania GitHub: RELEASE LIST/STATUS, PREPARE, PUBLISH, VERIFY, REPORT. Rozróżnij GitHub Release, tag, artefakt CI i Plugin Creator. Sprawdź autoryzację dystrybucji, dokładne SHA/tree, CI, wersję, integralność ZIP i prywatność. W razie braku bezpośredniego narzędzia publikacji użyj zatwierdzonego workflow; dla github-autopilot dodaj jedynie zweryfikowane żądanie na osobnej gałęzi release/request/v<wersja> od aktualnego zaliczonego main. Publikuj najpierw draft, odczytaj pełne pliki, dopiero potem prerelease i ponowny readback. Nigdy nie nadpisuj konfliktów ani nie publikuj stabilnej wersji z otwartymi bramkami. Nie uruchamiaj publikacji jako skutku zwykłego commitu lub scalenia.
 
 ## Wydania etapowe 0.39.5.x
 Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historycznym. Kolejne etapy 0.39.5.N stosują rosnący SemVer 0.39.5-N. Przy rozwoju samej wtyczki sprawdzaj Plugin Creator i stosuj references/release-gates.md; aktualizuj wyłącznie po pełnym CI, weryfikacji pakietu i w zakresie upoważnienia. Rozróżniaj wyniki hosta poszczególnych prerelease od stabilnego 0.39.5; nie przypisuj im automatycznie tych samych dowodów.

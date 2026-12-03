@@ -1,4 +1,4 @@
-# GitHub AutoPilot 0.39.5-6 — kandydat prywatnego wydania etapowego
+# GitHub AutoPilot 0.39.5-7 — kandydat wydania etapowego
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
@@ -73,3 +73,8 @@
 - Rzeczywista próba zapisu binarnego PNG na izolowanej gałęzi za pomocą GitHub create_blob/tree/commit/update_ref i odczytu base64. Lokalny test względnego odsyłacza oraz rejestru multimediów.
 - Uzupełnienie instrukcji odkrywania integracji, Moodle, audio i raportowania. Brak dostępnego mostu bajtów oznacza blokadę, nie sukces.
 - Wydanie etapowe nie zamyka historycznej macierzy ewaluacji hosta, nie potwierdza eksportu poszczególnych dostawców ani natywnego importu Moodle. Pozostają dalsze testy integracji.
+
+## 0.39.5.7 — GitHub Releases i finalizacja
+- Autoryzowany protokół GitHub Releases: przygotowanie, draft, kontrola plików, publikacja prerelease i niezależny readback. Brak nadpisywania tagów i konfliktów.
+- Przyrostowe poprawki runnera, strumieniowa kontrola plików, ograniczony import audio, macierz Hi-Res i pomiar porównawczy BWE z gałęzi finalizacyjnej.
+- CI na main po scaleniu; wydania wymagają odrębnego jawnego żądania. Brak deklaracji zaliczenia ewaluacji hosta i stabilnego wydania.

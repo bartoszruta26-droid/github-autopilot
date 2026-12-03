@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-6 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-7 — kandydat wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -180,3 +180,6 @@ Moduły referencyjne `run_reporting`, `android_benchmark` i `course_progress` ro
 
 ## Rozwój 0.39.5-6 — Artifact Transfer
 Kontrakt `autopilot.artifact_transfer` oraz `references/artifact-transfer.md` opisują bezstratny transfer plików generowanych przez wtyczki, odczyt kontrolny i odsyłacze Moodle. Dostępność bajtów i uprawnienia zależą od rzeczywistych narzędzi. Próbę binarną PNG zapisano przez GitHub blob/tree/commit/CAS i odczytano z dokładnego commitu; nie jest to dowód eksportu z każdego dostawcy. Wersja -6 pozostaje robocza do zaliczenia integracji i bramek wydania.
+
+## GitHub Releases — 0.39.5-7
+Autoryzowana publikacja na GitHub przez `publication.github_release` i `.github/workflows/github-release.yml`: dokładny main, dwa zadania CI, przypięty artefakt, pełna weryfikacja ZIP, draft, odczyt plików i publikacja prerelease. Workflow wymaga odrębnego żądania `release/request/v<wersja>`; zwykły push i scalenie nie publikują wydania. Instrukcja: `chatgpt-plugin/skills/github-batch-operator/references/github-releases.md`. Nie jest to publiczne zgłoszenie do katalogu ChatGPT ani stabilne wydanie 0.39.5.

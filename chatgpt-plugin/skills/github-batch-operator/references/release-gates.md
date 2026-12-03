@@ -19,3 +19,6 @@ Bramka MERGE wymaga zgodności review.baseSha z aktualną przeglądaną bazą, r
 
 ## 0.39.5 — integralność etykiet wydania
 Nazwy wymaganych workflow i identyfikatory plugin/release nie mogą zawierać znaków sterujących ASCII ani DEL. Odrzucenie nieprawidłowej etykiety jest kontrolą danych, nie potwierdzeniem autoryzacji lub rzeczywistej tożsamości dostawcy. Zachowuj dokładne odczyty identyfikatorów i świeże dowody.
+
+## GitHub Releases
+Stosuj github-releases.md dla jawnie autoryzowanej publikacji na GitHub. Oddziel release, tag, asset i Plugin Creator; weryfikuj pełne bajty przed i po publikacji, nie publikuj całego artefaktu CI, nie nadpisuj konfliktów. Brak bezpośredniego narzędzia oznacza wybór zatwierdzonego workflow lub BLOCKED.
