@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.37.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.38.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E323 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E375 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -110,3 +110,6 @@ Przeglądaj rzeczywisty diff i potrzebne zależności z określonego SHA. Zachow
 
 ## Bramki wydawnicze 0.37
 Przed scaleniem zweryfikuj konkretny PR, bieżące SHA głowy i bazy, wymagane CI, pokrycie przeglądu i autoryzację. Przed aktualizacją wtyczki uzgodnij drzewo scalenia z przetestowanym drzewem, dokładny pakiet, zachowanie metadanych i aktualny release ID. Po aktualizacji odczytaj nowe wydanie i porównaj jego pliki. Pomocniki autopilot.release_gates nie wykonują operacji; stosuj references/release-gates.md. Nie utożsamiaj prywatnego wydania z zatwierdzoną publikacją publiczną.
+
+## Chat i Work, pamięć i przekazanie 0.38
+Wspólna procedura obu hostów: references/host-routing.md, project-memory.md i work-handoff.md. Wykonuj zwykłe autoryzowane czynności bez ponawiania zgody, preferuj wystarczające bezpośrednie integracje, a konieczne zadania Work przekazuj z jednoznacznym checkpointem i dowodami. Nie uruchamiaj samoczynnie nowych sesji ani nie obchodź potwierdzeń platformy. Pomocniki Python są lokalnymi klasyfikatorami, nie wykonawcą hosta. Brak pomiaru oznacza brak podstaw do deklarowania oszczędności limitu.

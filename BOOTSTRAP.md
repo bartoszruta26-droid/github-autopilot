@@ -15,3 +15,6 @@ Pełna stała komenda do personalizacji: CUSTOM_INSTRUCTIONS.md. Obowiązkowa in
 
 ## Ponowne rozpoznanie 0.35
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji.
+
+## Chat i Work 0.38
+Po Bootstrap stosuj host-routing.md i work-handoff.md z pakietu. Rozpoznaj rzeczywisty host i dostęp, preferuj bezpośrednie integracje. Nie przełączaj hosta automatycznie.

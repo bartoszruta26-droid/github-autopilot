@@ -26,3 +26,6 @@ Opcjonalne pola task: priority i impact to liczby całkowite 0–100, effort 1�
 
 ## Ciągłość 0.34
 Jawny cel użytkownika ma pierwszeństwo przed zapisanym nextTarget; brak obu oznacza 24. Zapisuj po każdym zweryfikowanym zadaniu lub zmianie stanu istotnej dla odzyskania. Nie kasuj dowodów i ID ukończonych zadań przy przejściu do następnego celu.
+
+## Pamięć i przekazanie 0.38
+Stosuj project-memory.md i work-handoff.md. Zachowuj odrębne rekordy pamięci oraz pakiet przekazania w autoryzowanym miejscu; kontroluj aktualny blob SHA i rewizję. Nie powtarzaj WORK_PENDING bez uzgodnienia faktycznego stanu.

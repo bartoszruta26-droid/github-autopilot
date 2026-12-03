@@ -46,3 +46,6 @@ VERBOSE 3: podaj pełny SHA, zakres i pokrycie, ID ustaleń źródłowych, istot
 
 ## Wydanie 0.37
 VERBOSE 3: raportuj PREPARE, MERGE, PACKAGE, PUBLISH i READBACK oddzielnie. Podaj PR, SHA głowy/bazy, wymagane przebiegi CI, commit scalający, tree SHA, wersję i release ID, zgodność plików oraz dalszy krok. Nie deklaruj publikacji po samym przygotowaniu pakietu.
+
+## Chat/Work i pamięć 0.38
+VERBOSE 3: raportuj host CHAT/WORK/UNKNOWN, trasę DIRECT/WORK_NATIVE/BLOCKED, fazę przekazania, taskId, operationKey, revision, SHA i rzeczywiste dowody. quotaSavings = null bez pomiaru. Rozróżnij HANDOFF_READY od wykonania, powrót od potwierdzonego DONE. Raportuj użyte i odłożone rekordy bez ujawniania prywatnej treści.

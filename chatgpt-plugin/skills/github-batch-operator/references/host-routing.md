@@ -1,0 +1,11 @@
+# Routing Chat i Work 0.38
+
+Rozpoznaj rzeczywisty host CHAT/WORK/UNKNOWN niezależnie od Bootstrap i trybu wykonawczego. Prośba użytkownika nie zmienia hosta. Brak dowodu oznacz UNKNOWN.
+
+1. W obu hostach rozpocznij od @GitHub @Superpowers @Replit @Context7 oraz rzeczywistej inicjalizacji i ponowienia brakujących integracji. Zachowaj jeden przebieg, cel 24 i wszystkie bramki.
+2. Preferuj bezpośrednią wystarczającą integrację: GitHub dla repozytorium i CI, Superpowers dla metodyki, Context7 dla dokumentacji, Replit dla autoryzowanych projektów webowych, Plugin Creator dla jawnie autoryzowanej aktualizacji. Nie zastępuj brakującej autoryzacji terminalem, przeglądarką ani delegowaniem.
+3. W WORK ograniczaj zbędne uruchomienia środowisk, odczyty i delegowanie. Grupuj niezależne odczyty; ponownie wykorzystuj jedynie niezmienne dane z tego samego SHA i zakresu; zapisuj i weryfikuj sekwencyjnie. Nie osłabiaj kontroli HEAD, CI, prywatności i jakości.
+4. Jeżeli bezpośrednia integracja nie wystarcza do koniecznej operacji nierepozytoryjnej, użyj odpowiedniej możliwości już dostępnej w bieżącym Work, przy potwierdzonym zakresie i upoważnieniu. Stosuj work-handoff.md. W CHAT/UNKNOWN nie zakładaj dostępności Work; przygotowanie przekazania nie jest uruchomieniem agenta.
+5. Raportuj host, podstawę obserwacji, trasę DIRECT/WORK_NATIVE/BLOCKED i uzasadnienie. Licz rzeczywiste operacje i ukończone zadania. quotaSavings = null bez wiarygodnych danych. Nie obchodź limitów ani mechanizmów potwierdzenia platformy.
+
+Pomocnik autopilot.host_routing.route_operation klasyfikuje przekazane obserwacje. Nie przełącza hosta, nie uruchamia agenta, nie steruje naliczaniem limitów i nie nadaje uprawnień.

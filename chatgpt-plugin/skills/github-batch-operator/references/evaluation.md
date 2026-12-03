@@ -389,3 +389,57 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E321: Nieprawidłowy numeryczny identyfikator prerelease — odrzuć.
 - E322: Bramki powiązane z instrukcjami.
 - E323: Raport odróżnia pakiet od potwierdzonej publikacji.
+
+## Chat/Work i pamięć 0.38
+- E324: Work preferuje bezpośrednią integrację.
+- E325: Chat preferuje bezpośrednią integrację.
+- E326: Niepotwierdzony host pozostaje UNKNOWN.
+- E327: UNKNOWN może użyć dostępnej integracji.
+- E328: Brak zgody blokuje operację.
+- E329: Nie zastępuj GitHub innym zapisem.
+- E330: Brak zapisu GitHub nie uzasadnia obejścia.
+- E331: Brak odczytu GitHub nie uzasadnia obejścia.
+- E332: Plugin update tylko Creator.
+- E333: Konieczna możliwość istniejącego Work.
+- E334: Work wymaga autoryzacji.
+- E335: Chat nie uruchamia Work.
+- E336: UNKNOWN nie zakłada Work.
+- E337: Brak pomiaru limitu oznacza null.
+- E338: Nieprawidłowe obserwacje odrzuć.
+- E339: Pamięć zgodna z SHA i blobem.
+- E340: Inny HEAD wymaga uzgodnienia.
+- E341: Zmieniony blob nie jest aktualny.
+- E342: Niezaobserwowany blob wymaga odczytu.
+- E343: Rozdziel repozytoria i gałęzie.
+- E344: Brak dostępu blokuje użycie pamięci.
+- E345: Niepotwierdzony rekord odłóż.
+- E346: Powielone ID odrzuć.
+- E347: Wykluczone ścieżki poufne odrzuć.
+- E348: Nieprawidłowe rekordy odrzuć.
+- E349: Stabilne sortowanie.
+- E350: Nie modyfikuj wejściowych danych.
+- E351: Publiczny zapis wymaga przeglądu.
+- E352: Prywatny rekord nie jest publiczny.
+- E353: Autoryzowany prywatny zapis.
+- E354: Nieutrwalone hipotezy nie są faktami.
+- E355: Brak zgody na zapis blokuje pamięć.
+- E356: Bezpośrednia integracja ma pierwszeństwo.
+- E357: Konieczna operacja w istniejącym Work.
+- E358: Nie ponawiaj zbędnej zgody.
+- E359: Respektuj potwierdzenie hosta.
+- E360: Brak zgody blokuje przekazanie.
+- E361: CHAT przygotowuje HANDOFF_READY.
+- E362: UNKNOWN przygotowuje HANDOFF_READY.
+- E363: Brak Work przygotowuje HANDOFF_READY.
+- E364: Brak konieczności eskalacji wymaga przeplanowania.
+- E365: Jedna eskalacja na zadanie.
+- E366: Zmieniony HEAD wymaga uzgodnienia.
+- E367: Zmieniona rewizja wymaga uzgodnienia.
+- E368: WORK_PENDING nie powiela operacji.
+- E369: Zweryfikowany receipt pozwala wrócić.
+- E370: Niezgodny receipt wymaga weryfikacji.
+- E371: Nieoczekiwany receipt wymaga uzgodnienia.
+- E372: Nieprawidłowe dane przekazania odrzuć.
+- E373: Routing jest wskazany w SKILL.
+- E374: Pamięć jest wskazana w SKILL.
+- E375: Przekazanie jest wskazane w SKILL.
