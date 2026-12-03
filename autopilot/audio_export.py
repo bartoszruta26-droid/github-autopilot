@@ -147,10 +147,15 @@ def _copy_import_source(source, dest, *, deadline):
         raise ValueError("Symbolic link not allowed")
     fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
                  | getattr(os, "O_NONBLOCK", 0))
-    with os.fdopen(fd, "rb") as stream:
-        before = os.fstat(stream.fileno())
+    try:
+        before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or not 1 <= before.st_size <= MAX_IMPORT_BYTES:
             raise ValueError("Expected bounded nonempty regular audio file")
+        stream = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with stream:
         def identity(info):
             return (info.st_dev, info.st_ino, info.st_size,
                     info.st_mtime_ns, info.st_ctime_ns)
