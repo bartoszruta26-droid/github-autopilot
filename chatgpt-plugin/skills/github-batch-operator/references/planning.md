@@ -24,3 +24,6 @@ Stosuj continuity.md: cel 24 nie jest limitem, wybierz następny autoryzowany ce
 
 ## Przegląd 0.36
 Po code-review.md przenieś potwierdzone usterki do kolejki z kryteriami akceptacji. Nie wykonuj automatycznie odłożonych sugestii ani zmian poza zakresem; po zmianie HEAD uzgodnij dowody.
+
+## Wydanie 0.37
+W kolejce rozróżnij przygotowanie, scalenie, pakiet, publikację i odczyt kontrolny według release-gates.md. Wymagaj odrębnej autoryzacji działań zewnętrznych. Blokada jednej bramki nie kończy niezależnej pracy.

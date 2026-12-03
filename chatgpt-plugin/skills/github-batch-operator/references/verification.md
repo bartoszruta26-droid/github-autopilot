@@ -14,3 +14,6 @@ Stosuj ci-diagnostics.md: zweryfikuj tożsamość workflow, run ID i próbę ora
 
 ## Przegląd 0.36
 Stosuj code-review.md: powiąż ustalenia z bieżącym SHA, udokumentuj pokrycie i rozwiąż wysokie lub krytyczne problemy przed uznaniem odpowiedniej bramki wydawniczej za zaliczoną. Nie wnioskuj o kompletności z pustej listy.
+
+## Wydanie 0.37
+Stosuj release-gates.md. Przed scaleniem potwierdź PR, uprawnienia, bieżące SHA, CI i przegląd. Po scaleniu porównaj drzewa, a po publikacji odczytaj pakiet i metadane. Nie używaj wyniku CI innego drzewa jako dowodu.

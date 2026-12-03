@@ -128,6 +128,19 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("Oddziel liczbę ustaleń", guide)
         self.assertIn("zweryfikowanych zadań", guide)
 
+    def test_release_gates_reference_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/release-gates.md", skill)
+        for name in ("verification.md","planning.md"):
+            self.assertIn("release-gates.md", (REFS / name).read_text(encoding="utf-8"))
+        guide = (REFS / "release-gates.md").read_text(encoding="utf-8")
+        for stage in ("PREPARE","MERGE","PACKAGE","PUBLISH","READBACK"):
+            self.assertIn(stage, guide)
+
+    def test_release_reporting_does_not_conflate_publication(self):
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        self.assertIn("Nie deklaruj publikacji po samym przygotowaniu pakietu", guide)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))

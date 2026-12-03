@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.36.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.37.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E291 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E323 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -107,3 +107,6 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 
 ## Przegląd kodu 0.36
 Przeglądaj rzeczywisty diff i potrzebne zależności z określonego SHA. Zachowuj dowody, istotność, zakres i pokrycie. Łącz tylko potwierdzone duplikaty o wspólnej ścieżce, linii, kategorii i znormalizowanym opisie. Zbędne sugestie stylistyczne odłóż, chyba że stanowią uzgodniony wymóg. Wysokie niepotwierdzone ustalenia wymagają wyjaśnienia. Pusta lista nie jest dowodem kompletnego przeglądu. Procedura references/code-review.md i pomocnik autopilot.review.review_plan porządkują przekazane obserwacje, nie wykonują automatycznego przeglądu hosta. Inspiracja AgentSys i Qwen, kod własny.
+
+## Bramki wydawnicze 0.37
+Przed scaleniem zweryfikuj konkretny PR, bieżące SHA głowy i bazy, wymagane CI, pokrycie przeglądu i autoryzację. Przed aktualizacją wtyczki uzgodnij drzewo scalenia z przetestowanym drzewem, dokładny pakiet, zachowanie metadanych i aktualny release ID. Po aktualizacji odczytaj nowe wydanie i porównaj jego pliki. Pomocniki autopilot.release_gates nie wykonują operacji; stosuj references/release-gates.md. Nie utożsamiaj prywatnego wydania z zatwierdzoną publikacją publiczną.
