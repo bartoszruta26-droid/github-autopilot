@@ -20,6 +20,32 @@ class DownloadError(RuntimeError):
     """Sanitized failure; do not log signed URLs."""
 
 
+class DownloadBudgetExpired(DownloadError):
+    """The local transfer budget expired before publication."""
+
+
+def _deadline(seconds):
+    if type(seconds) is not int or not 1 <= seconds <= 300:
+        raise ValueError("Expected 1–300 seconds of transfer budget")
+    return time.monotonic() + seconds
+
+
+def _check_deadline(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise DownloadBudgetExpired("Transfer budget expired")
+    return remaining
+
+
+def _socket_timeout(timeout, deadline):
+    if type(timeout) is not int or not 1 <= timeout <= 30:
+        raise ValueError("Expected 1–30 second socket timeout")
+    remaining = int(_check_deadline(deadline))
+    if remaining < 1:
+        raise DownloadBudgetExpired("Insufficient transfer budget")
+    return min(timeout, remaining)
+
+
 def _validate_hosts(hosts):
     if (not isinstance(hosts, (list, tuple)) or not hosts or
             any(not isinstance(h, str) or not re.fullmatch(
@@ -43,7 +69,20 @@ def _approved_url(value, hosts):
 
 
 def fetch_selected_download(task_id, observation, *, selected_guid, transfer_dir,
-                            approved_hosts, authorized, within_budget, timeout=10):
+                            approved_hosts, authorized, within_budget, timeout=10,
+                            budget_seconds=60):
+    """One bounded-size HTTPS GET to a preapproved host; no automatic retry.
+
+    The monotonic budget is checked before and after each blocking read and
+    before publication. Socket operations can still overrun the deadline.
+    """
+    return _fetch_selected(task_id, observation, selected_guid=selected_guid,
+        transfer_dir=transfer_dir, approved_hosts=approved_hosts, authorized=authorized,
+        within_budget=within_budget, timeout=timeout, deadline=_deadline(budget_seconds))
+
+
+def _fetch_selected(task_id, observation, *, selected_guid, transfer_dir,
+                    approved_hosts, authorized, within_budget, timeout, deadline):
     """One bounded-size HTTPS GET to a preapproved host; no automatic retry.
 
     timeout bounds socket operations, not the entire wall-clock duration.
@@ -56,8 +95,7 @@ def fetch_selected_download(task_id, observation, *, selected_guid, transfer_dir
                           now_ms=now_ms)
     if plan["action"] != "FETCH_SELECTED_DOWNLOAD":
         return plan
-    if type(timeout) is not int or not 1 <= timeout <= 30:
-        raise ValueError("Expected 1–30 second socket timeout")
+    timeout = _socket_timeout(timeout, deadline)
     row = next(r for r in observation["download_files"] if r.get("guid") == selected_guid)
     url = _approved_url(row.get("download_url"), approved_hosts)
     info = plan["download"]
@@ -72,12 +110,19 @@ def fetch_selected_download(task_id, observation, *, selected_guid, transfer_dir
         stage = Path(tmp) / info["file"]
         try:
             opener = request.build_opener(request.ProxyHandler({}), _NoRedirect())
-            with opener.open(req, timeout=timeout) as response, stage.open("xb") as stream:
+            with opener.open(req, timeout=_socket_timeout(timeout, deadline)) as response, stage.open("xb") as stream:
+                _check_deadline(deadline)
                 if response.status != 200:
                     raise DownloadError("Unexpected transfer HTTP status")
                 if response.headers.get("Content-Encoding","identity").lower() != "identity":
                     raise DownloadError("Unexpected content encoding")
-                while chunk := response.read(1024 * 1024):
+                read = getattr(response, "read1", response.read)
+                while True:
+                    _check_deadline(deadline)
+                    chunk = read(1024 * 1024)
+                    _check_deadline(deadline)
+                    if not chunk:
+                        break
                     size += len(chunk)
                     if size > info["bytes"]:
                         raise DownloadError("Transfer exceeds expected size")
@@ -91,13 +136,15 @@ def fetch_selected_download(task_id, observation, *, selected_guid, transfer_dir
             raise DownloadError("Transfer failed") from None
         if size != info["bytes"]:
             raise DownloadError("Incomplete transfer")
+        _check_deadline(deadline)
         os.link(stage, target)
     return {**plan, "action":"TRANSFER_DOWNLOADED", "sha256":digest.hexdigest(),
             "observedAtMs":now_ms}
 
 
 def fetch_task_download(task_id, *, selected_guid, api_key, transfer_dir,
-                        approved_hosts, authorized, within_budget, timeout=10):
+                        approved_hosts, authorized, within_budget, timeout=10,
+                        budget_seconds=60):
     """Read one existing task and fetch one explicitly correlated artifact.
 
     Raw task details stay inside this call. The API key is used only for the
@@ -113,8 +160,12 @@ def fetch_task_download(task_id, *, selected_guid, api_key, transfer_dir,
         raise ValueError("Expected correlated download GUID")
     _validate_hosts(approved_hosts)
     _inbox(transfer_dir)
+    deadline = _deadline(budget_seconds)
     observation = _read_task_raw(task_id, api_key=api_key, authorized=authorized,
-                   within_budget=within_budget, details=True, timeout=timeout)
-    return fetch_selected_download(task_id, observation, selected_guid=selected_guid,
+                   within_budget=within_budget, details=True,
+                   timeout=_socket_timeout(timeout, deadline))
+    _check_deadline(deadline)
+    return _fetch_selected(task_id, observation, selected_guid=selected_guid,
                   transfer_dir=transfer_dir, approved_hosts=approved_hosts,
-                  authorized=authorized, within_budget=within_budget, timeout=timeout)
+                  authorized=authorized, within_budget=within_budget, timeout=timeout,
+                  deadline=deadline)
