@@ -1,11 +1,13 @@
 """Evidence-based run boundary policy; no control over host lifecycle."""
 from autopilot.checkpoint import restored_target
 from autopilot.next_task import choose_next
+from autopilot.time_budget import observe_budget
 
 
 def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
                hard_limit=None, scope_exhausted=False, blocker_evidence=None,
-               stop_reason=None, stop_evidence=None, confirmed_operations=()):
+               stop_reason=None, stop_evidence=None, confirmed_operations=(),
+               observed_at=None, reserve_seconds=0):
     """Decide whether work should continue, without writing or creating tasks.
 
     verified_ids are distinct tasks verified in this run; callers must check
@@ -34,12 +36,24 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
     if stop_reason is not None and stop_evidence is None:
         raise ValueError("Stop requires observed evidence")
     count = len(verified_ids)
+    clock = None
+    if "timeBudget" in checkpoint:
+        clock = observe_budget(checkpoint["timeBudget"], observed_at,
+                               reserve_seconds=reserve_seconds)
     def result(action, task=None, terminal=False):
-        return {"action": action, "taskId": task, "terminal": terminal,
-                "verifiedUnits": count, "targetUnits": target,
-                "targetReached": count >= target, "hardLimit": hard_limit}
+        output = {"action": action, "taskId": task, "terminal": terminal,
+                  "verifiedUnits": count, "targetUnits": target,
+                  "targetReached": count >= target, "hardLimit": hard_limit}
+        if clock is not None:
+            output["time"] = clock
+        return output
     if stop_reason:
         return result(stop_reason, terminal=True)
+    if clock is not None:
+        if clock["state"] == "TIME_END":
+            return result("TIME_END", terminal=True)
+        if clock["state"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED"}:
+            return result(clock["state"])
     decision = choose_next(checkpoint, observed_head=observed_head,
                            confirmed_operations=confirmed_operations)
     action, task = decision["action"], decision["taskId"]
@@ -50,6 +64,8 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
         return result("COMPLETE", terminal=True)
     if hard_limit is not None and count >= hard_limit:
         return result("BATCH_END", terminal=True)
+    if clock is not None and clock["state"] == "DRAIN":
+        return result("TIME_DRAIN", terminal=True)
     if action == "EXECUTE":
         return result(action, task)
     if not scope_exhausted:

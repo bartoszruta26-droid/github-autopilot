@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import tempfile
 
+from autopilot.time_budget import validate_budget
+
 
 def validate_dependencies(tasks):
     """Return all task IDs, or raise ValueError for invalid dependency graphs."""
@@ -166,6 +168,8 @@ def validate_checkpoint(checkpoint):
             for dep in task["dependsOn"]:
                 if task_by_id[dep].get("state") != "DONE":
                     raise ValueError(f"{state} task depends on unfinished task: {dep}")
+    if "timeBudget" in checkpoint:
+        validate_budget(checkpoint["timeBudget"])
     adaptation = checkpoint.get("adaptation")
     if "adaptation" in checkpoint:
         if not isinstance(adaptation, dict):
