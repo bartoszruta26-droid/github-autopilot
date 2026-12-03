@@ -80,7 +80,9 @@ def merge_gate(*, expected_head, observed_head, reviewed_base, observed_base,
             reasons.append("CI_EVIDENCE_REUSED:" + name)
         seen_runs.add(row["runId"])
         seen_jobs.update(ids)
-    if (review.get("headSha") != expected_head or review.get("reviewComplete") is not True
+    if (review.get("headSha") != expected_head or review.get("baseSha") != reviewed_base
+            or review.get("coverageComplete") is not True
+            or review.get("reviewComplete") is not True
             or review.get("hasBlockingFindings") is not False
             or review.get("hasUnresolvedHigh") is not False):
         reasons.append("REVIEW_UNVERIFIED")

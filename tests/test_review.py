@@ -10,6 +10,8 @@ def finding(key="F1",**kw):
 
 class ReviewTests(unittest.TestCase):
     def plan(self, findings,**kw):
+        # Explicit synthetic reviewed paths, not an inferred production observation.
+        kw.setdefault("reviewed_paths", ["src/a.py"])
         return review_plan(SHA,findings,changed_paths=["src/a.py"],**kw)
 
     def test_confirmed_critical_prioritized(self):

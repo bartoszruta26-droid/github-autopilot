@@ -13,3 +13,6 @@ Nie wykorzystuj tego samego run ID ani job ID jako dowodu dwóch odrębnych wyma
 
 ## Współbieżne wydania
 Stosuj concurrency.md. Odczytaj świeże head/base PR i expected_release_id; nie anuluj obcych CI, nie scalaj cudzego PR poza zakresem. Powtórzenie nieznanej aktualizacji wtyczki wymaga uzgodnienia z niezależnym odczytem wydania.
+
+## Utrzymanie 0.39.5 — tożsamość przeglądu
+Bramka MERGE wymaga zgodności review.baseSha z aktualną przeglądaną bazą, review.headSha z głową PR oraz jawnie potwierdzonego coverageComplete i reviewComplete. Nie podstawiaj bazowego SHA do starego raportu bez ponownego przeglądu. Sama flaga nie zastępuje dowodów przejrzenia wszystkich ścieżek.

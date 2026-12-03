@@ -10,7 +10,8 @@ def ci(name="verify", **kw):
     return {"name":name,"headSha":HEAD,"state":"PASS","runId":12,
             "runAttempt":1,"requiredJobIds":[34],**kw}
 def review(**kw):
-    return {"headSha":HEAD,"reviewComplete":True,"hasBlockingFindings":False,
+    return {"headSha":HEAD,"baseSha":BASE,"coverageComplete":True,
+            "reviewComplete":True,"hasBlockingFindings":False,
             "hasUnresolvedHigh":False,**kw}
 def merge(**kw):
     return {"expected_head":HEAD,"observed_head":HEAD,"reviewed_base":BASE,

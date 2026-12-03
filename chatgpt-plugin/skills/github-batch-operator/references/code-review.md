@@ -8,3 +8,6 @@
 6. W raporcie podaj SHA i zakres, pokrycie, potwierdzone ustalenia z dowodami, powielenia, odłożone ustalenia i następny krok. Nie twierdź, że uruchomiono niezależnych agentów, jeżeli wykonano tylko kolejne fazy przeglądu w jednej sesji.
 
 Pomocnik autopilot.review.review_plan porządkuje wyłącznie przekazane ustalenia. Nie czyta kodu, nie ustala prawdziwości dowodów, nie wykonuje poprawek i nie wymusza uprawnień. Deduplikacja po sygnaturze jest heurystyką, wymagającą kontroli rzeczywistej równoważności. Inspiracja AgentSys i Qwen Code, bez kopiowania kodu.
+
+## Utrzymanie 0.39.5 — pokrycie diff
+Przekaż jawnie listę rzeczywiście sprawdzonych ścieżek (reviewed_paths), niezależną listę wszystkich zmienionych ścieżek i bazowy SHA (base_head). Nie uznawaj samej flagi coverage_complete za dowód. Brakujące ścieżki pozostają w missingPaths; duplikaty i ścieżki spoza zakresu są odrzucane. Nawet pełna lista nie zastępuje faktycznego przeglądu treści i zależności. Przy scaleniu wymagany jest zgodny baseSha, headSha i pełne pokrycie.
