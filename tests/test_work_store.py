@@ -15,7 +15,8 @@ def order(**overrides):
 
 def caps(**overrides):
     return dict(dict(authorized=True, native_available=True,
-                     julia_available=False, confirmation_required=False), **overrides)
+                     julia_available=False, confirmation_required=False,
+                     observed_head="a"*40), **overrides)
 
 class StoreTests(unittest.TestCase):
     def setUp(self):
@@ -168,6 +169,68 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.store.verify(self.key, v["version"], proof, authenticated=True,
                               required_checks=["verify"])
+
+    def test_stale_head_blocks_dispatch_without_callback(self):
+        initial = self.submit()
+        launch = Mock()
+        with self.assertRaises(Conflict):
+            self.store.dispatch(self.key, initial["version"], launch,
+                                **caps(observed_head="b"*40))
+        launch.assert_not_called()
+        self.assertEqual(self.store.read(self.key), initial)
+
+    def test_invalid_head_rejected(self):
+        initial = self.submit()
+        with self.assertRaises(ValueError):
+            self.store.reserve(self.key, initial["version"], **caps(observed_head=None))
+
+    def test_branch_gate_across_sessions(self):
+        first = self.submit()
+        self.store.reserve(self.key, first["version"], **caps())
+        key2 = "another-operation"
+        second = self.store.submit(order(operationKey=key2, sessionId="session-b",
+                                         repository="OWNER/REPO"), authorized=True)
+        with self.assertRaises(Conflict):
+            WorkStore(self.path).reserve(key2, second["version"], **caps())
+        self.assertEqual(self.store.read(key2), second)
+
+    def test_branch_gate_does_not_block_independent_branch(self):
+        first = self.submit()
+        self.store.reserve(self.key, first["version"], **caps())
+        key2 = "independent-branch"
+        second = self.store.submit(order(operationKey=key2, branch="feature"),
+                                   authorized=True)
+        self.assertEqual(self.store.reserve(key2, second["version"], **caps())
+                         ["packet"]["state"], "DISPATCH_PENDING")
+
+    def test_branch_gate_released_after_confirmed_absence(self):
+        first = self.submit()
+        p = self.store.reserve(self.key, first["version"], **caps())
+        self.store.recover(self.key, p["version"], probe=lambda p: "ABSENT",
+                           authorized=True)
+        key2 = "new-operation"
+        second = self.store.submit(order(operationKey=key2), authorized=True)
+        self.assertEqual(self.store.reserve(key2, second["version"], **caps())
+                         ["packet"]["state"], "DISPATCH_PENDING")
+
+    def test_scoped_queue_preserves_insertion_order(self):
+        self.submit()
+        for key in ("next", "last"):
+            self.store.submit(order(operationKey=key), authorized=True)
+        self.store.submit(order(operationKey="hidden", sessionId="other"),
+                          authorized=True)
+        rows = self.store.session_queue(repository="OWNER/REPO", branch="dev",
+                                        session_id="session-a", authorized=True)
+        self.assertEqual([r["operationKey"] for r in rows], [self.key, "next", "last"])
+        self.assertNotIn("fix UI", str(rows))
+        self.assertNotIn("hidden", str(rows))
+
+    def test_queue_requires_explicit_authorization(self):
+        self.submit()
+        for flag in (False, 1, None):
+            with self.subTest(flag=flag), self.assertRaises(PermissionError):
+                self.store.session_queue(repository="owner/repo", branch="dev",
+                                         session_id="session-a", authorized=flag)
 
     def test_events_do_not_expose_scope_or_session(self):
         self.submit()
