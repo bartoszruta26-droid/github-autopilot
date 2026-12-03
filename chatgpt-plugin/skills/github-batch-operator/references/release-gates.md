@@ -8,3 +8,5 @@
 6. Raportuj stan każdej bramki, konkretne dowody, przyczynę blokady i następną operację. Dalsze niezależne zadania realizuj w zakresie, zachowując continuity.md. Nie utożsamiaj gotowości do scalenia, scalenia, publikacji i potwierdzonej publikacji.
 
 Pomocniki autopilot.release_gates.merge_gate, publication_gate i readback_gate oceniają przekazane obserwacje; nie ustalają prawdziwości dowodów, nie nadają zgody i nie wykonują operacji hosta. Kod własny, bez importowania kodu AgentSys.
+
+Nie wykorzystuj tego samego run ID ani job ID jako dowodu dwóch odrębnych wymaganych workflow. Jeśli jeden workflow zawiera wiele wymaganych zadań, weryfikuj je razem jako jeden przebieg. CI_EVIDENCE_REUSED blokuje scalenie do uzgodnienia źródeł; odrębność identyfikatorów nie zastępuje niezależnej kontroli tożsamości workflow.

@@ -294,6 +294,15 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
                         or "operationKey" in prior or prior.get("attempts", 0) > 0):
                     raise ValueError("Cannot remove task with execution evidence")
                 continue
+            if prior["state"] == "DONE":
+                if current["state"] != "DONE":
+                    raise ValueError("Completed task cannot be requeued")
+                if current["acceptance"] != prior["acceptance"]:
+                    raise ValueError("Completed acceptance criteria cannot change")
+                if not set(prior["evidence"]) <= set(current["evidence"]):
+                    raise ValueError("Completed task evidence cannot be removed")
+                if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
+                    raise ValueError("Completed commit identity cannot change")
             if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
                 raise ValueError("Existing operationKey cannot change")
             if ("attempts" in prior and ("attempts" not in current
