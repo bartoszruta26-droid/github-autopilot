@@ -38,3 +38,11 @@ Początkowy stan: wszystkie LEG-01..24 wymagają rozliczenia. Poprzednie wydanie
 
 ## Pierwszy checkpoint
 8d4fce3b4d46a4fe66eedcec2380eedadecd566f — testy regresji LEG-02, LEG-06, LEG-14, LEG-19 zapisane; CI 47129779910 oczekuje. Następny krok: rzeczywista reprodukcja i naprawa; potem niezależna weryfikacja. Zachowaj priorytet użytkownika, VERBOSE 3 / DEBUG 3 oraz profil ASCII.
+
+## Checkpoint: utrzymanie 0.39.5
+- 625fd923b7043a6a797918f54af0eb1ece119ad8: LEG-02/06/13 — wymagany obserwowany HEAD pełnego checkpointu, odrzucanie segmentów . i .. oraz NaN/Infinity; dostosowane wywołania testowe. Stan VERIFY, pełne CI oczekuje.
+- 7a90a85c094bf46ad872c885c866b93bcce42dc6: LEG-14/19 — zastrzeżone przestrzenie możliwości, walidacja wejść i przerwane CI. Stan VERIFY, pełne CI oczekuje.
+- e5741e5ec1b19d02a06ab3e8d83eabad83cc1636: LEG-09 — backport LIVE-ASCII, 3 testy z gałęzi 0.40, źródłowy CI 47128584000 success. Pełne CI po połączeniu pozostaje VERIFY.
+- Izolowana reprodukcja 7 usterek we fragmentach poprzedniego kodu: brak świeżego HEAD, segmenty repozytorium, JSON NaN, 3 błędne przestrzenie dostawców, nieprawidłowy typ statusu CI. Nie jest pełnym uruchomieniem testów repozytorium ani testem hosta.
+- LEG-24: szczegółowa macierz wszystkich 447 kryteriów w docs/verification/HOST_EVALUATION.md. Nie oznacza zaliczenia scenariuszy.
+- Następna czynność: sprawdź CI dla najnowszego HEAD; napraw regresje, jeśli wystąpią. Kontynuuj LEG-01..24 w kolejności zależności, szczególnie adaptację i portfel; nie resetuj celu ani nie deklaruj rzeczywistych testów Android/Work bez dowodu.
