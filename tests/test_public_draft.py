@@ -37,3 +37,85 @@ class PublicDraftTests(unittest.TestCase):
                 prepare_public(Path(root) / "draft.zip", p)
         with self.assertRaises(ValueError):
             prepare_public(PLUGIN / "draft.zip")
+
+
+class PublicDraftIntegrityTests(unittest.TestCase):
+    def fixture(self, root):
+        from shutil import copytree
+        from unittest.mock import patch
+        from publication import prepare_public as builder
+        source = root / "source"
+        copytree(PLUGIN, source)
+        self.enterContext(patch.object(builder, "PLUGIN", source))
+        return source
+
+    def test_output_symlink_preserves_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            target = root / "keep.zip"
+            target.write_bytes(b"keep")
+            alias = root / "alias.zip"
+            alias.symlink_to(target)
+            with self.assertRaises(ValueError):
+                prepare_public(alias)
+            self.assertEqual(target.read_bytes(), b"keep")
+
+    def test_failed_zip_verification_preserves_previous_draft(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            output = root / "draft.zip"
+            output.write_bytes(b"previous")
+            with patch.object(zipfile.ZipFile, "testzip", return_value="plugin.json"):
+                with self.assertRaises(ValueError):
+                    prepare_public(output)
+            self.assertEqual(output.read_bytes(), b"previous")
+            self.assertEqual(set(root.iterdir()), {output})
+
+    def test_hidden_asset_is_not_packaged(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            (source / "assets" / ".private-fixture").write_text("synthetic private data")
+            with self.assertRaises(ValueError):
+                prepare_public(root / "draft.zip")
+            self.assertFalse((root / "draft.zip").exists())
+
+    def test_manifest_version_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            compat = source / ".codex-plugin" / "plugin.json"
+            data = json.loads(compat.read_text())
+            data["version"] = "0.0.0"
+            compat.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                prepare_public(root / "draft.zip")
+            self.assertFalse((root / "draft.zip").exists())
+
+    def test_duplicate_manifest_key_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            manifest = source / "plugin.json"
+            raw = manifest.read_text()
+            manifest.write_text(raw.replace('"name":', '"name": "shadow", "name":', 1))
+            with self.assertRaises(ValueError):
+                prepare_public(root / "draft.zip")
+            self.assertFalse((root / "draft.zip").exists())
+
+    def test_archive_byte_mismatch_preserves_previous_draft(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            output = root / "draft.zip"
+            output.write_bytes(b"previous")
+            real_read = zipfile.ZipFile.read
+            def wrong_bytes(archive, name, *args, **kwargs):
+                if name == "plugin.json":
+                    return b"wrong bytes"
+                return real_read(archive, name, *args, **kwargs)
+            with patch.object(zipfile.ZipFile, "read", wrong_bytes):
+                with self.assertRaises(ValueError):
+                    prepare_public(output)
+            self.assertEqual(output.read_bytes(), b"previous")
