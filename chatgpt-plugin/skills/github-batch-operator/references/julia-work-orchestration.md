@@ -15,3 +15,11 @@ Pomocniki Python w autopilot/work_orchestration.py realizują przejścia stanów
 
 ## Wydania AutoPilot
 Przy rozwoju samej wtyczki rozpoznaj Plugin Creator i użyj go do odczytu metadanych i kontroli pakietu. Publikacja wymaga właściwego upoważnienia, zgodnego wydania, testów oraz weryfikacji po aktualizacji. Nie publikuj niezweryfikowanej gałęzi ani nie nadpisuj nowszej wersji.
+
+
+## Trwałość i niezależna weryfikacja (V2)
+Lokalny WorkStore (autopilot/work_store.py) utrwala zlecenia i stany w SQLite z wersjonowaniem CAS; dispatch zapisuje zamiar przed wywołaniem jawnie przekazanego adaptera. Dispatch i recovery używają wspólnej lokalnej blokady, nie blokady rozproszonej. Baza musi być prywatna, nie commituj jej do repozytorium.
+
+WorkStore.monitor zapisuje wyłącznie obserwację Work. SUCCEEDED przechodzi do VERIFY_PENDING i nie może sam certyfikować wyniku. WorkStore.verify wymaga niezależnie uwierzytelnionych obserwacji: pełnej zgodności tożsamości pakietu i numeru próby, aktualnego HEAD gałęzi, zweryfikowanego pochodzenia commitu i zakresu zmian, dowodu dla każdego kryterium oraz wszystkich wymaganych kontroli CI na tym samym SHA. Wymagane kontrole i polityka nowego commitu pochodzą z zaufanej konfiguracji, nie z odpowiedzi Work. Dla zadania zmieniającego kod wymagaj nowego commitu; zadanie audytowe może jawnie używać require_change=False, ale nadal wymaga dowodów i polityki CI.
+
+Weryfikator zapisuje minimalne podsumowanie (digest, SHA, liczba kryteriów i kontroli). Skrót nie jest podpisem i nie potwierdza samodzielnie autentyczności. Surowe dowody zachowaj wyłącznie w prywatnym rejestrze weryfikatora. WorkStore.report zwraca zanonimizowane podsumowanie bez identyfikatora sesji, zakresu i surowych referencji. Starszy VERIFIED bez podsumowania dowodów nie jest zaliczany w tym raporcie; wymaga odrębnego uzgodnienia. Python jest lokalną implementacją referencyjną, nie natywnym narzędziem wtyczki. W czacie realizuj analogiczne kontrole faktycznymi narzędziami, nie deklaruj automatycznego transportu.
