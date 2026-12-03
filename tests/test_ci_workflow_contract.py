@@ -75,3 +75,41 @@ class DependencyInstallBudgetTests(unittest.TestCase):
         for package in ("numpy==2.2.6","onnx==1.18.0","onnxruntime==1.22.1"):
             self.assertIn(package,step)
         self.assertIn("--only-binary=:all:",step)
+
+
+class ExactCheckoutContractTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow=WORKFLOW.read_text(encoding="utf-8")
+        self.jobs=self.workflow.split("\n  bwe-cpu:",1)
+
+    def test_both_jobs_pin_event_source_sha(self):
+        expected="ref: ${{ github.event.pull_request.head.sha || github.sha }}"
+        for section in self.jobs:
+            self.assertIn(expected,section)
+            self.assertIn("persist-credentials: false",section)
+        self.assertIn("contents: read",self.workflow)
+        self.assertNotIn("pull_request_target:",self.workflow)
+
+    def test_both_jobs_verify_checkout_before_tests_or_dependencies(self):
+        for section, next_step in zip(self.jobs,("Core preflight","Install isolated BWE fixture dependencies")):
+            name="- name: Verify exact candidate checkout"
+            self.assertIn(name,section)
+            start=section.index(name)
+            end=section.index("- name: "+next_step,start)
+            step=section[start:end]
+            self.assertIn("EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",step)
+            self.assertIn('actual_sha="$(git rev-parse HEAD)"',step)
+            self.assertIn('test "$actual_sha" = "$EXPECTED_SOURCE_SHA"',step)
+            self.assertIn("git rev-parse 'HEAD^{tree}'",step)
+            self.assertIn("git status --porcelain --untracked-files=all",step)
+            self.assertIn("source-provenance.json",step)
+            self.assertIn("GITHUB_RUN_ID",step)
+            self.assertIn("GITHUB_RUN_ATTEMPT",step)
+            self.assertIn("GITHUB_JOB",step)
+
+    def test_public_draft_receipt_retained_alongside_private(self):
+        verify=self.jobs[0]
+        self.assertIn("> .autopilot-state/public-draft.json",verify)
+        self.assertIn("cat .autopilot-state/public-draft.json",verify)
+        self.assertIn("> .autopilot-state/private-package.json",verify)
+        self.assertIn("path: .autopilot-state/",verify)
