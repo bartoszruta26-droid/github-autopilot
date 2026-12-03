@@ -44,3 +44,6 @@ Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym att
 
 ## Sesje równoległe
 Stosuj concurrency.md. Opcjonalne sessionId jest niezmienną częścią prywatnej tożsamości checkpointu; brak pola w starszym formacie zachowuje zgodność. Lokalny zapis obejmuje teraz odczyt rewizji i podmianę wspólną blokadą POSIX. Nie traktuj jej jako blokady GitHub.
+
+## Utrzymanie 0.39.5 — obserwacja i integralność
+Pełny checkpoint z zapisanym HEAD wymaga świeżej obserwacji HEAD przed wyborem akcji (OBSERVE_HEAD, jeżeli brak). Starszy częściowy dokument bez head pozostaje pomocniczym modelem kolejki, nie podstawą autoryzacji zapisu. Nie wykonuj zdalnych operacji na podstawie takiego dokumentu bez niezależnej bramki HEAD i zakresu. Odrzuć segmenty repozytorium . i .., powtórzone klucze oraz niestandardowe stałe NaN/Infinity w JSON. Lokalny zapis nie serializuje wartości niekończonych; zachowuje poprzedni snapshot przy błędzie.

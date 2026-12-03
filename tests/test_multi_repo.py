@@ -82,7 +82,7 @@ class MultiRepoTests(unittest.TestCase):
     def test_single_repo_planner_does_not_bypass_external_dependency(self):
         from autopilot.checkpoint import plan_resume
         p = project("o/a", 1, [task("one", external=["o/b#two"])])
-        self.assertEqual(plan_resume(p["checkpoint"])["action"], "BLOCKED")
+        self.assertEqual(plan_resume(p["checkpoint"], observed_head="a"*40)["action"], "BLOCKED")
 
     def test_confirmed_existing_operation_is_verified_not_replayed(self):
         p = project("o/a", 1, [task("one")])

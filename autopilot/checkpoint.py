@@ -104,6 +104,8 @@ def validate_checkpoint(checkpoint):
         if field in checkpoint and (not isinstance(checkpoint[field], str) or
                                     not re.fullmatch(pattern, checkpoint[field])):
             raise ValueError(f"Invalid checkpoint {field}")
+    if "repository" in checkpoint and any(part in (".", "..") for part in checkpoint["repository"].split("/")):
+        raise ValueError("Invalid checkpoint repository")
     if "branch" in checkpoint and (not isinstance(checkpoint["branch"], str) or
                                    not checkpoint["branch"].strip()):
         raise ValueError("Invalid checkpoint branch")
@@ -220,6 +222,8 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
     This planner never marks a task DONE or assumes exactly-once execution.
     """
     validate_checkpoint(checkpoint)
+    if checkpoint.get("head") is not None and observed_head is None:
+        return {"action": "OBSERVE_HEAD", "taskId": None}
     if observed_head is not None:
         if not isinstance(observed_head, str) or not re.fullmatch(
                 r"[a-f0-9]{40}", observed_head):
@@ -258,10 +262,15 @@ def _unique_json_object(pairs):
     return result
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"Nonfinite JSON constant: {value}")
+
+
 def load_checkpoint_file(path):
     """Load and validate a durable JSON snapshot from local disk."""
     with Path(path).open("r", encoding="utf-8") as handle:
-        checkpoint = json.load(handle, object_pairs_hook=_unique_json_object)
+        checkpoint = json.load(handle, object_pairs_hook=_unique_json_object,
+                               parse_constant=_reject_json_constant)
     validate_checkpoint(checkpoint)
     return checkpoint
 
@@ -333,7 +342,8 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
             mode="w", encoding="utf-8", dir=path.parent, delete=False
         ) as handle:
             temporary = Path(handle.name)
-            json.dump(checkpoint, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            json.dump(checkpoint, handle, ensure_ascii=False, indent=2, sort_keys=True,
+                      allow_nan=False)
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
