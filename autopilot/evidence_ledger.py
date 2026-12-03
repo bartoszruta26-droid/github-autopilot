@@ -143,6 +143,65 @@ def audit_gap_plan(plan, implementation):
             "groups": groups}
 
 
+STAGE_HEADER = re.compile(r"## Etap ([1-9][0-9]*) — .+")
+STAGE_PROVENANCE = re.compile(
+    r"Kod: ([a-f0-9]{40}); \[CI ([1-9][0-9]*)\]"
+    r"\(https://github\.com/bartoszruta26-droid/github-autopilot/actions/runs/([1-9][0-9]*)\); "
+    r"job ([1-9][0-9]*); próba ([1-9][0-9]*); ([1-9][0-9]*) powiązań; "
+    r"([1-9][0-9]*) testów, (0|[1-9][0-9]*) pominiętych\.")
+
+
+def audit_stage_sources(document):
+    """Check declared source/run/job/attempt bindings and counts, not remote authenticity."""
+    if not isinstance(document, str):
+        raise ValueError("Expected implementation document")
+    stages, seen, runs, jobs = [], set(), {}, {}
+    stage = None
+
+    def close_stage():
+        if stage is None:
+            return
+        if stage["source"] is None or stage["observed"] != stage["count"]:
+            raise ValueError("Missing or inconsistent stage provenance")
+        stages.append(stage.copy())
+
+    for line in document.splitlines():
+        if line.startswith("## Etap "):
+            close_stage()
+            match = STAGE_HEADER.fullmatch(line)
+            if not match or int(match.group(1)) != len(stages) + 1:
+                raise ValueError("Invalid stage sequence")
+            stage = {"source": None, "count": None, "observed": 0}
+        elif line.startswith("Kod:"):
+            match = STAGE_PROVENANCE.fullmatch(line)
+            if stage is None or stage["source"] is not None or not match:
+                raise ValueError("Missing or duplicate stage source")
+            sha, run, link, job, attempt, count, total, skipped = match.groups()
+            run, link, job, attempt, count, total, skipped = map(
+                int, (run, link, job, attempt, count, total, skipped))
+            if run != link or skipped >= total:
+                raise ValueError("Invalid stage CI reference or test count")
+            identity = (sha, job, attempt, total, skipped)
+            if (run in runs and runs[run] != identity
+                    or job in jobs and jobs[job] != run):
+                raise ValueError("Conflicting historical run or job identity")
+            runs[run], jobs[job] = identity, run
+            stage.update(source=sha, count=count, run=run, job=job, attempt=attempt)
+        elif ROW_START.match(line):
+            match = IMPLEMENTATION_ROW.fullmatch(line)
+            if stage is None or stage["source"] is None or not match:
+                raise ValueError("Unbound or malformed implementation row")
+            label, module, method, sha, linked_module, limitation = match.groups()
+            _identifier(label, IMPLEMENTATION_TOTAL, seen)
+            if sha != stage["source"] or module != linked_module or not limitation.strip():
+                raise ValueError("Implementation row does not match stage source")
+            stage["observed"] += 1
+    close_stage()
+    if not stages:
+        raise ValueError("Missing evidence stages")
+    return {"stages": len(stages), "mapped": len(seen), "distinctRuns": len(runs)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--implementation", type=Path,
@@ -152,6 +211,7 @@ def main():
     args = parser.parse_args()
     report = audit_ledgers(args.implementation.read_text(encoding="utf-8"),
                            args.host.read_text(encoding="utf-8"))
+    report["stageSources"] = audit_stage_sources(args.implementation.read_text(encoding="utf-8"))
     report["gapPlan"] = audit_gap_plan(args.gaps.read_text(encoding="utf-8"),
                                       report["implementation"])
     print(json.dumps(report, indent=2))

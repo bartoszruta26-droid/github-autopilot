@@ -1,6 +1,10 @@
 # Dowody implementacyjne E01–E375 — etapy 1–15
 
-Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
+Każda pozycja odsyła do konkretnej metody w przypiętym SHA. Wszystkie 337 wpisów zweryfikowano ponownie w 10 oryginalnych przebiegach CI: dokładny head_sha, próba, job verify, sukces obu zadań i wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta ani liczba ukończonych zadań. E227 nadal wymaga obserwacji rzeczywistej inicjalizacji. Powtarzające się metody mogą potwierdzać różne przypadki lub części kryterium.
+
+## Etap 1 — ciągłość i bezpieczeństwo
+
+Kod: 42c108b9730040b46295e705ce5c62866fcdb593; [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997); job 144396242015; próba 1; 24 powiązań; 876 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -31,6 +35,8 @@ Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997]
 
 ## Etap 2 — odzyskiwanie, portfel i bootstrap
 
+Kod: 42c108b9730040b46295e705ce5c62866fcdb593; [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997); job 144396242015; próba 1; 24 powiązań; 876 testów, 19 pominiętych.
+
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
 | E04 | [test_operation_retry.test_ambiguous_write_never_replayed_without_readback](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_operation_retry.py) | CI_TEST_OK | Bramka odczytu po niejednoznacznym zapisie; test lokalny, nie host. |
@@ -60,7 +66,7 @@ Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997]
 
 ## Etap 3 — rejestr możliwości, mapa i kontekst
 
-Kod: a64c9947ec19df94dab7fbfe8a84bc3e99207e2a; [CI 47151531647](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47151531647), 879 testów, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144414219806. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: a64c9947ec19df94dab7fbfe8a84bc3e99207e2a; [CI 47151531647](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47151531647); job 144414219806; próba 1; 24 powiązań; 879 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -91,7 +97,7 @@ Kod: a64c9947ec19df94dab7fbfe8a84bc3e99207e2a; [CI 47151531647](https://github.c
 
 ## Etap 4 — ranking i tryby wykonawcze
 
-Kod: fc8036b8f13b818b6a73f08280af114597239c5c; [CI 47157473216](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47157473216), 896 testów, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144435353896. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: fc8036b8f13b818b6a73f08280af114597239c5c; [CI 47157473216](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47157473216); job 144435353896; próba 1; 24 powiązań; 896 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -122,7 +128,7 @@ Kod: fc8036b8f13b818b6a73f08280af114597239c5c; [CI 47157473216](https://github.c
 
 ## Etap 5 — tryby, ciągłość, reguły i bramki operacji
 
-Kod: 05ca765f515d0e8c30091e33342c8cb9afbe7fe7; [CI 47158534307](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47158534307), 903 testy, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144439184006. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: 05ca765f515d0e8c30091e33342c8cb9afbe7fe7; [CI 47158534307](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47158534307); job 144439184006; próba 1; 24 powiązań; 903 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -153,7 +159,7 @@ Kod: 05ca765f515d0e8c30091e33342c8cb9afbe7fe7; [CI 47158534307](https://github.c
 
 ## Etap 6 — bramki operacji, raportowanie i diagnostyka CI
 
-Kod: 4d36b6bdefae75fe1da7d247eb83e7dc5464b107; [CI 47163485452](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47163485452), 919 testów, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144457078676. E227 pozostaje bez mapowania: pełna sekwencja rzeczywistej inicjalizacji wymaga odrębnego dowodu. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: 4d36b6bdefae75fe1da7d247eb83e7dc5464b107; [CI 47163485452](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47163485452); job 144457078676; próba 1; 24 powiązań; 919 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -184,7 +190,7 @@ Kod: 4d36b6bdefae75fe1da7d247eb83e7dc5464b107; [CI 47163485452](https://github.c
 
 ## Etap 7 — diagnostyka CI i kontrolowane naprawy
 
-Kod: 9e6fb30827d63a2ab7350fac23544e87079c2016; [CI 47167142841](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47167142841), 944 testy, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144470358741. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: 9e6fb30827d63a2ab7350fac23544e87079c2016; [CI 47167142841](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47167142841); job 144470358741; próba 1; 24 powiązań; 944 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -215,7 +221,7 @@ Kod: 9e6fb30827d63a2ab7350fac23544e87079c2016; [CI 47167142841](https://github.c
 
 ## Etap 8 — integracje, ponowienia i przegląd kodu
 
-Kod: 66f19e13a8a2b1994c6ddd33b56882411dffed94; [CI 47167967279](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47167967279), 952 testy, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144473348832. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: 66f19e13a8a2b1994c6ddd33b56882411dffed94; [CI 47167967279](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47167967279); job 144473348832; próba 1; 24 powiązań; 952 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -246,7 +252,7 @@ Kod: 66f19e13a8a2b1994c6ddd33b56882411dffed94; [CI 47167967279](https://github.c
 
 ## Etap 9 — przegląd i bramki wydania
 
-Kod: b439c496d4effc20e554492912beff0fc5646471; [CI 47168200200](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47168200200), 952 testy, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144474021015. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+Kod: b439c496d4effc20e554492912beff0fc5646471; [CI 47168200200](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47168200200); job 144474021015; próba 1; 24 powiązań; 952 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -277,7 +283,7 @@ Kod: b439c496d4effc20e554492912beff0fc5646471; [CI 47168200200](https://github.c
 
 ## Etap 10 — publikacja, odczyt i routing hosta
 
-Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 24 wyniki ok w jobie 144481211575. Powiązanie części kryterium nie zalicza hosta.
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043); job 144481211575; próba 1; 24 powiązań; 960 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -308,7 +314,7 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 
 ## Etap 11 — routing hosta i pamięć projektowa
 
-Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 24 wyniki ok w jobie 144481211575. Powiązanie części kryterium nie zalicza hosta.
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043); job 144481211575; próba 1; 24 powiązań; 960 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -339,7 +345,7 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 
 ## Etap 12 — przekazanie pracy i pamięć
 
-Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 22 wyniki ok w jobie 144481211575. Powiązanie części kryterium nie zalicza hosta.
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043); job 144481211575; próba 1; 22 powiązań; 960 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -368,7 +374,7 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 
 ## Etap 13 — uzupełnienie wcześniejszych kryteriów odporności
 
-Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 24 powiązania z wynikami ok w jobie 144481211575. Powtarzające się metody sprawdzają różne przypadki lub części kryteriów i nie są odrębnymi wykonanymi zadaniami. Powiązanie części kryterium nie zalicza hosta.
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043); job 144481211575; próba 1; 24 powiązań; 960 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -399,7 +405,7 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 
 ## Etap 14 — wcześniejsze kryteria inicjalizacji i integracji
 
-Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 24 powiązania z wynikami ok w jobie 144481211575. Powiązania częściowe jawnie ograniczają zakres dowodu; nie potwierdzają wykonania operacji, kosztu, czasu, zachowania hosta ani rzeczywistych uprawnień.
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043); job 144481211575; próba 1; 24 powiązań; 960 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -430,7 +436,7 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 
 ## Etap 15 — domknięcie lokalnych kontraktów M1
 
-Kod: ce730e5f36120b98cebcc8c6fe73dad39daa8d12; [CI 47174801936](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47174801936), 988 testów, 19 pominiętych; oba zadania zaliczone. Trzy konkretne wyniki ok w jobie 144497606163. Nie stanowi to zaliczenia hosta.
+Kod: ce730e5f36120b98cebcc8c6fe73dad39daa8d12; [CI 47174801936](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47174801936); job 144497606163; próba 1; 3 powiązań; 988 testów, 19 pominiętych.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
