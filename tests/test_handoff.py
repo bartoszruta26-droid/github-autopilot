@@ -87,3 +87,25 @@ class HandoffTests(unittest.TestCase):
         for bad in ("", " ", "line\n", 17):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 choose(packet=request(sessionId=bad), observed_session_id=bad)
+
+
+class HandoffEvidenceTests(unittest.TestCase):
+    def test_scoped_receipt_cannot_change_authorized_scope(self):
+        packet=request(phase="WORK_PENDING",escalations=1,sessionId="s")
+        for value in ("other",None):
+            with self.subTest(scope=value):
+                self.assertEqual(choose(packet=packet,observed_session_id="s",
+                    receipt=receipt(sessionId="s",scope=value))["action"],"VERIFY_WORK")
+
+    def test_scoped_receipt_must_bind_original_scope(self):
+        packet=request(phase="WORK_PENDING",escalations=1,sessionId="s")
+        self.assertEqual(choose(packet=packet,observed_session_id="s",
+                     receipt=receipt(sessionId="s",scope=packet["scope"]))["action"],"RETURN_AUTOPILOT")
+
+    def test_duplicate_evidence_does_not_verify_receipt(self):
+        packet=request(phase="WORK_PENDING",escalations=1)
+        self.assertEqual(choose(packet=packet,receipt=receipt(evidence=["proof","proof"]))["action"],"VERIFY_WORK")
+
+    def test_control_character_in_handoff_identity_rejected(self):
+        with self.assertRaises(ValueError):
+            choose(packet=request(operationKey="bad\x7fkey"))

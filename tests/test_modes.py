@@ -68,3 +68,17 @@ class ModeTests(unittest.TestCase):
 
     def test_no_planned_head_means_no_write(self):
         self.assertFalse(self.route("EDIT",planned_head=None)["writeReady"])
+
+
+    def test_required_platform_confirmation_blocks_mutation(self):
+        for mode in ("AUTO","ACT","EDIT"):
+            p=self.route(mode,platform_confirmation_required=True)
+            self.assertFalse(p["writeReady"])
+            self.assertEqual(p["reason"],"PLATFORM_CONFIRMATION_REQUIRED")
+
+    def test_read_only_mode_ignores_confirmation_for_read(self):
+        self.assertEqual(self.route("ASK",platform_confirmation_required=True)["reason"],"READ_ONLY_MODE")
+
+    def test_confirmation_observation_must_be_boolean(self):
+        with self.assertRaises(ValueError):
+            self.route(platform_confirmation_required=1)

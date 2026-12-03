@@ -84,3 +84,21 @@ class NextTaskTests(unittest.TestCase):
     def test_exhausted_active_task_still_reconciled(self):
         self.assertEqual(self.pick([task("a", state="ACTIVE", attempts=3)])["action"],
                          "RECONCILE_ACTIVE")
+
+
+    def test_resource_blocked_ready_does_not_prevent_independent_work(self):
+        p=self.pick([task("a",priority=100),task("b",priority=1)],blocked_tasks=["a"])
+        self.assertEqual(p,{"action":"EXECUTE","taskId":"b"})
+
+    def test_resource_blocked_ready_cannot_unlock_dependency(self):
+        rows=[task("a"),task("b",impact=90),task("c",deps=["a"])]
+        self.assertEqual(self.pick(rows,blocked_tasks=["c"])["taskId"],"b")
+
+    def test_blocked_task_can_still_reconcile_known_effect(self):
+        self.assertEqual(self.pick([task("a",operationKey="known")],
+                         blocked_tasks=["a"],confirmed_operations=["known"])["action"],"VERIFY_EXISTING")
+
+    def test_invalid_blocker_ids_rejected(self):
+        for blocked in ("a",["unknown"],["a","a"]):
+            with self.subTest(blocked=blocked),self.assertRaises(ValueError):
+                self.pick([task("a")],blocked_tasks=blocked)

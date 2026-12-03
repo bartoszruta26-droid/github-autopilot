@@ -62,3 +62,22 @@ class IntegrationRetryTests(unittest.TestCase):
         self.assertNotIn("authorized",p)
         self.assertFalse(p["coreAvailable"])
         self.assertFalse(p["repositoryReady"])
+
+
+    def test_browseract_aliases_are_one_integration(self):
+        p=self.plan({"BrowserAct":"UNAVAILABLE"},required_suggested=["BrowserAct","Browser Act","browser-act"])
+        self.assertEqual(p["retryNames"],["BrowserAct"])
+
+    def test_required_browseract_alias_retry_is_not_replayed(self):
+        p=self.plan({"BrowserAct":"UNKNOWN"},required_suggested=["BrowserAct"],attempted=["browser_act"])
+        self.assertEqual(p["retryNames"],[])
+        self.assertEqual(p["unresolved"],["BrowserAct"])
+
+    def test_compact_creator_alias_cannot_bypass_gate(self):
+        p=self.plan({"PluginCreator":"UNKNOWN"},required_suggested=["PluginCreator"])
+        self.assertEqual(p["retryNames"],[])
+
+    def test_compact_creator_alias_uses_canonical_status(self):
+        p=self.plan({"PluginCreator":"AVAILABLE"},required_suggested=["Plugin Creator"],creator_requested=True)
+        self.assertEqual(p["retryNames"],[])
+        self.assertEqual(p["unresolved"],[])
