@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–11
+# Dowody implementacyjne E01–E375 — etapy 1–12
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -337,5 +337,34 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 | E352 | [test_project_memory.test_private_record_not_public](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Prywatny rekord nie jest publiczny; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 | E353 | [test_project_memory.test_authorized_private_write](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Autoryzowany prywatny zapis w modelu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 
-Łącznie: 264 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 111 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 12 — przekazanie pracy i pamięć
+
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 22 wyniki ok w jobie 144481211575. Powiązanie części kryterium nie zalicza hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E354 | [test_project_memory.test_unverified_not_persisted_as_fact](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Hipotezy nie są faktami; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E355 | [test_project_memory.test_no_write_authorization](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Brak zgody na zapis; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E356 | [test_handoff.test_direct_preferred](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Preferencja bezpośrednia; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E357 | [test_handoff.test_one_authorized_work_operation](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Istniejący Work w modelu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E358 | [test_handoff.test_no_repeated_user_confirmation_for_authorized_scope](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Brak zbędnej zgody; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E359 | [test_handoff.test_platform_confirmation_respected](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Potwierdzenie platformy; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E360 | [test_handoff.test_no_authority](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Brak zgody; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E361 | [test_handoff.test_chat_cannot_launch_work](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | CHAT HANDOFF_READY; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E362 | [test_handoff.test_unknown_host_cannot_launch_work](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | UNKNOWN HANDOFF_READY; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E363 | [test_handoff.test_work_unavailable](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Brak Work; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E364 | [test_handoff.test_not_necessary_no_escalation](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | REPLAN; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E365 | [test_handoff.test_once_per_task](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Jedna eskalacja; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E366 | [test_handoff.test_stale_head](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Zmiana HEAD; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E367 | [test_handoff.test_stale_revision](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Zmiana rewizji; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E368 | [test_handoff.test_pending_work_no_duplicate](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Brak powtórzenia; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E369 | [test_handoff.test_verified_return](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Powrót po receipt; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E370 | [test_handoff.test_wrong_receipt_cannot_return](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Niezgodny receipt; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E371 | [test_handoff.test_unexpected_receipt_reconcile](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Nieoczekiwany receipt; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E372 | [test_handoff.test_invalid_inputs](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_handoff.py) | CI_TEST_OK | Nieprawidłowe wejście; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E373 | [test_plugin_package.test_host_routing_contract](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_plugin_package.py) | CI_TEST_OK | Kontrakt routingu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E374 | [test_plugin_package.test_project_memory_contract](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_plugin_package.py) | CI_TEST_OK | Kontrakt pamięci; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E375 | [test_plugin_package.test_work_handoff_contract](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_plugin_package.py) | CI_TEST_OK | Kontrakt przekazania; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+
+Łącznie: 286 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 89 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
