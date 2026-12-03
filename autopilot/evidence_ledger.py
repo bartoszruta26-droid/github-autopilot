@@ -228,6 +228,54 @@ def audit_stage_sources(document):
     return {"stages": len(stages), "mapped": len(seen), "distinctRuns": len(runs)}
 
 
+def audit_candidate_host(host, *, candidate_version, candidate_sha):
+    """Audit a separate candidate matrix without transferring historical PASS.
+
+    The report checks only record structure and identity. Neither a record
+    nor an all-PASS matrix independently verifies external host execution.
+    Numeric staged versions match the package builder's release policy.
+    """
+    if (not isinstance(candidate_version, str) or not re.fullmatch(
+            r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[1-9][0-9]*)?",
+            candidate_version)):
+        raise ValueError("Expected exact candidate package version")
+    if not isinstance(candidate_sha, str) or not re.fullmatch(r"[a-f0-9]{40}", candidate_sha):
+        raise ValueError("Expected immutable candidate SHA")
+    identity_pattern = re.compile(
+        rf"{re.escape(candidate_version)} / {candidate_sha} / "
+        r"(CHAT_ANDROID|CHAT_IOS|CHAT_WEB|CHAT_DESKTOP|WORK|UNKNOWN) / "
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)")
+    seen, groups = set(), {state: [] for state in ("PASS", "FAIL", "BLOCKED", "NOT_RUN")}
+    for label, criterion, state, identity, evidence in _rows(host, HOST_ROW):
+        _identifier(label, HOST_TOTAL, seen)
+        if not criterion.strip() or state not in groups:
+            raise ValueError("Invalid host criterion or status")
+        identity, evidence = identity.strip(), evidence.strip()
+        if state == "NOT_RUN":
+            if (identity, evidence) != ("—", "—"):
+                raise ValueError("NOT_RUN cannot carry a completion claim")
+        else:
+            match = identity_pattern.fullmatch(identity)
+            if (not match or evidence.casefold() in EVIDENCE_PLACEHOLDERS
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in evidence)):
+                raise ValueError("Host record must match exact candidate and evidence")
+            environment, observed_at = match.groups()
+            if environment == "UNKNOWN" and state != "BLOCKED":
+                raise ValueError("Unknown environment cannot prove host execution")
+            datetime.strptime(observed_at, "%Y-%m-%dT%H:%M:%SZ")
+        groups[state].append(label)
+    if seen != set(range(1, HOST_TOTAL + 1)):
+        raise ValueError("Incomplete host criterion inventory")
+    for labels in groups.values():
+        labels.sort(key=lambda label: int(label[1:]))
+    return {"candidateVersion": candidate_version, "candidateSha": candidate_sha,
+            "counts": {state: len(labels) for state, labels in groups.items()},
+            "pendingIds": groups["NOT_RUN"], "failedIds": groups["FAIL"],
+            "blockedIds": groups["BLOCKED"],
+            "allRecordedPass": len(groups["PASS"]) == HOST_TOTAL,
+            "externallyVerified": False}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--implementation", type=Path,
@@ -235,7 +283,14 @@ def main():
     parser.add_argument("--host", type=Path, default=ROOT / "docs/verification/HOST_EVALUATION.md")
     parser.add_argument("--gaps", type=Path, default=ROOT / "docs/verification/LEGACY_GAPS.md")
     parser.add_argument("--runbook", type=Path, default=ROOT / "docs/verification/HOST_RUNBOOK_0395.md")
+    parser.add_argument("--candidate-host", type=Path)
+    parser.add_argument("--candidate-version")
+    parser.add_argument("--candidate-sha")
     args = parser.parse_args()
+    candidate_fields = (args.candidate_host, args.candidate_version, args.candidate_sha)
+    if any(value is not None for value in candidate_fields) and not all(
+            value is not None for value in candidate_fields):
+        parser.error("--candidate-host, --candidate-version and --candidate-sha are required together")
     report = audit_ledgers(args.implementation.read_text(encoding="utf-8"),
                            args.host.read_text(encoding="utf-8"))
     report["stageSources"] = audit_stage_sources(args.implementation.read_text(encoding="utf-8"))
@@ -244,6 +299,10 @@ def main():
     report["hostRunbook"] = audit_host_runbook(args.runbook.read_text(encoding="utf-8"),
                                                args.gaps.read_text(encoding="utf-8"),
                                                report["implementation"])
+    if args.candidate_host is not None:
+        report["candidateHost"] = audit_candidate_host(
+            args.candidate_host.read_text(encoding="utf-8"),
+            candidate_version=args.candidate_version, candidate_sha=args.candidate_sha)
     print(json.dumps(report, indent=2))
 
 
