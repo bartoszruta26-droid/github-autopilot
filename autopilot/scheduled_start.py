@@ -71,7 +71,8 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
             "CHECK_TARGET_ACCESS"):
         raise ValueError("Invalid startup plan")
     if verified_units and (not target_read or plan["nextAction"] not in
-                           ("READ_TARGET", "EXECUTE_NEXT_TASK")):
+                           ("READ_TARGET", "EXECUTE_NEXT_TASK") or
+                           plan.get("mode") not in ("NATIVE", "FALLBACK", "DIRECT_GITHUB")):
         raise ValueError("Cannot verify target work without executable startup and target evidence")
     if verified_units:
         return "WORK_VERIFIED"

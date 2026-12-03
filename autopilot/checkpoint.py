@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from autopilot.time_budget import validate_budget
+from autopilot.time_budget import validate_budget, _instant
 
 
 def validate_dependencies(tasks):
@@ -276,6 +276,15 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
         for field in ("version", "repository", "branch"):
             if previous.get(field) != checkpoint.get(field):
                 raise ValueError(f"Checkpoint identity changed: {field}")
+        if "timeBudget" in previous:
+            if "timeBudget" not in checkpoint:
+                raise ValueError("Existing time budget cannot be removed")
+            before, after = previous["timeBudget"], checkpoint["timeBudget"]
+            if any(_instant(before[key]) != _instant(after[key])
+                   for key in ("startedAt", "deadlineAt")):
+                raise ValueError("Existing time budget cannot be reset")
+            if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
+                raise ValueError("Saved clock observation cannot regress")
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)
