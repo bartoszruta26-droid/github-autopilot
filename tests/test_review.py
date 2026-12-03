@@ -118,3 +118,20 @@ class ReviewCoverageTests(unittest.TestCase):
         for paths in (["a.py","a.py"],["outside.py"],"a.py"):
             with self.subTest(paths=paths),self.assertRaises(ValueError):
                 review_plan(SHA,[],changed_paths=["a.py"],reviewed_paths=paths)
+
+
+class ReviewIdentityTests(unittest.TestCase):
+    def test_duplicate_changed_paths_rejected(self):
+        with self.assertRaises(ValueError):
+            review_plan(SHA,[],changed_paths=["a.py","a.py"],
+                        reviewed_paths=["a.py"],coverage_complete=True,base_head=OLD)
+
+    def test_finding_identity_cannot_contain_control_characters(self):
+        for key in ("F\n1","F\t1","F\x7f1"):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                review_plan(SHA,[finding(key)],changed_paths=["src/a.py"])
+
+    def test_multiline_evidence_remains_supported(self):
+        result=review_plan(SHA,[finding(evidence=["line one\nline two"])],
+                           changed_paths=["src/a.py"])
+        self.assertEqual(result["actionable"][0]["evidence"],["line one\nline two"])

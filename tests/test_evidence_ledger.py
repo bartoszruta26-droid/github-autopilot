@@ -240,3 +240,54 @@ class StageProvenanceTests(unittest.TestCase):
         stages=audit_stage_sources(content)
         self.assertEqual(stages["mapped"],impl["implementation"]["mapped"])
         self.assertEqual(stages["distinctRuns"],len(impl["implementation"]["sourceCommits"]))
+
+
+class HostRunbookConsistencyTests(unittest.TestCase):
+    def plan(self):
+        return ("### H1 — first (1)\n\n**ID:** E02.\n\n"
+                "### H2 — second (1)\n\n**ID:** E03.\n\n"
+                "### M1 — local (1, powiązania wykonane)\n\n**ID:** E01.\n")
+
+    def book(self):
+        return ("| ID | Grupa | Procedura | Wymagany dowód/warunek |\n"
+                "|---|---|---|---|\n"
+                "| E02 | H1 | Run first | Observe first |\n"
+                "| E03 | H2 | Run second | Observe second |\n")
+
+    def audit(self, document):
+        from autopilot.evidence_ledger import audit_host_runbook
+        report={"mapped":373,"unmapped":2,"unmappedIds":["E02","E03"]}
+        return audit_host_runbook(document,self.plan(),report)
+
+    def test_exact_host_partition(self):
+        self.assertEqual(self.audit(self.book()),{"planned":2,"groups":{"H1":1,"H2":1}})
+
+    def test_missing_extra_or_duplicate_scenarios_rejected(self):
+        for value in (self.book().replace("| E03 | H2 | Run second | Observe second |\n",""),
+                      self.book()+"| E04 | H2 | Extra | Evidence |\n",
+                      self.book()+"| E02 | H1 | Duplicate | Evidence |\n",
+                      self.book()+"| E01 | M1 | Completed local | Evidence |\n"):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.audit(value)
+
+    def test_wrong_group_or_noncanonical_id_rejected(self):
+        for value in (self.book().replace("E02 | H1","E02 | H2"),
+                      self.book().replace("E02","E002"),
+                      self.book().replace("E03","Ebad")):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.audit(value)
+
+    def test_procedure_and_evidence_cannot_be_empty_or_placeholder(self):
+        for label in (" ", "—", "TBD", "N/A"):
+            for field in ("Run first","Observe first"):
+                with self.subTest(label=label,field=field),self.assertRaises(ValueError):
+                    self.audit(self.book().replace(field,label))
+
+    def test_actual_runbook_matches_pending_host_groups(self):
+        from autopilot.evidence_ledger import audit_host_runbook
+        d=ROOT/"docs/verification"
+        impl=audit_ledgers((d/"LEGACY_IMPLEMENTATION_EVIDENCE.md").read_text(encoding="utf-8"),
+                           (d/"HOST_EVALUATION.md").read_text(encoding="utf-8"))["implementation"]
+        report=audit_host_runbook((d/"HOST_RUNBOOK_0395.md").read_text(encoding="utf-8"),
+                                  (d/"LEGACY_GAPS.md").read_text(encoding="utf-8"),impl)
+        self.assertEqual(report["planned"],sum(report["groups"].values()))
