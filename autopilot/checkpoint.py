@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import tempfile
 
+from autopilot.bootstrap import validate_branch_name
 from autopilot.time_budget import validate_budget, _instant
 from autopilot.concurrency import exclusive_file_lock, validate_session_id
 
@@ -119,8 +120,8 @@ def validate_checkpoint(checkpoint):
             raise ValueError(f"Invalid checkpoint {field}")
     if "repository" in checkpoint and any(part in (".", "..") for part in checkpoint["repository"].split("/")):
         raise ValueError("Invalid checkpoint repository")
-    if "branch" in checkpoint and not _identity(checkpoint["branch"]):
-        raise ValueError("Invalid checkpoint branch")
+    if "branch" in checkpoint:
+        validate_branch_name(checkpoint["branch"])
     if "sessionId" in checkpoint:
         validate_session_id(checkpoint["sessionId"])
     tasks = checkpoint.get("tasks")

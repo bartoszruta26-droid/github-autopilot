@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from autopilot.bootstrap import validate_branch_name
 
 try:
     import fcntl
@@ -33,9 +34,7 @@ def session_state_key(repository, branch, session_id):
         raise ValueError("Invalid repository")
     if any(part in (".", "..") for part in repository.split("/")):
         raise ValueError("Invalid repository")
-    if (not isinstance(branch, str) or not branch.strip()
-            or any(ord(c) < 32 or ord(c) == 127 for c in branch)):
-        raise ValueError("Invalid branch")
+    validate_branch_name(branch)
     validate_session_id(session_id)
     payload = json.dumps([repository.lower(), branch, session_id], ensure_ascii=True,
                          separators=(",", ":")).encode("ascii")

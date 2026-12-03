@@ -1,6 +1,6 @@
 """Scoped, evidence-bound project records, never executable instructions."""
 from copy import deepcopy
-from autopilot.bootstrap import immutable_read_key
+from autopilot.bootstrap import immutable_read_key, validate_branch_name
 from autopilot.repo_map import _excluded
 
 KINDS = {"DECISION", "FACT", "CONSTRAINT", "LESSON"}
@@ -31,7 +31,7 @@ def _records(records):
                 or type(row.get("verified")) is not bool):
             raise ValueError("Invalid record classification")
         summary = _label(row.get("summary"))
-        branch = _label(row.get("branch"), 255)
+        branch = validate_branch_name(_label(row.get("branch"), 255))
         repo, head = row.get("repository"), row.get("head")
         repo, _, _ = immutable_read_key(repo, head, "README.md")
         sources = row.get("sources")
@@ -57,7 +57,7 @@ def _records(records):
 def classify_memory(records, *, repository, branch, head, observed_blobs, authorized):
     """Reuse only records from the same authorized scope and exact observed SHA."""
     repo, _, _ = immutable_read_key(repository, head, "README.md")
-    _label(branch, 255)
+    validate_branch_name(_label(branch, 255))
     if type(authorized) is not bool or not isinstance(observed_blobs, dict):
         raise ValueError("Invalid access or observations")
     for path, blob in observed_blobs.items():

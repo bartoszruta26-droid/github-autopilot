@@ -1,6 +1,6 @@
 """Advisory gates for scoped writes and evidence checks."""
 import re
-from autopilot.bootstrap import immutable_read_key
+from autopilot.bootstrap import immutable_read_key, validate_branch_name
 
 
 def _flags(*values):
@@ -12,8 +12,7 @@ def preflight(*, repository, branch, planned_head, observed_head, authorized,
               mode, allowed_paths, changed_paths, rules_reviewed):
     """Check declared scope and evidence. The caller verifies real permissions."""
     _flags(authorized, rules_reviewed)
-    if not isinstance(branch, str) or not branch.strip():
-        raise ValueError("Invalid branch")
+    validate_branch_name(branch)
     immutable_read_key(repository, planned_head, "AGENTS.md")
     if observed_head is not None:
         immutable_read_key(repository, observed_head, "AGENTS.md")

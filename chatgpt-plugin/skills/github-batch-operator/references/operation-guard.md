@@ -8,3 +8,6 @@ Pomocniki autopilot.operation_guard.preflight i verify_write są lokalnymi klasy
 
 ## Współbieżność
 Stosuj concurrency.md: świeży HEAD, stabilny operationKey, warunkowy expected_sha i force=false dla współdzielonej gałęzi. Przy nieznanym skutku lub zmianie HEAD najpierw uzgodnij stan. Brak warunkowej mutacji oznacza izolację w autoryzowanej gałęzi albo blokadę.
+
+## Dosłowna tożsamość gałęzi 0.39.5
+W checkpointach, przestrzeni sesji, bramce zapisu i pamięci projektu stosuj jedną walidację dosłownej nazwy gałęzi Git. Nie rozwijaj skrótów checkout ani wyrażeń reflog, nie interpretuj składni rewizji, zakresów i refspeców jako nazwy gałęzi. Zachowuj wielkość liter i poprawne nazwy hierarchiczne; rzeczywisty ref i uprawnienia sprawdzaj osobno. Walidator semantyczny nie zastępuje odczytu GitHub.
