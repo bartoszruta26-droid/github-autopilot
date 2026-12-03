@@ -169,3 +169,30 @@ class PortfolioFreshnessTests(unittest.TestCase):
         b = project("o/b", 1, [task("two")])
         self.assertEqual(multi_repo.select_next([a,b], observed_heads={"o/b":"a"*40}),
                          {"action":"EXECUTE", "repository":"o/b", "taskId":"two"})
+
+
+class KnownEffectFreshnessTests(unittest.TestCase):
+    def fixtures(self):
+        a = project("o/a", 1, [task("source", "DONE")])
+        b = project("o/b", 100, [task("new"),
+                    {**task("existing", external=["o/a#source"]), "operationKey": "known"}])
+        return a, b
+
+    def test_missing_source_head_protects_known_effect_branch(self):
+        a, b = self.fixtures()
+        result = multi_repo.select_next([a,b], observed_heads={"o/b":"a"*40},
+                     confirmed_dependencies={"o/a#source"}, confirmed_operations={"known"})
+        self.assertEqual(result, {"action":"OBSERVE_HEAD","repository":"o/a","taskId":None})
+
+    def test_independent_project_can_run_while_known_effect_waits(self):
+        a, b = self.fixtures()
+        c = project("o/c", 10, [task("independent")])
+        result = multi_repo.select_next([a,b,c], observed_heads={"o/b":"a"*40,"o/c":"a"*40},
+                     confirmed_dependencies={"o/a#source"}, confirmed_operations={"known"})
+        self.assertEqual(result, {"action":"EXECUTE","repository":"o/c","taskId":"independent"})
+
+    def test_fresh_source_head_resumes_verification_not_new_write(self):
+        a, b = self.fixtures()
+        result = select_observed([a,b], confirmed_dependencies={"o/a#source"},
+                                 confirmed_operations={"known"})
+        self.assertEqual(result, {"action":"VERIFY_EXISTING","repository":"o/b","taskId":"existing"})
