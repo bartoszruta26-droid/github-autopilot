@@ -1,4 +1,4 @@
-"""Optional offline TTS/export runner. Requires eSpeak and FFmpeg on the host.
+"""Optional local Piper TTS and downloaded narration conversion.
 
 Not a ChatGPT Read Aloud API. No network, model downloads, publication or
 automatic installation. Use a user-authorized output directory.
@@ -18,6 +18,8 @@ PCM = {8: "pcm_u8", 16: "pcm_s16le", 24: "pcm_s24le", 32: "pcm_s32le", 64: "pcm_
 RATES = (22050, 44100, 96000, 192000, 320000)
 DEFAULT_BITS = 24
 DEFAULT_RATE = 96000
+IMPORT_FORMATS = {'.wav':'wav', '.mp3':'mp3', '.aac':'aac', '.flac':'flac',
+                  '.m4a':'mov', '.mp4':'mov', '.ogg':'ogg', '.opus':'ogg', '.webm':'matroska'}
 
 
 def audio_profile(fmt, *, bits=DEFAULT_BITS, rate=DEFAULT_RATE):
@@ -32,10 +34,82 @@ def audio_profile(fmt, *, bits=DEFAULT_BITS, rate=DEFAULT_RATE):
 
 
 
-def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE):
-    """Synthesize Polish narration locally and verify each output before saving."""
+def _run(args, **kw):
+    return subprocess.run(args, check=True, timeout=120, capture_output=True, **kw)
+
+
+def _local_file(path):
+    if path is None:
+        raise ValueError("A local file is required")
+    p = Path(path)
+    if p.is_symlink() or not p.is_file():
+        raise FileNotFoundError("Expected a regular local file")
+    return p.resolve()
+
+
+def _synthesize_piper(text, model, config, wav):
+    command = shutil.which("piper")
+    if not command:
+        raise RuntimeError("Piper is unavailable; install it explicitly. No eSpeak fallback.")
+    _run([command, "-m", str(model), "-c", str(config), "-f", str(wav)],
+         input=text.encode("utf-8"))
+
+
+def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS,
+                 rate=DEFAULT_RATE, engine="piper", model=None, config=None):
+    """Synthesize locally using a user-selected model; eSpeak is explicit only."""
     if not isinstance(text, str) or not text.strip() or len(text) > 20000 or "\x00" in text:
         raise ValueError("Expected 1–20000 characters of plain text")
+    if engine not in ("piper", "espeak"):
+        raise ValueError("Unsupported synthesis engine")
+    if engine == "piper":
+        model = _local_file(model)
+        if model.suffix != ".onnx":
+            raise ValueError("Expected local ONNX voice")
+        config = _local_file(config if config is not None else str(model)+".json")
+        json.loads(config.read_text(encoding="utf-8"))
+    elif model is not None or config is not None:
+        raise ValueError("Model/config are only for Piper")
+
+    def provide(stage):
+        wav = stage / "source.wav"
+        if engine == "piper":
+            _synthesize_piper(text, model, config, wav)
+        else:
+            command = shutil.which("espeak")
+            if not command:
+                raise RuntimeError("eSpeak unavailable")
+            source = stage / "source.txt"
+            source.write_text(text, encoding="utf-8")
+            _run([command, "-v", "pl", "-s", "150", "-w", str(wav), "-f", str(source)])
+        return wav
+
+    return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,
+                   provider=engine, language="pl")
+
+
+def import_audio(source, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS,
+                 rate=DEFAULT_RATE):
+    """Convert an existing completed audio download; never fetch or claim its origin."""
+    source = _local_file(source)
+    if source.suffix.lower() not in IMPORT_FORMATS:
+        raise ValueError("Unsupported imported media type")
+
+    def provide(stage):
+        copy = stage / ("source" + source.suffix.lower())
+        before = source.stat()
+        shutil.copyfile(source, copy)
+        after = source.stat()
+        if (before.st_size, before.st_mtime_ns, before.st_ino) != (
+                after.st_size, after.st_mtime_ns, after.st_ino):
+            raise ValueError("Source changed during import")
+        return copy
+
+    return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,
+                   provider="imported_audio", language=None)
+
+
+def _export(provide, output_dir, stem, *, formats, bits, rate, provider, language):
     if (not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem)):
         raise ValueError("Invalid output stem")
     if (not isinstance(formats, (list, tuple)) or not formats
@@ -48,21 +122,28 @@ def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS, 
     names = [stem + "." + f for f in formats] + [stem + ".json"]
     if any((root / n).exists() or (root / n).is_symlink() for n in names):
         raise FileExistsError("Output already exists")
-    tools = {name: shutil.which(name) for name in ("espeak", "ffmpeg", "ffprobe")}
+    tools = {name: shutil.which(name) for name in ("ffmpeg", "ffprobe")}
     if not all(tools.values()):
-        raise RuntimeError("Missing optional eSpeak/FFmpeg/FFprobe tools")
+        raise RuntimeError("Missing FFmpeg/FFprobe tools")
 
     def run(args, **kw):
         return subprocess.run(args, check=True, timeout=120, capture_output=True, **kw)
 
     with tempfile.TemporaryDirectory(prefix=".autopilot-audio-", dir=root) as tmp:
         stage = Path(tmp)
-        source = stage / "source.txt"
-        source.write_text(text, encoding="utf-8")
-        wav = stage / "source.wav"
-        run([tools["espeak"], "-v", "pl", "-s", "150", "-w", str(wav), "-f", str(source)])
+        wav = provide(stage)
+        if not wav.is_file() or wav.stat().st_size == 0:
+            raise ValueError("Missing or empty audio source")
+        input_args = ["-protocol_whitelist", "file,pipe", "-f",
+                      IMPORT_FORMATS[wav.suffix.lower()]]
         files = []
-        source_probe = json.loads(run([tools["ffprobe"], "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate,bits_per_sample", "-of", "json", str(wav)]).stdout)["streams"][0]
+        source_probe = json.loads(run([tools["ffprobe"], "-v", "error", *input_args,
+            "-select_streams", "a:0", "-show_entries",
+            "stream=codec_name,sample_rate,bits_per_sample,bits_per_raw_sample",
+            "-of", "json", str(wav)]).stdout)["streams"][0]
+        source_bits = int(source_probe.get("bits_per_raw_sample") or source_probe.get("bits_per_sample") or 0) or None
+        with wav.open("rb") as stream:
+            source_hash = hashlib.file_digest(stream, "sha256").hexdigest()
         for fmt in formats:
             path = stage / (stem + "." + fmt)
             profile = profiles[fmt]
@@ -75,7 +156,7 @@ def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS, 
             # VHQ precision is a libsoxr setting, not the output PCM bit depth.
             # Encode each format directly from the original lossless source.
             run([tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin",
-                 "-i", str(wav), "-map", "0:a:0", "-af",
+                 *input_args, "-i", str(wav), "-map", "0:a:0", "-af",
                  f"aresample={actual_rate}:resampler=soxr:precision=28",
                  "-c:a", encoder, *options, str(path)])
             probe = json.loads(run([tools["ffprobe"], "-v", "error", "-select_streams", "a:0",
@@ -94,10 +175,11 @@ def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS, 
                 "durationSeconds": duration, "sampleRate": int(stream["sample_rate"]),
                 "channels": int(stream["channels"]), "bitDepth": actual_bits, "bytes": len(data),
                 "sha256": hashlib.sha256(data).hexdigest()})
-        result = {"provider": "espeak", "language": "pl", "resampler": "soxr-vhq",
+        result = {"provider": provider, "language": language, "resampler": "soxr-vhq",
                   "precision": 28, "requested": {"bitDepth": bits, "sampleRate": rate},
                   "source": {"sampleRate": int(source_probe["sample_rate"]),
-                             "bitDepth": int(source_probe["bits_per_sample"])},
+                             "bitDepth": source_bits, "codec": source_probe["codec_name"],
+                             "sha256": source_hash},
                   "files": files}
         (stage / (stem + ".json")).write_text(json.dumps(result, indent=2)+"\n", encoding="utf-8")
         # Exclusive creation prevents clobbering; a failed batch removes only
@@ -118,12 +200,24 @@ def export_audio(text, output_dir, stem, *, formats=FORMATS, bits=DEFAULT_BITS, 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path)
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--input", type=Path)
+    inputs.add_argument("--import-audio", type=Path)
+    parser.add_argument("--engine", choices=("piper","espeak"), default="piper")
+    parser.add_argument("--model", type=Path)
+    parser.add_argument("--config", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--stem", default="narration")
     parser.add_argument("--formats", nargs="+", choices=FORMATS, default=list(FORMATS))
     parser.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     parser.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
     args = parser.parse_args()
-    print(json.dumps(export_audio(args.input.read_text(encoding="utf-8"),
-        args.output_dir, args.stem, formats=args.formats, bits=args.bits, rate=args.rate), indent=2))
+    options = dict(formats=args.formats, bits=args.bits, rate=args.rate)
+    if args.import_audio is not None:
+        if args.model is not None or args.config is not None:
+            parser.error("Import does not use a TTS model")
+        result = import_audio(args.import_audio,args.output_dir,args.stem,**options)
+    else:
+        result = export_audio(args.input.read_text(encoding="utf-8"),
+            args.output_dir,args.stem,engine=args.engine,model=args.model,config=args.config,**options)
+    print(json.dumps(result, indent=2))
