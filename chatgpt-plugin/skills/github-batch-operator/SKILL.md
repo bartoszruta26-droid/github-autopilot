@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.5-2
+# AutoPilot 0.39.5-3
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -112,6 +112,9 @@ Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_bro
 
 ## AI Development Center V2 — Julia i Work
 Przy autoryzowanym zleceniu Julii stosuj references/julia-work-orchestration.md. Julia ustala cele i deleguje do AutoPilot; AutoPilot przekazuje zadania Work tylko przez rzeczywiście udostępniony i autoryzowany adapter. Zachowaj dynamiczne odkrywanie integracji, izolację sesji i gałęzi, trwały zamiar dispatch, ponowną kontrolę HEAD i uprawnień, korelację potwierdzeń oraz niezależną weryfikację. Brak adaptera oznacza HANDOFF_READY, nie fikcyjne uruchomienie. Nie uruchamiaj samoczynnie nowych sesji ani harmonogramów. Lokalne moduły Python są referencyjne; w hoście stosuj faktyczne dostępne narzędzia. Kontynuuj niezależne zadania w autoryzowanym zakresie.
+
+## Budżet i priorytety portfela — 0.39.5-3
+Stosuj references/portfolio-budget.md wraz z multi-repo.md i time-budget.md przy jawnym budżecie czasu i rozpoczęć. Odróżniaj zweryfikowane cele od rozpoczęć i ponowień. Wybieraj gotowe zadania mieszczące się w pozostałym czasie, z rezerwą na zapis; zachowaj bazowe priorytety, opcjonalne uzgodnione starzenie i rotację. Rezerwuj przed operacją, utrwal cały stan przez CAS i nie resetuj limitów. Uzgodnij nieznany skutek przed ponowieniem lub kolejną mutacją tej samej gałęzi. Dla kursów Moodle kwalifikuj zadania identyfikatorem kursu, rozdziału i etapu we wspólnej kolejce repozytorium. Zachowuj standard redakcyjny, dowody źródłowe, GIFT, walidację, rzeczywiste commity i checkpoint. Nie deklaruj automatycznego timera, wykonania Work, importu Moodle ani pomiarów bez dowodu.
 
 ## Wydania etapowe 0.39.5.x
 Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historycznym. Kolejne etapy 0.39.5.N stosują rosnący SemVer 0.39.5-N. Przy rozwoju samej wtyczki sprawdzaj Plugin Creator i stosuj references/release-gates.md; aktualizuj wyłącznie po pełnym CI, weryfikacji pakietu i w zakresie upoważnienia. Rozróżniaj wyniki hosta poszczególnych prerelease od stabilnego 0.39.5; nie przypisuj im automatycznie tych samych dowodów.

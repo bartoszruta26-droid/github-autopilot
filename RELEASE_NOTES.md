@@ -1,4 +1,4 @@
-# GitHub AutoPilot 0.39.5-2 — kandydat prywatnego wydania etapowego
+# GitHub AutoPilot 0.39.5-3 — kandydat prywatnego wydania etapowego
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
@@ -47,3 +47,10 @@
 - Trwały zamiar, CAS, izolacja gałęzi, zaufana polityka CI, autoryzacja przy wywołaniu, korelacja Work ID i numeru próby, niezależne dowody.
 - Ponowna kontrola HEAD po rezerwacji, przed wywołaniem adaptera; brak transportu nie jest wykonaniem.
 - Dynamiczne rozpoznawanie integracji i wszystkie historyczne funkcje pozostają zachowane; testy hosta i rzeczywiste adaptery nadal wymagają osobnego dowodu.
+
+## 0.39.5.3 — Portfel, priorytety i budżet
+- Zgodne wstecznie filtrowanie nowych EXECUTE bez blokowania uzgadniania wcześniejszych skutków.
+- Limity globalne i per projekt, rezerwa na zapis, dopasowanie szacowanego czasu i opcjonalne ograniczone starzenie priorytetu.
+- Rezerwacje z numerem próby, rewizją oraz zakazem automatycznego odnowienia zużytego limitu; ochrona gałęzi przed nowym zapisem przy nieuzgodnionym skutku.
+- Profil etapów Moodle i rozróżnienie ukończonych jednostek od rozpoczęć, odczytów i commitów.
+- Trwałość, autoryzacja, zegar, dowody i rzeczywiste uruchomienia pozostają obowiązkiem wykonawcy. Nie zmieniono harmonogramów ani istniejących kursów.

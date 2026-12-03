@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-2 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-3 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -168,3 +168,6 @@ Dynamiczne odkrywanie integracji: `references/dynamic-discovery.md` oraz lokalny
 
 ## Wydanie etapowe 0.39.5.2
 Na podstawie wydania 0.39.5-1 zachowano dynamiczne odkrywanie i wszystkie historyczne commity. Dodano lokalny kontrakt JuliaGateway/WorkCoordinator, WorkStore SQLite, monitor, recovery i niezależne dowody. Natywne API Julia/Work nie jest częścią pakietu; dostępność i uprawnienia hosta muszą być potwierdzone. Testy: `python -m unittest discover -s tests -p 'test_work*.py' -v`.
+
+## Wydanie etapowe 0.39.5.3
+Nowy lokalny kontrakt `autopilot.portfolio_budget` łączy istniejący planer wielorepozytoryjny z rzeczywistymi obserwacjami czasu, twardym limitem rozpoczęć (także retry), opcjonalnymi limitami per projekt i szacunkami zadań. Priorytety bazowe pozostają niezmienne; opcjonalne starzenie jest ograniczone do 100. Współpracujący wykonawca zapisuje rezerwację przez CAS przed mutacją, uzgadnia skutek i oddziela rozpoczęcia od ukończonych celów. Profil Moodle znajduje się w `chatgpt-plugin/skills/github-batch-operator/references/portfolio-budget.md`. To kontrakt instruktażowy i lokalny, nie zegar hosta ani wdrożony globalny scheduler.
