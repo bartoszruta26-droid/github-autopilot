@@ -10,7 +10,7 @@ import sqlite3
 import re
 
 from autopilot.concurrency import exclusive_file_lock, validate_session_id
-from autopilot.work_evidence import verify_work_evidence, work_report
+from autopilot.work_evidence import verify_work_evidence, work_report, EvidenceError
 from autopilot.work_orchestration import (
     IDENTITY, julia_gateway, work_orchestrator, work_dispatcher,
     work_monitor, work_recovery,
@@ -62,14 +62,27 @@ class WorkStore:
         db.execute("INSERT INTO event VALUES (?,?,?,?)",
                    (key, version, packet["state"], packet["attempts"]))
 
-    def submit(self, order, *, authorized):
+    @staticmethod
+    def _policy(required_checks, require_change):
+        if (type(require_change) is not bool
+                or not isinstance(required_checks, (list, tuple))
+                or not required_checks
+                or not all(isinstance(c, str) and c.strip() and len(c) <= 4096
+                           and not any(ord(ch)<32 or ord(ch)==127 for ch in c)
+                           for c in required_checks)
+                or len(set(required_checks)) != len(required_checks)):
+            raise EvidenceError("Invalid trusted verification policy")
+        return dict(requiredChecks=sorted(required_checks), requireChange=require_change)
+
+    def submit(self, order, *, authorized, required_checks, require_change=True):
         packet = work_orchestrator(julia_gateway(order, authorized=authorized))
+        packet["verificationPolicy"] = self._policy(required_checks, require_change)
         key = packet["operationKey"]
         with self._transaction() as db:
             row = db.execute("SELECT version,packet FROM work WHERE key=?", (key,)).fetchone()
             if row:
                 record = _record(row)
-                if any(record["packet"][k] != packet[k] for k in (*IDENTITY, "scope", "criteria")):
+                if any(record["packet"].get(k) != packet[k] for k in (*IDENTITY, "scope", "criteria", "verificationPolicy")):
                     raise Conflict("Operation key already bound to another order")
                 return record
             db.execute("INSERT INTO work VALUES (?,?,?)", (key, 0, _encode(packet)))
@@ -96,7 +109,7 @@ class WorkStore:
             packet = transform(previous["packet"])
             if packet == previous["packet"]:
                 return previous, False
-            if any(packet[k] != previous["packet"][k] for k in (*IDENTITY, "scope", "criteria")):
+            if any(packet.get(k) != previous["packet"].get(k) for k in (*IDENTITY, "scope", "criteria", "verificationPolicy")):
                 raise Conflict("Immutable order identity changed")
             if dispatch_head is not None and packet["state"] == "DISPATCH_PENDING":
                 if packet["head"] != dispatch_head:
@@ -177,17 +190,21 @@ class WorkStore:
             lambda p: work_monitor(p, observation))
         return record
 
-    def verify(self, key, version, evidence, *, authenticated, required_checks,
-               require_change=True):
-        """Commit a complete independent receipt summary using checkpoint CAS.
-
-        Caller supplies trusted policy and independently authenticated evidence.
-        Keep underlying evidence in a private verifier log for later inspection.
-        """
-        record, _ = self._transition(key, version,
-            lambda p: verify_work_evidence(p, evidence, authenticated=authenticated,
-                                           required_checks=required_checks,
-                                           require_change=require_change))
+    def verify(self, key, version, evidence, *, authenticated):
+        """Use the immutable policy pinned when the trusted order was accepted."""
+        if authenticated is not True:
+            raise PermissionError("Independent verifier not authenticated")
+        def verify_packet(packet):
+            policy = packet.get("verificationPolicy")
+            if not isinstance(policy, dict):
+                raise EvidenceError("Legacy order lacks pinned policy; reconcile externally")
+            canonical = self._policy(policy.get("requiredChecks"), policy.get("requireChange"))
+            if policy != canonical:
+                raise EvidenceError("Invalid stored policy")
+            return verify_work_evidence(packet, evidence, authenticated=True,
+                                        required_checks=canonical["requiredChecks"],
+                                        require_change=canonical["requireChange"])
+        record, _ = self._transition(key, version, verify_packet)
         return record
 
     def report(self, key):
