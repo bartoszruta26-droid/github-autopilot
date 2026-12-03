@@ -40,11 +40,15 @@ def _gate(session, expected_url, authorized, within_budget, guide_verified):
 
 
 def _run(session, args, timeout):
+    return _run_cli(['--session', session, *args], timeout)
+
+
+def _run_cli(args, timeout):
     cli = shutil.which('browser-act')
     if not cli:
         raise ExecutorError('BrowserAct CLI missing')
     try:
-        result = subprocess.run([cli, '--session', session, *args], check=True,
+        result = subprocess.run([cli, *args], check=True,
                                 timeout=timeout, capture_output=True)
         if len(result.stdout) > 2 * 1024 * 1024:
             raise ExecutorError('Browser state exceeds limit')
@@ -245,3 +249,30 @@ def inspect_click_journal(*, session, expected_url, response_id, job_id, action,
             or result != {**pending, 'state': 'CLICK_COMMAND_RETURNED'}):
         raise ExecutorError('Returned command journal mismatch')
     return {**result, 'action': 'CLICK_COMMAND_RETURNED', 'audioVerified': False}
+
+
+def discover_existing(*, kind, authorized, within_budget, guide_verified,
+                      session=None, show_private=False, budget_seconds=10):
+    """List existing CLI browsers/sessions/tabs, never open or switch one."""
+    if any(v is not True for v in (authorized, within_budget, guide_verified)):
+        raise ExecutorError('Authorization, budget or runtime guide not confirmed')
+    if type(show_private) is not bool:
+        raise ValueError('Invalid private display choice')
+    if kind == 'tabs':
+        if not isinstance(session, str) or not _ID.fullmatch(session):
+            raise ValueError('Expected existing session identity')
+        args = ['--session', session, 'tab', 'list']
+    elif kind in ('sessions', 'browsers') and session is None:
+        args = ['session' if kind == 'sessions' else 'browser', 'list']
+    else:
+        raise ValueError('Expected a read-only discovery operation')
+    deadline = _deadline(budget_seconds)
+    raw = _run_cli(args, _remaining(deadline))
+    _remaining(deadline)
+    data = raw.encode('utf-8')
+    result = {'action': 'DISCOVERY_RETURNED', 'kind': kind,
+              'outputBytes': len(data), 'outputSha256': hashlib.sha256(data).hexdigest(),
+              'sessionVerified': False, 'browserControlVerified': False, 'exportVerified': False}
+    if show_private:
+        result['privateOutput'] = raw
+    return result
