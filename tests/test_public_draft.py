@@ -149,3 +149,48 @@ class PublicDraftIntegrityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     prepare_public(output)
             self.assertFalse(output.exists())
+
+
+class PublicDraftReproducibilityTests(unittest.TestCase):
+    def test_public_draft_bytes_do_not_depend_on_build_clock(self):
+        from unittest.mock import patch
+        import time
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            a, b = root / "a.zip", root / "b.zip"
+            with patch("zipfile.time.localtime", return_value=time.struct_time((2025,1,1,0,0,0,2,1,-1))):
+                prepare_public(a)
+            with patch("zipfile.time.localtime", return_value=time.struct_time((2026,1,1,0,0,0,3,1,-1))):
+                prepare_public(b)
+            self.assertEqual(a.read_bytes(), b.read_bytes())
+
+    def test_public_draft_member_metadata_is_stable(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "draft.zip"
+            prepare_public(out)
+            with zipfile.ZipFile(out) as archive:
+                self.assertEqual(archive.namelist(), sorted(archive.namelist()))
+                for info in archive.infolist():
+                    with self.subTest(path=info.filename):
+                        self.assertEqual(info.date_time, (1980,1,1,0,0,0))
+                        self.assertEqual(info.create_system, 3)
+                        self.assertEqual(info.external_attr >> 16, 0o100644)
+
+    def test_public_receipt_hashes_actual_overlay_and_logo(self):
+        import hashlib
+        from test_public_listing_integrity import png_parts
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            logo = root / "logo.png"
+            logo.write_bytes(b"".join(png_parts()))
+            out = root / "draft.zip"
+            report = prepare_public(out, logo)
+            self.assertEqual(report["status"], "DRAFT_NOT_SUBMISSION_READY")
+            self.assertIn("portal validation and attestations", report["missing"])
+            self.assertEqual(report.get("sha256"), hashlib.sha256(out.read_bytes()).hexdigest())
+            with zipfile.ZipFile(out) as archive:
+                expected = {name: hashlib.sha256(archive.read(name)).hexdigest()
+                            for name in archive.namelist()}
+            self.assertEqual(report.get("fileSha256"), expected)
+            self.assertEqual(report["files"], len(expected))
+            self.assertIn("assets/public-logo.png", expected)
