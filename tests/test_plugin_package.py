@@ -523,9 +523,8 @@ class ResumeQueueTests(unittest.TestCase):
         self.assertEqual(task["attempts"]["minimum"], 0)
         self.assertEqual(task["commitSha"]["pattern"], "^[a-f0-9]{40}$")
 
-if __name__ == "__main__":
-    unittest.main()
 
+class ScheduledBootstrapPackageTests(unittest.TestCase):
     def test_scheduled_bootstrap_discoverability_and_no_activation_claim(self):
         skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
         guide = (REFS / "scheduled-bootstrap.md").read_text(encoding="utf-8")
@@ -540,3 +539,7 @@ if __name__ == "__main__":
         description = manifest["extensions"]["com.openai"]["interface"]["longDescription"]
         self.assertIn("GitHub-first", description)
         self.assertIn("nie gwarantuje natywnego", description)
+
+
+if __name__ == "__main__":
+    unittest.main()
