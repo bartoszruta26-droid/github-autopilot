@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 from autopilot.work_store import WorkStore, Conflict
 from autopilot.concurrency import ResourceBusy
+from autopilot.work_evidence import EvidenceError
 
 def order(**overrides):
     return dict(dict(orderId="J1", sessionId="session-a", taskId="T1",
@@ -146,9 +147,27 @@ class StoreTests(unittest.TestCase):
             self.store.monitor(self.key, p["version"], o, authenticated=False)
         v = self.store.monitor(self.key, p["version"], o, authenticated=True)
         self.assertEqual(v["packet"]["state"], "VERIFY_PENDING")
-        v = self.store.monitor(self.key, v["version"], o, authenticated=True,
+        with self.assertRaises(TypeError):
+            self.store.monitor(self.key, v["version"], o, authenticated=True,
                                verified_head="b"*40, criteria_verified=True)
-        self.assertEqual(v["packet"]["state"], "VERIFIED")
+        proof = dict(o, branchHead="b"*40, scopeVerified=True, ancestryVerified=True,
+                     criteria=[dict(index=0, passed=True, ref="test:1")],
+                     checks=[dict(name="verify", head="b"*40, status="success", ref="ci:1")])
+        with self.assertRaises(PermissionError):
+            self.store.verify(self.key, v["version"], proof, authenticated=False,
+                              required_checks=["verify"])
+        with self.assertRaises(EvidenceError):
+            self.store.verify(self.key, v["version"], proof, authenticated=True,
+                              required_checks=["verify", "security"])
+        self.assertEqual(self.store.read(self.key), v)
+        verified = self.store.verify(self.key, v["version"], proof, authenticated=True,
+                                     required_checks=["verify"])
+        self.assertEqual(verified["packet"]["state"], "VERIFIED")
+        self.assertTrue(self.store.report(self.key)["verified"])
+        self.assertEqual(WorkStore(self.path).report(self.key)["verifiedCommit"], "b"*40)
+        with self.assertRaises(Conflict):
+            self.store.verify(self.key, v["version"], proof, authenticated=True,
+                              required_checks=["verify"])
 
     def test_events_do_not_expose_scope_or_session(self):
         self.submit()
