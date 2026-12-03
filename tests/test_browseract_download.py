@@ -1,0 +1,88 @@
+"""Offline contract tests of selected, explicitly authorized HTTPS downloads."""
+import hashlib
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from autopilot.browseract_download import fetch_selected_download, DownloadError
+
+class Response(io.BytesIO):
+    status=200
+    headers={}
+
+class DownloadTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.data=b"test audio data"
+        self.row={"guid":"g1","file_name":"voice.mp3","file_size":len(self.data),
+                  "status":"completed","progress":100,"expires_at":9999999999999,
+                  "download_url":"https://storage.example.invalid/file?signature=secret"}
+        self.obs={"task_id":"t1","status":"finished","download_files":[self.row]}
+        self.patch=patch("autopilot.browseract_download.request.build_opener")
+        self.builder=self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.open=self.builder.return_value.open
+        self.open.return_value=Response(self.data)
+
+    def fetch(self,**kw):
+        return fetch_selected_download("t1",self.obs,**{
+            "selected_guid":"g1","transfer_dir":self.root,
+            "approved_hosts":["storage.example.invalid"],"authorized":True,
+            "within_budget":True,"timeout":5,**kw})
+
+    def test_selected_file_and_no_credential_forwarding(self):
+        result=self.fetch()
+        self.assertEqual(result["action"],"TRANSFER_DOWNLOADED")
+        self.assertEqual(result["sha256"],hashlib.sha256(self.data).hexdigest())
+        self.assertEqual((self.root/"voice.mp3").read_bytes(),self.data)
+        req=self.open.call_args.args[0]
+        self.assertEqual(req.get_method(),"GET")
+        self.assertIsNone(req.get_header("Authorization"))
+        self.assertIsNone(req.get_header("Cookie"))
+        self.assertNotIn("signature",str(result))
+
+    def test_denial_and_expiry_no_request(self):
+        self.assertEqual(self.fetch(authorized=False)["action"],"BLOCKED")
+        self.assertEqual(self.fetch(within_budget=False)["action"],"TIME_END")
+        self.row["expires_at"]=1
+        self.assertEqual(self.fetch()["action"],"DOWNLOAD_EXPIRED")
+        self.open.assert_not_called()
+
+    def test_unapproved_or_unsafe_url_no_request(self):
+        for url in ("http://storage.example.invalid/file","https://evil.invalid/file",
+                    "https://storage.example.invalid@evil.invalid/file",
+                    "https://storage.example.invalid:444/file",
+                    "https://storage.example.invalid/file#fragment",
+                    "https://storage.example.invalid.evil.invalid/file"):
+            self.row["download_url"]=url
+            with self.subTest(url=url),self.assertRaises(DownloadError): self.fetch()
+        self.open.assert_not_called()
+
+    def test_no_overwrite(self):
+        dest=self.root/"voice.mp3"
+        dest.write_bytes(b"old")
+        with self.assertRaises(FileExistsError): self.fetch()
+        self.assertEqual(dest.read_bytes(),b"old")
+        self.open.assert_not_called()
+
+    def test_truncated_or_oversize_body_not_published(self):
+        for data in (b"short",self.data+b"extra"):
+            self.open.return_value=Response(data)
+            with self.assertRaises(DownloadError): self.fetch()
+            self.assertEqual(list(self.root.iterdir()),[])
+
+    def test_non_success_status_not_published(self):
+        response=Response(self.data)
+        response.status=206
+        self.open.return_value=response
+        with self.assertRaises(DownloadError): self.fetch()
+        self.assertEqual(list(self.root.iterdir()),[])
+
+    def test_timeout_and_transport_error_sanitized(self):
+        self.open.side_effect=OSError("signature=secret")
+        with self.assertRaisesRegex(DownloadError,"Transfer failed"):
+            self.fetch()
+        self.assertEqual(list(self.root.iterdir()),[])
