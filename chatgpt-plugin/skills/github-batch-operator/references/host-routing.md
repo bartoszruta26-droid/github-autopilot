@@ -9,3 +9,6 @@ Rozpoznaj rzeczywisty host CHAT/WORK/UNKNOWN niezależnie od Bootstrap i trybu w
 5. Raportuj host, podstawę obserwacji, trasę DIRECT/WORK_NATIVE/BLOCKED i uzasadnienie. Licz rzeczywiste operacje i ukończone zadania. quotaSavings = null bez wiarygodnych danych. Nie obchodź limitów ani mechanizmów potwierdzenia platformy.
 
 Pomocnik autopilot.host_routing.route_operation klasyfikuje przekazane obserwacje. Nie przełącza hosta, nie uruchamia agenta, nie steruje naliczaniem limitów i nie nadaje uprawnień.
+
+## Utrzymanie 0.38.x
+Identyfikatory operacji muszą być kanoniczne (małe litery ASCII, cyfry, `_` i `-` w segmentach oddzielonych kropką). Nie normalizuj błędnego identyfikatora do innej trasy. Przestrzenie `repo`, `ci` i `plugin` są zastrzeżone także bez kropki; wymagają właściwego bezpośredniego dostawcy.
