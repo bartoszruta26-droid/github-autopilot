@@ -15,68 +15,75 @@ def project(name, priority, tasks):
                            "tasks": tasks}}
 
 
+def select_observed(projects, **kwargs):
+    # Synthetic test fixture: observations supplied explicitly, never by production code.
+    kwargs.setdefault("observed_heads", {p["repository"]: p["checkpoint"]["head"]
+                                         for p in projects})
+    return multi_repo.select_next(projects, **kwargs)
+
+
 class MultiRepoTests(unittest.TestCase):
     def test_priority_and_rotation(self):
         projects = [project("o/a", 60, [task("one")]), project("o/b", 90, [task("two")]),
                     project("o/c", 90, [task("three")])]
-        self.assertEqual(multi_repo.select_next(projects)["repository"], "o/b")
-        self.assertEqual(multi_repo.select_next(projects, last_repository="o/b")["repository"], "o/c")
+        self.assertEqual(select_observed(projects)["repository"], "o/b")
+        self.assertEqual(select_observed(projects, last_repository="o/b")["repository"], "o/c")
 
     def test_pending_ci_does_not_block_independent_project(self):
         projects = [project("o/a", 100, [task("one", "VERIFY")]),
                     project("o/b", 1, [task("two")])]
-        self.assertEqual(multi_repo.select_next(projects)["repository"], "o/b")
-        self.assertEqual(multi_repo.select_next(projects[:1])["action"], "VERIFY_REMOTE")
+        self.assertEqual(select_observed(projects)["repository"], "o/b")
+        self.assertEqual(select_observed(projects[:1])["action"], "VERIFY_REMOTE")
 
     def test_active_recovery_precedes_priority(self):
         projects = [project("o/a", 1, [task("one", "ACTIVE")]),
                     project("o/b", 100, [task("two")])]
-        self.assertEqual(multi_repo.select_next(projects)["action"], "RECONCILE_ACTIVE")
-        self.assertEqual(multi_repo.select_next(projects)["repository"], "o/a")
+        self.assertEqual(select_observed(projects)["action"], "RECONCILE_ACTIVE")
+        self.assertEqual(select_observed(projects)["repository"], "o/a")
 
     def test_multiple_active_rejected(self):
         with self.assertRaises(ValueError):
-            multi_repo.select_next([project("o/a", 1, [task("one", "ACTIVE")]),
+            select_observed([project("o/a", 1, [task("one", "ACTIVE")]),
                                     project("o/b", 2, [task("two", "ACTIVE")])])
 
     def test_case_insensitive_duplicate_rejected(self):
         with self.assertRaises(ValueError):
-            multi_repo.select_next([project("o/a", 1, []), project("O/A", 2, [])])
+            select_observed([project("o/a", 1, []), project("O/A", 2, [])])
 
     def test_cross_repo_requires_done_and_fresh_proof(self):
         projects = [project("o/a", 1, [task("one", "DONE")]),
                     project("o/b", 100, [task("two", external=["o/a#one"])])]
-        self.assertEqual(multi_repo.select_next(projects)["action"], "BLOCKED")
-        self.assertEqual(multi_repo.select_next(projects, confirmed_dependencies={"o/a#one"})["repository"], "o/b")
+        self.assertEqual(select_observed(projects)["action"], "BLOCKED")
+        self.assertEqual(select_observed(projects, confirmed_dependencies={"o/a#one"})["repository"], "o/b")
 
     def test_cross_repo_cycle_rejected(self):
         projects = [project("o/a", 1, [task("one", external=["o/b#two"])]),
                     project("o/b", 100, [task("two", external=["o/a#one"])])]
         with self.assertRaises(ValueError):
-            multi_repo.select_next(projects)
+            select_observed(projects)
 
     def test_checkpoint_identity_mismatch_rejected(self):
         p = project("o/a", 1, [])
         p["checkpoint"]["repository"] = "o/other"
         with self.assertRaises(ValueError):
-            multi_repo.select_next([p])
+            select_observed([p])
 
     def test_complete_not_replayed(self):
-        self.assertEqual(multi_repo.select_next([project("o/a", 1, [task("one", "DONE")])])["action"], "COMPLETE")
+        self.assertEqual(select_observed([project("o/a", 1, [task("one", "DONE")])])["action"], "COMPLETE")
 
     def test_stale_head_requires_reconciliation_before_selection(self):
         projects = [project("o/a", 100, [task("one")]), project("o/b", 1, [task("two")])]
-        result = multi_repo.select_next(projects, observed_heads={"o/a": "b"*40})
+        result = select_observed(projects, observed_heads={"o/a": "b"*40})
         self.assertEqual(result["action"], "RECONCILE_HEAD")
         self.assertEqual(result["repository"], "o/a")
 
     def test_no_project_scope_rejected(self):
         with self.assertRaises(ValueError):
-            multi_repo.select_next([])
+            select_observed([])
 
     def test_unknown_dependency_rejected(self):
         with self.assertRaises(ValueError):
-            multi_repo.select_next([project("o/a", 1, [task("one", external=["o/b#two"])])])
+            select_observed([project("o/a", 1, [task("one", external=["o/b#two"])])])
 
 
     def test_single_repo_planner_does_not_bypass_external_dependency(self):
@@ -87,44 +94,44 @@ class MultiRepoTests(unittest.TestCase):
     def test_confirmed_existing_operation_is_verified_not_replayed(self):
         p = project("o/a", 1, [task("one")])
         p["checkpoint"]["tasks"][0]["operationKey"] = "o/a:main:one"
-        result = multi_repo.select_next([p], confirmed_operations={"o/a:main:one"})
+        result = select_observed([p], confirmed_operations={"o/a:main:one"})
         self.assertEqual(result["action"], "VERIFY_EXISTING")
 
     def test_done_cannot_depend_on_unfinished_external_task(self):
         with self.assertRaises(ValueError):
-            multi_repo.select_next([project("o/a", 1, [task("one", "DONE", external=["o/b#two"])]),
+            select_observed([project("o/a", 1, [task("one", "DONE", external=["o/b#two"])]),
                                     project("o/b", 1, [task("two")])])
 
     def test_pending_ci_protects_same_branch_from_new_writes(self):
         p = project("o/a", 1, [task("one", "VERIFY"), task("two")])
-        self.assertEqual(multi_repo.select_next([p])["action"], "VERIFY_REMOTE")
+        self.assertEqual(select_observed([p])["action"], "VERIFY_REMOTE")
 
     def test_confirmed_later_ready_precedes_new_write_on_same_branch(self):
         p = project("o/a", 1, [task("new"), task("existing")])
         p["checkpoint"]["tasks"][1]["operationKey"] = "confirmed"
-        self.assertEqual(multi_repo.select_next([p], confirmed_operations={"confirmed"}),
+        self.assertEqual(select_observed([p], confirmed_operations={"confirmed"}),
                          {"action": "VERIFY_EXISTING", "repository": "o/a", "taskId": "existing"})
 
     def test_unconfirmed_external_dependency_does_not_skip_to_verification(self):
         a = project("o/a", 1, [task("one", "DONE")])
         b = project("o/b", 100, [task("new"), task("existing", external=["o/a#one"])])
         b["checkpoint"]["tasks"][1]["operationKey"] = "confirmed"
-        p = multi_repo.select_next([a,b], confirmed_operations={"confirmed"})
+        p = select_observed([a,b], confirmed_operations={"confirmed"})
         self.assertEqual((p["action"],p["taskId"]),("EXECUTE","new"))
 
     def test_exhausted_ready_task_does_not_block_independent_project(self):
         a = project("o/a", 100, [{**task("old"), "attempts": 3}])
         b = project("o/b", 1, [{**task("new"), "attempts": 2}])
-        self.assertEqual(multi_repo.select_next([a,b]),
+        self.assertEqual(select_observed([a,b]),
                          {"action": "EXECUTE", "repository": "o/b", "taskId": "new"})
 
     def test_exhausted_ready_only_is_blocked(self):
         a = project("o/a", 100, [{**task("old"), "attempts": 3}])
-        self.assertEqual(multi_repo.select_next([a])["action"], "BLOCKED")
+        self.assertEqual(select_observed([a])["action"], "BLOCKED")
 
     def test_exhausted_operation_still_verifies_existing_effect(self):
         a = project("o/a", 100, [{**task("old"), "attempts": 3, "operationKey": "known"}])
-        self.assertEqual(multi_repo.select_next([a], confirmed_operations=["known"])["action"],
+        self.assertEqual(select_observed([a], confirmed_operations=["known"])["action"],
                          "VERIFY_EXISTING")
 
 class PortfolioFreshnessTests(unittest.TestCase):

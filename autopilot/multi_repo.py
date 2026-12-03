@@ -98,6 +98,8 @@ def select_next(projects, last_repository=None, observed_heads=None,
         key, task = active[0]
         if stale(key):
             return result("RECONCILE_HEAD", key)
+        if key not in heads:
+            return result("OBSERVE_HEAD", key)
         return result("RECONCILE_ACTIVE", key, task)
 
     # Stable round-robin within priority tiers, starting after saved cursor.
@@ -112,6 +114,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
             return result("RECONCILE_HEAD", key)
 
     pending = []
+    missing_heads = []
     for key in order:
         queue = by_repo[key]["checkpoint"]["tasks"]
         verification = next((t for t in queue if t["state"] == "VERIFY"), None)
@@ -128,6 +131,16 @@ def select_next(projects, last_repository=None, observed_heads=None,
                    or stale(d.split("#", 1)[0])
                    for d in task.get("externalDependsOn", [])):
                 continue
+            if (task.get("operationKey") not in confirmed_operations
+                    and task.get("attempts", 0) >= MAX_OPERATION_ATTEMPTS):
+                continue
+            needed = [d.split("#", 1)[0] for d in task.get("externalDependsOn", [])
+                      if d.split("#", 1)[0] not in heads]
+            if key not in heads:
+                needed.insert(0, key)
+            if needed:
+                missing_heads.extend(needed)
+                continue
             ready.append(task)
         # Reconcile a known effect on this branch before another mutation.
         for task in ready:
@@ -136,8 +149,16 @@ def select_next(projects, last_repository=None, observed_heads=None,
         for task in ready:
             if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
                 return result("EXECUTE", key, task)
+    if missing_heads:
+        return result("OBSERVE_HEAD", missing_heads[0])
     if pending:
-        return result("VERIFY_REMOTE", *pending[0])
+        key, task = pending[0]
+        if key not in heads:
+            return result("OBSERVE_HEAD", key)
+        return result("VERIFY_REMOTE", key, task)
     if all(t["state"] == "DONE" for t in tasks.values()):
+        for key in order:
+            if key not in heads:
+                return result("OBSERVE_HEAD", key)
         return result("COMPLETE")
     return result("BLOCKED")

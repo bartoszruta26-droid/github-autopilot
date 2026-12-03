@@ -22,3 +22,6 @@ Przed planowaniem odrzuć powtarzające się operationKey we wszystkich checkpoi
 W wybranym projekcie przejrzyj wszystkie kwalifikujące się READY z potwierdzonymi skutkami, zanim wybierzesz nowe READY z tej samej kolejki. Nie omijaj VERIFY, kontroli lokalnych i zewnętrznych zależności ani świeżości HEAD. Niezależne repozytoria zachowują ustalony priorytet i rotację.
 
 Po trzech rzeczywistych nieudanych próbach tego samego zadania z utrwalonym attempts >= 3 nie wybieraj go do nowego EXECUTE. Nadal uzgadniaj ACTIVE, VERIFY i znany skutek VERIFY_EXISTING. Wybierz inne kwalifikujące się zadanie; jeśli ich brak, zgłoś BLOCKED i zaplanuj odrębne rozwiązanie bez resetowania licznika. Starsze zadania bez attempts zachowują domyślną wartość 0.
+
+## Świeże obserwacje 0.39.5
+Brak aktualnego HEAD nie jest równoznaczny ze zgodnością. Planer zwraca OBSERVE_HEAD dla projektu wymagającego odczytu przed ACTIVE, VERIFY, EXECUTE, VERIFY_EXISTING lub zamknięciem portfela. Zależność zewnętrzna potrzebuje dowodu i aktualnego HEAD projektu źródłowego. Jeżeli inny niezależny READY ma wszystkie potrzebne obserwacje, wolno go wykonać bez oczekiwania na brakujący odczyt, o ile nie ma globalnego ACTIVE ani znanej rozbieżności HEAD. Nie wstawiaj zapisanego SHA jako rzekomej świeżej obserwacji. Pomocnik nie wykonuje sieciowych odczytów.

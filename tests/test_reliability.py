@@ -46,7 +46,8 @@ class ReliabilityTests(unittest.TestCase):
     def test_distinct_global_keys_allow_verification(self):
         a = project("o/a", [task(operationKey="o/a:main:one")])
         b = project("o/b", [task(operationKey="o/b:main:one")])
-        self.assertEqual(select_next([a, b], confirmed_operations={"o/a:main:one"})["action"],
+        self.assertEqual(select_next([a, b], observed_heads={"o/a":"a"*40, "o/b":"a"*40},
+                                     confirmed_operations={"o/a:main:one"})["action"],
                          "VERIFY_EXISTING")
 
     def test_active_task_cannot_depend_on_unfinished_local_task(self):
