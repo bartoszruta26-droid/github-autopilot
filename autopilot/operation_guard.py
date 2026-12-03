@@ -53,8 +53,7 @@ def verify_write(*, commit_sha, observed_commit, content_match, diff_in_scope,
         reasons.append("CONTENT_MISMATCH")
     if not diff_in_scope:
         reasons.append("DIFF_OUTSIDE_SCOPE")
-    if tests_required and (ci_head != commit_sha or ci_status != "success"):
-        reasons.append("CI_NOT_VERIFIED")
-    elif ci_head == commit_sha and ci_status not in (None, "success"):
+    if (tests_required or ci_head is not None or ci_status is not None) and (
+            ci_head != commit_sha or ci_status != "success"):
         reasons.append("CI_NOT_VERIFIED")
     return {"verified": not reasons, "reasons": reasons}

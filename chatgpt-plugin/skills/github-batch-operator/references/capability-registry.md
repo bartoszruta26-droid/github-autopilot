@@ -13,3 +13,6 @@ Pomocniczy autopilot.registry.select_capabilities realizuje deterministyczną he
 
 ## Utrzymanie 0.39.5
 Identyfikatory możliwości mają kanoniczne małe segmenty ASCII, oddzielone kropkami; nie poprawiaj niekanonicznych wejść przez zgadywanie. Całe przestrzenie repo i ci, także nazwy bez kropki, wymagają oficjalnego GitHub; plugin wymaga Plugin Creator i jawnego polecenia. Nazwy dostawców z niedozwolonymi znakami sterującymi odrzuć. To ograniczenie doboru, nie uwierzytelnienie dostawcy.
+
+## 0.39.5 — tożsamość sesji
+Zarówno bieżący identyfikator sesji, jak i identyfikatory obserwacji kandydatów muszą być niepustymi dosłownymi ciągami bez znaków sterujących ASCII i DEL. Nie normalizuj ich ani nie dopasowuj przybliżeniem; odmienna poprawna sesja pozostaje STALE_SESSION.

@@ -11,3 +11,6 @@ Stosuj concurrency.md: świeży HEAD, stabilny operationKey, warunkowy expected_
 
 ## Dosłowna tożsamość gałęzi 0.39.5
 W checkpointach, przestrzeni sesji, bramce zapisu i pamięci projektu stosuj jedną walidację dosłownej nazwy gałęzi Git. Nie rozwijaj skrótów checkout ani wyrażeń reflog, nie interpretuj składni rewizji, zakresów i refspeców jako nazwy gałęzi. Zachowuj wielkość liter i poprawne nazwy hierarchiczne; rzeczywisty ref i uprawnienia sprawdzaj osobno. Walidator semantyczny nie zastępuje odczytu GitHub.
+
+## 0.39.5 — integralność opcjonalnych obserwacji CI
+Brak wymaganych testów może dopuścić niezależny odczyt commitu i diff bez CI, jeżeli plan uzasadnia taki zakres. Jeżeli jednak podano SHA albo wynik CI, wymagaj kompletnej pary dotyczącej dokładnie tego commitu i sukcesu. Nie ignoruj obcych, częściowych, oczekujących ani negatywnych obserwacji poprzez ustawienie tests_required=False. Brak dowodu pozostawia weryfikację otwartą.
