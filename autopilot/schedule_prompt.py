@@ -8,6 +8,7 @@ import hashlib
 import re
 
 HEADER = '@GitHub AutoPilot @GitHub @Superpowers\n\n'
+FULL_HEADER = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7\n\n'
 MARKER = 'AUTOPILOT-START-V2'
 CAP = 'DEBUG PRZY NIEPOWODZENIU (maks. 3 krótkie wiersze)'
 SHORT = 'w dotychczasowym krótkim formacie'
@@ -35,9 +36,10 @@ def prompt_sha256(prompt):
 def migrate_prompt(prompt):
     """Propose a minimal change; reject unrelated or ambiguous legacy text."""
     prompt_sha256(prompt)
-    if not prompt.startswith(HEADER):
+    header = next((h for h in (FULL_HEADER, HEADER) if prompt.startswith(h)), None)
+    if header is None:
         raise ValueError('Unrecognized schedule header')
-    body = prompt[len(HEADER):]
+    body = prompt[len(header):]
     if re.search(r'\b(?:VERBOSE|DEBUG)\s+[012]\b', body, re.I):
         raise ValueError('Explicit lower reporting level requires review')
     if body.count(CAP) > 1 or body.count(SHORT) > 1:
@@ -48,7 +50,7 @@ def migrate_prompt(prompt):
         raise ValueError('Unexpected existing migration block')
     body = body.replace(CAP, 'DEBUG PRZY NIEPOWODZENIU (pełna bezpieczna diagnostyka)')
     body = body.replace(SHORT, 'w pełnym formacie DEBUG 3')
-    return HEADER + BLOCK + body
+    return header + BLOCK + body
 
 
 def plan_migration(prompt, *, expected_sha256):
