@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39
+# AutoPilot 0.39.1
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -86,3 +86,6 @@ Brak transakcyjnej blokady między sesjami nie daje gwarancji exactly-once; najp
 
 ## Profil Hi-Res
 Przy eksporcie narracji stosuj references/audio-export.md. Domyślnie 24 bit / 96 kHz, SoXR VHQ precision=28. Weryfikuj rzeczywisty format, głębię i częstotliwość, jawnie raportuj ograniczenia kodeka i źródłowe parametry. Nie nazywaj lokalnego TTS lektorem ChatGPT.
+
+## Browser TTS, Work i Piper
+Stosuj references/browser-audio.md oraz references/audio-export.md. Rozpoznaj Browser przy zadaniu narracji; odczyt kart nie jest sterowaniem, a brak originating browser context nie jest zalogowaną sesją. W dostępnym Work przekaż wyłącznie konieczne kliknięcie Read Aloud i pobranie z rzeczywiście dostępnego eksportu, zapisz WORK_PENDING przed działaniem. Po zgodnym receipt AutoPilot weryfikuje plik, konwertuje i kontynuuje kolejkę bez ponownego kliknięcia. Brak sterowania lub eksportu oznacza HANDOFF_READY/BLOCKED, nie fikcyjne uruchomienie. Piper z lokalnym modelem jest alternatywą, eSpeak wyłącznie jawnie. Domyślnie SoXR VHQ 24 bit/96 kHz.

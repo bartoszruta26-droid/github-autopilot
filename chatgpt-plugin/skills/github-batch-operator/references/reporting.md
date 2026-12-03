@@ -58,3 +58,6 @@ Podaj rzeczywisty silnik TTS, formaty, kodeki, czas, rozmiary i SHA-256, listę 
 
 ## Narracja Hi-Res
 Podaj silnik TTS, źródłową głębię i częstotliwość, żądany profil, rzeczywiste parametry każdego pliku, resampler, rozmiar, czas i SHA-256. Nie przedstawiaj parametrów docelowych jako jakości źródłowej.
+
+## Browser TTS 0.39.1
+Raportuj stan Browser, kontekst logowania, kontrolę interfejsu, WORK_PENDING, dopasowanie receipt i rzeczywistą konwersję jako odrębne etapy. Nie deklaruj natywnego głosu na podstawie nazwy pliku ani oszczędności limitu. CONTINUE_AUTOPILOT po sprawdzeniu manifestu i źródłowej sumy.
