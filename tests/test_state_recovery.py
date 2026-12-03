@@ -154,3 +154,56 @@ class DurableExecutionEvidenceTests(unittest.TestCase):
         updated["tasks"][1]["dependsOn"]=[]
         with self.assertRaises(ValueError):
             record_run_outcome(baseline,updated,verified_ids=[],observed_head=SHA)
+
+
+class BlockedKnownEffectTests(unittest.TestCase):
+    def decisions_with_known(self, snapshot, confirmed=("known",)):
+        return [plan_resume(snapshot,observed_head=SHA,confirmed_operations=confirmed),
+                choose_next(snapshot,observed_head=SHA,confirmed_operations=confirmed),
+                select_next([project(snapshot)],observed_heads={"o/r":SHA},
+                            confirmed_operations=confirmed),
+                decide_run(snapshot,observed_head=SHA,confirmed_operations=confirmed)]
+
+    def test_confirmed_blocked_effect_recovered_before_new_write(self):
+        snapshot=cp(task("next"),task("old",state="BLOCKED",operationKey="known",attempts=3))
+        for result in self.decisions_with_known(snapshot):
+            self.assertEqual((result["action"],result["taskId"]),("VERIFY_EXISTING","old"))
+
+    def test_unconfirmed_blocked_task_is_not_replayed(self):
+        snapshot=cp(task("next"),task("old",state="BLOCKED",operationKey="known"))
+        for result in self.decisions_with_known(snapshot,confirmed=()):
+            self.assertEqual((result["action"],result["taskId"]),("EXECUTE","next"))
+
+    def test_only_blocked_confirmed_effect_is_recovered(self):
+        snapshot=cp(task(state="BLOCKED",operationKey="known"))
+        for result in self.decisions_with_known(snapshot):
+            self.assertEqual((result["action"],result["taskId"]),("VERIFY_EXISTING","one"))
+
+    def test_blocked_effect_requires_completed_local_dependencies(self):
+        snapshot=cp(task("source"),task("old",state="BLOCKED",operationKey="known",dependsOn=["source"]))
+        for result in self.decisions_with_known(snapshot):
+            self.assertEqual((result["action"],result["taskId"]),("EXECUTE","source"))
+
+    def test_blocked_effect_waiting_for_external_head_protects_branch(self):
+        a=cp(task("source",state="DONE",evidence=["proof"]),repository="o/s")
+        b=cp(task("next"),task("old",state="BLOCKED",operationKey="known",
+                             externalDependsOn=["o/s#source"]))
+        result=select_next([project(a),project(b)],observed_heads={"o/r":SHA},
+                           confirmed_dependencies=["o/s#source"],confirmed_operations=["known"])
+        self.assertEqual(result,{"action":"OBSERVE_HEAD","repository":"o/s","taskId":None})
+
+    def test_blocked_effect_with_fresh_external_head_recovered(self):
+        a=cp(task("source",state="DONE",evidence=["proof"]),repository="o/s")
+        b=cp(task("next"),task("old",state="BLOCKED",operationKey="known",
+                             externalDependsOn=["o/s#source"]))
+        result=select_next([project(a),project(b)],observed_heads={"o/r":SHA,"o/s":SHA},
+                           confirmed_dependencies=["o/s#source"],confirmed_operations=["known"])
+        self.assertEqual(result,{"action":"VERIFY_EXISTING","repository":"o/r","taskId":"old"})
+
+    def test_blocked_effect_does_not_bypass_external_dependency(self):
+        a=cp(task("source",state="DONE",evidence=["proof"]),repository="o/s")
+        b=cp(task("next"),task("old",state="BLOCKED",operationKey="known",
+                             externalDependsOn=["o/s#source"]))
+        result=select_next([project(a),project(b)],observed_heads={"o/r":SHA,"o/s":SHA},
+                           confirmed_operations=["known"])
+        self.assertEqual(result,{"action":"EXECUTE","repository":"o/r","taskId":"next"})
