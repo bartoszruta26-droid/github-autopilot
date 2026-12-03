@@ -11,46 +11,46 @@ Ikony: 🤖 AutoPilot, 🐙 GitHub, 🧠 Superpowers, 📚 Context7, 💻 Replit
 Raport końcowy: zakres, ukończone jednostki, SHA, PR, CI, blokady, następna operacja, cel adaptacyjny i przyczyna zakończenia (COMPLETE, BATCH_END, BLOCKED, HOST_LIMIT, USER_STOP, UNKNOWN). Nie zgaduj limitu. Raport cząstkowy nie kończy pracy. Bramka końcowa jest określona w SKILL.md.
 
 ## Raport Bootstrap 0.27
-Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/DIRECT_GITHUB/BLOCKED), wersję instrukcji, sourceSha dla FALLBACK i dowody dostępności GitHub. Przy VERBOSE 3 odróżnij CACHE_HIT od rzeczywistego odczytu. Nie przypisuj braku dostępności konkretnej przyczynie bez dowodu.
+Na początku i w raporcie końcowym podaj rzeczywisty mode (NATIVE/FALLBACK/DIRECT_GITHUB/BLOCKED), wersję instrukcji, sourceSha dla FALLBACK i dowody dostępności GitHub. Przy VERBOSE 3 lub 4 odróżnij CACHE_HIT od rzeczywistego odczytu. Nie przypisuj braku dostępności konkretnej przyczynie bez dowodu.
 
 ## Raport INITIALIZATION 0.28
-Przed zadaniem przedstaw tryb, wersję i status z dowodem dla czterech integracji rdzenia, następnie wybrane sugerowane integracje i przyczyny. VERBOSE 3 rozróżnia rozpoznanie, odczyt umiejętności, dostępność schematu oraz faktyczne wywołanie. Nie nazywaj samego odkrycia wykonaniem operacji. Po raporcie kontynuuj kolejkę.
+Przed zadaniem przedstaw tryb, wersję i status z dowodem dla czterech integracji rdzenia, następnie wybrane sugerowane integracje i przyczyny. VERBOSE 3 i 4 rozróżniają rozpoznanie, odczyt umiejętności, dostępność schematu oraz faktyczne wywołanie. Nie nazywaj samego odkrycia wykonaniem operacji. Po raporcie kontynuuj kolejkę.
 
 ## Rejestr 0.29
-VERBOSE 3: po INITIALIZATION podaj wymagane możliwości, wybrane integracje, pokrycie i rzeczywiste braki. Odróżnij plan doboru od faktycznych wywołań. Nie ujawniaj poufnych dowodów.
+VERBOSE 3 i 4: po INITIALIZATION podaj wymagane możliwości, wybrane integracje, pokrycie i rzeczywiste braki. Odróżnij plan doboru od faktycznych wywołań. Nie ujawniaj poufnych dowodów.
 
 ## Raport mapy 0.30
-VERBOSE 3: raportuj SHA źródłowy, zakres, obserwowane wpisy, liczbę wybranych plików, wykluczenia i limit. Rozróżnij niepełne drzewo, pominięcia budżetowe, odczyt pliku i potwierdzoną analizę kodu. Nie deklaruj pomiaru tokenów, jeśli liczono tylko ścieżki.
+VERBOSE 3 i 4: raportuj SHA źródłowy, zakres, obserwowane wpisy, liczbę wybranych plików, wykluczenia i limit. Rozróżnij niepełne drzewo, pominięcia budżetowe, odczyt pliku i potwierdzoną analizę kodu. Nie deklaruj pomiaru tokenów, jeśli liczono tylko ścieżki.
 
 ## Kontekst 0.31
 Raportuj rzeczywisty budżet bajtów, wybrane i pominięte źródła oraz przyczyny blokad. Streszczenie nie zastępuje źródłowego dowodu; nie deklaruj automatycznej kompresji tokenów.
 
 ## Wybór zadania 0.32
-VERBOSE 3: podaj wybrane ID, podstawę decyzji, zależności i ranking (jeśli dotyczy). Rozróżnij OBSERVE_HEAD, RECONCILE_HEAD, RECONCILE_ACTIVE, VERIFY_REMOTE, VERIFY_EXISTING, EXECUTE, COMPLETE i BLOCKED; szacunki nie są pomiarami.
+VERBOSE 3 i 4: podaj wybrane ID, podstawę decyzji, zależności i ranking (jeśli dotyczy). Rozróżnij OBSERVE_HEAD, RECONCILE_HEAD, RECONCILE_ACTIVE, VERIFY_REMOTE, VERIFY_EXISTING, EXECUTE, COMPLETE i BLOCKED; szacunki nie są pomiarami.
 
 ## Tryby 0.33
-VERBOSE 3: raportuj zamiar, fazę ASK/PLAN/ARCHITECT/ACT/EDIT/AUTO, uzasadnienie przejścia oraz dowody zakresu, zgody i aktualności SHA. Rozróżnij gotowość planu od wykonania i weryfikacji; nie deklaruj technicznej blokady hosta.
+VERBOSE 3 i 4: raportuj zamiar, fazę ASK/PLAN/ARCHITECT/ACT/EDIT/AUTO, uzasadnienie przejścia oraz dowody zakresu, zgody i aktualności SHA. Rozróżnij gotowość planu od wykonania i weryfikacji; nie deklaruj technicznej blokady hosta.
 
 ## Ciągłość 0.34
-VERBOSE 3: raportuj unikalne zweryfikowane jednostki / cel, osiągnięte cele, kolejne zadanie i dowody każdej bramki. Cel 24 nie jest limitem. Nie raportuj COMPLETE po ukończeniu tylko podcelu. HOST_LIMIT wymaga rzeczywistej obserwacji; nieznaną przyczynę niedokończenia oznacz UNKNOWN. Raport cząstkowy nie kończy pracy.
+VERBOSE 3 i 4: raportuj unikalne zweryfikowane jednostki / cel, osiągnięte cele, kolejne zadanie i dowody każdej bramki. Cel 24 nie jest limitem. Nie raportuj COMPLETE po ukończeniu tylko podcelu. HOST_LIMIT wymaga rzeczywistej obserwacji; nieznaną przyczynę niedokończenia oznacz UNKNOWN. Raport cząstkowy nie kończy pracy.
 
 ## Rozszerzony VERBOSE 3 — rejestr operacji 0.34
-Przy VERBOSE 3 przed istotną operacją podaj identyfikator celu i zadania, integrację, nazwę rzeczywistej operacji i jej zakres. Po wyniku podaj status (SUCCESS, FAILURE, WAITING, SKIPPED, BLOCKED, RETRY, CACHE_HIT lub UNKNOWN), rzeczywisty dowód (SHA, ścieżka, PR, identyfikator CI, obserwowany błąd lub powód pominięcia), licznik unikalnych zweryfikowanych zadań / cel i następną konkretną operację. Pokazuj również odczyty i kontrole, nie tylko zapisy. W miarę możliwości przedstawiaj wyniki w trakcie pracy; gdy host nie udostępnia takich komunikatów, zachowaj zwięzły chronologiczny rejestr w raporcie. Nie powtarzaj całej tabeli po każdym odczycie; grupuj krótkie rzeczywiste zdarzenia. Nie ujawniaj prywatnego toku rozumowania, sekretów, prywatnego kodu ani pełnych argumentów narzędzi. Czas operacji podawaj tylko gdy zmierzony lub otrzymany ze źródła. Nie twórz fikcyjnych komunikatów o załadowaniu wtyczki. Osobno raportuj liczbę operacji i liczbę zweryfikowanych zadań. Nie ograniczaj licznika do 24 i nie zmieniaj celu w limit. Przed odpowiedzią końcową stosuj continuity.md. Rejestr jest instrukcją raportowania; pomocnik autopilot.verbose nie podłącza się automatycznie do zdarzeń hosta.
+Przy VERBOSE 3 lub 4 przed istotną operacją podaj identyfikator celu i zadania, integrację, nazwę rzeczywistej operacji i jej zakres. Po wyniku podaj status (SUCCESS, FAILURE, WAITING, SKIPPED, BLOCKED, RETRY, CACHE_HIT lub UNKNOWN), rzeczywisty dowód (SHA, ścieżka, PR, identyfikator CI, obserwowany błąd lub powód pominięcia), licznik unikalnych zweryfikowanych zadań / cel i następną konkretną operację. Pokazuj również odczyty i kontrole, nie tylko zapisy. W miarę możliwości przedstawiaj wyniki w trakcie pracy; gdy host nie udostępnia takich komunikatów, zachowaj zwięzły chronologiczny rejestr w raporcie. Nie powtarzaj całej tabeli po każdym odczycie. Grupuj krótkie zdarzenia przy VERBOSE 3; przy VERBOSE 4 zachowaj osobne wpisy, także gdy muszą znaleźć się w jednym komunikacie hosta. Nie ujawniaj prywatnego toku rozumowania, sekretów, prywatnego kodu ani pełnych argumentów narzędzi. Czas operacji podawaj tylko gdy zmierzony lub otrzymany ze źródła. Nie twórz fikcyjnych komunikatów o załadowaniu wtyczki. Osobno raportuj liczbę operacji i liczbę zweryfikowanych zadań. Nie ograniczaj licznika do 24 i nie zmieniaj celu w limit. Przed odpowiedzią końcową stosuj continuity.md. Rejestr jest instrukcją raportowania; pomocnik autopilot.verbose nie podłącza się automatycznie do zdarzeń hosta.
 
 ## Diagnostyka CI 0.35
-VERBOSE 3: raportuj SHA, workflow, run ID, próbę, wymagane job ID, stan diagnozy, dowody przyczyny oraz następną operację. Nie oznaczaj PASS jako DONE bez kryteriów akceptacji.
+VERBOSE 3 i 4: raportuj SHA, workflow, run ID, próbę, wymagane job ID, stan diagnozy, dowody przyczyny oraz następną operację. Nie oznaczaj PASS jako DONE bez kryteriów akceptacji.
 
 ## Ponowienie integracji 0.35
 Raportuj pierwotny stan, faktyczne ponowienie rozpoznania, nowy stan oraz dowód lub potrzebną czynność użytkownika. Nie licz samej wzmianki @ jako próby technicznej, aktywacji ani jednostki wykonanej pracy.
 
 ## Przegląd 0.36
-VERBOSE 3: podaj pełny SHA, zakres i pokrycie, ID ustaleń źródłowych, istotność, dowody, odłożone pozycje i kolejną konkretną naprawę. Oddziel liczbę ustaleń, zgłoszeń powielonych i zweryfikowanych zadań.
+VERBOSE 3 i 4: podaj pełny SHA, zakres i pokrycie, ID ustaleń źródłowych, istotność, dowody, odłożone pozycje i kolejną konkretną naprawę. Oddziel liczbę ustaleń, zgłoszeń powielonych i zweryfikowanych zadań.
 
 ## Wydanie 0.37
-VERBOSE 3: raportuj PREPARE, MERGE, PACKAGE, PUBLISH i READBACK oddzielnie. Podaj PR, SHA głowy/bazy, wymagane przebiegi CI, commit scalający, tree SHA, wersję i release ID, zgodność plików oraz dalszy krok. Nie deklaruj publikacji po samym przygotowaniu pakietu.
+VERBOSE 3 i 4: raportuj PREPARE, MERGE, PACKAGE, PUBLISH i READBACK oddzielnie. Podaj PR, SHA głowy/bazy, wymagane przebiegi CI, commit scalający, tree SHA, wersję i release ID, zgodność plików oraz dalszy krok. Nie deklaruj publikacji po samym przygotowaniu pakietu.
 
 ## Chat/Work i pamięć 0.38
-VERBOSE 3: raportuj host CHAT/WORK/UNKNOWN, trasę DIRECT/WORK_NATIVE/BLOCKED, fazę przekazania, taskId, operationKey, revision, SHA i rzeczywiste dowody. quotaSavings = null bez pomiaru. Rozróżnij HANDOFF_READY od wykonania, powrót od potwierdzonego DONE. Raportuj użyte i odłożone rekordy bez ujawniania prywatnej treści.
+VERBOSE 3 i 4: raportuj host CHAT/WORK/UNKNOWN, trasę DIRECT/WORK_NATIVE/BLOCKED, fazę przekazania, taskId, operationKey, revision, SHA i rzeczywiste dowody. quotaSavings = null bez pomiaru. Rozróżnij HANDOFF_READY od wykonania, powrót od potwierdzonego DONE. Raportuj użyte i odłożone rekordy bez ujawniania prywatnej treści.
 
 ## Czas 0.39
 Raportuj rzeczywiste startedAt, deadlineAt, lastObservedAt, elapsedSeconds, remainingSeconds i overrunSeconds (null przy braku obserwacji), stan bramki i zadania do wznowienia. Nie szacuj czasu z liczby tokenów.
@@ -76,7 +76,7 @@ Wpis diagnostyczny: etap | integracja | taskId | próba (jeśli rzeczywiście wy
 `autopilot.verbose.reporting_levels` domyślnie zwraca VERBOSE 4 / DEBUG 4, z niezależnym jawnym nadpisaniem. `debug_event` akceptuje tylko ustalone etapy, statusy i kody, rzeczywiste numery prób, pełne SHA, identyfikatory CI i zmierzone czasy. Nie przyjmuje dowolnej treści błędu ani argumentów narzędzi. Brak próby nie jest błędem operacji. Połącz rekord z istniejącym operation_event i bezpiecznym dowodem wykonawcy. Nie jest to automatyczny logger hosta ani filtr dowolnych danych; w sesjach bez lokalnego Pythona stosuj reguły raportowania tekstowo.
 
 ## LIVE-STATUS-0.39.3 — krótkie komunikaty podczas pracy
-Przy VERBOSE 3 i VERBOSE 4 komunikaty na żywo są odrębne od końcowego raportu. Przy VERBOSE 2 stosuj punkty istotnych operacji, VERBOSE 1 — punkty kontrolne, VERBOSE 0 — raport i krytyczne błędy. Dąż do aktualizacji co 15–20 sekund podczas dłuższej pracy, jeśli host daje możliwość i istnieje użyteczna aktualizacja. Nie wymyślaj upływu czasu ani zdarzeń; nie oczekuj bezczynnie w celu emisji. Wysyłaj komunikaty przed istotną operacją, po faktycznym wyniku i przy zmianie etapu; po komunikacie kontynuuj pracę. Nie używaj odpowiedzi końcowej jako kanału postępu. Gdy host nie udostępnia komentarzy na żywo, grupuj rzeczywiste zdarzenia w rejestrze końcowym. Nie ma gwarancji odświeżenia podczas pojedynczego blokującego wywołania ani dostarczenia osobnych powiadomień harmonogramu.
+Przy VERBOSE 3 i VERBOSE 4 komunikaty na żywo są odrębne od końcowego raportu. Przy VERBOSE 2 stosuj punkty istotnych operacji, VERBOSE 1 — punkty kontrolne, VERBOSE 0 — raport i krytyczne błędy. Przy VERBOSE 3 dąż do aktualizacji co 15–20 sekund, przy VERBOSE 4 co 5–10 sekund podczas dłuższej pracy, jeśli host daje możliwość i istnieje nowa użyteczna obserwacja. Nie wymyślaj upływu czasu ani zdarzeń; nie oczekuj bezczynnie w celu emisji. Wysyłaj komunikaty przed istotną operacją, po faktycznym wyniku i przy zmianie etapu; po komunikacie kontynuuj pracę. Nie używaj odpowiedzi końcowej jako kanału postępu. Gdy host nie udostępnia komentarzy na żywo, grupuj rzeczywiste zdarzenia w rejestrze końcowym. Nie ma gwarancji odświeżenia podczas pojedynczego blokującego wywołania ani dostarczenia osobnych powiadomień harmonogramu.
 
 Paleta: 🤖 AutoPilot (koordynacja), 🔎 odczyt, 📚 dokumentacja, 🧠 analiza i metodyka, 📝 opracowanie treści, 🛠️ implementacja, 🧪 test, 🐙 GitHub, 💾 zapis, ✅ potwierdzony wynik, ⚠️ ograniczenie, 🔄 ponowienie, ⏳ trwające CI, 🎧 audio, 🌐 BrowserAct, 📦 pakiet, 🏁 koniec przebiegu. Używaj 🤖 jako obowiązkowej pierwszej ikony, opcjonalnie 1 dodatkowej ikony i 1–2 krótkich wierszy, bez rozbudowanych tabel. Podawaj rzeczywiste G/T, skrót SHA lub licznik tylko po odpowiednim potwierdzeniu. Odczyt lub commit nie oznacza sam w sobie ukończenia zadania. Poniższe komunikaty są wyłącznie wzorcami, nie rzeczywistymi zdarzeniami:
 - 🤖 G1/T1 — wybieram następne gotowe zadanie.
@@ -107,7 +107,7 @@ VERBOSE 4 / DEBUG 4 pozostają domyślne. Poziomy i forma prezentacji są niezal
 
 **LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
-Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.
+Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 i 4 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.
 
 ## 0.39.5 — zegar tekstowy
 Pomocnik time_marker przy jawnej preferencji ascii_only=True emituje [AP] [TIME] i ten sam obserwowany lokalny czas. Nie zmienia terminów, częstotliwości, kolejki ani dowodów. Brak obserwacji zegara nadal nie pozwala emitować fikcyjnego znacznika.
