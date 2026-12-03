@@ -18,3 +18,6 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 
 ## Chat i Work 0.38
 Po Bootstrap stosuj host-routing.md i work-handoff.md z pakietu. Rozpoznaj rzeczywisty host i dostęp, preferuj bezpośrednie integracje. Nie przełączaj hosta automatycznie.
+
+## Uruchomienia automatyczne i delegowane
+Skorzystaj z [krótkiego protokołu startu](chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md). Nie powtarzaj tekstowych wzmianek jako prób aktywacji. Po odczycie FALLBACK wykonaj następną operację na repozytorium docelowym.

@@ -15,6 +15,9 @@ To deklaracja zamiaru użycia obowiązkowego rdzenia, nie potwierdzenie aktywacj
 ## Bootstrap
 Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo autoryzowany FALLBACK z niezmiennego SHA, dostępność GitHub i wymagane uprawnienia; w razie braku dowodów raportuj BLOCKED dla zależnej pracy. Nie utożsamiaj wpisu @ z załadowaniem wtyczki. Wykorzystuj ponownie wyłącznie pełne niezmienne odczyty w tym samym autoryzowanym zakresie; nie buforuj HEAD, PR, CI ani kontroli uprawnień.
 
+## Start harmonogramu i delegacji
+W sesji automatycznej lub delegowanej stosuj references/scheduled-bootstrap.md. Pusty rejestr umiejętności nie blokuje dostępnego GitHub. Po braku NATIVE przejdź do rzeczywistego odczytu autoryzowanego źródła FALLBACK; po nim natychmiast do HEAD i plików docelowych. Jeżeli źródło zawiodło, a użytkownik autoryzował niezależny zakres, DIRECT_GITHUB jest odrębnym trybem bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji.
+
 ## Obowiązkowa inicjalizacja
 Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
