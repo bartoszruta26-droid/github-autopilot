@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -23,8 +24,16 @@ def _reject_constant(value):
     raise ValueError("Non-finite manifest value")
 
 
+def _finite_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("Non-finite manifest number")
+    return parsed
+
+
 def _manifest(data):
-    return json.loads(data, object_pairs_hook=_unique_pairs, parse_constant=_reject_constant)
+    return json.loads(data, object_pairs_hook=_unique_pairs,
+                      parse_constant=_reject_constant, parse_float=_finite_float)
 
 
 def prepare_private(source, output):

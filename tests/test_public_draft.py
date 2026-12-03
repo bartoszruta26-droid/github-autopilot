@@ -119,3 +119,33 @@ class PublicDraftIntegrityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     prepare_public(output)
             self.assertEqual(output.read_bytes(), b"previous")
+
+
+    def test_nonfinite_exponent_in_public_manifest_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            manifest = source / "plugin.json"
+            raw = manifest.read_text(encoding="utf-8")
+            manifest.write_text(raw.replace('"name":', '"fixtureNumber": 1e309, "name":', 1),
+                                encoding="utf-8")
+            output = root / "draft.zip"
+            output.write_bytes(b"previous")
+            with self.assertRaises(ValueError):
+                prepare_public(output)
+            self.assertEqual(output.read_bytes(), b"previous")
+
+    def test_nonfinite_exponent_in_public_listing_rejected(self):
+        from unittest.mock import patch
+        from publication import prepare_public as builder
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            listing = root / "listing.json"
+            raw = builder.LISTING.read_text(encoding="utf-8")
+            listing.write_text(raw.replace('"publication": {',
+                '"publication": {"fixtureNumber": -1e309,', 1), encoding="utf-8")
+            output = root / "draft.zip"
+            with patch.object(builder, "LISTING", listing):
+                with self.assertRaises(ValueError):
+                    prepare_public(output)
+            self.assertFalse(output.exists())
