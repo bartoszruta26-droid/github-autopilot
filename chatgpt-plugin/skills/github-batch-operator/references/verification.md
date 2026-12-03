@@ -11,3 +11,6 @@ Stosuj operation-guard.md: przed zapisem zakres i reguły z aktualnego SHA, po z
 
 ## CI 0.35
 Stosuj ci-diagnostics.md: zweryfikuj tożsamość workflow, run ID i próbę oraz komplet wymaganych zadań. PASS jednego workflow nie zastępuje wszystkich kryteriów akceptacji. Zachowuj dokładny SHA.
+
+## Przegląd 0.36
+Stosuj code-review.md: powiąż ustalenia z bieżącym SHA, udokumentuj pokrycie i rozwiąż wysokie lub krytyczne problemy przed uznaniem odpowiedniej bramki wydawniczej za zaliczoną. Nie wnioskuj o kompletności z pustej listy.

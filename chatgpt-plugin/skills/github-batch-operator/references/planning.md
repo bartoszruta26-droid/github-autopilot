@@ -21,3 +21,6 @@ Zastosuj execution-modes.md. Jawny tryb tylko do odczytu nie zapisuje checkpoint
 
 ## Ciągłość 0.34
 Stosuj continuity.md: cel 24 nie jest limitem, wybierz następny autoryzowany cel po ukończeniu bieżącego. Ustal konkretne kryteria, unikaj sztucznego dzielenia zadań. Przed zapisem zastosuj project-rules.md i operation-guard.md.
+
+## Przegląd 0.36
+Po code-review.md przenieś potwierdzone usterki do kolejki z kryteriami akceptacji. Nie wykonuj automatycznie odłożonych sugestii ani zmian poza zakresem; po zmianie HEAD uzgodnij dowody.
