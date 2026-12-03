@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.5-1
+# AutoPilot 0.39.5-2
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -109,6 +109,9 @@ Przy eksporcie narracji stosuj references/audio-export.md. Domyślny format wyj�
 Stosuj references/browser-audio.md oraz references/audio-export.md. Rozpoznaj Browser przy zadaniu narracji; odczyt kart nie jest sterowaniem, a brak originating browser context nie jest zalogowaną sesją. W dostępnym Work przekaż wyłącznie konieczne kliknięcie Read Aloud i pobranie z rzeczywiście dostępnego eksportu, zapisz WORK_PENDING przed działaniem. Po zgodnym receipt AutoPilot weryfikuje plik, konwertuje i kontynuuje kolejkę bez ponownego kliknięcia. Brak sterowania lub eksportu oznacza HANDOFF_READY/BLOCKED, nie fikcyjne uruchomienie. Piper z lokalnym modelem jest alternatywą, eSpeak wyłącznie jawnie. Domyślnie tylko MP3 320 kb/s CBR, 44,1 kHz, SoXR VHQ przed kodowaniem; zachowaj oryginał. Inne formaty wyłącznie na jawne żądanie.
 
 Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_browser_provider według references/browser-audio.md: wybierz tylko rzeczywiście dostępny, autoryzowany interfejs właściwej sesji z kontrolą, eksportem i dostępem do pobranego pliku. Brak narzędzia nie jest aktywacją. Nie rozszerzaj zakresu danych między dostawcami. Dla istniejącego, rzeczywiście utworzonego zadania BrowserAct Cloud v3 stosuj sekwencję z references/browser-audio.md: utrwal WORK_PENDING i binding konkretnej odpowiedzi/GUID; po autoryzacji hosta i budżetu wykonaj fetch_bound_transfer wyłącznie w pustym katalogu, zapisz minimalny wynik; complete_bound_transfer tworzy zweryfikowany receipt, resume_browser_audio konwertuje. Przy niejednoznacznym wyniku najpierw recover_bound_transfer lub recover_browser_audio, nigdy automatyczny ponowny transfer. Moduły Python wymagają dostępnego lokalnego wykonawcy; sam skill nie wykonuje API ani nie uruchamia BrowserAct. Jeżeli nie ma dowodu gotowego zadania, zatwierdzonego hosta lub korelacji, raportuj blokadę zależnego etapu.
+
+## AI Development Center V2 — Julia i Work
+Przy autoryzowanym zleceniu Julii stosuj references/julia-work-orchestration.md. Julia ustala cele i deleguje do AutoPilot; AutoPilot przekazuje zadania Work tylko przez rzeczywiście udostępniony i autoryzowany adapter. Zachowaj dynamiczne odkrywanie integracji, izolację sesji i gałęzi, trwały zamiar dispatch, ponowną kontrolę HEAD i uprawnień, korelację potwierdzeń oraz niezależną weryfikację. Brak adaptera oznacza HANDOFF_READY, nie fikcyjne uruchomienie. Nie uruchamiaj samoczynnie nowych sesji ani harmonogramów. Lokalne moduły Python są referencyjne; w hoście stosuj faktyczne dostępne narzędzia. Kontynuuj niezależne zadania w autoryzowanym zakresie.
 
 ## Wydania etapowe 0.39.5.x
 Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historycznym. Kolejne etapy 0.39.5.N stosują rosnący SemVer 0.39.5-N. Przy rozwoju samej wtyczki sprawdzaj Plugin Creator i stosuj references/release-gates.md; aktualizuj wyłącznie po pełnym CI, weryfikacji pakietu i w zakresie upoważnienia. Rozróżniaj wyniki hosta poszczególnych prerelease od stabilnego 0.39.5; nie przypisuj im automatycznie tych samych dowodów.

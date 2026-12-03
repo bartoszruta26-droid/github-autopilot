@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-1 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-2 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -165,3 +165,6 @@ Wzmocniono walidację i odzyskiwanie checkpointów, adaptację, portfel projekt�
 Zachowuje pełny historyczny kod 0.39.5. Manifest 0.39.5-1 jest prerelease, nie potwierdzeniem publikacji. Macierz testów rzeczywistego hosta dla stabilnego 0.39.5 nie przyjmuje automatycznie dowodów prerelease. Kolejność: [plan integracji](docs/development/RECONCILE_0395_V2.md).
 
 Dynamiczne odkrywanie integracji: `references/dynamic-discovery.md` oraz lokalny `autopilot/discovery.py`. Każdy przebieg odświeża katalog aktualnie udostępnionych możliwości, a dobór działań uwzględnia zakres, autoryzację i dowody. Nie wymusza aktywacji wtyczek ani nie zastępuje testu hosta.
+
+## Wydanie etapowe 0.39.5.2
+Na podstawie wydania 0.39.5-1 zachowano dynamiczne odkrywanie i wszystkie historyczne commity. Dodano lokalny kontrakt JuliaGateway/WorkCoordinator, WorkStore SQLite, monitor, recovery i niezależne dowody. Natywne API Julia/Work nie jest częścią pakietu; dostępność i uprawnienia hosta muszą być potwierdzone. Testy: `python -m unittest discover -s tests -p 'test_work*.py' -v`.

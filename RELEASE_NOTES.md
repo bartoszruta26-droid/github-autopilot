@@ -1,4 +1,4 @@
-# GitHub AutoPilot 0.39.5-1 — kandydat prywatnego wydania etapowego
+# GitHub AutoPilot 0.39.5-2 — kandydat prywatnego wydania etapowego
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
@@ -41,3 +41,9 @@
 - Existing private plugin identity, onboarding prompts and audience preserved. Public draft remains incomplete and is not submitted.
 - No guarantee of automatic native plugin availability. Live BrowserAct account and native Read Aloud export remain unverified; offline HTTP fixtures and real FFmpeg conversion are covered by CI.
 - Python helpers are developer tooling; the installed package is skills-only. Publishing does not create an always-running process or modify schedules.
+
+## 0.39.5.2 — Julia Gateway i Work
+- Zintegrowano cztery referencyjne moduły V2 i zestawy testów na bazie wydania 0.39.5-1.
+- Trwały zamiar, CAS, izolacja gałęzi, zaufana polityka CI, autoryzacja przy wywołaniu, korelacja Work ID i numeru próby, niezależne dowody.
+- Ponowna kontrola HEAD po rezerwacji, przed wywołaniem adaptera; brak transportu nie jest wykonaniem.
+- Dynamiczne rozpoznawanie integracji i wszystkie historyczne funkcje pozostają zachowane; testy hosta i rzeczywiste adaptery nadal wymagają osobnego dowodu.
