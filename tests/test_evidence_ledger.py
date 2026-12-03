@@ -88,3 +88,58 @@ class RepositoryEvidenceLedgerTests(unittest.TestCase):
         self.assertEqual(report["host"]["total"],447)
         self.assertEqual(len(impl["unmappedIds"]),impl["unmapped"])
         self.assertLessEqual(impl["distinctMethods"],impl["mapped"])
+
+
+class GapPlanConsistencyTests(unittest.TestCase):
+    def plan(self, missing=(2,3), completed=(1,)):
+        return ("### H1 — host ("+str(len(missing))+")\n\n**ID:** "+
+                ", ".join(f"E{x:02d}" for x in missing)+".\n\n"+
+                "### M1 — local ("+str(len(completed))+", powiązania wykonane)\n\n**ID:** "+
+                ", ".join(f"E{x:02d}" for x in completed)+".\n")
+
+    def audit(self, plan):
+        from autopilot.evidence_ledger import audit_gap_plan
+        return audit_gap_plan(plan, {"mapped":373, "unmapped":2,
+                                     "unmappedIds":["E02","E03"]})
+
+    def test_exact_partition(self):
+        result=self.audit(self.plan())
+        self.assertEqual(result["unmapped"],2)
+        self.assertEqual(result["completedLocal"],1)
+        self.assertEqual(result["groups"],{"H1":2,"M1":1})
+
+    def test_missing_and_unexpected_ids_rejected(self):
+        for value in (self.plan((2,)),self.plan((2,4)),self.plan((2,3,4))):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.audit(value)
+
+    def test_duplicate_and_noncanonical_ids_rejected(self):
+        for value in (self.plan((2,2,3)),self.plan().replace("E02","E002"),
+                      self.plan(completed=(2,)),self.plan(completed=(376,))):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.audit(value)
+
+    def test_declared_count_and_duplicate_group_rejected(self):
+        for value in (self.plan().replace("host (2)","host (3)"),
+                      self.plan()+self.plan()):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.audit(value)
+
+    def test_unfinished_local_group_cannot_disappear(self):
+        value=self.plan().replace("### H1 — host (2)","### M2 — local (2)")
+        self.assertEqual(self.audit(value)["groups"],{"M2":2,"M1":1})
+
+    def test_incomplete_group_and_ungrouped_ids_rejected(self):
+        for value in (self.plan().replace("**ID:** E02, E03.",""),
+                      "**ID:** E04.\n"+self.plan(),
+                      self.plan()+"\n### H2 — host (1)\n"):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.audit(value)
+
+    def test_actual_gap_plan_matches_repository_ledger(self):
+        from autopilot.evidence_ledger import audit_gap_plan
+        directory=ROOT/"docs/verification"
+        impl=audit_ledgers((directory/"LEGACY_IMPLEMENTATION_EVIDENCE.md").read_text(encoding="utf-8"),
+                           (directory/"HOST_EVALUATION.md").read_text(encoding="utf-8"))["implementation"]
+        report=audit_gap_plan((directory/"LEGACY_GAPS.md").read_text(encoding="utf-8"),impl)
+        self.assertEqual(report["unmapped"],impl["unmapped"])
