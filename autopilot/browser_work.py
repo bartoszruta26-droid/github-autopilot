@@ -7,6 +7,7 @@ and persist WORK_PENDING before clicking.
 from autopilot.handoff import handoff_decision
 from autopilot.browser_audio import _job_id, _validate_receipt, process_download
 from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, FORMATS
+from autopilot.audio_recovery import verify_imported_export
 
 
 def select_browser_provider(candidates):
@@ -104,3 +105,25 @@ def resume_browser_audio(packet, receipt, inbox, output_dir, stem, *,
     if result["source"]["sha256"] != receipt["download"]["sha256"]:
         raise ValueError("Export source mismatch")
     return {**plan, "action": "CONTINUE_AUTOPILOT", "manifest": result}
+
+
+def recover_browser_audio(packet, receipt, output_dir, stem, *,
+                          formats=FORMATS, bits=DEFAULT_BITS, rate=DEFAULT_RATE,
+                          **observations):
+    """Explicit read-only recovery of a previously exported, trusted batch.
+
+    Use only after observing that conversion may already have completed.
+    Do not call a new export on RECONCILE_OUTPUT; inspect the saved operation.
+    Authorization, HEAD, revision and matching receipt are checked first.
+    """
+    plan = browser_work_decision(packet, receipt=receipt, **observations)
+    if plan["action"] != "EXPORT_AUDIO":
+        return plan
+    try:
+        manifest = verify_imported_export(output_dir, stem,
+                    source_sha256=receipt["download"]["sha256"],
+                    formats=formats, bits=bits, rate=rate)
+    except FileNotFoundError:
+        return {**plan, "action": "RECONCILE_OUTPUT"}
+    return {**plan, "action": "CONTINUE_AUTOPILOT", "manifest": manifest,
+            "recovered": True}
