@@ -121,6 +121,42 @@ def record_completed_download(inbox, filename, *, job_id):
     return receipt
 
 
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate receipt key")
+        result[key] = value
+    return result
+
+
+def _read_receipt(marker, job):
+    with _open_regular(marker) as stream:
+        raw = stream.read(_MAX_RECEIPT_BYTES + 1)
+    if len(raw) > _MAX_RECEIPT_BYTES:
+        raise ValueError("Receipt exceeds limit")
+    return _validate_receipt(json.loads(raw, object_pairs_hook=_unique_pairs), job)
+
+
+def reconcile_completed_download(inbox, filename, *, job_id):
+    """Read an existing job marker and verify the corresponding source.
+
+    This is a read-only recovery step after an uncertain marker write. It
+    does not create receipts, launch a browser, or establish response origin.
+    The executor must already have correlated job and filename to the response.
+    """
+    root = _inbox(inbox)
+    job = _job_id(job_id)
+    name = _filename(filename)
+    info = _read_receipt(root / (job + ".ready.json"), job)
+    if info["file"] != name:
+        raise ValueError("Receipt filename mismatch")
+    size, digest = _snapshot(_source(root, name))
+    if (size, digest) != (info["bytes"], info["sha256"]):
+        raise ValueError("Download receipt does not match the source")
+    return info
+
+
 def wait_for_receipt(inbox, job_id, *, timeout=120):
     """Bounded wait for the exact job's completion marker (not a browser call)."""
     root = _inbox(inbox)
@@ -131,11 +167,7 @@ def wait_for_receipt(inbox, job_id, *, timeout=120):
     marker = root / (job + ".ready.json")
     while True:
         if marker.exists() or marker.is_symlink():
-            with _open_regular(marker) as stream:
-                raw = stream.read(_MAX_RECEIPT_BYTES + 1)
-            if len(raw) > _MAX_RECEIPT_BYTES:
-                raise ValueError("Receipt exceeds limit")
-            return _validate_receipt(json.loads(raw), job)
+            return _read_receipt(marker, job)
         remaining = end - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("No completed download receipt for this job")
@@ -165,10 +197,12 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     record = commands.add_parser("record", help="Record a browser-confirmed completed download")
     receive = commands.add_parser("receive", help="Wait for a completion receipt and convert")
-    for p in (record, receive):
+    verify = commands.add_parser("verify", help="Reconcile an existing receipt and source without writing")
+    for p in (record, receive, verify):
         p.add_argument("--inbox", required=True, type=Path)
         p.add_argument("--job-id", required=True)
     record.add_argument("--file", required=True)
+    verify.add_argument("--file", required=True)
     receive.add_argument("--output-dir", required=True, type=Path)
     receive.add_argument("--stem", required=True)
     receive.add_argument("--timeout", type=int, default=120)
@@ -178,6 +212,8 @@ def main():
     args = parser.parse_args()
     if args.command == "record":
         result = record_completed_download(args.inbox, args.file, job_id=args.job_id)
+    elif args.command == "verify":
+        result = reconcile_completed_download(args.inbox, args.file, job_id=args.job_id)
     else:
         receipt = wait_for_receipt(args.inbox, args.job_id, timeout=args.timeout)
         result = process_download(args.inbox, receipt, args.output_dir, args.stem,
