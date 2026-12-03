@@ -37,3 +37,6 @@ Autopilot.browseract_client.read_task umożliwia pojedynczy autoryzowany GET sta
 
 ## Wznowienie po niejednoznacznym wyniku konwersji
 Po utracie potwierdzenia zakończenia konwersji użyj recover_browser_audio zamiast ponownego resume_browser_audio. Ta jawna ścieżka odzyskiwania sprawdza aktualny HEAD, rewizję, zakres, budżet i zgodny receipt, a następnie istniejący zaufany manifest i wszystkie oczekiwane pliki. CONTINUE_AUTOPILOT z recovered=true oznacza ponowną weryfikację istniejącego wyniku, nie nową syntezę ani nowe zadanie. RECONCILE_OUTPUT oznacza brak oczekiwanego pliku lub manifestu; nie uruchamiaj automatycznie nowej konwersji. Niezgodność integralności wymaga diagnostyki bez nadpisywania. Funkcja nie potrzebuje nowego kliknięcia ani dostępu do przeglądarki.
+
+## Zgodność potwierdzenia transferu
+Przy odbiorze pliku z zewnętrznego wykonawcy porównaj wcześniej zaobserwowany rozmiar i, jeżeli dostępny, SHA-256 z niezmienną kopią źródła przed utworzeniem markera. record_completed_download przyjmuje expected_bytes i expected_sha256; CLI record udostępnia --expected-bytes i --expected-sha256. Rozbieżność nie tworzy markera i nie usuwa pliku. Zgodność bajtów nie dowodzi samodzielnie pochodzenia pliku ani poprawnego powiązania z odpowiedzią.

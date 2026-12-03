@@ -102,7 +102,8 @@ def _snapshot(path, target=None):
         return total, digest.hexdigest()
 
 
-def record_completed_download(inbox, filename, *, job_id):
+def record_completed_download(inbox, filename, *, job_id, expected_bytes=None,
+                              expected_sha256=None):
     """Record an already observed completed download, not proof by itself.
 
     Call only after the browser reports a completed download. The caller must
@@ -110,7 +111,16 @@ def record_completed_download(inbox, filename, *, job_id):
     """
     root = _inbox(inbox)
     job = _job_id(job_id)
+    if expected_bytes is not None and (type(expected_bytes) is not int or
+            not 1 <= expected_bytes <= _MAX_BYTES):
+        raise ValueError("Invalid expected transfer size")
+    if expected_sha256 is not None and (not isinstance(expected_sha256, str) or
+            not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)):
+        raise ValueError("Invalid expected transfer hash")
     size, digest = _snapshot(_source(root, filename))
+    if ((expected_bytes is not None and size != expected_bytes) or
+            (expected_sha256 is not None and digest != expected_sha256)):
+        raise ValueError("Transferred file differs from expected evidence")
     receipt = {"jobId": job, "state": "complete", "file": filename,
                "bytes": size, "sha256": digest}
     # Atomic publication of a complete JSON marker, never overwrite a job.
@@ -202,6 +212,8 @@ def main():
         p.add_argument("--inbox", required=True, type=Path)
         p.add_argument("--job-id", required=True)
     record.add_argument("--file", required=True)
+    record.add_argument("--expected-bytes", type=int)
+    record.add_argument("--expected-sha256")
     verify.add_argument("--file", required=True)
     receive.add_argument("--output-dir", required=True, type=Path)
     receive.add_argument("--stem", required=True)
@@ -211,7 +223,8 @@ def main():
     receive.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
     args = parser.parse_args()
     if args.command == "record":
-        result = record_completed_download(args.inbox, args.file, job_id=args.job_id)
+        result = record_completed_download(args.inbox, args.file, job_id=args.job_id,
+                    expected_bytes=args.expected_bytes, expected_sha256=args.expected_sha256)
     elif args.command == "verify":
         result = reconcile_completed_download(args.inbox, args.file, job_id=args.job_id)
     else:
