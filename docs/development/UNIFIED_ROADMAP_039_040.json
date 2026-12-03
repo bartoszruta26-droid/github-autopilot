@@ -352,7 +352,14 @@
           "status": "READY",
           "acceptance": "Porównanie rzeczywistych hostów, Android, Chat/Work, audio, transfer, review i bezpieczeństwo; wydanie wyłącznie po bramkach.",
           "depends": [
-            "AP-016"
+            "AP-016",
+            "AP-018",
+            "AP-019",
+            "AP-020",
+            "AP-021",
+            "AP-022",
+            "AP-023",
+            "AP-024"
           ]
         }
       ]
@@ -911,7 +918,13 @@
           "acceptance": "Awarie, restart, stale lease, duplicate receipt, niedostępny koordynator, test bezpieczeństwa i benchmark; scenariusze aplikacji.",
           "depends": [
             "AP-047",
-            "AP-033"
+            "AP-033",
+            "AP-035",
+            "AP-041",
+            "AP-049",
+            "AP-050",
+            "AP-056",
+            "AP-059"
           ]
         },
         {
@@ -935,7 +948,8 @@
           "status": "READY",
           "acceptance": "Zachować dane i wszystkie wcześniejsze funkcje, zgodność, CI, review, dokładny pakiet i odczyt po autoryzowanej publikacji.",
           "depends": [
-            "AP-066"
+            "AP-066",
+            "AP-067"
           ]
         }
       ]
