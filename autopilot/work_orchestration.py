@@ -107,7 +107,9 @@ def work_monitor(packet, observation, *, verified_head=None, criteria_verified=F
         return p
     if not isinstance(observation, dict) or any(observation.get(k) != p[k] for k in IDENTITY):
         return p
-    if type(observation.get("revision")) is not int:
+    if (type(observation.get("revision")) is not int
+            or type(observation.get("attempt")) is not int
+            or observation["attempt"] != p["attempts"]):
         return p
     wid = observation.get("workId")
     if not _label(wid) or (p["workId"] is not None and p["workId"] != wid):
