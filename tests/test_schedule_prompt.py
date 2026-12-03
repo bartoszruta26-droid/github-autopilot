@@ -53,3 +53,40 @@ class SchedulePromptTests(unittest.TestCase):
         self.assertEqual(schedule_prompt.migrate_prompt(migrated), migrated)
         self.assertEqual(schedule_prompt.plan_migration(prompt,
             expected_sha256=schedule_prompt.prompt_sha256(prompt))['prompt'], migrated)
+
+
+    def test_browseract_full_header_is_preserved(self):
+        full = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @BrowserAct\n\n'
+        prompt = full + SCOPE
+        migrated = schedule_prompt.migrate_prompt(prompt)
+        self.assertTrue(migrated.startswith(full))
+        self.assertTrue(migrated.endswith(SCOPE))
+        self.assertEqual(schedule_prompt.migrate_prompt(migrated), migrated)
+
+    def test_crlf_prompt_preserves_line_endings_and_scope(self):
+        full = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @BrowserAct\r\n\r\n'
+        scope = SCOPE.replace('\n', '\r\n')
+        prompt = full + scope
+        migrated = schedule_prompt.migrate_prompt(prompt)
+        self.assertTrue(migrated.startswith(full))
+        self.assertTrue(migrated.endswith(scope))
+        self.assertNotIn('\n', migrated.replace('\r\n', ''))
+        self.assertEqual(schedule_prompt.migrate_prompt(migrated), migrated)
+
+    def test_crlf_migration_keeps_original_short_header(self):
+        header = HEADER.replace('\n', '\r\n')
+        scope = SCOPE.replace('\n', '\r\n')
+        migrated = schedule_prompt.migrate_prompt(header + scope)
+        self.assertTrue(migrated.startswith(header))
+        self.assertTrue(migrated.endswith(scope))
+        self.assertEqual(schedule_prompt.migrate_prompt(migrated), migrated)
+
+    def test_unrecognized_plugin_suffix_requires_review(self):
+        prompt = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @Unknown\n\n' + SCOPE
+        with self.assertRaises(ValueError):
+            schedule_prompt.migrate_prompt(prompt)
+
+    def test_browseract_header_does_not_override_lower_debug_level(self):
+        prompt = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @BrowserAct\n\nDEBUG 1\n' + SCOPE
+        with self.assertRaises(ValueError):
+            schedule_prompt.migrate_prompt(prompt)
