@@ -43,3 +43,6 @@ Przy wznowieniu odzyskaj licznik attempts zapisany dla operationKey. Lokalna kon
 
 ## 0.39.5-4 — Watchdog
 Stosuj references/watchdog.md po zaobserwowanym braku postępu, przy wznowieniu oraz przed ponowieniem. Brak postępu nie potwierdza braku skutku. Nie uruchamiaj ponownie Work ani nie resetuj budżetu. FAILED na gałęzi Work wymaga niezależnego uzgodnienia zakończenia i wszystkich skutków przed kolejną mutacją. W zwykłej pracy GitHub zachowaj istniejący operation_retry, świeży HEAD i blob oraz maksymalnie trzy rzeczywiste próby.
+
+## AP-023 — ochrona lokalnego runnera
+Runner zapisuje EXECUTOR_PENDING przed wywołaniem zewnętrznego wykonawcy i RECORDED po zapisaniu wyniku, synchronizuje JSON oraz katalog i odrzuca ponowne wykorzystanie katalogu z raportem lub checkpointem (STATE_RECONCILIATION_REQUIRED). Dotyczy również dry-run; nie resetuj ani nie usuwaj dowodów. Uzgodnij rzeczywisty Git HEAD i skutek, zachowaj stare pliki, dopiero potem użyj jawnie nowego namespace dla odrębnego przebiegu. Nie jest to automatyczny resume po awarii. Raport testów wykonawcy oznaczony jest UNVERIFIED_EXECUTOR_REPORT, a nie niezależnym dowodem. Pliki prywatnego stanu nie mogą być śledzone, dowiązane ani dostępne grupie lub innym użytkownikom. Ochrona jest lokalna, kooperacyjna; nie zabezpiecza przed niezaufanym procesem posiadającym te same uprawnienia.

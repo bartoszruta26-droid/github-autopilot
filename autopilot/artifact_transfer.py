@@ -13,6 +13,7 @@ from autopilot.operation_guard import preflight
 from autopilot.run_reporting import _label, _sha
 
 MAX_INLINE_BYTES = 1024 * 1024
+MAX_STREAM_BYTES = 64 * 1024 * 1024
 _PATH_PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 _FIELDS = {"repository","branch","head","path","producer","artifactId",
            "size","sha256","blobSha","operationKey"}
@@ -31,14 +32,16 @@ def _hashes(data):
             hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest())
 
 
-def _intent(intent):
+def _intent(intent, *, max_bytes=MAX_INLINE_BYTES):
+    if type(max_bytes) is not int or not 1 <= max_bytes <= MAX_STREAM_BYTES:
+        raise ValueError("Invalid transfer budget")
     if not isinstance(intent, dict) or set(intent) != _FIELDS:
         raise ValueError("Invalid artifact intent")
     session_state_key(intent["repository"], intent["branch"], "artifact-transfer")
     _path(intent["path"])
     if (not _sha(intent["head"]) or not _sha(intent["blobSha"]) or
             not isinstance(intent["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", intent["sha256"])
-            or type(intent["size"]) is not int or not 1 <= intent["size"] <= MAX_INLINE_BYTES
+            or type(intent["size"]) is not int or not 1 <= intent["size"] <= max_bytes
             or not all(_label(intent[k]) for k in ("producer","artifactId","operationKey"))):
         raise ValueError("Invalid artifact identity or integrity")
 
@@ -77,9 +80,9 @@ def prepare_transfer(data, *, repository, branch, head, path, allowed_roots,
 
 
 def transfer_decision(intent, *, observed_head, existing_blob_sha,
-                      existence_confirmed, authorized, atomic_guard):
+                      existence_confirmed, authorized, atomic_guard, max_bytes=MAX_INLINE_BYTES):
     """Only new paths or exact existing bytes; never overwrite a conflict."""
-    _intent(intent)
+    _intent(intent, max_bytes=max_bytes)
     if any(type(x) is not bool for x in (existence_confirmed,authorized,atomic_guard)):
         raise ValueError("Explicit observations required")
     if any(x is not None and not _sha(x) for x in (observed_head,existing_blob_sha)):
