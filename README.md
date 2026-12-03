@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.2).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.3).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -145,3 +145,6 @@ Browser, BrowserAct lub inny dostępny wykonawca może uczestniczyć w Browser T
 
 ## Wydanie 0.39.2
 Zob. [noty wydania](RELEASE_NOTES.md). Wersja manifestu nie potwierdza instalacji ani uruchomienia. Natywne uruchomienie harmonogramu i rzeczywisty eksport lektora pozostają do weryfikacji.
+
+## Wydanie prywatne 0.39.3
+Nowe: wykonanie przed raportem, krótkie komunikaty z ikonami i rzeczywistymi znacznikami czasu, domyślny MP3 320 kb/s CBR i SoXR VHQ, wspólny budżet audio, prywatne pliki, kontrola odbioru i odzyskiwania BrowserAct oraz eksperymentalny adapter HiFi-GAN+ WaveNet z analizą A/B. Wydanie skill nie instaluje lokalnych modułów Python ani wag ONNX. Testy syntetyczne nie potwierdzają jakości wytrenowanego modelu ani rzeczywistego eksportu natywnego lektora; te bramki pozostają otwarte. Nie gwarantuje ukończenia harmonogramu ani emisji komunikatów podczas blokującego wywołania. Kod źródłowy adaptera oparty na audiosronnx (Apache-2.0, Copyright 2026 TigreGóticoLda), bez dystrybucji wag.
