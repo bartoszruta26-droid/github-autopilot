@@ -1,0 +1,83 @@
+"""Paired performance analysis must never manufacture host evidence."""
+import unittest
+from autopilot.benchmark import analyze_benchmark
+
+SHA="a"*40
+def sample(pair, group, **kw):
+    return {"pair":str(pair),"group":group,"head":SHA,"model":"model-1",
+            "pluginVersion":"0.39.5" if group=="B" else None,
+            "seconds":60,"reads":10,"writes":2,"verifiedUnits":2 if group=="A" else 4,
+            "interventions":2,"regressions":0,"termination":"COMPLETE",
+            "host":"ANDROID","protocol":"same-task-budget","scope":"scope-1",
+            "branch":f"test/{pair}/{group}","sessionId":f"session-{pair}-{group}",
+            "observation":"SYNTHETIC","evidenceRef":f"proof:{pair}:{group}",**kw}
+
+def rows():
+    return [sample(i,g) for i in range(3) for g in ("A","B")]
+
+class BenchmarkTests(unittest.TestCase):
+    def test_synthetic_pairs_are_descriptive_not_host_proof(self):
+        r=analyze_benchmark(rows())
+        self.assertEqual(r["matchedPairs"],3)
+        self.assertFalse(r["hostEvidenceReady"])
+        self.assertEqual(r["metrics"]["verifiedUnits"]["medianA"],2)
+        self.assertEqual(r["metrics"]["verifiedUnits"]["medianB"],4)
+        self.assertEqual(r["metrics"]["verifiedUnits"]["medianDelta"],2)
+    def test_three_host_pairs_can_be_ready_with_complete_observations(self):
+        r=analyze_benchmark([{**x,"observation":"HOST"} for x in rows()])
+        self.assertTrue(r["hostEvidenceReady"])
+        self.assertEqual(r["metrics"]["interventionsPerUnit"]["medianB"],0.5)
+    def test_fewer_than_three_pairs_cannot_pass_host_gate(self):
+        r=analyze_benchmark([{**x,"observation":"HOST"} for x in rows()[:4]])
+        self.assertFalse(r["hostEvidenceReady"])
+    def test_comparability_mismatch_excluded(self):
+        for field,value in (("head","b"*40),("model","other"),("scope","other"),
+                           ("host","WEB"),("protocol","other"),("branch","test/0/A")):
+            with self.subTest(field=field):
+                data=rows()
+                data[1][field]=value
+                self.assertEqual(analyze_benchmark(data)["matchedPairs"],2)
+    def test_duplicate_group_or_session_rejected(self):
+        data=rows()
+        for bad in (data+[data[0]], [data[0],{**data[1],"sessionId":data[0]["sessionId"]}]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                analyze_benchmark(bad)
+    def test_missing_metric_never_becomes_zero(self):
+        data=[{**x,"observation":"HOST"} for x in rows()]
+        data[1]["reads"]=None
+        r=analyze_benchmark(data)
+        self.assertEqual(r["metrics"]["reads"]["pairs"],2)
+        self.assertFalse(r["hostEvidenceReady"])
+    def test_legacy_rows_without_comparability_cannot_pass(self):
+        data=rows()
+        for x in data:
+            for field in ("host","protocol","scope","branch","sessionId","observation","evidenceRef"):
+                del x[field]
+        self.assertEqual(analyze_benchmark(data)["matchedPairs"],0)
+    def test_nonfinite_and_boolean_metrics_rejected(self):
+        for field,value in (("seconds",float("nan")),("seconds",float("inf")),
+                            ("reads",True),("verifiedUnits",-1)):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                analyze_benchmark([{**rows()[0],field:value}])
+    def test_zero_units_not_used_as_rate_denominator(self):
+        data=rows()
+        data[1]["verifiedUnits"]=0
+        self.assertEqual(analyze_benchmark(data)["metrics"]["interventionsPerUnit"]["pairs"],2)
+    def test_unknown_termination_excluded(self):
+        data=rows()
+        data[1]["termination"]="UNKNOWN"
+        self.assertEqual(analyze_benchmark(data)["matchedPairs"],2)
+    def test_mixed_versions_and_observation_kinds_not_host_ready(self):
+        data=[{**x,"observation":"HOST"} for x in rows()]
+        data[1]["pluginVersion"]="0.39.4"
+        self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+        data[1]["pluginVersion"]="0.39.5"
+        data[1]["observation"]="SYNTHETIC"
+        self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+    def test_version_must_match_ab_group(self):
+        with self.assertRaises(ValueError):
+            analyze_benchmark([sample(0,"A",pluginVersion="0.39.5")])
+        with self.assertRaises(ValueError):
+            analyze_benchmark([sample(0,"B",pluginVersion=None)])
+    def test_input_order_independent(self):
+        self.assertEqual(analyze_benchmark(rows()),analyze_benchmark(list(reversed(rows()))))
