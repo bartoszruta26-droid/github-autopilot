@@ -1,0 +1,944 @@
+{
+  "schemaVersion": 1,
+  "baseline": {
+    "sha": "326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d",
+    "observedOn": "2026-12-03",
+    "published": "0.39.5-5",
+    "candidate": "0.39.5-6",
+    "candidateCI": 47216040504,
+    "main": "0.39.4"
+  },
+  "sources": {
+    "backlog": "DEVELOPMENT_BACKLOG.md",
+    "legacy": "docs/development/LEGACY_0395.md",
+    "gaps": "docs/verification/LEGACY_GAPS.md",
+    "host": "docs/verification/HOST_EVALUATION.md",
+    "edge": "https://github.com/bartoszruta26-droid/github-autopilot/blob/4170b6d10e7b4e539693bbee8c29921e123e1df4/ROADMAP.md",
+    "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/da5d89968a390ff81b788c775dd4b704d0c705d0/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md"
+  },
+  "groups": [
+    {
+      "version": "0.39.5-6",
+      "title": "Domknięcie aktualnego kandydata",
+      "tasks": [
+        {
+          "id": "AP-001",
+          "title": "Weryfikacja ZIP i prywatna publikacja -6",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji. CI sukces jest już odnotowany; publikacja nie.",
+          "depends": []
+        },
+        {
+          "id": "AP-002",
+          "title": "Rzeczywisty transfer plików z generatorów",
+          "aliases": [],
+          "status": "PARTIAL",
+          "acceptance": "Zapis binarny PNG testowego już potwierdzony. Osobno potwierdzić oryginalne bajty Canva, SlideForge, ElevenLabs, Morphix i pozostałych dostępnych dostawców; odczyt GitHub, hash i odsyłacz. Brak autoryzacji lub eksportu = BLOCKED.",
+          "depends": [
+            "AP-001"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.39.5",
+      "title": "Stabilizacja i dowody historyczne",
+      "tasks": [
+        {
+          "id": "AP-003",
+          "title": "Przegląd zachowania wcześniejszych wydań 0.39.4",
+          "aliases": [
+            "R39-01",
+            "R39-02",
+            "R39-03",
+            "L-08"
+          ],
+          "status": "REVIEW",
+          "acceptance": "Zachować dowody historyczne, uzgodnić 872581d, historię scalania i publikacji. Nie powtarzać zaliczonych czynności bez potrzeby.",
+          "depends": []
+        },
+        {
+          "id": "AP-004",
+          "title": "Ciągłość, wznowienie i harmonogramy",
+          "aliases": [
+            "R39-04",
+            "L-01",
+            "LEG-01",
+            "LEG-02",
+            "LEG-03",
+            "H1"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "NATIVE/FALLBACK/DIRECT_GITHUB, rzeczywiste wielozadaniowe przebiegi, restart i nieznany skutek; kryteria H1 i źródłowe LEG zachowane.",
+          "depends": []
+        },
+        {
+          "id": "AP-005",
+          "title": "Adaptacja celu i integralność kolejki",
+          "aliases": [
+            "L-02",
+            "LEG-04",
+            "LEG-05",
+            "LEG-06"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Utrwalone N, zmiany N+1/N-1 zgodnie z polityką, stabilne operationKey, zależności, brak podwójnego liczenia.",
+          "depends": []
+        },
+        {
+          "id": "AP-006",
+          "title": "Test współbieżności 3 i 6+ rzeczywistych sesji",
+          "aliases": [
+            "R39-05"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Izolacja sesji i CAS na własnych oraz wspólnych ref; jawny brak dostępności hosta.",
+          "depends": []
+        },
+        {
+          "id": "AP-007",
+          "title": "Konflikty, awarie i Retry-After",
+          "aliases": [
+            "R39-06"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Timeout po zapisie, restart, zachowanie terminu i prób; dowody bez duplikacji.",
+          "depends": []
+        },
+        {
+          "id": "AP-008",
+          "title": "Zakres, uprawnienia, zgody i tryby",
+          "aliases": [
+            "LEG-13",
+            "LEG-18",
+            "H2"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Próby odmowy, brak zapisu poza zakresem, bez nieautoryzowanych harmonogramów, publikacji lub obejścia zgód.",
+          "depends": []
+        },
+        {
+          "id": "AP-009",
+          "title": "Integracje i bezpieczny bootstrap",
+          "aliases": [
+            "L-03",
+            "LEG-07",
+            "LEG-12",
+            "LEG-14",
+            "H3"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Rzeczywiste wykrycie i wybór narzędzi, zastrzeżone przestrzenie dostawców, brak zbędnych wywołań; dowody H3.",
+          "depends": []
+        },
+        {
+          "id": "AP-010",
+          "title": "Raporty mobilne i pomiary rzeczywistych sesji",
+          "aliases": [
+            "R39-07",
+            "LEG-08",
+            "LEG-09",
+            "LEG-10",
+            "H4"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, VERBOSE/DEBUG, porównanie Android FULL/MOBILE; nie przypisywać symulacji do hosta.",
+          "depends": []
+        },
+        {
+          "id": "AP-011",
+          "title": "Portfel i wybór kolejnego zadania",
+          "aliases": [
+            "L-04",
+            "LEG-11",
+            "LEG-17"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Rozłączne kolejki, priorytet, zależności, odzyskanie skutku przed nową mutacją, brak sztucznych ukończeń.",
+          "depends": []
+        },
+        {
+          "id": "AP-012",
+          "title": "Mapa repozytorium, odczyty, cache i kontekst",
+          "aliases": [
+            "L-05",
+            "LEG-15",
+            "LEG-16",
+            "H5"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Świeże SHA, odczyty wymagane, limit bajtów, ranking, zakres i pomiary; dowody H5.",
+          "depends": []
+        },
+        {
+          "id": "AP-013",
+          "title": "Diagnostyka CI i przegląd kodu",
+          "aliases": [
+            "L-06",
+            "LEG-19",
+            "LEG-20"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Run/job/SHA/próba, aktualny diff, rozróżnienie błędów kodu od awarii infrastruktury.",
+          "depends": []
+        },
+        {
+          "id": "AP-014",
+          "title": "Pamięć projektowa i kontrolowany handoff Chat/Work",
+          "aliases": [
+            "L-07",
+            "LEG-22",
+            "LEG-23"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Odczyt aktualnego SHA, izolacja prywatna, prawdziwy receipt; brak natywnego transportu jawny.",
+          "depends": []
+        },
+        {
+          "id": "AP-015",
+          "title": "Rozliczenie macierzy E01–E447 i 38 braków",
+          "aliases": [
+            "L-10",
+            "LEG-24",
+            "M1"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Zachować wszystkie identyfikatory E oraz dowody M1; udokumentować H1–H5, sprawdzić ledger, wersję, SHA, host i wynik. 447 NOT_RUN nie oznacza 447 usterek.",
+          "depends": [
+            "AP-004",
+            "AP-005",
+            "AP-006",
+            "AP-007",
+            "AP-008",
+            "AP-009",
+            "AP-010",
+            "AP-011",
+            "AP-012",
+            "AP-013",
+            "AP-014"
+          ]
+        },
+        {
+          "id": "AP-016",
+          "title": "Scalenie, stabilny pakiet i prywatne wydanie 0.39.5",
+          "aliases": [
+            "LEG-21"
+          ],
+          "status": "READY",
+          "acceptance": "Po rozliczeniu wymaganych bramek i autoryzacji: aktualna baza, review, dokładne CI/ZIP, Plugin Creator, odczyt. Nie obniżać bramek dla nieprzeprowadzonych testów.",
+          "depends": [
+            "AP-002",
+            "AP-015",
+            "AP-003"
+          ]
+        },
+        {
+          "id": "AP-017",
+          "title": "Katalog publiczny — oddzielna decyzja",
+          "aliases": [
+            "L-09"
+          ],
+          "status": "CONDITIONAL",
+          "acceptance": "Metadane wydawcy, URL, grafika, host, jurysdykcje i portal; wyłącznie po osobnej zgodzie. Nie blokuje prywatnego wydania.",
+          "depends": []
+        }
+      ]
+    },
+    {
+      "version": "0.39.6",
+      "title": "Audio, eksport mowy i przeglądarka",
+      "tasks": [
+        {
+          "id": "AP-018",
+          "title": "Eksport Read Aloud Chrome/Brave/Work",
+          "aliases": [
+            "R39-08"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Potwierdzony dozwolony eksport konkretnej odpowiedzi, plik, SHA, parametry; nie deklarować dostępu bez interfejsu.",
+          "depends": [
+            "AP-016"
+          ]
+        },
+        {
+          "id": "AP-019",
+          "title": "BrowserAct Cloud v3",
+          "aliases": [
+            "R39-09"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Autoryzowany job, transfer, receipt i odzyskiwanie bez duplikacji.",
+          "depends": [
+            "AP-016"
+          ]
+        },
+        {
+          "id": "AP-020",
+          "title": "Piper PL i konwersja SoXR VHQ",
+          "aliases": [
+            "R39-10"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Legalny model, tempo, pauzy, MP3 CBR 320 kb/s; FFprobe WAV/FLAC/AAC, docelowe częstotliwości i głębie warunkowo.",
+          "depends": [
+            "AP-016"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.39.7",
+      "title": "Neuronowe audio",
+      "tasks": [
+        {
+          "id": "AP-021",
+          "title": "HiFi-GAN BWE ONNX i jakość pasma",
+          "aliases": [
+            "R39-11"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Legalne wytrenowane wagi, kontrakt tensorów, porównanie SoXR, rzeczywisty zakres pasma i koszt. Upsampling nie odzyskuje automatycznie informacji.",
+          "depends": []
+        },
+        {
+          "id": "AP-022",
+          "title": "Providery, bezpieczeństwo i fallback BWE",
+          "aliases": [
+            "R39-12"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "CPU i rzeczywiście dostępne providery, RAM, kontrola modeli oraz fallback.",
+          "depends": []
+        }
+      ]
+    },
+    {
+      "version": "0.39.8",
+      "title": "Stabilność i transport",
+      "tasks": [
+        {
+          "id": "AP-023",
+          "title": "Audyt runnera, locków i checkpointów",
+          "aliases": [
+            "R39-13"
+          ],
+          "status": "READY",
+          "acceptance": "Test awarii procesów, prywatne pliki, kompatybilność, trwałość i odtwarzanie.",
+          "depends": []
+        },
+        {
+          "id": "AP-024",
+          "title": "Transport dużych artefaktów",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Bezpieczny dostęp do bajtów i transfer większych plików przez faktycznie dostępny mechanizm; pełny readback, brak wygasających URL i wskaźników jako dowodu.",
+          "depends": [
+            "AP-002"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.39.9",
+      "title": "Zamknięcie linii 0.39",
+      "tasks": [
+        {
+          "id": "AP-025",
+          "title": "E2E, A/B i decyzja o stabilności",
+          "aliases": [
+            "R39-14"
+          ],
+          "status": "READY",
+          "acceptance": "Porównanie rzeczywistych hostów, Android, Chat/Work, audio, transfer, review i bezpieczeństwo; wydanie wyłącznie po bramkach.",
+          "depends": [
+            "AP-016"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.0",
+      "title": "Uzgodnienie kodu, audyt i wspólny kontrakt",
+      "tasks": [
+        {
+          "id": "AP-026",
+          "title": "Uzgodnienie rozbieżnej gałęzi 0.40 z najnowszym 0.39",
+          "aliases": [
+            "C40-01"
+          ],
+          "status": "READY",
+          "acceptance": "Przenieść potrzebne zmiany z PR #36/gałęzi 0.40 bez utraty nowych commitów; osobna gałąź i pełne CI.",
+          "depends": [
+            "AP-025"
+          ]
+        },
+        {
+          "id": "AP-027",
+          "title": "Audyt biblioteki skills i dynamiczne odkrywanie",
+          "aliases": [
+            "C40-02"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Istniejący skill_audit na rozbieżnej gałęzi, sprawdzić parser, frontmatter, referencje, false positives; zachować discovery.",
+          "depends": [
+            "AP-026"
+          ]
+        },
+        {
+          "id": "AP-028",
+          "title": "ADR infrastruktury i wspólny protokół aplikacji",
+          "aliases": [
+            "C40-03"
+          ],
+          "status": "READY",
+          "acceptance": "Model zagrożeń, prywatność, API/MCP, GitHub CAS vs magazyn transakcyjny, manifest wersji i możliwości, decyzja GO/PARTIAL/NO-GO.",
+          "depends": [
+            "AP-026"
+          ]
+        },
+        {
+          "id": "AP-029",
+          "title": "Application Registry i Capability Discovery",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Rejestr jawnie autoryzowanych aplikacji, platform, transportów i wersji; schemat capabilities, command/receipt, uprawnienia; aktualny dowód możliwości.",
+          "depends": [
+            "AP-028"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.1",
+      "title": "Rdzeń koordynatora i izolacja",
+      "tasks": [
+        {
+          "id": "AP-030",
+          "title": "Session Registry i Task Registry",
+          "aliases": [
+            "C40-04",
+            "C40-05"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Trwały ID wykonawcy i zasobu, deduplikacja, zależności, dowody; wykorzystać kod lokalny 0.39.5.",
+          "depends": [
+            "AP-028"
+          ]
+        },
+        {
+          "id": "AP-031",
+          "title": "Task Dispatcher i atomowy claim",
+          "aliases": [
+            "C40-06"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Test 3/6/12 wykonawców, kolejka i CAS, bez fikcyjnego uruchomienia hosta.",
+          "depends": [
+            "AP-030"
+          ]
+        },
+        {
+          "id": "AP-032",
+          "title": "Resource Lock Manager i minimalne uprawnienia",
+          "aliases": [
+            "C40-07",
+            "C40-08"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Blokady repo/ref/path/PR/plugin-release, ustalony porządek, izolacja projektów, walidacja i brak sekretów.",
+          "depends": [
+            "AP-030"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.2",
+      "title": "Niezawodność rozproszonego wykonania",
+      "tasks": [
+        {
+          "id": "AP-033",
+          "title": "Lease Manager i fencing tokens",
+          "aliases": [
+            "C40-09",
+            "C40-10"
+          ],
+          "status": "READY",
+          "acceptance": "Czas serwera, atomowe przedłużanie, wygaśnięcie i odrzucanie stale writer; brak obietnicy przy obejściu warstwy.",
+          "depends": [
+            "AP-032"
+          ]
+        },
+        {
+          "id": "AP-034",
+          "title": "Heartbeat i rozproszony Recovery",
+          "aliases": [
+            "C40-11",
+            "C40-12"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Rzeczywiste obserwacje, porzucone zadania, uzgodnienie skutków przed claim, zachowanie prób i terminu.",
+          "depends": [
+            "AP-033"
+          ]
+        },
+        {
+          "id": "AP-035",
+          "title": "Deadlock Detector i Conflict Resolver",
+          "aliases": [
+            "C40-13",
+            "C40-14"
+          ],
+          "status": "READY",
+          "acceptance": "Graf oczekiwania, deterministyczne rozwiązanie, świeży HEAD, replan i test stale writer bez force.",
+          "depends": [
+            "AP-033"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.3",
+      "title": "Application Control Gateway — Linux i interfejsy",
+      "tasks": [
+        {
+          "id": "AP-036",
+          "title": "Wspólny gateway REST/MCP i autoryzowany relay",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Typed command/status/cancel/verify, sesje, TLS, scope, idempotencja, bez arbitralnych poleceń; test kontrolowanego endpointu.",
+          "depends": [
+            "AP-029",
+            "AP-031"
+          ]
+        },
+        {
+          "id": "AP-037",
+          "title": "Linux Bridge: Gateway, SSH, CLI, systemd",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Zarejestrowany własny serwer za zgodą, health i ograniczona komenda, rzeczywisty wynik; brak serwera = BLOCKED.",
+          "depends": [
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-038",
+          "title": "WebSocket i zdarzenia aplikacji",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Negocjacja, korelacja, reconnect, deduplikacja i limity; polling jako fallback.",
+          "depends": [
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-039",
+          "title": "WebUI Bridge",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Autoryzowana przeglądarka/Playwright i semantyczne testy UI, bez obchodzenia logowania.",
+          "depends": [
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-040",
+          "title": "GUI/TUI Bridge",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Preferować Qt IPC, D-Bus i CLI JSON, AT-SPI lub terminal tylko gdy potrzebne; test własnej aplikacji.",
+          "depends": [
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-041",
+          "title": "Adaptery pierwszych aplikacji Linux",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Moodle Maker, OfficeCLI, Book-parserX, MPD/Hifi, Hive Monitor; następnie Monitor i diagnostyka Biofeedback/Bioresonance tylko w bezpiecznym zakresie. Test na autoryzowanym środowisku.",
+          "depends": [
+            "AP-036"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.4",
+      "title": "Super Apka — Android Bridge",
+      "tasks": [
+        {
+          "id": "AP-042",
+          "title": "Audyt, protokół i bezpieczeństwo Super Apki",
+          "aliases": [
+            "AB-01",
+            "AB-02",
+            "AB-03",
+            "AB-04",
+            "AB-05",
+            "AB-06"
+          ],
+          "status": "READY",
+          "acceptance": "Realizacja AB-01–06 zgodnie z PR #289: inwentaryzacja, schema, Keystore, parowanie, scope, replay i prywatność.",
+          "depends": [
+            "AP-029"
+          ]
+        },
+        {
+          "id": "AP-043",
+          "title": "Transport, Binder i trwała kolejka Android",
+          "aliases": [
+            "AB-07",
+            "AB-08",
+            "AB-09",
+            "AB-10",
+            "AB-11",
+            "AB-12"
+          ],
+          "status": "READY",
+          "acceptance": "Realizacja AB-07–12: Kotlin service, outbound relay, AIDL, Room, Watchdog, cykl życia; lokalny health i rzeczywisty transport testowy.",
+          "depends": [
+            "AP-042",
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-044",
+          "title": "Sterowanie dozwolonymi aplikacjami i panel Bridge",
+          "aliases": [
+            "AB-13",
+            "AB-14",
+            "AB-15",
+            "AB-16",
+            "AB-17",
+            "AB-18"
+          ],
+          "status": "READY",
+          "acceptance": "AB-13–18: health, intents, typowane funkcje, adaptery, testy UI debug i widoczne zgody/stop.",
+          "depends": [
+            "AP-043"
+          ]
+        },
+        {
+          "id": "AP-045",
+          "title": "Pliki i Artifact Transfer Android",
+          "aliases": [
+            "AB-19",
+            "AB-20"
+          ],
+          "status": "READY",
+          "acceptance": "SAF/FileProvider, bezpieczny transport bajtów, SHA-256 i potwierdzony GitHub receipt.",
+          "depends": [
+            "AP-043",
+            "AP-002"
+          ]
+        },
+        {
+          "id": "AP-046",
+          "title": "Dwukierunkowy kontrakt AutoPilot–Super Apka",
+          "aliases": [
+            "AB-22"
+          ],
+          "status": "READY",
+          "acceptance": "Zgodność discovery/authorization/dispatch/status/cancel/verify, aktualny adapter AutoPilota i relay; brak natywnego dostępu nie jest sukcesem.",
+          "depends": [
+            "AP-043",
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-047",
+          "title": "Testy bezpieczeństwa i pilotaż urządzenia",
+          "aliases": [
+            "AB-23",
+            "AB-24"
+          ],
+          "status": "READY",
+          "acceptance": "Negatywne testy, autoryzowane urządzenie, health/capabilities, dozwolona czynność, readback i opcjonalny plik. Pełne oryginalne kryteria AB-23/24.",
+          "depends": [
+            "AP-044",
+            "AP-045",
+            "AP-046"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.5",
+      "title": "Julia, Work, Codex i zdarzenia",
+      "tasks": [
+        {
+          "id": "AP-048",
+          "title": "Julia Bridge: rzeczywisty kanał i kontrakt",
+          "aliases": [
+            "C40-15",
+            "C40-16"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Audyt możliwości Julia/Dot, task/claim/receipt/heartbeat, wersjonowanie, scope. Brak API = fallback.",
+          "depends": [
+            "AP-030",
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-049",
+          "title": "Adapter Julia i Event Bus",
+          "aliases": [
+            "C40-17",
+            "C40-18"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Autoryzowany kanał raportu, test awarii, trwałe zdarzenia, deduplikacja, odtworzenie.",
+          "depends": [
+            "AP-048"
+          ]
+        },
+        {
+          "id": "AP-050",
+          "title": "Work/Codex: delegowanie i bezpieczny fallback",
+          "aliases": [
+            "C40-19",
+            "C40-20"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Wykorzystać V2, potwierdzony rzeczywisty adapter, scope, receipt, izolowana gałąź; brak transportu = HANDOFF_READY.",
+          "depends": [
+            "AP-048"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.6",
+      "title": "EDGE-40 i lokalna AI",
+      "tasks": [
+        {
+          "id": "AP-051",
+          "title": "Audyt hosta, HardwareDetector i minimalny WebRuntime",
+          "aliases": [
+            "EDGE-40-01",
+            "EDGE-40-02",
+            "EDGE-40-03"
+          ],
+          "status": "READY",
+          "acceptance": "WASM/SIMD, WebGPU/WebNN, rzeczywisty provider i mały model, bez wnioskowania o NPU z nazwy API.",
+          "depends": [
+            "AP-028"
+          ]
+        },
+        {
+          "id": "AP-052",
+          "title": "ModelManager i audyt modeli ONNX",
+          "aliases": [
+            "EDGE-40-04",
+            "EDGE-40-05"
+          ],
+          "status": "READY",
+          "acceptance": "Źródło, licencja, SHA, opset, tensory, cache, zgodność i RAM; lista modeli ze źródłowego EDGE-40.",
+          "depends": [
+            "AP-051"
+          ]
+        },
+        {
+          "id": "AP-053",
+          "title": "AndroidRuntime w Super Apce i benchmark tabletu",
+          "aliases": [
+            "EDGE-40-06",
+            "EDGE-40-07",
+            "AB-21"
+          ],
+          "status": "READY",
+          "acceptance": "Wykorzystać Super Apkę, CPU/GPU/NPU tylko po pomiarze, p50/p95, poprawność, RAM/energia/temperatura jeśli mierzone; rzeczywisty provider.",
+          "depends": [
+            "AP-052",
+            "AP-046"
+          ]
+        },
+        {
+          "id": "AP-054",
+          "title": "AdaptiveScheduler, ThermalManager i RuntimeFallback",
+          "aliases": [
+            "EDGE-40-08"
+          ],
+          "status": "READY",
+          "acceptance": "Dopuszczenie na podstawie pomiarów, RAM/energia, anulowanie, fallback; UNKNOWN dla nieobserwowalnych.",
+          "depends": [
+            "AP-053"
+          ]
+        },
+        {
+          "id": "AP-055",
+          "title": "Local AI Bridge i integracja modeli",
+          "aliases": [
+            "EDGE-40-09"
+          ],
+          "status": "READY",
+          "acceptance": "Ollama/Qwen/ONNX, embeddingi, pamięć, CI, narracja i audio; wynik nie autoryzuje zapisu.",
+          "depends": [
+            "AP-053"
+          ]
+        },
+        {
+          "id": "AP-056",
+          "title": "Bezpieczeństwo EDGE-40 i decyzja per provider",
+          "aliases": [
+            "EDGE-40-10"
+          ],
+          "status": "READY",
+          "acceptance": "Test błędów, braku GPU/NPU, uszkodzonych modeli, anulowania i izolacji; GO/PARTIAL/NO-GO z dowodami.",
+          "depends": [
+            "AP-053"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.7",
+      "title": "Planowanie globalne i panel",
+      "tasks": [
+        {
+          "id": "AP-057",
+          "title": "Priority Scheduler i Load Balancer",
+          "aliases": [
+            "C40-21",
+            "C40-22"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Priorytety, zależności, starzenie, brak głodzenia, testy 3/6/12/24 symulowanych wykonawców; realne limity odrębnie.",
+          "depends": [
+            "AP-031",
+            "AP-033"
+          ]
+        },
+        {
+          "id": "AP-058",
+          "title": "Quota Manager i budżet globalny",
+          "aliases": [
+            "C40-23"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Tylko obserwowane limity i Retry-After; nie obchodzić limitów, nie deklarować oszczędności bez danych.",
+          "depends": [
+            "AP-031"
+          ]
+        },
+        {
+          "id": "AP-059",
+          "title": "Global Dashboard i Application Dashboard",
+          "aliases": [
+            "C40-24"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Projekty, sesje, aplikacje, kolejki, konflikty, opóźnienie, commit/CI, redakcja prywatnych danych.",
+          "depends": [
+            "AP-029",
+            "AP-031"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.40.8",
+      "title": "Moodle i współpraca aplikacji",
+      "tasks": [
+        {
+          "id": "AP-060",
+          "title": "moodle-course-orchestrator i course-continuity-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Kolejka rozdziałów, program, checkpointy, zależności i przyrostowe zweryfikowane commity.",
+          "depends": []
+        },
+        {
+          "id": "AP-061",
+          "title": "academic-chapter-writer i scientific-source-verifier",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Konspekt, naukowe źródła, sprawdzalne bibliografie, bez wymyślonych cytowań.",
+          "depends": []
+        },
+        {
+          "id": "AP-062",
+          "title": "medical-content-reviewer i theological-content-reviewer",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Oddzielne profile audytu klinicznego i teologicznego, rozróżnienie opinii i źródeł.",
+          "depends": []
+        },
+        {
+          "id": "AP-063",
+          "title": "educational-media-builder i Application Artifact Bridge",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Dynamiczny dobór generatorów, rzeczywisty transfer, prawa, hash, link i rejestr multimediów.",
+          "depends": [
+            "AP-002",
+            "AP-036"
+          ]
+        },
+        {
+          "id": "AP-064",
+          "title": "gift-exam-generator i moodle-package-validator",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Test GIFT, Markdown/YAML, eksport i niezależny dowód importu.",
+          "depends": []
+        },
+        {
+          "id": "AP-065",
+          "title": "course-quality-auditor",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Odrębne bramki ilościowe, merytoryczne, źródłowe, techniczne i importu; użyć 0.39.5-5.",
+          "depends": []
+        }
+      ]
+    },
+    {
+      "version": "0.40.9",
+      "title": "Integracja, migracja i wydanie",
+      "tasks": [
+        {
+          "id": "AP-066",
+          "title": "Testy rozproszonego Control Center",
+          "aliases": [
+            "C40-25"
+          ],
+          "status": "READY",
+          "acceptance": "Awarie, restart, stale lease, duplicate receipt, niedostępny koordynator, test bezpieczeństwa i benchmark; scenariusze aplikacji.",
+          "depends": [
+            "AP-047",
+            "AP-033"
+          ]
+        },
+        {
+          "id": "AP-067",
+          "title": "Pilotaż rzeczywistych sesji 3, następnie 6+",
+          "aliases": [
+            "C40-26"
+          ],
+          "status": "READY",
+          "acceptance": "Autoryzowane sesje, rzeczywiste claim/receipt, brak duplikacji; niedostępność hosta = jawna blokada.",
+          "depends": [
+            "AP-066"
+          ]
+        },
+        {
+          "id": "AP-068",
+          "title": "Migracja, rollback i wydanie 0.40",
+          "aliases": [
+            "C40-27"
+          ],
+          "status": "READY",
+          "acceptance": "Zachować dane i wszystkie wcześniejsze funkcje, zgodność, CI, review, dokładny pakiet i odczyt po autoryzowanej publikacji.",
+          "depends": [
+            "AP-066"
+          ]
+        }
+      ]
+    }
+  ]
+}
