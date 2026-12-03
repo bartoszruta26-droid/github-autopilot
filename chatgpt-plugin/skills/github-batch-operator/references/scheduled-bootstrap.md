@@ -43,3 +43,6 @@ WORK_VERIFIED wymaga trybu NATIVE, FALLBACK lub DIRECT_GITHUB, wykonalnego planu
 
 ## Równoległe przebiegi
 Stosuj concurrency.md. Każdy nowy przebieg otrzymuje odrębny stan, a wznowienie zachowuje sessionId, zakres, termin i dowody. Nie kopiuj kolejki innego harmonogramu ani nie zakładaj, że ta sama nazwa repozytorium oznacza tę samą sesję. Konflikt CAS nie jest awarią wtyczki.
+
+## Dowody trybu 0.39.5
+Raport NATIVE wymaga rzeczywiście odczytanej wersji skilla, bez przypisywania SHA źródła zastępczego. FALLBACK wymaga odczytanej wersji i pełnego niezmiennego SHA. DIRECT_GITHUB nie ma wersji skilla ani SHA źródła zastępczego. Powód i następna czynność muszą odpowiadać trybowi; PENDING nie oznacza EXECUTE_NEXT_TASK, BLOCKED oznacza STOP_DEPENDENT_WORK. Jeżeli plan wskazuje gotowość wykonania po odczycie celu, a obserwacja odczytu jest przecząca, uzgodnij stan. Lokalny startup_completion kontroluje spójność przekazanych danych, nie potwierdza samodzielnie autentyczności odczytu ani uprawnień. Zachowaj faktycznie zweryfikowane wcześniejsze jednostki przy częściowym zablokowaniu dalszej kolejki.
