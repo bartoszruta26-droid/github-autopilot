@@ -120,5 +120,46 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["head_sha"], head)
         self.assertIn("protected", result["error"])
 
+
+    def test_pre_staged_rename_can_be_committed(self):
+        def executor(prompt, cwd):
+            self.git("mv", "README.md", "renamed.md")
+            return {"summary": "rename", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md", "renamed.md"])
+
+    def test_pre_staged_deletion_can_be_committed(self):
+        def executor(prompt, cwd):
+            self.git("rm", "README.md")
+            return {"summary": "delete", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md"])
+
+    def test_unstaged_deletion_can_be_committed(self):
+        def executor(prompt, cwd):
+            (cwd / "README.md").unlink()
+            return {"summary": "delete", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md"])
+
+    def test_same_commit_on_different_branch_is_detected(self):
+        def executor(prompt, cwd):
+            self.git("switch", "-c", "unexpected")
+            return {"summary": "branch switch", "changed": False}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("HEAD", result["error"])
+
 if __name__ == "__main__":
     unittest.main()
