@@ -266,6 +266,14 @@ class StoreTests(unittest.TestCase):
                 self.store.session_queue(repository="owner/repo", branch="dev",
                                          session_id="session-a", authorized=flag)
 
+    def test_queue_reuses_legacy_literal_resource_validation(self):
+        self.submit()
+        for repo, branch in (("owner/..", "dev"), ("owner/repo", "HEAD"), ("owner/repo", "a..b"),
+                             ("owner/repo", "-bad"), ("owner/repo", "a.lock")):
+            with self.subTest(repo=repo, branch=branch), self.assertRaises(ValueError):
+                self.store.session_queue(repository=repo, branch=branch,
+                                         session_id="session-a", authorized=True)
+
     def test_events_do_not_expose_scope_or_session(self):
         self.submit()
         events = str(self.store.events(self.key))
