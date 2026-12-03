@@ -97,6 +97,26 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(EvidenceError): self.verify(p,e)
         self.assertEqual(self.verify(p,e,require_change=False)['state'], 'VERIFIED')
 
+    def test_pinned_policy_cannot_be_overridden_by_direct_helper(self):
+        p = packet()
+        p['verificationPolicy'] = dict(requiredChecks=['security', 'verify'],
+                                       requireChange=True)
+        with self.assertRaises(EvidenceError):
+            self.verify(p=p)
+        with self.assertRaises(EvidenceError):
+            self.verify(p=p, required_checks=['security', 'verify'], require_change=False)
+        e = evidence()
+        e['checks'].append(dict(name='security', head=RESULT, status='success', ref='ci:4'))
+        self.assertEqual(self.verify(p, e, required_checks=['verify','security'])['state'],
+                         'VERIFIED')
+
+    def test_malformed_pinned_policy_fails_closed(self):
+        for bad in (None, {}, {'requiredChecks': ['verify'], 'requireChange': 1}):
+            p = packet()
+            p['verificationPolicy'] = bad
+            with self.subTest(bad=bad), self.assertRaises(EvidenceError):
+                self.verify(p=p)
+
     def test_not_pending(self):
         p = packet(); p['state'] = 'RUNNING'
         with self.assertRaises(EvidenceError): self.verify(p=p)
