@@ -16,3 +16,6 @@ autopilot.portfolio_budget.start_portfolio przyjmuje jawny zakres, zegar, minute
 
 ## Moodle
 W jednym repozytorium kwalifikuj zadania identyfikatorem kursu, rozdziału i etapu (np. neurologia/02/źródła). Kolejność: odczyt programu i standardu, badania źródłowe, redakcja logicznego fragmentu, kontrola merytoryczna, diagramy i multimedia, GIFT, walidacja, commit/checkpoint. Dziel rozbudowane rozdziały na merytorycznie samodzielne bloki, nie na losową liczbę znaków. Weryfikuj źródła i linki; osobno odnotuj brak importu Moodle. Gdy budżet jest krótki, domknij już napisany fragment lub audyt, zamiast rozpoczynać wielki rozdział. Nie zmieniaj faktycznych kursów bez odrębnie zleconego zakresu. Profil dydaktyczny nie jest dowodem importu ani jakości naukowej.
+
+## 0.39.5-5
+Dla kursów Moodle stosuj moodle-progress.md: ilość i jakość oceniaj osobno; import Moodle ma odrębną bramkę. Wybieraj faktycznie brakujące etapy.

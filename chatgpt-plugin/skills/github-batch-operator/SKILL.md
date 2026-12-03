@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.5-4
+# AutoPilot 0.39.5-5
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -118,6 +118,9 @@ Stosuj references/portfolio-budget.md wraz z multi-repo.md i time-budget.md przy
 
 ## Watchdog, Monitor i Recovery — 0.39.5-4
 Stosuj references/watchdog.md przy wznowieniu, braku postępu lub niejednoznacznym skutku. Zachowaj ostatni rzeczywisty wynik, czas, rewizję, próbę i checkpoint. Powtórzony odczyt, ten sam receipt i sam upływ czasu nie są postępem ani dowodem niepowodzenia. Przy DISPATCH_PENDING uzgodnij skutek; RUNNING diagnozuj w tej samej sesji; VERIFY_PENDING wymaga niezależnej kontroli; FAILED chroni gałąź do niezależnego uzgodnienia. Przed ponowieniem odśwież uprawnienia, HEAD, efekt i budżet, respektuj Retry-After, maksymalnie trzy rzeczywiste próby. Nie uruchamiaj drugiego Work tylko z powodu timeoutu. W Moodle sprawdź istniejącą treść i checkpoint przed ponownym generowaniem. Watchdog jest kooperacyjny, nie jest samoczynnym zegarem ani usługą działającą po zakończeniu rozmowy.
+
+## Raportowanie, Android i Moodle — 0.39.5-5
+Stosuj references/aggregate-reporting.md: zbiorczy raport opieraj na różnicy zweryfikowanych checkpointów, unikalnych zadaniach, potwierdzonych dowodach i rzeczywistych pomiarach. Brak pomiaru pozostaje null; oddziel HOST i SYNTHETIC. MOBILE-VERBOSE kompaktuje wyłącznie prezentację. Stosuj references/android-measurement.md do odrębnego porównania FULL/MOBILE; nie deklaruj naprawy Androida, przyspieszenia ani oszczędności limitu bez rzeczywistych danych. Dla kursów stosuj references/moodle-progress.md: odrębne liczniki i bramki merytoryczne, źródłowe, multimedialne, GIFT, struktury i importu, przypisane do dokładnego SHA. Raport dla Julii udostępniaj tylko przez autoryzowany dostępny kanał; bez niego przedstaw go użytkownikowi. Nie wysyłaj surowego prywatnego rejestru. Lokalne pomocniki pozostają referencyjne.
 
 ## Wydania etapowe 0.39.5.x
 Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historycznym. Kolejne etapy 0.39.5.N stosują rosnący SemVer 0.39.5-N. Przy rozwoju samej wtyczki sprawdzaj Plugin Creator i stosuj references/release-gates.md; aktualizuj wyłącznie po pełnym CI, weryfikacji pakietu i w zakresie upoważnienia. Rozróżniaj wyniki hosta poszczególnych prerelease od stabilnego 0.39.5; nie przypisuj im automatycznie tych samych dowodów.

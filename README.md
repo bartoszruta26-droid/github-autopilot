@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-4 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.5-5 — kandydat prywatnego wydania etapowego).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -174,3 +174,6 @@ Nowy lokalny kontrakt `autopilot.portfolio_budget` łączy istniejący planer wi
 
 ## Wydanie etapowe 0.39.5.4
 `autopilot.work_watchdog` rozróżnia brak postępu od awarii, chroni ciągłość obserwacji, respektuje budżet i Retry-After. `WorkCoordinator.diagnose` nie uruchamia adaptera; `reconcile_failed` wymaga niezależnego dowodu zakończenia i uzgodnienia skutków, zanim lokalny WorkStore dopuści dalszą pracę tej samej gałęzi. Zachowuje FAILED, nie certyfikuje zadania. Zobacz `chatgpt-plugin/skills/github-batch-operator/references/watchdog.md`. To kontrakt referencyjny i instrukcje, nie niezależny proces, zegar lub wdrożony transport hosta.
+
+## Wydanie etapowe 0.39.5.5
+Moduły referencyjne `run_reporting`, `android_benchmark` i `course_progress` rozdzielają unikalne ukończenia od operacji, pomiary od szacunków i bramki ilościowe od jakościowych. Raport zbiorczy nie ujawnia surowych identyfikatorów; prezentacja mobilna zachowuje wynik. Android wymaga rzeczywistych par pomiarowych; Moodle osobnego dowodu importu. Brak natywnego kanału Julia, telemetrii urządzenia lub importu nie jest potwierdzeniem wykonania.

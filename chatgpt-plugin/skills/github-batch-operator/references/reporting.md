@@ -111,3 +111,6 @@ Pomocnik time_marker przy jawnej preferencji ascii_only=True emituje [TIME] i te
 
 ## 0.39.5 — grupowanie komunikatów mobilnych
 Pomocnik presentation_batches planuje grupy na podstawie istniejącego rejestru. Tylko VERBOSE 1 grupuje sąsiadujące, jawnie rozpoznane, udane odczyty lub CACHE_HIT tej samej jednostki, integracji, SHA i postępu. Błąd, nieznana operacja, zapis, checkpoint lub zmiana licznika zamyka grupę i pozostaje oddzielnym zdarzeniem. Domyślna grupa obejmuje do 8 wpisów. Każda grupa wskazuje oryginalne numery sekwencji; pełny rejestr pozostaje niezmieniony. DEBUG pozostaje niezależny. Nie odkładaj pilnego błędu do końca grupy; grupuj tylko rzeczywiście zaobserwowane zdarzenia. To planer prezentacji, nie automatyczny interfejs Androida ani dowód przyspieszenia hosta.
+
+## 0.39.5-5
+Stosuj aggregate-reporting.md: agreguj różnice DONE z niezależnymi dowodami, zachowaj brak pomiaru jako null; kompaktowa prezentacja mobilna nie zastępuje rejestru i nie dowodzi naprawy Androida.

@@ -26,9 +26,12 @@ class AndroidBenchmarkTests(unittest.TestCase):
         data=rows();data[1]["elapsedSeconds"]=3
         self.assertEqual(analyze_android(data)["metrics"]["elapsedSeconds"]["medianDelta"],0)
     def test_context_mismatch(self):
-        for k in ("baseHead","model","pluginVersion","deviceClass","protocol","scope","observation"):
+        for k in ("baseHead","model","pluginVersion","deviceClass","protocol","scope"):
             data=rows();data[1][k]="b"*40 if k=="baseHead" else "HOST" if k=="observation" else "other"
             with self.subTest(k=k):self.assertEqual(analyze_android(data)["matchedPairs"],2)
+    def test_mixed_host_and_synthetic_rejected(self):
+        data=rows();data[0]["observation"]="HOST"
+        with self.assertRaises(ValueError):analyze_android(data)
     def test_same_branch_not_independent(self):
         data=rows();data[1]["branch"]=data[0]["branch"]
         self.assertEqual(analyze_android(data)["excluded"],{"NOT_INDEPENDENT":1})

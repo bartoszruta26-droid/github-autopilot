@@ -1,6 +1,6 @@
 import unittest
 from copy import deepcopy
-from autopilot.run_reporting import summarize_runs, METRICS
+from autopilot.run_reporting import summarize_runs, mobile_summary, METRICS
 
 SHA="a"*40
 NEXT="b"*40
@@ -85,6 +85,15 @@ class ReportingTests(unittest.TestCase):
         a=run();a["metrics"]["reads"]=True
         with self.assertRaises(ValueError):self.summary(a)
         with self.assertRaises(ValueError):self.summary(run(endedAt="2026-12-03T17:59:59Z"))
+    def test_mobile_summary_keeps_unknown_and_termination(self):
+        lines=mobile_summary([run(endedAt=None)],authorized=True,observation="SYNTHETIC")
+        self.assertEqual(len(lines),3)
+        self.assertIn("1 verified units",lines[0])
+        self.assertIn("unknown",lines[1])
+        self.assertIn("COMPLETE:1",lines[2])
+    def test_mobile_summary_does_not_bypass_authorization(self):
+        with self.assertRaises(PermissionError):
+            mobile_summary([run()],authorized=False,observation="SYNTHETIC")
     def test_run_identity_immutable(self):
         a=run();a["checkpoint"]["sessionId"]="changed"
         with self.assertRaises(ValueError):self.summary(a)

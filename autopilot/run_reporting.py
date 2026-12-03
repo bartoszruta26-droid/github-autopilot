@@ -4,7 +4,6 @@ Inputs must come from an authorized, independently verified private ledger.
 The result is a redacted summary, not an attestation, scheduler or host event.
 """
 from collections import Counter
-import math
 import re
 from autopilot.checkpoint import validate_checkpoint, validate_task_history
 from autopilot.concurrency import session_state_key
@@ -124,3 +123,13 @@ def summarize_runs(records, *, authorized, observation):
                 unitsPerRunHour=(round(len(keys)*3600/elapsed, 3) if elapsed else None),
                 metrics={k:metric(v) for k,v in counts.items()},
                 quotaSavings=None, hostSpeedup=None)
+
+
+def mobile_summary(records, *, authorized, observation):
+    """Three compact lines from the same validated aggregate, no extra claims."""
+    r = summarize_runs(records, authorized=authorized, observation=observation)
+    elapsed = r["summedRunSeconds"]["total"]
+    duration = "unknown" if elapsed is None else f"{elapsed:g} s (sum of runs)"
+    stops = ", ".join(f"{k}:{v}" for k,v in r["terminations"].items()) or "none"
+    return [f'{r["observation"]}: {r["verifiedUnits"]} verified units / {r["runs"]} runs',
+            "Measured duration: " + duration, "Termination: " + stops]

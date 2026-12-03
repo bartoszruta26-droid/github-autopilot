@@ -1,4 +1,4 @@
-# GitHub AutoPilot 0.39.5-4 — kandydat prywatnego wydania etapowego
+# GitHub AutoPilot 0.39.5-5 — kandydat prywatnego wydania etapowego
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
@@ -61,3 +61,9 @@
 - Kwarantanna gałęzi po FAILED do niezależnego uzgodnienia zakończenia i skutków; zachowanie FAILED, bez automatycznego ponowienia.
 - Odmowa nowego dispatch z brakującą lub nieprawidłową polityką weryfikacji.
 - Instrukcje dla bezpośrednich operacji GitHub i kursów Moodle. Brak deklaracji samoczynnego uruchomienia hosta, harmonogramu, działania w tle lub importu Moodle.
+
+## 0.39.5.5 — Raportowanie, Android i wydajność
+- Agregacja różnicy checkpointów z ochroną przed powtórnym liczeniem przebiegów, zadań i operacji; pokrycie pomiarów i jawne null.
+- Zwięzła prezentacja mobilna i odrębny benchmark FULL/MOBILE bez mieszania symulacji i hosta.
+- Rozdzielenie standardu liczbowego i jakości Moodle, aktualności dowodów oraz rzeczywistego importu.
+- Protokół raportu do Julii bez automatycznego transportu ani ujawniania prywatnych identyfikatorów. Nie deklaruje poprawy wydajności Androida bez rzeczywistych danych.

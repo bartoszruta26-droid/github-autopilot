@@ -42,6 +42,8 @@ def analyze_android(records):
             raise ValueError("Duplicate pair mode")
         group[r["mode"]] = r
 
+    if len({r['observation'] for r in records}) > 1:
+        raise ValueError('Do not mix host and synthetic observations')
     matched, excluded = [], {}
     for pair in sorted(pairs):
         group = pairs[pair]
