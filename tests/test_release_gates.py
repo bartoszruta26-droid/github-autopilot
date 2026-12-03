@@ -75,6 +75,19 @@ class PublicationTests(unittest.TestCase):
             self.assertFalse(publication_gate(**publish(**kw))["ready"])
     def test_numeric_version_order(self):
         self.assertTrue(publication_gate(**publish(current_version="0.9.0",candidate_version="0.10.0"))["ready"])
+    def test_prerelease_numeric_order(self):
+        self.assertTrue(publication_gate(**publish(current_version="1.0.0-rc.2",candidate_version="1.0.0-rc.10"))["ready"])
+
+    def test_final_version_outranks_prerelease(self):
+        self.assertTrue(publication_gate(**publish(current_version="1.0.0-rc.1",candidate_version="1.0.0"))["ready"])
+
+    def test_build_metadata_not_version_increase(self):
+        self.assertFalse(publication_gate(**publish(current_version="0.37.0+old",candidate_version="0.37.0+new"))["ready"])
+
+    def test_invalid_numeric_prerelease(self):
+        with self.assertRaises(ValueError):
+            publication_gate(**publish(candidate_version="1.0.0-rc.01"))
+
     def test_invalid_inputs(self):
         for kw in ({"authorized":1},{"candidate_version":"latest"},{"tested_tree":"main"}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):

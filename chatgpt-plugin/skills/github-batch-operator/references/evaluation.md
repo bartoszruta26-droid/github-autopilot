@@ -355,3 +355,37 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E289: Średnie ustalenie może być gotowym zadaniem.
 - E290: Instrukcja przeglądu powiązana z planowaniem i weryfikacją.
 - E291: Nie licz zgłoszeń jako ukończonych zadań.
+
+## Bramki wydawnicze 0.37
+- E292: Gotowość po zgodnych obserwacjach.
+- E293: Brak zgody blokuje scalenie.
+- E294: Zmieniona głowa PR — ponowna kontrola.
+- E295: Zmieniona baza PR — ponowna kontrola.
+- E296: Draft lub konflikt — brak scalenia.
+- E297: Brak wymaganego workflow.
+- E298: CI innego SHA nie zalicza bramki.
+- E299: CI oczekujące nie zalicza bramki.
+- E300: Niejednoznaczne wyniki workflow.
+- E301: Pusta lista wymagań — odrzuć.
+- E302: Brak pokrycia lub nierozwiązane wysokie ustalenia blokują bramkę.
+- E303: Brak job ID — brak dowodu.
+- E304: Pakiet zgodny z przetestowanym drzewem.
+- E305: Brak zgody na publikację.
+- E306: Drzewo po scaleniu inne niż testowane.
+- E307: Zmieniony main wymaga uzgodnienia.
+- E308: Tożsamość wtyczki inna — blokada.
+- E309: Zmienione release ID — odśwież.
+- E310: Brak wzrostu wersji — nie publikuj.
+- E311: Brak dowodu pakietu lub metadanych.
+- E312: Numery wersji porównywane liczbowo.
+- E313: Błędne obserwacje — odrzuć.
+- E314: Zgodny odczyt nowego wydania.
+- E315: Odczyt starego release ID nie jest dowodem.
+- E316: Brak nowego wydania — nie deklaruj publikacji.
+- E317: Zła wersja lub pliki — brak weryfikacji.
+- E318: Numery prerelease porównywane liczbowo.
+- E319: Wydanie finalne ma pierwszeństwo przed prerelease.
+- E320: Metadane build nie zwiększają pierwszeństwa wersji.
+- E321: Nieprawidłowy numeryczny identyfikator prerelease — odrzuć.
+- E322: Bramki powiązane z instrukcjami.
+- E323: Raport odróżnia pakiet od potwierdzonej publikacji.

@@ -43,3 +43,6 @@ Raportuj pierwotny stan, faktyczne ponowienie rozpoznania, nowy stan oraz dowód
 
 ## Przegląd 0.36
 VERBOSE 3: podaj pełny SHA, zakres i pokrycie, ID ustaleń źródłowych, istotność, dowody, odłożone pozycje i kolejną konkretną naprawę. Oddziel liczbę ustaleń, zgłoszeń powielonych i zweryfikowanych zadań.
+
+## Wydanie 0.37
+VERBOSE 3: raportuj PREPARE, MERGE, PACKAGE, PUBLISH i READBACK oddzielnie. Podaj PR, SHA głowy/bazy, wymagane przebiegi CI, commit scalający, tree SHA, wersję i release ID, zgodność plików oraz dalszy krok. Nie deklaruj publikacji po samym przygotowaniu pakietu.
