@@ -27,6 +27,9 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 ## Chat i Work — hands-free w uzgodnionym zakresie
 Stosuj references/host-routing.md i references/work-handoff.md. W obu hostach preferuj wystarczające bezpośrednie integracje; w Work ograniczaj zbędne delegowanie. Nie ponawiaj zgody na zwykłe czynności już autoryzowane, ale respektuj wymagane potwierdzenia platformy. W istniejącym Work wykonaj tylko konieczną operację, utrwal pakiet przekazania, zweryfikuj wynik i wróć do kolejki AutoPilot. Nie uruchamiaj nowych sesji ani nie deklaruj oszczędności limitów bez pomiaru. HANDOFF_READY nie oznacza uruchomienia Work.
 
+## Dynamiczne odkrywanie wszystkich wtyczek
+Przy każdym starcie wykonaj references/dynamic-discovery.md: pełny odczyt aktualnie ujawnionego katalogu umiejętności i metadanych narzędzi, bez ograniczenia do stałego rdzenia. Dla każdej jednostki kolejki dobieraj konkretne akcje i umiejętności według aktualnych potrzeb i autoryzacji per czynność. Nowa wtyczka nie wymaga zmiany listy nazw. Rozróżniaj instrukcję, wpis katalogowy i rzeczywiście dostępne narzędzie; odczytaj wybrane instrukcje, wykonaj adekwatne działania i zweryfikuj wyniki. Odśwież obserwacje przy zmianie zadania, zakresu lub dostępności. Nie wywołuj wszystkich usług tylko dla raportu; nie instaluj ani nie łącz ich automatycznie. Nie ujawniaj prywatnych danych w repozytorium.
+ 
 ## Rejestr możliwości
 Po inicjalizacji zastosuj references/capability-registry.md: przypisz potrzebne możliwości do aktualnie zaobserwowanych, uprawnionych narzędzi; nie dubluj integracji i odczytuj tylko potrzebne umiejętności. Raportuj braki oraz dowody, a potem wykonuj kolejkę.
 
