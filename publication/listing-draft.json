@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.39.5-1 — Prywatny etap 0.39.5.1: rdzeń orkiestracji Julia–AutoPilot–Work, trwałe stany, niezależne dowody i izolacja gałęzi. Publiczny szkic nie jest gotowy do zgłoszenia."
+    "release_notes": "0.39.5-2 — Kontrakt adapterów Julia Gateway i Work; prywatny etap 0.39.5.2. Publiczny szkic nie jest gotowy do zgłoszenia."
   }
 }
