@@ -41,14 +41,14 @@ def _digest(path, expected_size, *, deadline):
 
 
 def verify_imported_export(output_dir, stem, *, source_sha256, formats=DEFAULT_FORMATS,
-                           bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300):
+                           bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300, expected_bwe=None):
     """Check all requested files, source identity and profile; never write."""
     return _verify_imported_export(output_dir, stem, source_sha256=source_sha256,
                                    formats=formats, bits=bits, rate=rate,
-                                   deadline=_deadline(budget_seconds))
+                                   deadline=_deadline(budget_seconds), expected_bwe=expected_bwe)
 
 
-def _verify_imported_export(output_dir, stem, *, source_sha256, formats, bits, rate, deadline):
+def _verify_imported_export(output_dir, stem, *, source_sha256, formats, bits, rate, deadline, expected_bwe=None):
     _remaining(deadline)
     if not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem):
         raise ValueError("Invalid output stem")
@@ -78,6 +78,16 @@ def _verify_imported_export(output_dir, stem, *, source_sha256, formats, bits, r
             requested != {"bitDepth": bits, "sampleRate": rate} or
             data.get("resampler") != "soxr-vhq" or data.get("precision") != 28):
         raise ValueError("Manifest source or profile mismatch")
+    # Trust is supplied by a previously verified checkpoint, never by the manifest alone.
+    if expected_bwe is None:
+        if "bwe" in data:
+            raise ValueError("Explicit trusted BWE receipt required")
+    elif (not isinstance(expected_bwe, dict) or data.get("bwe") != expected_bwe
+            or expected_bwe.get("qualityVerified") is not False
+            or expected_bwe.get("technicalChecksPassed") is not True
+            or not isinstance(expected_bwe.get("input"), dict)
+            or expected_bwe["input"].get("sha256") != source_sha256):
+        raise ValueError("BWE receipt mismatch")
     rows = data.get("files")
     if not isinstance(rows, list) or len(rows) != len(profiles):
         raise ValueError("Unexpected output file count")

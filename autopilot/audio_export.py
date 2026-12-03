@@ -15,6 +15,7 @@ import subprocess
 import stat
 import tempfile
 import time
+from autopilot.audio_bwe_pipeline import expand_for_export, validate_spec
 
 FORMATS = ("wav", "mp3", "aac", "flac")
 # Supported formats and default outputs are deliberately separate.
@@ -91,7 +92,7 @@ def _synthesize_piper(text, model, config, wav, *, deadline):
 
 def export_audio(text, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
                  rate=DEFAULT_RATE, engine="piper", model=None, config=None,
-                 budget_seconds=300):
+                 budget_seconds=300, bwe=None):
     """Synthesize locally using a user-selected model; eSpeak is explicit only."""
     deadline = _deadline(budget_seconds)
     if not isinstance(text, str) or not text.strip() or len(text) > 20000 or "\x00" in text:
@@ -121,17 +122,17 @@ def export_audio(text, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAUL
         return wav
 
     return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,
-                   provider=engine, language="pl", deadline=deadline)
+                   provider=engine, language="pl", deadline=deadline, bwe=bwe)
 
 
 def import_audio(source, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
-                 rate=DEFAULT_RATE, budget_seconds=300):
+                 rate=DEFAULT_RATE, budget_seconds=300, bwe=None):
     """Convert an existing completed audio download; never fetch or claim its origin."""
     return _import_audio(source, output_dir, stem, formats=formats, bits=bits,
-                         rate=rate, deadline=_deadline(budget_seconds))
+                         rate=rate, deadline=_deadline(budget_seconds), bwe=bwe)
 
 
-def _import_audio(source, output_dir, stem, *, formats, bits, rate, deadline):
+def _import_audio(source, output_dir, stem, *, formats, bits, rate, deadline, bwe=None):
     _remaining(deadline)
     source = _local_file(source)
     if source.suffix.lower() not in IMPORT_FORMATS:
@@ -148,7 +149,7 @@ def _import_audio(source, output_dir, stem, *, formats, bits, rate, deadline):
         return copy
 
     return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,
-                   provider="imported_audio", language=None, deadline=deadline)
+                   provider="imported_audio", language=None, deadline=deadline, bwe=bwe)
 
 
 def _publish_outputs(stage, root, names, *, deadline=None):
@@ -184,8 +185,10 @@ def _publish_outputs(stage, root, names, *, deadline=None):
         raise
 
 
-def _export(provide, output_dir, stem, *, formats, bits, rate, provider, language, deadline):
+def _export(provide, output_dir, stem, *, formats, bits, rate, provider, language, deadline, bwe=None):
     _remaining(deadline)
+    if bwe is not None:
+        validate_spec(bwe)
     if (not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem)):
         raise ValueError("Invalid output stem")
     if (not isinstance(formats, (list, tuple)) or not formats
@@ -222,6 +225,16 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
         source_bits = int(source_probe.get("bits_per_raw_sample") or source_probe.get("bits_per_sample") or 0) or None
         with wav.open("rb") as stream:
             source_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+        encoded_source, encoded_args = wav, input_args
+        bwe_receipt = None
+        if bwe is not None:
+            bwe_stage = stage / "bwe"
+            bwe_stage.mkdir(mode=0o700)
+            encoded_source, bwe_receipt = expand_for_export(wav, bwe_stage, spec=bwe, run=run)
+            if bwe_receipt["input"]["sha256"] != source_hash:
+                raise ValueError("BWE original source mismatch")
+            encoded_args = ["-protocol_whitelist", "file,pipe", "-f", "wav"]
+            _remaining(deadline)
         for fmt in formats:
             _remaining(deadline)
             path = stage / (stem + "." + fmt)
@@ -237,7 +250,7 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
             # VHQ precision is a libsoxr setting, not the output PCM bit depth.
             # Resample before encoding each format directly from the original source.
             run([tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin",
-                 *input_args, "-i", str(wav), "-map", "0:a:0",
+                 *encoded_args, "-i", str(encoded_source), "-map", "0:a:0",
                  "-map_metadata", "-1", "-map_chapters", "-1", "-af",
                  f"aresample={actual_rate}:resampler=soxr:precision=28",
                  "-c:a", encoder, *options, str(path)])
@@ -269,6 +282,8 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
                              "bitDepth": source_bits, "codec": source_probe["codec_name"],
                              "sha256": source_hash},
                   "files": files}
+        if bwe_receipt is not None:
+            result["bwe"] = bwe_receipt
         (stage / (stem + ".json")).write_text(json.dumps(result, indent=2)+"\n", encoding="utf-8")
         _publish_outputs(stage, root, names, deadline=deadline)
         return result
@@ -288,9 +303,18 @@ if __name__ == "__main__":
     parser.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     parser.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
     parser.add_argument("--budget-seconds", type=int, default=300)
+    parser.add_argument("--bwe-model", type=Path)
+    parser.add_argument("--bwe-model-sha256")
+    parser.add_argument("--bwe-device", choices=("cpu", "cuda"))
+    parser.add_argument("--bwe-authorized", action="store_true")
     args = parser.parse_args()
     options = dict(formats=args.formats, bits=args.bits, rate=args.rate,
                    budget_seconds=args.budget_seconds)
+    if any((args.bwe_model, args.bwe_model_sha256, args.bwe_device, args.bwe_authorized)):
+        if not (args.bwe_model and args.bwe_model_sha256 and args.bwe_authorized):
+            parser.error("BWE requires local model, SHA-256 and explicit authorization")
+        options["bwe"] = {"model": args.bwe_model, "model_sha256": args.bwe_model_sha256,
+                          "device": args.bwe_device or "cpu", "authorized": True}
     if args.import_audio is not None:
         if args.model is not None or args.config is not None:
             parser.error("Import does not use a TTS model")
