@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import re
 
-from autopilot.concurrency import exclusive_file_lock, validate_session_id
+from autopilot.concurrency import exclusive_file_lock, session_state_key
 from autopilot.work_evidence import verify_work_evidence, work_report, EvidenceError
 from autopilot.work_orchestration import (
     IDENTITY, julia_gateway, work_orchestrator, work_dispatcher,
@@ -140,11 +140,7 @@ class WorkStore:
         """
         if authorized is not True:
             raise PermissionError("Queue access not authorized")
-        validate_session_id(session_id)
-        if not isinstance(repository, str) or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
-            raise ValueError("Invalid repository")
-        if not isinstance(branch, str) or not branch.strip() or any(ord(c)<32 or ord(c)==127 for c in branch):
-            raise ValueError("Invalid branch")
+        session_state_key(repository, branch, session_id)
         with self._transaction() as db:
             rows = []
             for version, payload in db.execute("SELECT version,packet FROM work ORDER BY rowid"):
