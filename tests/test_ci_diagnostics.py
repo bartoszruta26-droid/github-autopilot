@@ -95,3 +95,23 @@ class RepairTests(unittest.TestCase):
         for kw in (dict(authorized=1),dict(authorized=True,retries=-1),dict(authorized=True,no_progress=True)):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 plan_repair(failed(),**kw)
+
+
+class LegacyDiagnosticsRegressionTests(unittest.TestCase):
+    def test_interrupted_run_without_jobs_is_not_a_code_failure(self):
+        for outcome in ("cancelled", "timed_out", "stale"):
+            with self.subTest(outcome=outcome):
+                self.assertEqual(diagnose_ci(SHA, run(conclusion=outcome), [],
+                    required_jobs=["unit"])["state"], "INTERRUPTED")
+
+    def test_malformed_observations_fail_with_value_error(self):
+        for value in ([], {}, 1, True):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    diagnose_ci(SHA, run(status=value), [], required_jobs=["unit"])
+                with self.assertRaises(ValueError):
+                    diagnose_ci(SHA, run(conclusion=value), [], required_jobs=["unit"])
+                with self.assertRaises(ValueError):
+                    diagnose_ci(SHA, run(), [], required_jobs=["unit"], failure_cause=value)
+                with self.assertRaises(ValueError):
+                    plan_repair({"state": value})

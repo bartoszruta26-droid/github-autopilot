@@ -293,5 +293,28 @@ class ReliabilityTests(unittest.TestCase):
         self.assertEqual(plan_resume(cp, confirmed_operations=["known"])["action"],
                          "VERIFY_EXISTING")
 
+
+    def test_scoped_resume_requires_fresh_head_before_any_action(self):
+        for state in ("READY", "ACTIVE", "VERIFY", "BLOCKED"):
+            with self.subTest(state=state):
+                cp = checkpoint(tasks=[task(state=state)])
+                self.assertEqual(plan_resume(cp)["action"], "OBSERVE_HEAD")
+
+    def test_legacy_partial_resume_remains_compatible(self):
+        self.assertEqual(plan_resume({"tasks": [task()]})["action"], "EXECUTE")
+
+    def test_dot_repository_segments_rejected(self):
+        for repo in ("./r", "o/..", "../r"):
+            with self.subTest(repo=repo), self.assertRaises(ValueError):
+                validate_checkpoint(checkpoint(repo=repo))
+
+    def test_nonfinite_json_rejected_on_disk(self):
+        for value in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as root:
+                path = Path(root) / "checkpoint.json"
+                path.write_text('{"tasks": [], "extra": ' + value + '}', encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_checkpoint_file(path)
+
 if __name__ == "__main__":
     unittest.main()
