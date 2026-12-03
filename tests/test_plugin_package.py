@@ -116,6 +116,18 @@ class PluginPackageTests(unittest.TestCase):
         self.assertIn("ani jednostki wykonanej pracy", guide)
         self.assertIn("faktyczne ponowienie rozpoznania", guide)
 
+    def test_code_review_reference_contract(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/code-review.md", skill)
+        for name in ("verification.md","planning.md"):
+            self.assertIn("code-review.md", (REFS / name).read_text(encoding="utf-8"))
+        self.assertIn("Pusta lista bez dowodu pokrycia", (REFS / "code-review.md").read_text(encoding="utf-8"))
+
+    def test_review_findings_not_counted_as_completed_tasks(self):
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        self.assertIn("Oddziel liczbę ustaleń", guide)
+        self.assertIn("zweryfikowanych zadań", guide)
+
     def test_references(self):
         skill = ROOT / "skills/github-batch-operator/SKILL.md"
         refs = re.findall(r"references/[\w.-]+\.(?:md|json)", skill.read_text(encoding="utf-8"))

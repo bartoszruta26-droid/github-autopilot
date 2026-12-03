@@ -334,3 +334,24 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E270: Plan ponowienia nie nadaje uprawnień.
 - E271: Wszystkie ścieżki inicjalizacji odsyłają do procedury.
 - E272: Ponowienie nie jest ukończonym zadaniem ani nową sesją.
+
+## Przegląd kodu 0.36
+- E273: Priorytet potwierdzonych krytycznych usterek.
+- E274: Ustalenie ze starszego SHA — odłóż.
+- E275: Niepotwierdzone ustalenie — zweryfikuj.
+- E276: Potwierdzenie wymaga dowodu.
+- E277: Poza zakresem — odłóż.
+- E278: Sugestia stylistyczna nie jest automatyczną naprawą.
+- E279: Deduplikacja zachowuje wszystkie dowody i ID.
+- E280: Duplikaty o różnej istotności zachowują najwyższą.
+- E281: Różne problemy na tej samej linii pozostają oddzielne.
+- E282: Stabilna kolejność bez mutacji danych.
+- E283: Powielone ID — odrzuć.
+- E284: Nieprawidłowe dane ustalenia — odrzuć.
+- E285: Pusta lista nie potwierdza pokrycia.
+- E286: Jawna obserwacja pokrycia.
+- E287: Wysokie nierozwiązane ustalenie wymaga wyjaśnienia.
+- E288: Potwierdzone wysokie ustalenie blokuje odpowiednią bramkę.
+- E289: Średnie ustalenie może być gotowym zadaniem.
+- E290: Instrukcja przeglądu powiązana z planowaniem i weryfikacją.
+- E291: Nie licz zgłoszeń jako ukończonych zadań.

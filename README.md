@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.35.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.36.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E272 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E291 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -104,3 +104,6 @@ Pierwszy komunikat: `@GitHub @Superpowers @Replit @Context7`, potem rzeczywiste 
 
 ## Ponowne rozpoznanie wtyczek 0.35
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Zobacz references/integration-retry.md. Pomocnik retry_plan nie jest mechanizmem aktywacji hosta.
+
+## Przegląd kodu 0.36
+Przeglądaj rzeczywisty diff i potrzebne zależności z określonego SHA. Zachowuj dowody, istotność, zakres i pokrycie. Łącz tylko potwierdzone duplikaty o wspólnej ścieżce, linii, kategorii i znormalizowanym opisie. Zbędne sugestie stylistyczne odłóż, chyba że stanowią uzgodniony wymóg. Wysokie niepotwierdzone ustalenia wymagają wyjaśnienia. Pusta lista nie jest dowodem kompletnego przeglądu. Procedura references/code-review.md i pomocnik autopilot.review.review_plan porządkują przekazane obserwacje, nie wykonują automatycznego przeglądu hosta. Inspiracja AgentSys i Qwen, kod własny.

@@ -40,3 +40,6 @@ VERBOSE 3: raportuj SHA, workflow, run ID, próbę, wymagane job ID, stan diagno
 
 ## Ponowienie integracji 0.35
 Raportuj pierwotny stan, faktyczne ponowienie rozpoznania, nowy stan oraz dowód lub potrzebną czynność użytkownika. Nie licz samej wzmianki @ jako próby technicznej, aktywacji ani jednostki wykonanej pracy.
+
+## Przegląd 0.36
+VERBOSE 3: podaj pełny SHA, zakres i pokrycie, ID ustaleń źródłowych, istotność, dowody, odłożone pozycje i kolejną konkretną naprawę. Oddziel liczbę ustaleń, zgłoszeń powielonych i zweryfikowanych zadań.

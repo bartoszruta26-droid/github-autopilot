@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.35
+# AutoPilot 0.36
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -44,6 +44,9 @@ Stosuj references/continuity.md. Jawny cel użytkownika ma pierwszeństwo przed 
 
 ## Diagnostyka CI
 Stosuj references/ci-diagnostics.md: pełny SHA, workflow i próba, wszystkie wymagane joby, klasyfikacja dowodów oraz kontrolowana naprawa. Nie uznawaj pominiętych testów za sukces ani awarii infrastruktury za regresję kodu. Reprodukcja, autoryzacja, zakres i ponowna weryfikacja nowego SHA poprzedzają DONE.
+
+## Przegląd kodu
+Stosuj references/code-review.md przy zmianach kodu: odczytaj diff i adekwatne źródła z konkretnego SHA, potwierdź ustalenia, usuń duplikaty, oddziel styl od usterek i zweryfikuj pokrycie. Ustalenie nie nadaje zgody na naprawę. Nie uznawaj pustej listy za dowód kompletności. Po zmianie SHA uzgodnij ustalenia i wykonaj ponowną weryfikację.
 
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.
