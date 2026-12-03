@@ -87,3 +87,7 @@ Paleta: 🤖 AutoPilot (koordynacja), 🔎 odczyt, 📚 dokumentacja, 🧠 anali
 - ⚠️ G1/T2 — rzeczywista blokada: <bezpieczny kod>; <następny krok>.
 - 🔄 G1/T2 — ponawiam konkretną nieudaną operację, próba <n>.
 Komunikaty nie zastępują dowodów, zapisu, kontroli jakości ani rzeczywistych wywołań. Nie ujawniaj danych poufnych ani prywatnego rozumowania. Nie wymuszaj wywołań narzędzi tylko w celu wygenerowania statusu.
+
+**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać sam znacznik 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
+
+Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.

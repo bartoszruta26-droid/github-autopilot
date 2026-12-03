@@ -1,5 +1,6 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
+from autopilot.live_clock import timestamp
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -7,7 +8,7 @@ STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
 
 def operation_event(*, sequence, goal_id, task_id, integration, operation, status,
                     verified_units, target_units, evidence, commit_sha=None,
-                    next_operation):
+                    next_operation, observed_at=None):
     for value, minimum in ((sequence, 1), (verified_units, 0), (target_units, 1)):
         if type(value) is not int or value < minimum:
             raise ValueError("Invalid event counter")
@@ -24,7 +25,7 @@ def operation_event(*, sequence, goal_id, task_id, integration, operation, statu
     if commit_sha is not None and (not isinstance(commit_sha, str)
                                   or not re.fullmatch(r"[a-f0-9]{40}", commit_sha)):
         raise ValueError("Expected full SHA")
-    return {"sequence": sequence, "goalId": goal_id, "taskId": task_id,
+    return {**timestamp(observed_at), "sequence": sequence, "goalId": goal_id, "taskId": task_id,
             "integration": integration, "operation": operation, "status": status,
             "verifiedUnits": verified_units, "targetUnits": target_units,
             "progress": f"{verified_units}/{target_units}", "evidence": list(evidence),
@@ -44,7 +45,7 @@ def summarize_events(events):
             operation=event.get("operation"), status=event.get("status"),
             verified_units=event.get("verifiedUnits"), target_units=event.get("targetUnits"),
             evidence=event.get("evidence"), commit_sha=event.get("commitSha"),
-            next_operation=event.get("nextOperation"))
+            next_operation=event.get("nextOperation"), observed_at=event.get("observedAt"))
         if checked["sequence"] <= previous_sequence or checked["verifiedUnits"] < previous_count:
             raise ValueError("Events out of order or progress decreased")
         previous_sequence, previous_count = checked["sequence"], checked["verifiedUnits"]
@@ -78,7 +79,7 @@ _DEBUG_CODES = frozenset({"OBSERVED", "SKILL_UNAVAILABLE", "NO_TOOL", "NO_ACCESS
 
 
 def debug_event(*, sequence, stage, status, code, attempted, attempt=None,
-                commit_sha=None, run_id=None, elapsed_ms=None):
+                commit_sha=None, run_id=None, elapsed_ms=None, observed_at=None):
     """A minimal safe diagnostic record with no free-form remote payload.
 
     Only allowlisted codes and observed numeric identifiers are accepted.
@@ -110,6 +111,6 @@ def debug_event(*, sequence, stage, status, code, attempted, attempt=None,
             raise ValueError("Invalid observed numeric diagnostic")
     if elapsed_ms is not None and not attempted:
         raise ValueError("Unobserved attempt cannot have measured time")
-    return {"sequence": sequence, "stage": stage, "status": status, "code": code,
+    return {**timestamp(observed_at), "sequence": sequence, "stage": stage, "status": status, "code": code,
             "attempted": attempted, "attempt": attempt, "commitSha": commit_sha,
             "runId": run_id, "elapsedMs": elapsed_ms}
