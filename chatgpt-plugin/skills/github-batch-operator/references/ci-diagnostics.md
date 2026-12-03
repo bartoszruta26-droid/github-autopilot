@@ -13,3 +13,6 @@ Potwierdzony przerwany run dla właściwego SHA i próby (cancelled/timed_out/st
 
 ## 0.39.5 — sprzeczność pełnej obserwacji
 Zakończony nieprzerwany run z kompletną listą zadań nie może zawierać zadania oczekującego ani zakończonego bez wyniku, także opcjonalnego. Sukces run z przekazaną przyczyną błędu jest sprzecznym dowodem. Oba przypadki dają INCOMPLETE i INSPECT; nie zmieniaj ich na PASS. Zachowaj osobne INTERRUPTED dla anulowanych/przerwanych run oraz dopuszczalne pominięcie zadania niewymaganego. Odrzuć znaki sterujące w nazwach zadań.
+
+## 0.39.5 — szybki dowód przed zależnościami audio
+Workflow verify uruchamia najpierw celowany zestaw regresji rdzenia bez instalowania audio, aby usterka schematów, pakietu lub bramek CI była widoczna przed potencjalnym opóźnieniem apt. Następnie zachowuje pełny zestaw unittest, smoke test, budowę obu archiwów oraz oddzielny job bwe-cpu. Sukces preflight jest dowodem cząstkowym, nie PASS całego workflow; nie używaj go do obchodzenia obowiązkowych bramek. Nie sumuj powtórzonych metod jako nowych zadań.
