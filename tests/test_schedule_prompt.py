@@ -43,3 +43,13 @@ class SchedulePromptTests(unittest.TestCase):
         self.assertEqual(result['afterSha256'], schedule_prompt.prompt_sha256(result['prompt']))
         self.assertTrue(result['changed'])
         self.assertFalse(schedule_prompt.plan_migration(result['prompt'], expected_sha256=result['afterSha256'])['changed'])
+
+    def test_full_integration_header_preserved(self):
+        full = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7\n\n'
+        prompt = full + SCOPE
+        migrated = schedule_prompt.migrate_prompt(prompt)
+        self.assertTrue(migrated.startswith(full))
+        self.assertTrue(migrated.endswith(SCOPE))
+        self.assertEqual(schedule_prompt.migrate_prompt(migrated), migrated)
+        self.assertEqual(schedule_prompt.plan_migration(prompt,
+            expected_sha256=schedule_prompt.prompt_sha256(prompt))['prompt'], migrated)

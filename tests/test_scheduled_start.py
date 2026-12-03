@@ -175,3 +175,10 @@ class ScheduledStartTests(unittest.TestCase):
                    {"remaining_tasks":"yes"},{"read_only":0}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 execution_gate(**{**base,**kw})
+
+    def test_pending_or_blocked_initialization_cannot_claim_verified_work(self):
+        for plan in (self.plan(repo_access=None, target_read_authorized=True),
+                     self.plan(github_available=False),
+                     self.plan(fallback_authorized=True)):
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                startup_completion(plan, target_read=True, verified_units=1)

@@ -48,3 +48,8 @@ class LiveClockTests(unittest.TestCase):
                       attempted=False)
         self.assertIsNone(d["observedAt"])
         self.assertIsNone(d["localTime"])
+
+    def test_noncanonical_offset_minutes_rejected(self):
+        for offset in ('+00:60', '-01:99', '+12:99'):
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                timestamp('2026-12-03T11:00:00' + offset)
