@@ -547,5 +547,40 @@ class ScheduledBootstrapPackageTests(unittest.TestCase):
         self.assertIn("nie gwarantuje natywnego", description)
 
 
+class LiveStatusPackageTests(unittest.TestCase):
+    def test_live_status_rules_are_packaged(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "reporting.md").read_text(encoding="utf-8")
+        for source in (skill, guide):
+            self.assertIn("LIVE-STATUS-0.39.3", source)
+            self.assertIn("15–20 sekund", source)
+            self.assertIn("przed istotną operacją", source)
+            self.assertIn("po jej wyniku", source) if source is skill else self.assertIn("po faktycznym wyniku", source)
+        for icon in ("🤖", "🔎", "📝", "💾", "🧪", "✅", "⚠️", "🔄", "🎧", "🌐"):
+            self.assertIn(icon, guide)
+        self.assertIn("Nie używaj odpowiedzi końcowej jako kanału postępu", guide)
+        self.assertIn("Nie ma gwarancji odświeżenia", guide)
+
+
+
+class PatchReliabilityPackageTests(unittest.TestCase):
+    def test_skill_version_matches_manifest(self):
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("# AutoPilot " + manifest["version"], skill.splitlines())
+
+    def test_retry_and_checkpoint_rules_are_packaged(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        recovery = (REFS / "recovery.md").read_text(encoding="utf-8")
+        schedule = (REFS / "scheduled-bootstrap.md").read_text(encoding="utf-8")
+        checkpoint = (REFS / "checkpoint.md").read_text(encoding="utf-8")
+        self.assertIn("RETRY-0.39.4", skill)
+        for token in ("operation_retry", "RECONCILE_WRITE", "WAIT_RETRY_AFTER", "CHANGE_STRATEGY"):
+            self.assertIn(token, recovery)
+        self.assertIn("WORK_VERIFIED", schedule)
+        self.assertIn("operation_retry", schedule)
+        for token in ("startedAt", "deadlineAt", "lastObservedAt", "save_checkpoint_file"):
+            self.assertIn(token, checkpoint)
+
 if __name__ == "__main__":
     unittest.main()

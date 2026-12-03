@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.39.2 development candidate: GitHub-first scheduled startup, detailed reporting defaults, local BrowserAct artifact transfer and recovery. Live native activation and browser narration export remain unverified."
+    "release_notes": "0.39.4 development candidate: schedule evidence consistency, checkpoint time integrity, safe bounded retries and recovery; retains 0.39.3 narration and experimental BWE. Live native browser export and trained model weights remain unverified."
   }
 }

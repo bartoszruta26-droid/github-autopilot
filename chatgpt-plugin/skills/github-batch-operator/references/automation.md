@@ -32,3 +32,6 @@ Opcjonalne durationMinutes (1–1440) oznacza nowy budżet dla każdego odrębni
 
 ## Start GitHub-first
 Stosuj scheduled-bootstrap.md w sesjach automatycznych i delegowanych. Brak natywnej umiejętności przy dostępnym GitHub nie może zatrzymać odczytu autoryzowanego źródła zastępczego. Następna operacja po odczycie instrukcji to HEAD i pliki docelowe, nie ponowne rozpoznanie. DIRECT_GITHUB wymaga wyraźnie wystarczającego autoryzowanego zakresu, nie jest użyciem AutoPilot. Raportuj INITIALIZATION_NOT_ADVANCED, jeżeli nie wykonano pierwszego odczytu mimo dostępnego narzędzia.
+
+## Izolacja równoległych harmonogramów 0.39.4
+Stosuj concurrency.md. Tożsamość logicznej kolejki (sessionId) pozostaje stała przy wznowieniu; identyfikator pojedynczego wywołania harmonogramu może się zmieniać. Każdy odrębny harmonogram lub niezależna rozmowa ma własny checkpoint. Nie wznawiaj cudzej kolejki tylko na podstawie wspólnego repozytorium. Nowy termin wymaga osobnego autoryzowanego przebiegu i odpowiedniego stanu. Współdzielony zapis wymaga CAS; nie używaj force ani nie zmieniaj cudzego harmonogramu.

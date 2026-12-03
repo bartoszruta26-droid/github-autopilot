@@ -43,7 +43,7 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue((self.state / "checkpoint.json").is_file())
 
     def test_no_executor_fails_safely(self):
-        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state), "AUTOPILOT_EXECUTOR": ""}):
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state, "AUTOPILOT_EXECUTOR": ""}):
             result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
         self.assertEqual(result["status"], "failed")
         self.assertEqual(result["committed"], 0)
@@ -57,6 +57,219 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(self.root, "a/b", "Audit code", passes=4, cycles=4, launches=4)
 
+
+
+    def test_status_preserves_unstaged_path(self):
+        from autopilot.runner import changes
+        (self.root / "README.md").write_text("modified\n")
+        self.assertEqual(changes(self.root), ["README.md"])
+
+    def test_status_preserves_spaces_unicode_and_newlines(self):
+        from autopilot.runner import changes
+        names = [" leading.txt", "a space.txt", "żółć.txt", "line\nbreak.txt", "trailing.txt "]
+        for name in names:
+            (self.root / name).write_text("new\n")
+        self.assertEqual(changes(self.root), sorted(names))
+
+    def test_rename_includes_both_old_and_new_paths(self):
+        from autopilot.runner import changes
+        self.git("mv", "README.md", "renamed.md")
+        self.assertEqual(changes(self.root), ["README.md", "renamed.md"])
+
+    def test_external_executor_cannot_commit_without_runner(self):
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("external commit\n")
+            self.git("add", "README.md")
+            self.git("commit", "-m", "external")
+            return {"summary": "external commit", "changed": False}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["committed"], 0)
+        self.assertNotEqual(result["head_sha"], head)
+        self.assertIn("HEAD", result["error"])
+
+    def test_literal_pathspec_file_is_staged_as_a_literal(self):
+        name = ":(glob)*"
+        def executor(prompt, cwd):
+            (cwd / name).write_text("new\n")
+            return {"summary": "new file", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["committed"], 1)
+        self.assertEqual(result["results"][0]["files"], [name])
+
+    def test_rename_from_protected_path_is_not_committed(self):
+        protected = self.root / ".github"
+        protected.mkdir()
+        (protected / "note.md").write_text("keep\n")
+        self.git("add", ".github/note.md")
+        self.git("commit", "-m", "protected")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def executor(prompt, cwd):
+            self.git("mv", ".github/note.md", "note.md")
+            return {"summary": "rename", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["head_sha"], head)
+        self.assertIn("protected", result["error"])
+
+
+    def test_pre_staged_rename_can_be_committed(self):
+        def executor(prompt, cwd):
+            self.git("mv", "README.md", "renamed.md")
+            return {"summary": "rename", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md", "renamed.md"])
+
+    def test_pre_staged_deletion_can_be_committed(self):
+        def executor(prompt, cwd):
+            self.git("rm", "README.md")
+            return {"summary": "delete", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md"])
+
+    def test_unstaged_deletion_can_be_committed(self):
+        def executor(prompt, cwd):
+            (cwd / "README.md").unlink()
+            return {"summary": "delete", "changed": True}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md"])
+
+    def test_same_commit_on_different_branch_is_detected(self):
+        def executor(prompt, cwd):
+            self.git("switch", "-c", "unexpected")
+            return {"summary": "branch switch", "changed": False}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("HEAD", result["error"])
+
+
+    def test_unignored_state_directory_cannot_enter_real_work(self):
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor) as invoked:
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["committed"], 0)
+        invoked.assert_not_called()
+        self.assertFalse((self.state / "report.json").exists())
+        self.assertIn("state", result["error"].lower())
+
+    def test_ignored_state_directory_allows_real_work(self):
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["results"][0]["files"], ["README.md"])
+        self.assertTrue((self.state / "report.json").exists())
+
+    def test_state_directory_inside_git_metadata_is_refused(self):
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.root / ".git/state")}), \
+                patch("autopilot.runner.invoke") as invoked:
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        invoked.assert_not_called()
+        self.assertFalse((self.root / ".git/state").exists())
+
+    def test_tracked_state_file_is_not_overwritten(self):
+        self.state.mkdir()
+        original = "committed fixture\n"
+        (self.state / "report.json").write_text(original)
+        self.git("add", "state/report.json")
+        self.git("commit", "-m", "tracked fixture")
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke") as invoked:
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        invoked.assert_not_called()
+        self.assertEqual((self.state / "report.json").read_text(), original)
+
+
+    def test_executor_cannot_force_stage_private_report(self):
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            self.git("add", "-f", "state/report.json")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["head_sha"], head)
+        self.assertEqual(result["committed"], 0)
+
+    def test_executor_cannot_remove_state_ignore_and_trigger_commit(self):
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            (cwd / ".git/info/exclude").write_text("")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["head_sha"], head)
+        self.assertEqual(result["committed"], 0)
+
+
+    def test_runner_refuses_second_execution_on_same_worktree(self):
+        from autopilot.concurrency import exclusive_file_lock, ResourceBusy
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}):
+            with exclusive_file_lock(self.root / ".git/autopilot-run"):
+                with self.assertRaises(ResourceBusy):
+                    run(self.root, "a/b", "Audit code", 1, 1, 1)
+            self.assertFalse((Path(state) / "report.json").exists())
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1)
+            self.assertEqual(result["status"], "completed")
+
+    def test_runner_refuses_competing_shared_state_writer(self):
+        from autopilot.concurrency import exclusive_file_lock, ResourceBusy
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}):
+            with exclusive_file_lock(Path(state) / "runner"):
+                with self.assertRaises(ResourceBusy):
+                    run(self.root, "a/b", "Audit code", 1, 1, 1)
+            self.assertFalse((Path(state) / "report.json").exists())
+
+    def test_runner_session_namespaces_do_not_overwrite_reports(self):
+        from autopilot.concurrency import session_state_key
+        import json
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}):
+            for session, task in (("session-a", "Task A"), ("session-b", "Task B")):
+                with patch.dict(os.environ, {"AUTOPILOT_SESSION_ID": session}):
+                    result = run(self.root, "a/b", task, 1, 1, 1)
+                    self.assertEqual(result["status"], "completed")
+            for session, task in (("session-a", "Task A"), ("session-b", "Task B")):
+                folder = Path(state) / session_state_key("a/b", "refs/heads/main", session)
+                report = json.loads((folder / "report.json").read_text())
+                self.assertEqual(report["task"], task)
+            self.assertFalse((Path(state) / "report.json").exists())
 
 if __name__ == "__main__":
     unittest.main()

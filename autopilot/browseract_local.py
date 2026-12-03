@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 from autopilot.browseract_download import recover_download_evidence
+from autopilot.browseract_executor import discover_existing, ExecutorError
 
 _GUIDE = ["browser-act", "get-skills", "core", "--skill-version", "2.0.2"]
 _VERSION = re.compile(r"(?:browser-act(?:-cli)?[ \t]+)?v?[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:[-+][A-Za-z0-9.-]+)?")
@@ -51,12 +52,27 @@ def main():
     verify.add_argument("--task-id", required=True)
     verify.add_argument("--guid", required=True)
     verify.add_argument("--transfer-dir", required=True)
-    for p in (check, verify):
+    discovery = commands.add_parser("discover", help="List existing browsers, sessions or tabs")
+    discovery.add_argument("--kind", required=True, choices=("browsers", "sessions", "tabs"))
+    discovery.add_argument("--session")
+    discovery.add_argument("--guide-verified", action="store_true")
+    discovery.add_argument("--within-budget", action="store_true")
+    discovery.add_argument("--show-private", action="store_true")
+    discovery.add_argument("--budget-seconds", type=int, default=10)
+    for p in (check, verify, discovery):
         p.add_argument("--authorized", action="store_true",
                        help="Explicitly confirm authorization for this local operation")
     args = parser.parse_args()
     if args.command == "preflight":
         result = preflight(authorized=args.authorized, check_version=args.check_version)
+    elif args.command == "discover":
+        try:
+            result = discover_existing(kind=args.kind, session=args.session,
+                        authorized=args.authorized, within_budget=args.within_budget,
+                        guide_verified=args.guide_verified, show_private=args.show_private,
+                        budget_seconds=args.budget_seconds)
+        except (ValueError, ExecutorError):
+            parser.exit(1, "Local discovery unavailable or not authorized; inspect local preflight.\n")
     else:
         result = recover_download_evidence(args.task_id, selected_guid=args.guid,
                     transfer_dir=args.transfer_dir, authorized=args.authorized, within_budget=True)

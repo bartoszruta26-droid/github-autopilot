@@ -1,4 +1,22 @@
-# GitHub AutoPilot 0.39.2
+# GitHub AutoPilot 0.39.4 — kandydat
+
+- Zachowuje wydanie 0.39.3: live status, znaczniki czasu, domyślny MP3/SoXR, Piper, kontrolowany transfer BrowserAct i eksperymentalny HiFi-GAN BWE.
+- Rozpoznaje pełny nagłówek migracji harmonogramu i odrzuca deklaracje sukcesu z niewykonalnego lub niespójnego planu startowego.
+- Waliduje przesunięcie strefy czasowej i chroni istniejący budżet czasu przy zapisie następnej rewizji.
+- Zachowuje operationKey i niemalejący licznik prób w kolejnych rewizjach; nie pozwala usuwać zadań ze śladami wykonania.
+- Weryfikuje znane skutki w kolejce READY przed nowym zapisem na tej samej gałęzi.
+- Klasyfikuje ponowienia na podstawie dowodów: maksymalnie trzy próby, uzgodnienie nieznanego zapisu, ponowna kontrola HEAD/blob, respektowanie Retry-After także przed readback.
+- Chroni historię DONE, dowody, kryteria akceptacji i zapisane SHA; odrzuca powtórne użycie tych samych identyfikatorów CI w odrębnych wymaganych workflow.
+- Wszystkie trzy planery pomijają wyczerpane próby READY, zachowując możliwość weryfikacji znanego skutku i odzyskania ACTIVE/VERIFY.
+- Migracja obsługuje jawny wariant nagłówka BrowserAct i zachowuje końce wierszy LF/CRLF.
+- Prywatny ZIP jest weryfikowany przed atomową podmianą; odrzuca niejednoznaczne manifesty, ukryte zagnieżdżone pliki i dowiązania wyjściowe.
+- Lokalny wykonawca odczytuje dosłowne ścieżki Git w formacie NUL, uwzględnia obie strony przeniesień, kontroluje HEAD i gałąź po powrocie z procesu oraz sprawdza zakres indeksu przed commitem. Stan rzeczywistego lokalnego wykonania musi być poza worktree lub ignorowany przez Git i nie może trafiać do metadanych Git. Nie jest to piaskownica dla nieufnego wykonawcy.
+- Współbieżność: osobne przestrzenie nazw sesji i gałęzi, warunkowe zapisy współdzielonych ref, lokalne blokady checkpointu i runnera, zachowanie identyfikatora sesji w kolejnych rewizjach oraz kontrola pochodzenia receipt Work. Bez deklaracji globalnej blokady rozmów ChatGPT.
+- Przeniesiono poprawkę 0.38.1 dotyczącą kanonicznych identyfikatorów operacji i zastrzeżonych dostawców; dodano backlog rozwoju 0.39.x/0.40.x.
+- Manifesty i instrukcje źródłowe są przygotowane do kontroli pakietu; to nie jest potwierdzenie scalenia, publikacji ani wdrożenia do harmonogramów.
+- Nie potwierdzono działania natywnego eksportu lektora, wytrenowanych wag BWE ani inferencji na Androidzie. Pakiet pozostaje skills-only, Python stanowi pomocnicze narzędzia deweloperskie.
+
+## Historia 0.39.2
 
 - Includes 0.39.0 deadline and Hi-Res audio profiles, 0.39.1 Piper and Browser/Work handoff, plus BrowserAct Cloud v3 artifact transfer, integrity and recovery.
 - GitHub-first startup, distinct unknown versus denied access, conservative schedule prompt migration, VERBOSE 3 and DEBUG 3 defaults, safe structured diagnostic records.

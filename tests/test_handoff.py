@@ -57,3 +57,33 @@ class HandoffTests(unittest.TestCase):
         for kw in ({"scope_authorized":1},{"observed_revision":True},{"host":"AUTO"},{"packet":request(escalations=-1)}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 choose(**kw)
+
+    def test_scoped_packet_requires_observed_matching_session(self):
+        packet = request(sessionId="session-a")
+        for session in (None, "session-b"):
+            self.assertEqual(choose(packet=packet, observed_session_id=session)["action"],
+                             "RECONCILE")
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a")["action"],
+                         "USE_EXISTING_WORK")
+
+    def test_receipt_from_parallel_session_cannot_return(self):
+        packet = request(phase="WORK_PENDING", escalations=1, sessionId="session-a")
+        for other in (receipt(sessionId="session-b"), receipt()):
+            self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                                    receipt=other)["action"], "VERIFY_WORK")
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                                receipt=receipt(sessionId="session-a"))["action"],
+                         "RETURN_AUTOPILOT")
+
+    def test_unscoped_legacy_packet_cannot_receive_scoped_receipt(self):
+        packet = request(phase="WORK_PENDING", escalations=1)
+        self.assertEqual(choose(packet=packet, receipt=receipt(sessionId="session-b"))["action"],
+                         "VERIFY_WORK")
+
+    def test_scoped_session_cannot_resume_unscoped_legacy_packet(self):
+        self.assertEqual(choose(observed_session_id="session-a")["action"], "RECONCILE")
+
+    def test_invalid_session_identity_is_rejected(self):
+        for bad in ("", " ", "line\n", 17):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                choose(packet=request(sessionId=bad), observed_session_id=bad)

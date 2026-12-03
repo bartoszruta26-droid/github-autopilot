@@ -13,3 +13,6 @@ Pomocnik autopilot.handoff.handoff_decision klasyfikuje obserwacje. Nie uruchami
 
 ## Browser TTS 0.39.1
 Przekazuj wyłącznie konieczne sterowanie i pobranie konkretnej odpowiedzi, z jobId i responseId. Zapisz WORK_PENDING przed kliknięciem. Po zweryfikowanym receipt i dostępie do pliku stosuj browser-audio.md i resume_browser_audio; dopiero faktyczna konwersja pozwala CONTINUE_AUTOPILOT. Nie pytaj ponownie o autoryzowany zakres ani nie powielaj kliknięcia. Nie zakładaj dostępności plików w innym hoście.
+
+## Sesja logiczna 0.39.4
+Pakiet i receipt nowego przebiegu zawierają ten sam prywatny sessionId. Przed użyciem pakietu odczytaj tożsamość bieżącego checkpointu (observed_session_id w pomocniku); różnica lub brak oczekiwanego identyfikatora oznacza RECONCILE. Wynik innej sesji nie pozwala na RETURN_AUTOPILOT. Starszy pakiet i receipt bez identyfikatora mogą współpracować tylko w potwierdzonym starszym, nieizolowanym kontekście. Nie kopiuj prywatnego sessionId do publicznych raportów.

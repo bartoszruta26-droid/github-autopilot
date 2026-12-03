@@ -66,3 +66,21 @@ class NextTaskTests(unittest.TestCase):
         original=row.copy()
         self.assertEqual(self.pick([row])["taskId"],"a")
         self.assertEqual(row,original)
+
+    def test_exhausted_ready_task_is_not_replayed(self):
+        for attempts in (3, 4):
+            self.assertEqual(self.pick([task("a", attempts=attempts)])["action"], "BLOCKED")
+
+    def test_exhausted_high_priority_does_not_block_independent_ready(self):
+        self.assertEqual(self.pick([task("a", attempts=3, priority=100),
+                                    task("b", attempts=2, priority=1)]),
+                         {"action": "EXECUTE", "taskId": "b"})
+
+    def test_exhausted_operation_with_remote_proof_still_verified(self):
+        self.assertEqual(self.pick([task("a", attempts=3, operationKey="known")],
+                                   confirmed_operations=["known"]),
+                         {"action": "VERIFY_EXISTING", "taskId": "a"})
+
+    def test_exhausted_active_task_still_reconciled(self):
+        self.assertEqual(self.pick([task("a", state="ACTIVE", attempts=3)])["action"],
+                         "RECONCILE_ACTIVE")

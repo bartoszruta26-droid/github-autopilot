@@ -1,0 +1,90 @@
+# Kolejka rozwojowa AutoPilot — 2026-12-03
+Źródła: main 065a7ff (0.39.3), PR #37 1aa6312 (773 testy, 19 pominiętych, CI 47123806072), PR #36 f0b3d76 (skills i EDGE-40), 872581d (0.38.1), PR #1–37, evaluation.md i publication/README.md. Lista rozpoznanych zaległości, nie dowód ukończenia testów hosta.
+
+## Rozliczenie 0.39.4
+R39-01..03 i L-08: DONE, wydanie prywatne 0.39.4, CI 47126365436 (775 testów, 19 pominiętych), main c547609e2a99533054c1ea830cf913223aec49fa; odczyt 40/40 plików, manifest kompatybilny semantycznie. Pozostałe bramki rzeczywistego hosta nie są zaliczone przez te dowody.
+
+## Procedura sesji
+Odczytaj aktualny HEAD, PR, CI, ROADMAP.md i ten backlog z autoryzowanego ref. Cel 24 rzeczywistych zweryfikowanych jednostek, nie limit. Wybieraj zadania według zależności; zapisuj i weryfikuj każdą jednostkę. Stosuj concurrency.md: osobny stan i warunkowy zapis. DONE wymaga dowodu; test nieprzeprowadzony = NOT_RUN. Nie mieszaj wersji. Scalenie, publikacja, infrastruktura i delegacja wymagają rzeczywistej dostępności i osobnej zgody. Nie zakładaj dostępu do innych rozmów.
+
+## 0.39.x
+| ID | Wersja | Kryterium akceptacji |
+|---|---|---|
+| R39-01 | 0.39.4 | Review PR #37, aktualna baza, CI na uzgodnionym drzewie. |
+| R39-02 | 0.39.4 | Przeniesienie 872581d: kanoniczne operacje, zastrzeżone repo/ci/plugin także bez kropki; testy. |
+| R39-03 | 0.39.4 | Autoryzowane scalenie, deterministyczny ZIP, expected_release_id, prywatna aktualizacja i odczyt. |
+| R39-04 | 0.39.5 | Prawdziwy harmonogram NATIVE/FALLBACK/DIRECT_GITHUB, wykonanie po inicjalizacji, retry generowania/zapisu. |
+| R39-05 | 0.39.5 | Test 3/6+ rozmów, osobne/wspólne ref, izolacja, CAS i deduplikacja; no-op probe niejednoznaczny. |
+| R39-06 | 0.39.5 | Konflikt, timeout po zapisie, restart, Retry-After, limit prób, trwałość dowodów i terminu. |
+| R39-07 | 0.39.5 | LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, mobilny raport i pomiar rzeczywistych sesji. |
+| R39-08 | 0.39.6 | Realny Read Aloud Chrome/Brave/Work: potwierdzony dozwolony eksport, responseId, plik, SHA, zgodność audio. |
+| R39-09 | 0.39.6 | Realny BrowserAct Cloud v3: autoryzowany job, transfer, receipt i odzyskiwanie bez duplikacji. |
+| R39-10 | 0.39.6 | Piper PL: legalny model, jakość, tempo/pauzy, MP3 CBR 320 kb/s, SoXR VHQ; FFprobe przy żądanych WAV/FLAC/AAC. |
+| R39-11 | 0.39.7 | Legalne wytrenowane wagi HiFi-GAN BWE ONNX, kontrakt tensorów, A/B SoXR, rzeczywiste pasmo i koszt. |
+| R39-12 | 0.39.7 | CPU i dostępne providery BWE, bezpieczeństwo modeli, RAM i fallback; upsampling nie odtwarza informacji. |
+| R39-13 | 0.39.8 | Audyt runnera, locków, prywatnych plików, kompatybilności checkpointu i awarii procesów. |
+| R39-14 | 0.39.9 | E2E i A/B rzeczywistych hostów, decyzja stabilności. |
+
+## 0.40.x — audyt i koordynacja wieloinstancyjna
+Zachowaj audyt skills i EDGE-40 w PR #36. Numery są planem. Preferowany prywatny rejestr transakcyjny, API/MCP po osobnej zgodzie. Julia/Dot opcjonalna; nie zakładaj API, kontroli innych rozmów ani dostępności limitów.
+| ID | Wersja | Kryterium akceptacji |
+|---|---|---|
+| C40-01 | 0.40.0 | Uzgodnij PR #36 z main po 0.39.4 i pełne CI. |
+| C40-02 | 0.40.0 | Audyt skills: frontmatter, referencje, nieosiągalne pliki, parser i false positives. |
+| C40-03 | 0.40.0 | ADR: zagrożenia, prywatność, zakres zasobów, PostgreSQL/API/MCP vs GitHub CAS, GO/PARTIAL/NO-GO. |
+| C40-04 | 0.40.0 | Session Registry: logiczna sesja i wykonawca, trwały niejawny ID, izolacja. |
+| C40-05 | 0.40.0 | Task Registry: operationKey zasobu i celu, zależności, dowody, deduplikacja. |
+| C40-06 | 0.40.0 | Task Dispatcher: atomowy claim, kolejka, test 3/6/12 wykonawców. |
+| C40-07 | 0.40.0 | Resource Lock Manager: repo/ref/path/PR/plugin-release, ustalony porządek blokad. |
+| C40-08 | 0.40.0 | Minimalne prawa, izolacja projektów, walidacja żądań, brak sekretów w logach. |
+| C40-09 | 0.40.1 | Lease Manager: czas serwera, atomowe przedłużanie i wygaśnięcie. |
+| C40-10 | 0.40.1 | Fencing token: monotoniczna generacja i faktyczne odrzucanie stale writer; brak obietnicy przy bypass. |
+| C40-11 | 0.40.1 | Heartbeat z rzeczywistych obserwacji, detekcja porzuconego wykonawcy. |
+| C40-12 | 0.40.1 | Recovery Manager: uzgodnienie commit/CI/skutków przed claim, zachowanie prób i terminu. |
+| C40-13 | 0.40.1 | Deadlock Detector: graf oczekiwania, deterministyczne rozwiązywanie cyklu. |
+| C40-14 | 0.40.1 | Conflict Resolver: readback, świeży HEAD, replan, test stale writer, bez force. |
+| C40-15 | 0.40.2 | Julia Bridge: audyt rzeczywistych możliwości Julia/Dot i dozwolonych kanałów; brak API = fallback. |
+| C40-16 | 0.40.2 | Kontrakt task/claim/receipt/heartbeat, wersjonowanie, idempotencja, uprawnienia. |
+| C40-17 | 0.40.2 | Adapter Julia: nadzór i raport przez potwierdzony interfejs, test awarii. |
+| C40-18 | 0.40.2 | Event Bus: trwałe zdarzenia, deduplikacja, porządek zasobu, odtworzenie. |
+| C40-19 | 0.40.3 | Work/Codex: potwierdzona delegacja, scope, sessionId, operationKey, revision, receipt. |
+| C40-20 | 0.40.3 | Fallback bez Julii: niezależny wykonawca, izolowana gałąź, rejestr jeśli dostępny. |
+| C40-21 | 0.40.4 | Priority Scheduler: priorytet, zależności, starzenie, test braku głodzenia. |
+| C40-22 | 0.40.4 | Load Balancer: adaptacja, testy 3/6/12/24 symulowanych wykonawców, limity rzeczywiste osobno. |
+| C40-23 | 0.40.4 | Quota Manager: obserwowany limit dostawcy i Retry-After, bez obchodzenia limitów. |
+| C40-24 | 0.40.4 | Global Dashboard: projekty, sesje, kolejki, konflikty, dowody commit/CI, opóźnienie. |
+| C40-25 | 0.40.5 | Testy awarii, restartów, konkurencji, stale lease, duplicate receipt, niedostępnego koordynatora; benchmark i bezpieczeństwo. |
+| C40-26 | 0.40.5 | Pilotaż 3 rzeczywistych autoryzowanych sesji, potem 6+ jeśli host pozwala. |
+| C40-27 | 0.40.6 | Migracja, kompatybilność, plan wycofania, dowody CI i warunkowe wydanie. |
+
+## EDGE-40 — plan z PR #36
+Pełne kryteria w ROADMAP.md tej gałęzi. Brak dowodu uruchomienia na tablecie.
+| ID | Zakres |
+|---|---|
+| EDGE-40-01 | Host: skill, Apps SDK/MCP, Chat, Work, przeglądarka, Android. |
+| EDGE-40-02 | HardwareDetector: WASM/SIMD/threads, WebGPU/WebNN, CSP, RAM. |
+| EDGE-40-03 | Minimalny WebRuntime, syntetyczny model, rzeczywisty provider i tolerancja. |
+| EDGE-40-04 | ModelManager: źródła, licencje, SHA, opset, kwantyzacja, cache. |
+| EDGE-40-05 | Jina Code, BGE-M3/Reranker, MiniLM, Qwen/Coder, Florence-2, Piper PL, HiFi-GAN, NovaSR, LavaSR, DeepFilterNet, Whisper, Silero VAD. |
+| EDGE-40-06 | Benchmark rzeczywistego tabletu: latencja, RAM, energia/temperatura tylko przy pomiarze. |
+| EDGE-40-07 | Opcjonalny AndroidRuntime APK: ARM/NEON/XNNPACK, QNN, GPU/NPU warunkowo; osobna zgoda. |
+| EDGE-40-08 | AdaptiveScheduler, ThermalManager, RuntimeFallback. |
+| EDGE-40-09 | Embeddingi, pamięć, CI, narracja i audio z AutoPilot. |
+| EDGE-40-10 | Bezpieczeństwo, błędy, anulowanie, fallback, GO/PARTIAL/NO-GO. |
+
+## Starsze linie: otwarte bramki, nie cofanie wersji
+| ID | Linia | Kryterium |
+|---|---|---|
+| L-01 | 0.12–0.16 | E01–E28 rzeczywista ciągłość, konflikty, awarie, zakres, wznawianie. |
+| L-02 | 0.17–0.19 | E29–E46 checkpoint, zależności, adaptacja N±1 i aktualny domyślny cel 24. |
+| L-03 | 0.20–0.24 | E47–E82 integracje, VERBOSE, deduplikacja; Android E54–58 z pomiarami. |
+| L-04 | 0.25–0.28 | E83–E128 portfel, bezpieczeństwo, bootstrap, odczyty SHA, inicjalizacja; A/B. |
+| L-05 | 0.29–0.32 | E129–E174 rejestr, mapa, selekcja kontekstu, ranking; pomiary. |
+| L-06 | 0.33–0.36 | E175 i dalsze scenariusze do końca 0.36: tryby, zakres, ciągłość, CI, review. |
+| L-07 | 0.37–0.38 | Bramki wydania, pamięć i Chat/Work; rzeczywiste potwierdzenia, pomiary tylko z dowodami. |
+| L-08 | 0.38.1 | Odnaleziony niescalony 872581d, przeniesienie R39-02. |
+| L-09 | 0.28+ | Publiczny katalog: wydawca, 4 URL HTTPS, kraje/commerce, PNG, host, portal; osobna decyzja właściciela. |
+| L-10 | 0.1x–0.3x | Macierz wszystkich E01–ostatni identyfikator evaluation.md: środowisko, SHA, wynik, dowód lub NOT_RUN. |
+
+## Dalsza roadmapa
+0.41 kontrolowane uczenie się procedur i portfel; 0.42 profile programistyczne/edukacyjne; 0.43 przenośność i opcjonalny GitLab; 0.44 wydajność i pomiary Chat/Work/mobile; 1.0 RC testy integracyjne, licencje i A/B; 1.0 audyt końcowy.

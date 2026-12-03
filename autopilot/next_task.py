@@ -1,5 +1,5 @@
 """Priority-aware single-repository planner. Original implementation."""
-from autopilot.checkpoint import validate_checkpoint
+from autopilot.checkpoint import validate_checkpoint, MAX_OPERATION_ATTEMPTS
 from autopilot.bootstrap import immutable_read_key
 
 
@@ -44,12 +44,14 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=()):
     if known:
         return result("VERIFY_EXISTING", known[0])
     ready = [t for t in tasks if t["state"] == "READY"
+             and t.get("attempts", 0) < MAX_OPERATION_ATTEMPTS
              and set(t["dependsOn"]) <= done and not t.get("externalDependsOn")]
     if not ready:
         return result("COMPLETE" if len(done) == len(tasks) else "BLOCKED")
     unlocks = {t["id"]: 0 for t in ready}
     for dependent in tasks:
-        if dependent["state"] != "READY" or dependent.get("externalDependsOn"):
+        if (dependent["state"] != "READY" or dependent.get("externalDependsOn")
+                or dependent.get("attempts", 0) >= MAX_OPERATION_ATTEMPTS):
             continue
         remaining = set(dependent["dependsOn"]) - done
         if len(remaining) == 1:

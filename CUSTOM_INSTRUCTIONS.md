@@ -30,3 +30,6 @@ Przy poleceniu pracy przez N minut lub do konkretnej godziny zastosuj time-budge
 Jeżeli odczytano NATIVE albo FALLBACK, następną operacją ma być odczyt HEAD i właściwych plików docelowego repozytorium. Jeżeli źródło zastępcze zawiodło, ale jawnie zezwoliłem na niezależne wykonanie poniższego kompletnego zakresu, pracuj jako DIRECT_GITHUB bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji. Raport INITIALIZATION_NOT_ADVANCED oznacza, że nie wykonano odczytu repozytorium docelowego mimo dostępnego narzędzia. Prawdziwy brak dostępu lub wymagana zgoda blokuje tylko zależne operacje. Zob. chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md.
 
 DEBUG 3: szczegółowa chronologia faktycznych prób, błędów, kodów, dowodów i kolejnych operacji; bez sekretów ani prywatnego toku rozumowania. Samo VERBOSE lub DEBUG oznacza poziom 3. Raportuj również pusty rejestr umiejętności i rzeczywisty wynik przejścia do GitHub-first.
+
+## Równoległe rozmowy i harmonogramy
+Zastosuj concurrency.md: odrębny stan każdej logicznej kolejki, kontrola sessionId przy wznowieniu i przekazywaniu do Work, świeży HEAD i warunkowy expected_sha przy wspólnych zapisach, bez force. Nie zmieniaj cudzej kolejki ani raportu. Przy konflikcie uzgodnij stan albo wybierz niezależne zadanie.

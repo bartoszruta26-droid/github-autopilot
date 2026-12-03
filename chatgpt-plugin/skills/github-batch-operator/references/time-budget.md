@@ -12,3 +12,10 @@
 6. Pomocniki autopilot.time_budget.start_budget/observe_budget oraz continuity.decide_run oceniają przekazane obserwacje; nie odczytują zegara hosta automatycznie, nie uruchamiają timera ani nie anulują wywołań. Zewnętrzny wykonawca może dodatkowo stosować zegar monotoniczny i timeout per operacja; nie utożsamiaj tego z dostępnymi funkcjami ChatGPT.
 
 Przykład: „@GitHub AutoPilot pracuj przez 8 minut, zapisuj wyniki na bieżąco, VERBOSE 3”. Odczytaj rzeczywistą godzinę startu i oblicz termin, nie używaj przykładowej godziny jako obserwacji.
+
+**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać sam znacznik 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
+
+`autopilot.live_clock.time_marker` ocenia upływ od ostatniego znacznika (lub startu), używa observe_budget, zwraca najwyżej jeden znacznik i aktualizowany lastMarkerAt. Zachowuj zwrócony budżet oraz lastMarkerAt w prywatnym stanie wykonawcy. Nie zapisuj do trójpolowego timeBudget dodatkowego pola. Zegar cofający się, brak obserwacji lub TIME_END nie emitują znacznika. To funkcja kooperacyjna, nie timer hosta.
+
+## Walidacja 0.39.4
+Odrzuć nieprawidłowe przesunięcia strefy, np. +00:60. Godziny przesunięcia 00–23, minuty 00–59. Przy aktualizacji istniejącego checkpointu zachowaj pierwotny start i termin oraz niemalejącą ostatnią obserwację. Nie usuwaj budżetu w celu kontynuacji po terminie.

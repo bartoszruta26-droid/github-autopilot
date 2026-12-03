@@ -17,7 +17,8 @@ Praca sekwencyjna w Chat i Work, zależna od udostępnionych narzędzi. Preferuj
 | 0.39.0 | Budżet czasu, zachowanie terminu i opcjonalny eksport narracji | Cline, LangGraph |
 | 0.39.1 | Piper, import nagrań, przekazanie Browser/Work | FFmpeg, Piper |
 | 0.39.2 | GitHub-first dla harmonogramów, VERBOSE 3 / DEBUG 3, BrowserAct transfer i odzyskiwanie | Własna implementacja, BrowserAct Cloud v3 |
-| 0.40.0 | Audyt biblioteki umiejętności + audyt ONNX Edge Runtime na Androidzie (EDGE-40) | Qwen, Agnix, ONNX Runtime |
+| 0.39.3–0.39.x | Rzeczywisty eksport BrowserAct, MP3 320 kb/s CBR, SoXR VHQ, opcjonalne neuronowe rozszerzanie pasma i bramka wykonania harmonogramu V4 | FFmpeg, lokalne modele BWE (do oceny) |
+| 0.40.0 | Audyt biblioteki umiejętności, koordynator wieloinstancyjny i EDGE-40 | Qwen, Agnix, ONNX Runtime |
 | 0.41.0 | Kontrolowane uczenie się procedur | AgentSys, Qwen |
 | 0.42.0 | Profile programistyczne i edukacyjne | Superpowers, Spec Kit |
 | 0.43.0 | Przenośność integracji, opcjonalny GitLab | Codex, AgentSys |
@@ -26,6 +27,9 @@ Praca sekwencyjna w Chat i Work, zależna od udostępnionych narzędzi. Preferuj
 | 1.0.0 | Wydanie stabilne | Audyt końcowy |
 
 Źródła to kandydaci do analizy, nie lista skopiowanych komponentów. Przed importem kodu zweryfikuj konkretny SHA, licencję pliku, zależności i wymagane oznaczenia; zapisz pochodzenie. Nie uruchamiaj kodu zewnętrznego bez autoryzacji. Brak własnego wykonawcy nie jest podstawą do deklarowania funkcji systemowych jako działających w ChatGPT.
+
+## Kolejka uzupełniająca 0.39.x–0.40.x
+[DEVELOPMENT_BACKLOG.md](DEVELOPMENT_BACKLOG.md) zawiera zaległości wcześniejszych linii, rozwój współbieżności, Julia Bridge i zachowany zakres EDGE-40. Stosuj tę kolejkę w kolejnych sesjach; nie zmienia ona autoryzacji ani istniejących bramek wydania.
 
 ## 0.40.0 — EDGE-40: audyt ONNX Edge Runtime na Androidzie
 
