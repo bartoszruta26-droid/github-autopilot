@@ -1,4 +1,4 @@
-# GitHub AutoPilot 0.39.5-5 — kandydat prywatnego wydania etapowego
+# GitHub AutoPilot 0.39.5-6 — kandydat prywatnego wydania etapowego
 
 - Świeży HEAD, kontrola stanu checkpointu, ochrona zapisanych skutków i zależności między projektami; brak ślepego replay.
 - Adaptacja oparta na nowych jednostkach DONE, ścisły bootstrap, kontrola pochodzenia źródeł, uprawnień, zakresu i pokrycia przeglądu.
@@ -67,3 +67,9 @@
 - Zwięzła prezentacja mobilna i odrębny benchmark FULL/MOBILE bez mieszania symulacji i hosta.
 - Rozdzielenie standardu liczbowego i jakości Moodle, aktualności dowodów oraz rzeczywistego importu.
 - Protokół raportu do Julii bez automatycznego transportu ani ujawniania prywatnych identyfikatorów. Nie deklaruje poprawy wydajności Androida bez rzeczywistych danych.
+
+## 0.39.5.6 — etapowy transfer artefaktów i weryfikacja
+- Kontrakt bezstratnego transferu, ostrożny limit 1 MiB, bezpieczne ścieżki, brak nadpisywania konfliktów, pełny odczyt i sumy.
+- Rzeczywista próba zapisu binarnego PNG na izolowanej gałęzi za pomocą GitHub create_blob/tree/commit/update_ref i odczytu base64. Lokalny test względnego odsyłacza oraz rejestru multimediów.
+- Uzupełnienie instrukcji odkrywania integracji, Moodle, audio i raportowania. Brak dostępnego mostu bajtów oznacza blokadę, nie sukces.
+- Wydanie etapowe nie zamyka historycznej macierzy ewaluacji hosta, nie potwierdza eksportu poszczególnych dostawców ani natywnego importu Moodle. Pozostają dalsze testy integracji.

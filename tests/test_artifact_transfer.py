@@ -2,6 +2,8 @@ import unittest
 from autopilot.artifact_transfer import prepare_transfer, transfer_decision, verify_transfer, MAX_INLINE_BYTES
 from pathlib import Path
 import base64
+import hashlib
+import json
 BASE="a"*40
 NEXT="b"*40
 PNG=Path(__file__).parent.joinpath("fixtures","artifact-transfer","pixel.png").read_bytes()
@@ -17,6 +19,14 @@ class ArtifactTransferTests(unittest.TestCase):
         return verify_transfer(p["intent"],**dict(dict(commit_sha=NEXT,observed_head=NEXT,
             remote_blob_sha=p["intent"]["blobSha"],remote_base64=p["contentBase64"],
             authenticated=True,ancestry_verified=True,diff_in_scope=True),**kw))
+    def test_relative_link_and_media_registry_fixture(self):
+        directory=Path(__file__).parent.joinpath("fixtures","artifact-transfer")
+        row=json.loads((directory/"media-register.json").read_text())["materials"][0]
+        self.assertIn("[pixel.png](pixel.png)",(directory/"README.md").read_text())
+        data=(directory/row["path"]).read_bytes()
+        self.assertEqual(len(data),row["bytes"])
+        self.assertEqual(hashlib.sha256(data).hexdigest(),row["sha256"])
+        self.assertEqual(row["importStatus"],"NOT_RUN")
     def test_exact_png_hash(self):
         p=self.prepare()
         self.assertEqual(p["intent"]["sha256"],"04960cc7f3b3bc7d873fc4edf42279fee2bcfc73b0ee86a736855d93cade91ba")

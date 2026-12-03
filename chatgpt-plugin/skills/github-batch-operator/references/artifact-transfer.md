@@ -19,3 +19,6 @@ Jeżeli zlecony projekt wymaga artefaktu, a wybrana wtyczka może go wygenerowa�
 
 ## Przykład Moodle
 Dla kursu, rozdziału i materiału ustal katalog zgodny z istniejącą strukturą kursu. Zapisz diagram/ilustrację/narrację/prezentację jako właściwy plik, dodaj podpis i opis dydaktyczny w odpowiednim fragmencie tekstu, uzupełnij rejestr (ścieżka, typ, źródło/licencja, rozmiar, SHA-256, commit, status linku/importu). Weryfikuj treść merytoryczną i dostępność; nie deklaruj importu na podstawie samego linku.
+
+## Przekazanie pomiędzy narzędziami
+Identyfikator pliku dostawcy nie jest obsługiwany przez create_blob jako bezpośredni upload. Odczytaj rzeczywisty kontrakt obu narzędzi. Gdy host przekazuje plik do dostępnego wykonawcy, odczytaj jego bajty; przekaż base64 programowo tylko przez wspierany kanał. Drobny, dokładny payload może zostać przekazany bezpośrednio w wywołaniu narzędzia; nie przepisuj ręcznie wielkich łańcuchów base64 przez model. Brak mostu pomiędzy magazynem plików a GitHub to BLOCKED_BYTES/TRANSPORT, nawet jeśli oba narzędzia są dostępne. Nie zamieniaj file_id na zmyśloną ścieżkę ani nie przekazuj sekretów innym wykonawcom. Preferuj realny binarny transport dla dużych plików, z weryfikacją pełnego odczytu.
