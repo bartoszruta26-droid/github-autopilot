@@ -84,6 +84,14 @@ def verify_work_evidence(packet, evidence, *, required_checks, authenticated, re
             or not all(_label(c) for c in required_checks)
             or len(set(required_checks)) != len(required_checks)):
         raise EvidenceError('Nonempty trusted CI policy required')
+    if 'verificationPolicy' in packet:
+        policy = packet['verificationPolicy']
+        if (not isinstance(policy, dict)
+                or set(policy) != {'requiredChecks', 'requireChange'}
+                or type(policy.get('requireChange')) is not bool
+                or policy['requireChange'] != require_change
+                or policy.get('requiredChecks') != sorted(required_checks)):
+            raise EvidenceError('Verification policy differs from pinned order')
     checks = evidence.get('checks')
     if not isinstance(checks, list):
         raise EvidenceError('CI observations required')
