@@ -1,0 +1,114 @@
+name: Publish verified AutoPilot 0.39.5-6 GitHub prerelease
+on:
+  push:
+    branches:
+      - release/github-0.39.5-6
+    paths:
+      - .github/workflows/publish-github-0395-6.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publish-github-autopilot-0395-6
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'bartoszruta26-droid/github-autopilot' && github.ref == 'refs/heads/release/github-0.39.5-6'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: bartoszruta26-droid/github-autopilot
+      SOURCE_SHA: 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d
+      SOURCE_TREE: e24ae286352b97b06a823f16bbf797ee79e1a748
+      SOURCE_RUN: '47216040504'
+      SOURCE_ARTIFACT: '15778423621'
+      ZIP_SHA256: 3d4d5a84603f85f706e68b66bc1fbccb158d33c694470235677b197e106a98b1
+      TAG: v0.39.5-6
+    steps:
+      - name: Publish only exact previously verified package
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cd "$work"
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" > run.json
+          gh api "repos/$GH_REPO/actions/artifacts/$SOURCE_ARTIFACT" > artifact.json
+          python - <<'PY'
+          import json, os
+          r=json.load(open("run.json"))
+          a=json.load(open("artifact.json"))
+          assert r["head_sha"]==os.environ["SOURCE_SHA"] and r["conclusion"]=="success"
+          assert str(a["id"])==os.environ["SOURCE_ARTIFACT"] and not a["expired"]
+          assert a["workflow_run"]["head_sha"]==os.environ["SOURCE_SHA"]
+          assert str(a["workflow_run"]["id"])==os.environ["SOURCE_RUN"]
+          assert a["name"]=="autopilot-report-"+os.environ["SOURCE_RUN"]
+          PY
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' > existing-tags.txt
+          if grep -Fxq "$TAG" existing-tags.txt; then
+            echo "Release already exists; reconcile manually; no overwrite."
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref' > existing-refs.txt
+          if grep -Fxq "refs/tags/$TAG" existing-refs.txt; then
+            echo "Tag already exists; reconcile manually; no overwrite."
+            exit 1
+          fi
+          gh run download "$SOURCE_RUN" --name "autopilot-report-$SOURCE_RUN" --dir evidence
+          python - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          p=pathlib.Path("evidence")
+          provenance=json.loads((p/"source-provenance.json").read_text())
+          assert provenance["headSha"]==os.environ["SOURCE_SHA"]
+          assert provenance["treeSha"]==os.environ["SOURCE_TREE"]
+          assert str(provenance["runId"])==os.environ["SOURCE_RUN"] and provenance["job"]=="verify"
+          receipt=json.loads((p/"private-package.json").read_text())
+          src=p/"github-autopilot-private.zip"
+          raw=src.read_bytes()
+          digest=hashlib.sha256(raw).hexdigest()
+          assert digest==receipt["sha256"]==os.environ["ZIP_SHA256"]
+          assert receipt["status"]=="PACKAGE_VERIFIED" and receipt["version"]=="0.39.5-6"
+          with zipfile.ZipFile(src) as z:
+              assert z.testzip() is None
+              assert len(z.namelist())==receipt["files"]==48
+              assert set(z.namelist())==set(receipt["fileSha256"])
+              for name in z.namelist():
+                  assert hashlib.sha256(z.read(name)).hexdigest()==receipt["fileSha256"][name]
+              for name in ("plugin.json",".codex-plugin/plugin.json"):
+                  m=json.loads(z.read(name))
+                  assert m["name"]=="github-autopilot" and m["version"]=="0.39.5-6"
+          out=pathlib.Path("github-autopilot-0.39.5-6.zip")
+          out.write_bytes(raw)
+          pathlib.Path("SHA256SUMS.txt").write_text(digest+"  "+out.name+"\n")
+          PY
+          cat > notes.md <<'NOTES'
+          Zweryfikowany pakiet GitHub AutoPilot 0.39.5-6 (wydanie przedpremierowe).
+          
+          - Dynamiczne odkrywanie integracji, Julia/Work, kolejki i budżety.
+          - Watchdog, Recovery, raportowanie i bramki jakości Moodle.
+          - Transfer małych artefaktów binarnych z kontrolą SHA-256 i odczytem GitHub.
+          - Źródło: commit 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d.
+          - CI 47216040504: 1254 przypadki, 1235 zaliczonych, 19 pominiętych; oba zadania CI zakończone sukcesem.
+          - ZIP: 48 plików; suma kontrolna w SHA256SUMS.txt.
+          
+          Wydanie nie jest stabilną wersją 0.39.5 ani potwierdzeniem pełnych testów hosta. Natywny transport Julia/Work, eksport od wszystkich dostawców i ewaluacja hosta pozostają otwarte. Publikacja w GitHub nie zmienia widoczności prywatnej instalacji ChatGPT.
+          NOTES
+          gh release create "$TAG" github-autopilot-0.39.5-6.zip SHA256SUMS.txt --target "$SOURCE_SHA" --prerelease --latest=false --title "GitHub AutoPilot 0.39.5-6" --notes-file notes.md
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,url,assets > release.json
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" > tag.json
+          python - <<'PY'
+          import json, os
+          t=json.load(open("tag.json"))
+          r=json.load(open("release.json"))
+          assert t["object"]["sha"]==os.environ["SOURCE_SHA"]
+          assert r["tagName"]==os.environ["TAG"] and r["isDraft"] is False and r["isPrerelease"] is True
+          assert {a["name"] for a in r["assets"]}=={"github-autopilot-0.39.5-6.zip","SHA256SUMS.txt"}
+          print(r["url"])
+          PY
+          mkdir readback
+          gh release download "$TAG" --pattern github-autopilot-0.39.5-6.zip --dir readback
+          cmp github-autopilot-0.39.5-6.zip readback/github-autopilot-0.39.5-6.zip
+          echo "RELEASE_READBACK_VERIFIED"
