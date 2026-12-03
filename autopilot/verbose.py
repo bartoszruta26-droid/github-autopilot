@@ -114,3 +114,25 @@ def debug_event(*, sequence, stage, status, code, attempted, attempt=None,
     return {**timestamp(observed_at), "sequence": sequence, "stage": stage, "status": status, "code": code,
             "attempted": attempted, "attempt": attempt, "commitSha": commit_sha,
             "runId": run_id, "elapsedMs": elapsed_ms}
+
+
+_STATUS_MARKERS = {
+    "STARTED": ("▶️", "[START]"),
+    "SUCCESS": ("✅", "[OK]"),
+    "FAILURE": ("❌", "[ERR]"),
+    "WAITING": ("⏳", "[WAIT]"),
+    "SKIPPED": ("⏭️", "[SKIP]"),
+    "BLOCKED": ("⚠️", "[BLOCKED]"),
+    "RETRY": ("🔄", "[RETRY]"),
+    "CACHE_HIT": ("📚", "[CACHE]"),
+    "UNKNOWN": ("❔", "[UNKNOWN]"),
+}
+
+
+def status_marker(status, *, ascii_only=False):
+    """Render an observed status without changing evidence, level or authority."""
+    if type(ascii_only) is not bool:
+        raise ValueError("Expected explicit ASCII preference")
+    if not isinstance(status, str) or status not in STATUSES:
+        raise ValueError("Invalid operation status")
+    return _STATUS_MARKERS[status][1 if ascii_only else 0]

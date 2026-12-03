@@ -88,6 +88,20 @@ Paleta: 🤖 AutoPilot (koordynacja), 🔎 odczyt, 📚 dokumentacja, 🧠 anali
 - 🔄 G1/T2 — ponawiam konkretną nieudaną operację, próba <n>.
 Komunikaty nie zastępują dowodów, zapisu, kontroli jakości ani rzeczywistych wywołań. Nie ujawniaj danych poufnych ani prywatnego rozumowania. Nie wymuszaj wywołań narzędzi tylko w celu wygenerowania statusu.
 
+## LIVE-ASCII — tekstowa alternatywa ikon
+
+Profil ASCII dotyczy znaczników, nie wymaga usuwania polskich znaków z treści. Jawny wybór tekstu lub brak obsługi ikon oznacza użycie znaczników `[AP]`, `[READ]`, `[DOC]`, `[PLAN]`, `[EDIT]`, `[WRITE]`, `[TEST]`, `[CI]`, `[AUDIO]`, `[BROWSER]`, `[PACKAGE]`, `[NEXT]`, `[END]` według faktycznej czynności. Status jest osobny: STARTED=[START], SUCCESS=[OK], FAILURE=[ERR], WAITING=[WAIT], SKIPPED=[SKIP], BLOCKED=[BLOCKED], RETRY=[RETRY], CACHE_HIT=[CACHE], UNKNOWN=[UNKNOWN]. [WARN] oznacza rzeczywiste ograniczenie bez deklaracji wyniku; [TIME] zastępuje ikonę zegara. Pomocnik autopilot.verbose.status_marker renderuje wyłącznie status; nie obserwuje hosta ani nie potwierdza zdarzeń.
+
+Przykłady wzorców, nie dowody wykonania:
+- [AP][READ][START] G1/T1 | odczyt docelowego pliku.
+- [AP][WRITE][OK] G1/T1 | zapis potwierdzony | SHA: <rzeczywisty SHA>.
+- [AP][CI][WAIT] G1/T1 | CI oczekuje | [NEXT] niezależne zadanie.
+- [AP][TEST][ERR] G1/T2 | kod: <obserwowany bezpieczny kod> | próba: <rzeczywisty numer>.
+- [AP][WARN] G1/T2 | [NEXT] uzgodnienie stanu.
+- [AP][TIME] <zaobserwowany czas lub UNKNOWN>.
+
+VERBOSE 3 / DEBUG 3 pozostają domyślne. Poziomy i forma prezentacji są niezależne. Podawaj czas, dowód, numer próby, licznik i następny krok tylko zgodnie z rzeczywistymi obserwacjami. Nie zmieniaj statusu UNKNOWN w ERROR lub SUCCESS i nie licz komunikatów jako zadań.
+
 **LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać sam znacznik 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
 Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.
