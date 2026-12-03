@@ -65,6 +65,29 @@ def _protected(path):
             or normalized.startswith((".github/", ".git/")))
 
 
+def _nul_paths(cwd, *args):
+    raw = subprocess.run(["git", *args], cwd=cwd, check=True,
+                         capture_output=True).stdout
+    if not raw:
+        return set()
+    if not raw.endswith(b"\0"):
+        raise ValueError("Incomplete Git path list")
+    return {path.decode("utf-8") for path in raw[:-1].split(b"\0")}
+
+
+def _stage_reviewed_paths(cwd, files):
+    # A staged deletion or rename source is absent from both index and tree.
+    # Retain it in the reviewed set, but do not pass it to git add again.
+    indexed = _nul_paths(cwd, "ls-files", "-z", "--cached")
+    candidates = [path for path in files if path in indexed
+                  or (cwd / path).exists() or (cwd / path).is_symlink()]
+    if candidates:
+        git(cwd, "--literal-pathspecs", "add", "--", *candidates)
+    staged = _nul_paths(cwd, "diff", "--cached", "--name-only", "--no-renames", "-z")
+    if not staged or not staged <= set(files) or any(_protected(path) for path in staged):
+        raise RuntimeError("Staged changes do not match reviewed path scope")
+
+
 def invoke(prompt, cwd):
     exe = os.environ.get("AUTOPILOT_EXECUTOR", "")
     if not exe:
@@ -118,7 +141,7 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
                             raise RuntimeError("Executor modified protected configuration")
                         sha = None
                         if files:
-                            git(worktree, "--literal-pathspecs", "add", "--", *files)
+                            _stage_reviewed_paths(worktree, files)
                             git(worktree, "diff", "--cached", "--check")
                             summary = response["summary"].replace("\n", " ")[:65]
                             git(worktree, "commit", "-m", f"autopilot: {summary}")
