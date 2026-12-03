@@ -24,7 +24,7 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_public_listing_integrity.py", "test_ci_release_consistency.py",
                       "test_plugin_package.py", "test_private_package.py", "test_public_draft.py",
                       "test_ci_diagnostics.py", "test_release_gates.py", "test_adaptation.py",
-                      "test_evidence_ledger.py", "test_ci_workflow_contract.py"):
+                      "test_evidence_ledger.py", "test_discovery.py", "test_ci_workflow_contract.py"):
             with self.subTest(suite=suite):
                 self.assertIn(suite, step)
         self.assertIn("python -m unittest discover -s tests -p", step)
@@ -52,9 +52,9 @@ class DependencyInstallBudgetTests(unittest.TestCase):
         return self.workflow[start:] if end==-1 else self.workflow[start:end]
 
     def test_dependency_steps_have_bounded_execution(self):
-        for name, minutes in (("Install audio test dependencies (ephemeral CI runner)",6),
+        for name, minutes in (("Install audio test dependencies (ephemeral CI runner)",10),
                               ("Install isolated BWE fixture dependencies",4),
-                              ("Install audio conversion test dependency",4)):
+                              ("Install audio conversion test dependency",8)):
             with self.subTest(name=name):
                 self.assertIn(f"        timeout-minutes: {minutes}\n",self.step(name))
 
@@ -68,6 +68,20 @@ class DependencyInstallBudgetTests(unittest.TestCase):
                     self.assertIn("Acquire::Retries=2",command)
                     self.assertIn("Acquire::http::Timeout=30",command)
                     self.assertIn("Acquire::https::Timeout=30",command)
+
+    def test_runner_and_preinstalled_audio_checks(self):
+        self.assertEqual(self.workflow.count("runs-on: ubuntu-24.04"), 2)
+        for name in ("Install audio test dependencies (ephemeral CI runner)",
+                     "Install audio conversion test dependency"):
+            step = self.step(name)
+            with self.subTest(name=name):
+                self.assertIn("set -euo pipefail", step)
+                self.assertIn("if ! (command -v", step)
+                self.assertIn("command -v ffmpeg", step)
+                self.assertIn("command -v ffprobe", step)
+                self.assertIn("grep soxr", step)
+                self.assertIn("          fi", step.splitlines())
+        self.assertIn("command -v espeak", self.step("Install audio test dependencies (ephemeral CI runner)"))
 
     def test_pip_retries_bounded_without_unpinning_fixture(self):
         step=self.step("Install isolated BWE fixture dependencies")

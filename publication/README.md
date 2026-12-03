@@ -48,3 +48,6 @@ Both builders use the same deterministic ZIP writer: sorted member order, fixed 
 
 ## 0.39.5 — dowód źródła artefaktów CI
 Zadanie verify zachowuje source-provenance.json z obserwowanym HEAD, drzewem, run ID, próbą i nazwą zadania obok private-package.json oraz public-draft.json i obu archiwów. BWE wypisuje własną obserwację źródła w logu. Odczyt API i identyczność skrótów nadal wymagają osobnego sprawdzenia; raport publiczny nie jest dowodem publikacji.
+
+## Prerelease 0.39.5-1
+Walidacja źródeł dopuszcza numeryczny sufiks etapowy X.Y.Z-N z dodatnim N bez zera wiodącego. CI zachowuje wszystkie wymagane testy; wykorzystuje Ubuntu 24.04 i sprawdza istniejące narzędzia audio przed instalacją. Dłuższy, nadal ograniczony budżet zależności wynika z timeoutu run 47200264994. Wynik prerelease i wyniki stabilnego hosta pozostają odrębne.

@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,14 +46,17 @@ jobs:
                        test_public_listing_integrity.py test_ci_release_consistency.py \
                        test_plugin_package.py test_private_package.py test_public_draft.py \
                        test_ci_diagnostics.py test_release_gates.py test_adaptation.py \
-                       test_evidence_ledger.py test_ci_workflow_contract.py; do
+                       test_evidence_ledger.py test_discovery.py test_ci_workflow_contract.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
       - name: Install audio test dependencies (ephemeral CI runner)
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends espeak ffmpeg
+          set -euo pipefail
+          if ! (command -v espeak && command -v ffmpeg && command -v ffprobe && ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr); then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends espeak ffmpeg
+          fi
           command -v espeak
           command -v ffmpeg
           command -v ffprobe
@@ -86,8 +89,8 @@ jobs:
           include-hidden-files: true
 
   bwe-cpu:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -115,9 +118,15 @@ jobs:
           python -m pip install --timeout 30 --retries 2 --only-binary=:all: numpy==2.2.6 onnx==1.18.0 onnxruntime==1.22.1
           python -c "import numpy, onnx, onnxruntime; assert 'CPUExecutionProvider' in onnxruntime.get_available_providers(); print(numpy.__version__, onnx.__version__, onnxruntime.__version__)"
       - name: Install audio conversion test dependency
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: |
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends ffmpeg
+          set -euo pipefail
+          if ! (command -v ffmpeg && command -v ffprobe && ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr); then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr
       - name: Test BWE with actual CPU inference on synthetic graph
         run: python -m unittest discover -s tests -p 'test_audio_bwe*.py' -v

@@ -163,3 +163,5 @@ Wzmocniono walidację i odzyskiwanie checkpointów, adaptację, portfel projekt�
 
 ## Wydanie etapowe 0.39.5.1
 Zachowuje pełny historyczny kod 0.39.5. Manifest 0.39.5-1 jest prerelease, nie potwierdzeniem publikacji. Macierz testów rzeczywistego hosta dla stabilnego 0.39.5 nie przyjmuje automatycznie dowodów prerelease. Kolejność: [plan integracji](docs/development/RECONCILE_0395_V2.md).
+
+Dynamiczne odkrywanie integracji: `references/dynamic-discovery.md` oraz lokalny `autopilot/discovery.py`. Każdy przebieg odświeża katalog aktualnie udostępnionych możliwości, a dobór działań uwzględnia zakres, autoryzację i dowody. Nie wymusza aktywacji wtyczek ani nie zastępuje testu hosta.

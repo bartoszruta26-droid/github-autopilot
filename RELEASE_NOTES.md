@@ -7,6 +7,9 @@
 - Rejestr historycznych dowodów implementacyjnych jest oddzielony od testów rzeczywistych hostów. Brak deklaracji zaliczenia Android, Work, harmonogramów, natywnego eksportu lektora lub wytrenowanych wag BWE bez niezależnych dowodów.
 - Wersja źródłowa kandydata; instalacja 0.39.4 pozostaje odrębna. Scalenie i publikacja wymagają osobnej autoryzacji.
 
+- Dynamiczne rozpoznawanie dostępnych narzędzi i umiejętności przy każdym przebiegu, z autoryzacją per czynność i bez zamkniętej listy dostawców. Lokalny selektor jest referencyjny; host nadal odpowiada za odkrycie i wykonanie.
+- CI: stabilny obraz Ubuntu 24.04, warunkowa instalacja zależności audio oraz jawne sprawdzenie FFmpeg, FFprobe, SoXR i eSpeak; zachowane obowiązkowe testy.
+
 ## Granice wydania 0.39.5.1
 
 - Zachowane wszystkie historyczne zmiany z d54a11fce56f241b147dfa3721c706854d91e978; nowe moduły V2 mają osobną gałąź integracyjną.

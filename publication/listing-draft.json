@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.39.5-1 development candidate: checkpoint and portfolio recovery, evidence-aware selection, mobile reporting, review gates and archive integrity. Real host evaluation, native browser export and trained BWE weights remain unverified."
+    "release_notes": "0.39.5-1 development candidate: checkpoint and portfolio recovery, evidence-aware selection, mobile reporting, review gates and archive integrity. Real host evaluation, native browser export and trained BWE weights remain unverified. Dynamic discovery of available integrations with action-specific authorization."
   }
 }
