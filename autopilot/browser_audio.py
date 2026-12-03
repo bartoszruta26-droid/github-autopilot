@@ -14,7 +14,7 @@ import tempfile
 import time
 
 from autopilot.audio_export import (
-    DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, IMPORT_FORMATS, PCM, RATES, import_audio,
+    DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, IMPORT_FORMATS, PCM, RATES, import_audio, _import_audio, _deadline, _remaining,
 )
 
 _MAX_BYTES = 256 * 1024 * 1024
@@ -80,8 +80,10 @@ def _source(root, name):
     return path
 
 
-def _snapshot(path, target=None):
+def _snapshot(path, target=None, *, deadline=None):
     """Hash a bounded stable file; optionally copy the exact bytes."""
+    if deadline is not None:
+        _remaining(deadline)
     with _open_regular(path) as src:
         before = os.fstat(src.fileno())
         if not 1 <= before.st_size <= _MAX_BYTES:
@@ -89,6 +91,8 @@ def _snapshot(path, target=None):
         digest = hashlib.sha256()
         total = 0
         while chunk := src.read(1024 * 1024):
+            if deadline is not None:
+                _remaining(deadline)
             total += len(chunk)
             if total > _MAX_BYTES:
                 raise ValueError("Source exceeds limit")
@@ -99,6 +103,8 @@ def _snapshot(path, target=None):
         if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
                 after.st_size, after.st_mtime_ns, after.st_ctime_ns) or total != before.st_size:
             raise ValueError("Download changed during verification")
+        if deadline is not None:
+            _remaining(deadline)
         return total, digest.hexdigest()
 
 
@@ -186,21 +192,28 @@ def wait_for_receipt(inbox, job_id, *, timeout=120):
 
 
 def process_download(inbox, receipt, output_dir, stem, *, job_id, formats=DEFAULT_FORMATS,
-                     bits=DEFAULT_BITS, rate=DEFAULT_RATE):
+                     bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300):
     """Convert a verified immutable snapshot, keeping the original untouched."""
+    return _process_download(inbox, receipt, output_dir, stem, job_id=job_id,
+                             formats=formats, bits=bits, rate=rate,
+                             deadline=_deadline(budget_seconds))
+
+
+def _process_download(inbox, receipt, output_dir, stem, *, job_id, formats, bits, rate, deadline):
+    _remaining(deadline)
     root = _inbox(inbox)
     info = _validate_receipt(receipt, job_id)
     path = _source(root, info["file"])
     with tempfile.TemporaryDirectory(prefix="autopilot-browser-audio-") as tmp:
         snapshot = Path(tmp) / info["file"]
         with snapshot.open("xb") as target:
-            size, digest = _snapshot(path, target)
+            size, digest = _snapshot(path, target, deadline=deadline)
         if size != info["bytes"] or digest != info["sha256"]:
             raise ValueError("Download receipt does not match the source")
         # No origin inference: a browser download is imported_audio, not proof
         # of ChatGPT synthesis. Existing outputs are rejected by import_audio.
-        return import_audio(snapshot, output_dir, stem, formats=formats,
-                            bits=bits, rate=rate)
+        return _import_audio(snapshot, output_dir, stem, formats=formats,
+                             bits=bits, rate=rate, deadline=deadline)
 
 
 def main():
@@ -219,6 +232,8 @@ def main():
     receive.add_argument("--output-dir", required=True, type=Path)
     receive.add_argument("--stem", required=True)
     receive.add_argument("--timeout", type=int, default=120)
+    receive.add_argument("--budget-seconds", type=int, default=300,
+                         help="Conversion budget after receipt is available")
     receive.add_argument("--formats", nargs="+", choices=FORMATS, default=list(DEFAULT_FORMATS))
     receive.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     receive.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
@@ -231,7 +246,8 @@ def main():
     else:
         receipt = wait_for_receipt(args.inbox, args.job_id, timeout=args.timeout)
         result = process_download(args.inbox, receipt, args.output_dir, args.stem,
-                                  job_id=args.job_id, formats=args.formats, bits=args.bits, rate=args.rate)
+                                  job_id=args.job_id, formats=args.formats, bits=args.bits, rate=args.rate,
+                                  budget_seconds=args.budget_seconds)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

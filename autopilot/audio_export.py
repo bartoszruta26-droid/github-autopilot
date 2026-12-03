@@ -120,7 +120,12 @@ def export_audio(text, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAUL
 def import_audio(source, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
                  rate=DEFAULT_RATE, budget_seconds=300):
     """Convert an existing completed audio download; never fetch or claim its origin."""
-    deadline = _deadline(budget_seconds)
+    return _import_audio(source, output_dir, stem, formats=formats, bits=bits,
+                         rate=rate, deadline=_deadline(budget_seconds))
+
+
+def _import_audio(source, output_dir, stem, *, formats, bits, rate, deadline):
+    _remaining(deadline)
     source = _local_file(source)
     if source.suffix.lower() not in IMPORT_FORMATS:
         raise ValueError("Unsupported imported media type")

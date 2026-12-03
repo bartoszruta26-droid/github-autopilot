@@ -1,8 +1,8 @@
 """Use the local BrowserAct executor only for a current pending Work operation."""
 from pathlib import Path
 import re
-from autopilot.browser_work import browser_work_decision, resume_browser_audio, recover_browser_audio
-from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS
+from autopilot.browser_work import browser_work_decision, resume_browser_audio, recover_browser_audio, _resume_browser_audio
+from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, DEFAULT_FORMATS, FORMATS, _deadline, _remaining
 from autopilot.browseract_executor import observe_state, click_once, inspect_click_journal
 from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES, _inbox, _source, _snapshot
 from autopilot.browseract_session import prepare_local_session, read_local_session
@@ -171,7 +171,7 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
                          download_completed, file_correlated, filename,
                          expected_bytes, expected_sha256, output_dir, stem,
                          output_authorized, recover=False, formats=DEFAULT_FORMATS,
-                         bits=DEFAULT_BITS, rate=DEFAULT_RATE, **observations):
+                         bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300, **observations):
     """Convert or recover an existing bound receipt. No new browser operations.
 
     The output root must be a separately authorized existing directory. Never
@@ -181,6 +181,7 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
         raise PermissionError("Audio output not authorized")
     if type(recover) is not bool:
         raise ValueError("Invalid recovery choice")
+    deadline = _deadline(budget_seconds)
     root = Path(output_dir)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Expected existing dedicated output directory")
@@ -195,8 +196,9 @@ def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
                 download_completed=download_completed, file_correlated=file_correlated,
                 filename=filename, expected_bytes=expected_bytes,
                 expected_sha256=expected_sha256, **observations)
+    _remaining(deadline)
     if recover:
         return recover_browser_audio(packet, receipt, root, stem, formats=formats,
                                      bits=bits, rate=rate, **observations)
-    return resume_browser_audio(packet, receipt, inbox, root, stem, formats=formats,
-                                bits=bits, rate=rate, **observations)
+    return _resume_browser_audio(packet, receipt, inbox, root, stem, formats=formats,
+                                 bits=bits, rate=rate, deadline=deadline, **observations)

@@ -180,7 +180,7 @@ class WorkCliTests(unittest.TestCase):
                "file_correlated":True,"filename":"voice.wav","expected_bytes":len(data),
                "expected_sha256":hashlib.sha256(data).hexdigest()}
             execute_request(self.request("record",p,local))
-            p.update(output_dir=str(out),stem="lesson",output_authorized=True)
+            p.update(output_dir=str(out),stem="lesson",output_authorized=True,budget_seconds=300)
             count=run.call_count
             result=execute_request(self.request("export",p,local))
             self.assertEqual(result["action"],"CONTINUE_AUTOPILOT")
