@@ -127,3 +127,51 @@ class ScheduledStartTests(unittest.TestCase):
                       target_read=True,fallback_authorized=True)
         self.assertEqual((p["mode"],p["nextAction"]),("DIRECT_GITHUB","EXECUTE_NEXT_TASK"))
         with self.assertRaises(ValueError): self.plan(direct_first=1)
+
+
+    def test_v4_metadata_and_standard_are_not_completed_work(self):
+        from autopilot.scheduled_start import execution_gate
+        for stage, expected in (("metadata","READ_STANDARD"),
+                                ("standard","READ_TARGET_FILE"),
+                                ("target","PRODUCE_CONTENT"),
+                                ("content","CHECK_CONTENT"),
+                                ("checked","ATTEMPT_WRITE"),
+                                ("write_attempted","RECONCILE_WRITE")):
+            with self.subTest(stage=stage):
+                self.assertEqual(execution_gate(stage=stage,write_authorized=True,
+                    read_only=False),{"nextAction":expected,"status":"CONTINUE"})
+
+    def test_v4_read_only_never_requests_write(self):
+        from autopilot.scheduled_start import execution_gate
+        self.assertEqual(execution_gate(stage="checked",write_authorized=False,
+                        read_only=True)["nextAction"],"VERIFY_AUDIT_FINDINGS")
+        with self.assertRaises(ValueError):
+            execution_gate(stage="write_attempted",write_authorized=False,read_only=True)
+
+    def test_v4_missing_write_authority_blocks_mutations(self):
+        from autopilot.scheduled_start import execution_gate
+        self.assertEqual(execution_gate(stage="checked",write_authorized=False,
+                        read_only=False)["status"],"WRITE_NOT_AUTHORIZED")
+
+    def test_v4_exhaustion_and_real_block_not_success(self):
+        from autopilot.scheduled_start import execution_gate
+        self.assertEqual(execution_gate(stage="standard",write_authorized=True,
+                        read_only=False,within_budget=False)["status"],"NO_VERIFIED_WORK")
+        self.assertEqual(execution_gate(stage="target",write_authorized=True,
+                        read_only=False,dependent_blocked=True)["status"],"BLOCKED")
+
+    def test_v4_verified_units_continue_or_finish(self):
+        from autopilot.scheduled_start import execution_gate
+        args=dict(stage="verified",write_authorized=True,read_only=False,verified_units=1)
+        self.assertEqual(execution_gate(**args)["nextAction"],"READ_TARGET_FILE")
+        self.assertEqual(execution_gate(**args,remaining_tasks=False)["status"],"WORK_VERIFIED")
+        with self.assertRaises(ValueError):
+            execution_gate(**{**args,"verified_units":0})
+
+    def test_v4_strict_evidence_types(self):
+        from autopilot.scheduled_start import execution_gate
+        base=dict(stage="standard",write_authorized=True,read_only=False)
+        for kw in ({"stage":"planned"},{"verified_units":True},{"within_budget":1},
+                   {"remaining_tasks":"yes"},{"read_only":0}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                execution_gate(**{**base,**kw})

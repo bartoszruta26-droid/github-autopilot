@@ -79,3 +79,46 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
     if not target_read:
         return "INITIALIZATION_NOT_ADVANCED"
     return "NO_VERIFIED_WORK"
+
+
+_EXECUTION_STAGES = ("metadata", "standard", "target", "content", "checked",
+                     "write_attempted", "verified")
+
+
+def execution_gate(*, stage, write_authorized, read_only, verified_units=0,
+                   remaining_tasks=True, within_budget=True, dependent_blocked=False):
+    """Classify a scheduled executor's actual progress, not host activation.
+
+    Stage describes the current work unit, not an intended operation. A
+    verified write requires readback and identity evidence; a verified audit
+    requires substantive findings. A blocked or exhausted caller must report
+    actual evidence. No flag grants authorization or forces host continuation.
+    """
+    if stage not in _EXECUTION_STAGES:
+        raise ValueError("Invalid execution stage")
+    for flag in (write_authorized, read_only, remaining_tasks, within_budget,
+                 dependent_blocked):
+        if type(flag) is not bool:
+            raise ValueError("Expected explicit boolean observations")
+    if type(verified_units) is not int or verified_units < 0:
+        raise ValueError("Expected verified unit count")
+    if read_only and stage == "write_attempted":
+        raise ValueError("Write attempt is outside read-only scope")
+    if stage == "verified" and verified_units == 0:
+        raise ValueError("Verified stage requires verified work")
+    if dependent_blocked:
+        return {"nextAction": "REPORT_BLOCKED", "status": "BLOCKED"}
+    if not within_budget:
+        return {"nextAction": "REPORT_TIME_END",
+                "status": "WORK_VERIFIED" if verified_units else "NO_VERIFIED_WORK"}
+    if not read_only and not write_authorized:
+        return {"nextAction": "REPORT_BLOCKED", "status": "WRITE_NOT_AUTHORIZED"}
+    if stage == "verified":
+        if remaining_tasks:
+            return {"nextAction": "READ_TARGET_FILE", "status": "CONTINUE"}
+        return {"nextAction": "REPORT_COMPLETE", "status": "WORK_VERIFIED"}
+    actions = {"metadata": "READ_STANDARD", "standard": "READ_TARGET_FILE",
+               "target": "PRODUCE_CONTENT", "content": "CHECK_CONTENT",
+               "checked": "VERIFY_AUDIT_FINDINGS" if read_only else "ATTEMPT_WRITE",
+               "write_attempted": "RECONCILE_WRITE"}
+    return {"nextAction": actions[stage], "status": "CONTINUE"}
