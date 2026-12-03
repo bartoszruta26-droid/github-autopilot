@@ -279,5 +279,19 @@ class ReliabilityTests(unittest.TestCase):
             save_checkpoint_file(updated, path, expected_revision=0)
             self.assertEqual(load_checkpoint_file(path), updated)
 
+
+    def test_resume_skips_exhausted_ready_task(self):
+        cp = checkpoint(tasks=[task("old", attempts=3), task("new", attempts=2)])
+        self.assertEqual(plan_resume(cp), {"action": "EXECUTE", "taskId": "new"})
+
+    def test_resume_blocks_if_only_exhausted_ready_tasks(self):
+        cp = checkpoint(tasks=[task(attempts=3)])
+        self.assertEqual(plan_resume(cp)["action"], "BLOCKED")
+
+    def test_resume_verifies_known_effect_after_retry_exhaustion(self):
+        cp = checkpoint(tasks=[task(attempts=3, operationKey="known")])
+        self.assertEqual(plan_resume(cp, confirmed_operations=["known"])["action"],
+                         "VERIFY_EXISTING")
+
 if __name__ == "__main__":
     unittest.main()
