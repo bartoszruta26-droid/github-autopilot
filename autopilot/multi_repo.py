@@ -5,7 +5,7 @@ from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATIO
 
 
 def select_next(projects, last_repository=None, observed_heads=None,
-                confirmed_dependencies=(), confirmed_operations=()):
+                confirmed_dependencies=(), confirmed_operations=(), execute_keys=None):
     """Select one action. External evidence must be verified by the caller.
 
     Project entries contain resolved checkpoint objects, not checkpoint paths.
@@ -71,6 +71,10 @@ def select_next(projects, last_repository=None, observed_heads=None,
             if task["state"] == "ACTIVE":
                 active.append((key, task))
     validate_dependencies(graph)
+    if execute_keys is not None:
+        if not isinstance(execute_keys, (set, frozenset, list, tuple)) or any(not isinstance(k, str) or k not in tasks for k in execute_keys):
+            raise ValueError("Invalid execution admission keys")
+        execute_keys = set(execute_keys)
     if len(active) > 1:
         raise ValueError("Only one ACTIVE task across projects")
     for row in graph:
@@ -133,6 +137,8 @@ def select_next(projects, last_repository=None, observed_heads=None,
                    or stale(d.split("#", 1)[0])
                    for d in task.get("externalDependsOn", [])):
                 continue
+            if (not known and execute_keys is not None and key + "#" + task["id"] not in execute_keys):
+                continue
             if (not known
                     and task.get("attempts", 0) >= MAX_OPERATION_ATTEMPTS):
                 continue
@@ -155,7 +161,8 @@ def select_next(projects, last_repository=None, observed_heads=None,
             # Other projects may still perform independent work.
             continue
         for task in ready:
-            if task["state"] == "READY" and task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
+            if (task["state"] == "READY" and task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS
+                    and (execute_keys is None or key + "#" + task["id"] in execute_keys)):
                 return result("EXECUTE", key, task)
     if missing_heads:
         return result("OBSERVE_HEAD", missing_heads[0])

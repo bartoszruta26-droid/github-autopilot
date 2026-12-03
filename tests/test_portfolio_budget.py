@@ -1,0 +1,105 @@
+import unittest
+from copy import deepcopy
+from autopilot.portfolio_budget import start_portfolio, plan_portfolio, reserve_start
+
+START = "2026-12-03T18:00:00Z"
+NOW = "2026-12-03T18:01:00Z"
+SHA = "a"*40
+
+def task(name, state="READY", **kw):
+    return dict(dict(id=name, state=state, dependsOn=[], acceptance=["verified"],
+                     evidence=["proof"] if state=="DONE" else []), **kw)
+
+def project(repo, priority, *tasks):
+    return dict(repository=repo, branch="main", priority=priority,
+                checkpoint=dict(repository=repo, branch="main", head=SHA, tasks=list(tasks)))
+
+class PortfolioBudgetTests(unittest.TestCase):
+    def setUp(self):
+        self.projects=[project("o/a",100,task("a")),project("o/b",20,task("b"))]
+        self.estimates={"o/a#a":60,"o/b#b":30}
+        self.heads={"o/a":SHA,"o/b":SHA}
+    def start(self, **kw):
+        return start_portfolio(self.projects,START,**dict(dict(minutes=5,max_starts=3,reserve_seconds=20),**kw))
+    def plan(self,s,**kw):
+        return plan_portfolio(s,self.projects,**dict(dict(observed_at=NOW,estimates=self.estimates,observed_heads=self.heads),**kw))
+    def reserve(self,s,repo="o/a",task_id="a",**kw):
+        return reserve_start(s,self.projects,expected_revision=s["revision"],repository=repo,task_id=task_id,
+                             **dict(dict(observed_at=NOW,estimates=self.estimates,observed_heads=self.heads),**kw))
+    def test_priority_and_nonmutation(self):
+        s=self.start(); before=deepcopy(s)
+        self.assertEqual(self.plan(s)["repository"],"o/a")
+        self.assertEqual(s,before)
+    def test_fit_skips_large_task(self):
+        self.assertEqual(self.plan(self.start(),estimates={"o/a#a":300,"o/b#b":30})["repository"],"o/b")
+    def test_unknown_estimate_no_start(self):
+        r=self.plan(self.start(),estimates={})
+        self.assertEqual(r["action"],"ADMISSION_BLOCKED")
+        self.assertEqual(r["excluded"]["o/a#a"],"ESTIMATE_MISSING")
+    def test_project_cap(self):
+        r=self.plan(self.start(project_caps={"o/a":0}))
+        self.assertEqual(r["repository"],"o/b")
+        self.assertEqual(r["excluded"]["o/a#a"],"PROJECT_LIMIT")
+    def test_reservation_charges_start_without_completion(self):
+        s=self.reserve(self.start())
+        self.assertEqual(s["revision"],1)
+        self.assertEqual(self.plan(s)["remainingStarts"],2)
+        self.assertEqual(self.plan(s)["excluded"]["o/a#a"],"RESERVATION_UNRECONCILED")
+    def test_no_replay_after_restart(self):
+        s=self.reserve(self.start())
+        with self.assertRaises(ValueError): self.reserve(s)
+        self.assertEqual(self.plan(s)["repository"],"o/b")
+    def test_hard_start_limit(self):
+        s=self.reserve(self.start(max_starts=1))
+        self.assertEqual(self.plan(s)["action"],"BATCH_END")
+    def test_retry_charged_again_only_with_attempt_progress(self):
+        s=self.reserve(self.start())
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
+        q=self.reserve(s)
+        self.assertEqual([x["attempt"] for x in q["reservations"]],[1,2])
+    def test_stale_revision(self):
+        s=self.reserve(self.start())
+        with self.assertRaises(ValueError):
+            reserve_start(s,self.projects,expected_revision=0,repository="o/b",task_id="b",
+                          observed_at=NOW,estimates=self.estimates,observed_heads=self.heads)
+    def test_time_end(self):
+        self.assertEqual(self.plan(self.start(),observed_at="2026-12-03T18:05:00Z")["action"],"TIME_END")
+    def test_drain(self):
+        self.assertEqual(self.plan(self.start(),observed_at="2026-12-03T18:04:50Z")["action"],"TIME_DRAIN")
+    def test_clock_missing_and_regressing(self):
+        s=self.reserve(self.start())
+        self.assertEqual(self.plan(s,observed_at=None)["action"],"OBSERVE_CLOCK")
+        self.assertEqual(self.plan(s,observed_at=START)["action"],"CLOCK_REGRESSED")
+    def test_recovery_precedes_admission(self):
+        self.projects[0]["checkpoint"]["tasks"][0]["state"]="ACTIVE"
+        r=self.plan(self.start(project_caps={"o/a":0}),estimates={})
+        self.assertEqual(r["action"],"RECONCILE_ACTIVE")
+    def test_verification_survives_start_limit(self):
+        s=self.reserve(self.start(max_starts=1))
+        self.projects[0]["checkpoint"]["tasks"][0]["state"]="VERIFY"
+        self.assertEqual(self.plan(s)["action"],"VERIFY_REMOTE")
+    def test_known_effect_not_filtered_by_budget(self):
+        self.projects[0]["checkpoint"]["tasks"][0]["operationKey"]="known"
+        r=self.plan(self.start(project_caps={"o/a":0}),confirmed_operations=["known"])
+        self.assertEqual(r["action"],"VERIFY_EXISTING")
+    def test_missing_head_prevents_mutation(self):
+        self.assertEqual(self.plan(self.start(),observed_heads={})["action"],"OBSERVE_HEAD")
+    def test_scope_and_priority_pinned(self):
+        s=self.start(); self.projects[0]["priority"]=99
+        with self.assertRaises(ValueError): self.plan(s)
+    def test_aging_rotates_after_bounded_wait(self):
+        s=self.reserve(self.start(aging_per_turn=100))
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
+        self.assertEqual(self.plan(s)["repository"],"o/b")
+    def test_invalid_budget_values(self):
+        for kw in (dict(max_starts=True),dict(project_caps={"o/x":1}),dict(aging_per_turn=-1),dict(reserve_seconds=-1)):
+            with self.subTest(kw=kw),self.assertRaises(ValueError): self.start(**kw)
+    def test_invalid_estimate(self):
+        for estimates in ({"o/a#a":True},{"o/x#x":1},{"o/a#a":0}):
+            with self.subTest(estimates=estimates),self.assertRaises(ValueError): self.plan(self.start(),estimates=estimates)
+    def test_duplicate_ledger_rejected(self):
+        s=self.reserve(self.start());s["reservations"].append(deepcopy(s["reservations"][0]));s["revision"]=2
+        with self.assertRaises(ValueError): self.plan(s)
+    def test_complete_even_with_no_estimates(self):
+        self.projects=[project("o/a",100,task("a","DONE"))]
+        self.assertEqual(self.plan(self.start(),estimates={},observed_heads={"o/a":SHA})["action"],"COMPLETE")
