@@ -188,3 +188,34 @@ class ScheduledStartTests(unittest.TestCase):
         for mode in ("BLOCKED", "PENDING", "UNKNOWN", None):
             with self.subTest(mode=mode), self.assertRaises(ValueError):
                 startup_completion({**plan, "mode": mode}, target_read=True, verified_units=1)
+
+    def test_completion_requires_mode_specific_source_evidence(self):
+        plans = [
+            (self.plan(native_version="0.39.4"), [
+                {"version": None}, {"version": "@AutoPilot"}, {"sourceSha": SHA},
+                {"reason":"PINNED_SOURCE_OBSERVED"}]),
+            (self.plan(fallback_authorized=True,fallback_attempted=True,
+                       fallback_version="0.39.4",fallback_sha=SHA), [
+                {"version":None}, {"sourceSha":None}, {"sourceSha":"main"},
+                {"reason":"SKILL_OBSERVED"}]),
+            (self.plan(direct_authorized=True,direct_scope_complete=True), [
+                {"version":"0.39.4"}, {"sourceSha":SHA},
+                {"reason":"SKILL_OBSERVED"}])
+        ]
+        for plan, changes in plans:
+            self.assertEqual(startup_completion(plan,target_read=True,verified_units=1),
+                             "WORK_VERIFIED")
+            for change in changes:
+                with self.subTest(plan=plan["mode"],change=change), self.assertRaises(ValueError):
+                    startup_completion({**plan,**change},target_read=True,verified_units=1)
+
+    def test_completion_rejects_contradictory_execution_observation(self):
+        plan = self.plan(native_version="0.39.4",target_read=True)
+        with self.assertRaises(ValueError):
+            startup_completion(plan,target_read=False,verified_units=0)
+
+    def test_pending_bootstrap_action_must_match_mode(self):
+        plan = self.plan(fallback_authorized=True)
+        for mode in ("NATIVE","DIRECT_GITHUB","BLOCKED"):
+            with self.subTest(mode=mode),self.assertRaises(ValueError):
+                startup_completion({**plan,"mode":mode},target_read=False,verified_units=0)
