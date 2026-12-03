@@ -36,7 +36,33 @@ def verify_repo(repo):
 
 
 def changes(cwd):
-    return sorted(line[3:] for line in git(cwd, "status", "--porcelain", "--untracked-files=all").splitlines() if len(line) > 3)
+    """Read literal paths, including both sides of renames/copies."""
+    raw = subprocess.run(
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+        cwd=cwd, check=True, capture_output=True).stdout
+    if not raw:
+        return []
+    if not raw.endswith(b"\0"):
+        raise ValueError("Incomplete Git status record")
+    fields = iter(raw[:-1].split(b"\0"))
+    paths = set()
+    for field in fields:
+        if len(field) < 4 or field[2:3] != b" ":
+            raise ValueError("Invalid Git status record")
+        status = field[:2]
+        paths.add(field[3:].decode("utf-8"))
+        if b"R" in status or b"C" in status:
+            original = next(fields, b"")
+            if not original:
+                raise ValueError("Missing original Git path")
+            paths.add(original.decode("utf-8"))
+    return sorted(paths)
+
+
+def _protected(path):
+    normalized = path.casefold()
+    return (normalized in {".github", ".git", ".gitignore"}
+            or normalized.startswith((".github/", ".git/")))
 
 
 def invoke(prompt, cwd):
@@ -80,15 +106,19 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
                     if dry_run:
                         entry = dict(pass_number=p, cycle=c, launch=l, status="dry-run", files=[], sha=None, tests="not-run")
                     else:
+                        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
                         response = invoke(prompt, worktree)
+                        if (git(worktree, "rev-parse", "HEAD") != head
+                                or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
+                            raise RuntimeError("Executor changed HEAD or branch outside runner")
                         files = changes(worktree)
                         if bool(files) != response["changed"]:
                             raise RuntimeError("Reported changes do not match git status")
-                        if any(f.startswith((".github/", ".git/")) or f == ".gitignore" for f in files):
+                        if any(_protected(f) for f in files):
                             raise RuntimeError("Executor modified protected configuration")
                         sha = None
                         if files:
-                            git(worktree, "add", "--", *files)
+                            git(worktree, "--literal-pathspecs", "add", "--", *files)
                             git(worktree, "diff", "--cached", "--check")
                             summary = response["summary"].replace("\n", " ")[:65]
                             git(worktree, "commit", "-m", f"autopilot: {summary}")
