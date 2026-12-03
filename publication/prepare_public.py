@@ -1,6 +1,5 @@
 """Build a separate, explicitly incomplete public candidate. Never submits."""
 import argparse
-import copy
 import json
 import os
 import tempfile
@@ -9,9 +8,9 @@ import struct
 import zipfile
 
 if __package__:
-    from .prepare_private import _manifest
+    from .prepare_private import _manifest, _manifest_pair, _source_inventory
 else:
-    from prepare_private import _manifest
+    from prepare_private import _manifest, _manifest_pair, _source_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "chatgpt-plugin"
@@ -25,16 +24,17 @@ def prepare_public(output, logo_png=None):
     output = output.resolve()
     if output.is_relative_to(PLUGIN.resolve()):
         raise ValueError("Keep public archive outside private source")
-    manifest = _manifest((PLUGIN / "plugin.json").read_bytes())
-    compat = _manifest((PLUGIN / ".codex-plugin/plugin.json").read_bytes())
+    contents = _source_inventory(PLUGIN)
+    public, compat = _manifest_pair(contents)
+    if LISTING.is_symlink() or not LISTING.is_file():
+        raise ValueError("Invalid public listing source")
     draft = _manifest(LISTING.read_bytes())
-    try:
-        if (manifest["name"] != compat["name"] or manifest["version"] != compat["version"]
-                or manifest["extensions"]["com.openai"]["interface"] != compat["interface"]):
-            raise ValueError("Manifest mismatch")
-    except (KeyError, TypeError) as exc:
-        raise ValueError("Missing or invalid manifests") from exc
-    public = copy.deepcopy(manifest)
+    if (not isinstance(draft, dict) or any(not isinstance(draft.get(key), dict)
+            for key in ("interface", "review", "publication"))):
+        raise ValueError("Invalid public listing sections")
+    notes = draft["publication"].get("release_notes")
+    if not isinstance(notes, str) or not notes.startswith(public["version"] + " "):
+        raise ValueError("Public listing version mismatch")
     ext = public["extensions"]["com.openai"]
     if public.get("apps") is not None or ext.get("apps") is not None or compat.get("apps") is not None:
         raise ValueError("Private app bindings cannot enter public upload")
@@ -65,18 +65,7 @@ def prepare_public(output, logo_png=None):
         if width != height or width < 256:
             raise ValueError("Expected square PNG of at least 256 pixels")
         interface.update(logo="./assets/public-logo.png", composerIcon="./assets/public-logo.png")
-    compat["interface"] = copy.deepcopy(interface)
-    contents = {}
-    for path in sorted(PLUGIN.rglob("*")):
-        if path.is_symlink():
-            raise ValueError("Unexpected symlink in source")
-        if path.is_file():
-            rel = path.relative_to(PLUGIN).as_posix()
-            if rel not in (".codex-plugin/plugin.json", "plugin.json") and not rel.startswith(("skills/", "assets/")):
-                raise ValueError("Unexpected file in plugin source: " + rel)
-            if rel != ".codex-plugin/plugin.json" and any(part.startswith(".") for part in rel.split("/")):
-                raise ValueError("Unexpected hidden file: " + rel)
-            contents[rel] = path.read_bytes()
+    compat["interface"] = interface
     for path, data in (("plugin.json", public), (".codex-plugin/plugin.json", compat)):
         contents[path] = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if logo_bytes is not None:

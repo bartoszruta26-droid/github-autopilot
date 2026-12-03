@@ -30,3 +30,6 @@ Optional: --logo-png path/to/verified-logo.png. This is a deliberately incomplet
 
 ## Public draft integrity — 0.39.5 development
 The public overlay now applies strict manifest JSON parsing and checks source manifest name, version and interface equality before overlaying the public listing. It rejects hidden files except the required compatibility manifest, and rejects an output symlink. It verifies ZIP inventory, duplicate entries and byte-for-byte contents in a temporary archive before replacing the destination. A failed verification preserves the previous draft. This is local artifact integrity only; submission blockers remain unchanged.
+
+## 0.39.5 — source inventory and metadata consistency
+Both builders use the same allowlisted regular-file inventory and reject symlinks, nonregular entries and missing skills before parsing manifests. The primary and compatibility manifests must agree on a nonblank string name, stable numeric version X.Y.Z and object interface. Public listing sections must be objects and release notes must match the candidate version. The inventory assumes a trusted source directory, not concurrent adversarial filesystem modification. This is a package-integrity check, not authorization or public listing readiness.
