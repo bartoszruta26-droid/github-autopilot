@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.1).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.2).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -142,3 +142,6 @@ Browser, BrowserAct lub inny dostępny wykonawca może uczestniczyć w Browser T
 [Protokół i krótki szablon polecenia](chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md) rozdzielają NATIVE, FALLBACK, DIRECT_GITHUB oraz brak dostępu. Wzmianka nie jest aktywacją. Tryb zastępczy korzysta z zaufanego pełnego SHA, a nie z przypadkowej instrukcji. Odczyt instrukcji ma prowadzić do pracy w repozytorium docelowym, nie do zakończenia sesji. Natywna dostępność wtyczki pozostaje zależna od hosta.
 
 **DEBUG 3 jest domyślny:** szczegółowa diagnostyka rzeczywistych prób, błędów, dowodów, stanu integracji, uzgodnienia zapisu i kolejnego kroku. Poziomy DEBUG 0–3 można wybierać osobno. Bez sekretów, prywatnego rozumowania i fikcyjnych pomiarów. Raportowanie nie zastępuje pracy.
+
+## Wydanie 0.39.2
+Zob. [noty wydania](RELEASE_NOTES.md). Wersja manifestu nie potwierdza instalacji ani uruchomienia. Natywne uruchomienie harmonogramu i rzeczywisty eksport lektora pozostają do weryfikacji.

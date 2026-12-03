@@ -71,7 +71,8 @@ class PluginPackageTests(unittest.TestCase):
             self.assertIn("DEBUG 3", source)
         self.assertIn("Samo VERBOSE oznacza VERBOSE 3", guide)
         self.assertIn("Samo DEBUG oznacza DEBUG 3", guide)
-        self.assertTrue(all("VERBOSE 3, DEBUG 3" in p for p in manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"]))
+        self.assertEqual(len(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"]), 3)
+        self.assertIn("DEBUG 3", description)
         self.assertIn("Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu", skill)
 
     def test_dynamic_integration_contract(self):

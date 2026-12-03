@@ -7,15 +7,15 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Kontynuuj prace w trybie adaptacyjnym, zacznij od 24 zweryfikowanych jednostek, jeśli brak zapisanego celu; pracuj bez ponawiania polecenia. VERBOSE 3, DEBUG 3.",
-      "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR. VERBOSE 3, DEBUG 3.",
-      "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity. VERBOSE 3, DEBUG 3."
+      "Kontynuuj prace w trybie adaptacyjnym, zacznij od 24 zweryfikowanych jednostek, jeśli brak zapisanego celu; pracuj bez ponawiania polecenia.",
+      "Przeprowadź ciągły sekwencyjny audyt i naprawy kodu z raportem testów i PR.",
+      "Kontynuuj pisanie rozdziałów kursu w repozytorium, sprawdź indeks i raportuj tylko zweryfikowane commity."
     ],
     "logo": "./assets/logo.svg",
     "composerIcon": "./assets/logo.svg"
   },
   "name": "github-autopilot",
-  "version": "0.39.1",
+  "version": "0.39.2",
   "description": "Orkiestracja GitHub: harmonogramy, bezpośrednia praca i tryb zastępczy, czas, Piper TTS oraz BrowserAct.",
   "author": {
     "name": "Bartosz Ruta"
