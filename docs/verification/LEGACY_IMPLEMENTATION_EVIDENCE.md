@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–3
+# Dowody implementacyjne E01–E375 — etapy 1–4
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -89,5 +89,36 @@ Kod: a64c9947ec19df94dab7fbfe8a84bc3e99207e2a; [CI 47151531647](https://github.c
 | E156 | [test_context.test_scope_and_secret_exclusion](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Zakres i poufność; pomocnik lokalny, nie dowód hosta. |
 | E157 | [test_context.test_required_secret_blocks](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Wykluczenie wymaganego sekretu; pomocnik lokalny, nie dowód hosta. |
 
-Łącznie: 72 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 303 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 4 — ranking i tryby wykonawcze
+
+Kod: fc8036b8f13b818b6a73f08280af114597239c5c; [CI 47157473216](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47157473216), 896 testów, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144435353896. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E161 | [test_next_task.test_priority_over_queue_order](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Priorytet przed kolejnością; pomocnik lokalny, nie dowód hosta. |
+| E162 | [test_next_task.test_dependencies_before_priority](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Zależności przed priorytetem; pomocnik lokalny, nie dowód hosta. |
+| E163 | [test_next_task.test_direct_unblocks_break_priority_tie](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Liczba odblokowań; pomocnik lokalny, nie dowód hosta. |
+| E164 | [test_next_task.test_impact_then_effort_then_id_stable](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Wpływ, nakład, ID; pomocnik lokalny, nie dowód hosta. |
+| E165 | [test_next_task.test_active_recovery_precedes_priority](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Odzyskanie ACTIVE; pomocnik lokalny, nie dowód hosta. |
+| E166 | [test_next_task.test_verify_precedes_new_mutation](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Weryfikacja przed nową mutacją; pomocnik lokalny, nie dowód hosta. |
+| E167 | [test_next_task.test_stale_head_precedes_recovery](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Rozbieżność HEAD; pomocnik lokalny, nie dowód hosta. |
+| E168 | [test_next_task.test_missing_head_blocks](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | OBSERVE_HEAD; pomocnik lokalny, nie dowód hosta. |
+| E169 | [test_next_task.test_external_dependencies_block_single_repo](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Zależność zewnętrzna blokuje planer pojedynczego repo; pomocnik lokalny, nie dowód hosta. |
+| E170 | [test_next_task.test_confirmed_operation_requires_verification](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | VERIFY_EXISTING; pomocnik lokalny, nie dowód hosta. |
+| E171 | [test_next_task.test_confirmed_low_priority_before_new_mutation](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Znany skutek przed nowym zapisem; pomocnik lokalny, nie dowód hosta. |
+| E172 | [test_next_task.test_done_and_blocked](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | COMPLETE i BLOCKED; pomocnik lokalny, nie dowód hosta. |
+| E173 | [test_next_task.test_invalid_ranking_values](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Odrzucenie złego rankingu; pomocnik lokalny, nie dowód hosta. |
+| E174 | [test_next_task.test_legacy_defaults_and_no_mutation](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_next_task.py) | CI_TEST_OK | Zgodność wsteczna i brak mutacji; pomocnik lokalny, nie dowód hosta. |
+| E175 | [test_modes.test_explicit_read_only_modes_never_write](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Tryby odczytu; pomocnik lokalny, nie dowód hosta. |
+| E176 | [test_modes.test_auto_starts_with_plan](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | AUTO wymaga planu; pomocnik lokalny, nie dowód hosta. |
+| E177 | [test_modes.test_auto_design_gate](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | ARCHITECT przed ACT; pomocnik lokalny, nie dowód hosta. |
+| E178 | [test_modes.test_auto_continues_to_act](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Gotowy projekt pozwala na ACT; pomocnik lokalny, nie dowód hosta. |
+| E179 | [test_modes.test_no_write_authority](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Brak zgody blokuje; pomocnik lokalny, nie dowód hosta. |
+| E180 | [test_modes.test_scope_unconfirmed](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Brak zakresu blokuje; pomocnik lokalny, nie dowód hosta. |
+| E181 | [test_modes.test_head_changed_invalidates_plan](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Plan związany z HEAD; pomocnik lokalny, nie dowód hosta. |
+| E182 | [test_modes.test_missing_head_no_write](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Brak HEAD blokuje zapis; pomocnik lokalny, nie dowód hosta. |
+| E183 | [test_modes.test_explicit_act_requires_plan](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | ACT wymaga planu; pomocnik lokalny, nie dowód hosta. |
+| E184 | [test_modes.test_edit_preserves_intent_after_gates](https://github.com/bartoszruta26-droid/github-autopilot/blob/fc8036b8f13b818b6a73f08280af114597239c5c/tests/test_modes.py) | CI_TEST_OK | Zachowanie trybu EDIT; minimalny diff wymaga osobnego dowodu; pomocnik lokalny, nie dowód hosta. |
+
+Łącznie: 96 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 279 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
