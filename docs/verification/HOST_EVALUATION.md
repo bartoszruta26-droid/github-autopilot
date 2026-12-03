@@ -2,7 +2,7 @@
 
 Źródło: `chatgpt-plugin/skills/github-batch-operator/references/evaluation.md` z SHA e5741e5ec1b19d02a06ab3e8d83eabad83cc1636. Zachowano wszystkie oryginalne identyfikatory i opisy kryteriów, nie zastąpiono ich zbiorczymi zadaniami. E01–E375 to zakres historyczny 0.12–0.38, E376–E447 to scenariusze 0.39/0.39.1; dalsze wymagania 0.39.5 określa LEGACY_0395.md i DEVELOPMENT_BACKLOG.md.
 
-NOT_RUN = brak udokumentowanego testu rzeczywistego hosta w tym rejestrze, nie porażka. Testy jednostkowe, izolowane reprodukcje i CI rozliczaj oddzielnie. Przy teście hosta zapisz wersję, środowisko, pełny SHA, obserwowany wynik, czas UTC i niepoufny dowód. Nie przenoś automatycznie sukcesu wcześniejszej wersji na nową.
+NOT_RUN = brak udokumentowanego testu rzeczywistego hosta w tym rejestrze, nie porażka. Testy jednostkowe, izolowane reprodukcje i CI rozliczaj oddzielnie. Przy teście hosta zapisz dokładnie `0.39.5 / <pełny SHA> / <środowisko> / YYYY-MM-DDTHH:MM:SSZ` w kolumnie Wersja/SHA i niezależny niepoufny dowód wyniku. Środowiska: CHAT_ANDROID, CHAT_IOS, CHAT_WEB, CHAT_DESKTOP, WORK; UNKNOWN jest dopuszczalne wyłącznie przy udokumentowanej blokadzie. Data musi być rzeczywistą datą UTC, nie wartością planowaną. Ogólne znaczniki N/A, TBD i podobne nie są dowodami. Wymóg jest lokalną polityką tego kandydata, a nie funkcją weryfikacji platformy. Nie przenoś automatycznie sukcesu wcześniejszej wersji na nową.
 
 ## Scenariusze ewaluacji
 

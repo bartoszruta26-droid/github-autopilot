@@ -3,6 +3,7 @@
 This developer tool does not fetch GitHub, verify remote CI, or prove host runs.
 """
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,12 @@ HOST_ROW = re.compile(r"\| (E\d{2,3}) \| ([^|]+) \| ([A-Z_]+) \| ([^|]+) \| ([^|
 SUMMARY = re.compile(r"^Łącznie: (\d+) z 375 historycznych scenariuszy .*?; "
                      r"(\d+) pozostaj[ąe] bez takiego wpisu\.", re.MULTILINE)
 HOST_STATES = {"NOT_RUN", "PASS", "FAIL", "BLOCKED"}
+CANDIDATE_VERSION = "0.39.5"
+HOST_IDENTITY = re.compile(
+    rf"{re.escape(CANDIDATE_VERSION)} / ([a-f0-9]{{40}}) / "
+    r"(CHAT_ANDROID|CHAT_IOS|CHAT_WEB|CHAT_DESKTOP|WORK|UNKNOWN) / "
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)")
+EVIDENCE_PLACEHOLDERS = {"", "—", "-", "n/a", "tbd", "not_run", "none", "unknown"}
 
 
 def _rows(text, pattern):
@@ -62,10 +69,18 @@ def audit_ledgers(implementation, host):
             if (identity, evidence) != ("—", "—"):
                 raise ValueError("NOT_RUN cannot carry a completion claim")
             not_run += 1
-        elif (not re.search(r"(?<![0-9])\d+\.\d+\.\d+(?![0-9])", identity)
-              or not re.search(r"(?<![a-f0-9])[a-f0-9]{40}(?![a-f0-9])", identity)
-              or not evidence or evidence == "—"):
-            raise ValueError("Reported host status requires SHA and evidence")
+        else:
+            match = HOST_IDENTITY.fullmatch(identity)
+            if (not match or evidence.casefold() in EVIDENCE_PLACEHOLDERS
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in evidence)):
+                raise ValueError("Reported host status requires candidate identity and evidence")
+            _, environment, timestamp = match.groups()
+            if environment == "UNKNOWN" and state != "BLOCKED":
+                raise ValueError("Unknown environment cannot prove host execution")
+            try:
+                datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ")
+            except ValueError as exc:
+                raise ValueError("Invalid host observation UTC timestamp") from exc
     if host_ids != set(range(1, HOST_TOTAL + 1)):
         raise ValueError("Incomplete host criterion inventory")
     return {"implementation": {"mapped": len(mapped), "unmapped": IMPLEMENTATION_TOTAL - len(mapped),
