@@ -14,24 +14,31 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
                          fallback_authorized=False, fallback_attempted=False,
                          fallback_version=None, fallback_sha=None,
                          direct_authorized=False, direct_scope_complete=False,
-                         target_read=False):
+                         target_read=False, target_read_authorized=False):
     """Choose one next operation; never infer installation or access.
 
-    repo_access means confirmed access for the requested operation.
+    repo_access=True means confirmed access for the requested operation.
+    False stops dependent work; None means not yet observed. Only an explicitly
+    authorized read-only access probe may resolve None; no write is permitted.
     fallback_attempted records a completed actual source read attempt, not a
     text mention or a catalog check. target_read means actual HEAD and target
     state were read; it is not evidence of a write.
     """
-    for flag in (github_available, repo_access, fallback_authorized,
+    for flag in (github_available, fallback_authorized,
                  fallback_attempted, direct_authorized, direct_scope_complete,
-                 target_read):
+                 target_read, target_read_authorized):
         if type(flag) is not bool:
             raise ValueError("Expected explicit boolean observations")
+    if repo_access is not None and type(repo_access) is not bool:
+        raise ValueError("Invalid repository access observation")
     if (fallback_version is not None or fallback_sha is not None) and not fallback_attempted:
         raise ValueError("Fallback evidence requires an actual source read")
     base = bootstrap_mode(native_version=native_version, fallback_version=fallback_version,
              fallback_sha=fallback_sha, github_available=github_available,
-             repo_access=repo_access, fallback_authorized=fallback_authorized)
+             repo_access=repo_access is True, fallback_authorized=fallback_authorized)
+    if (github_available and repo_access is None and target_read_authorized):
+        return {**base, "mode": "PENDING", "reason": "ACCESS_NOT_OBSERVED",
+                "nextAction": "CHECK_TARGET_ACCESS"}
     if base["reason"] in ("GITHUB_UNAVAILABLE", "REPOSITORY_ACCESS_UNCONFIRMED"):
         return {**base, "nextAction": "STOP_DEPENDENT_WORK"}
     if base["mode"] == "BLOCKED":
@@ -54,7 +61,8 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
     if type(verified_units) is not int or verified_units < 0:
         raise ValueError("Expected verified task count")
     if not isinstance(plan, dict) or plan.get("nextAction") not in (
-            "STOP_DEPENDENT_WORK", "READ_FALLBACK_SOURCE", "READ_TARGET", "EXECUTE_NEXT_TASK"):
+            "STOP_DEPENDENT_WORK", "READ_FALLBACK_SOURCE", "READ_TARGET", "EXECUTE_NEXT_TASK",
+            "CHECK_TARGET_ACCESS"):
         raise ValueError("Invalid startup plan")
     if verified_units and not target_read:
         raise ValueError("Cannot verify target work without target evidence")

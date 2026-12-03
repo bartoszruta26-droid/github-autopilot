@@ -65,3 +65,30 @@ class ScheduledStartTests(unittest.TestCase):
             with self.subTest(kw=kw),self.assertRaises(ValueError): self.plan(**kw)
         with self.assertRaises(ValueError):
             startup_completion(self.plan(native_version="0.38.0"),target_read=False,verified_units=1)
+
+
+    def test_unknown_access_requires_read_only_probe(self):
+        plan = self.plan(repo_access=None, target_read_authorized=True)
+        self.assertEqual((plan["mode"], plan["reason"], plan["nextAction"]),
+                         ("PENDING", "ACCESS_NOT_OBSERVED", "CHECK_TARGET_ACCESS"))
+        self.assertIsNone(plan["version"])
+        self.assertEqual(startup_completion(plan,target_read=False,verified_units=0),
+                         "INITIALIZATION_NOT_ADVANCED")
+
+    def test_probe_never_overrides_denial_or_missing_github(self):
+        for kw in ({"repo_access":False,"target_read_authorized":True},
+                   {"repo_access":None,"target_read_authorized":False},
+                   {"repo_access":None,"target_read_authorized":True,"github_available":False}):
+            with self.subTest(kw=kw):
+                self.assertEqual(self.plan(**kw)["nextAction"],"STOP_DEPENDENT_WORK")
+
+    def test_pending_access_is_not_executable_even_if_skill_and_head_observed(self):
+        plan = self.plan(repo_access=None,target_read_authorized=True,
+                         native_version="0.38.0",target_read=True)
+        self.assertEqual(plan["nextAction"],"CHECK_TARGET_ACCESS")
+        self.assertEqual(plan["mode"],"PENDING")
+
+    def test_probe_authorization_and_access_types_strict(self):
+        for kw in ({"repo_access":1},{"repo_access":"unknown"},{"target_read_authorized":1}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.plan(**kw)
