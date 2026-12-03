@@ -11,3 +11,6 @@ Pomocnik autopilot.context.select_context wybiera wyłącznie metadane. Nie komp
 
 ## Utrzymanie 0.39.5
 Ustal wymagane ścieżki niezależnie od listy otrzymanych metadanych. Pomocnik przyjmuje opcjonalne required_paths; brak wymaganej ścieżki oznacza MISSING_REQUIRED i blokuje gotowość. Wymaganie ma pierwszeństwo przed flagą opcjonalności źródła. Jeżeli metadane jawnie wskazują inne repozytorium lub nieregularny plik (symlink, submoduł, drzewo), odrzuć źródło i zablokuj zależne zadanie. Brak opcjonalnych metadanych zachowuje zgodność starszego formatu, lecz nie zastępuje niezależnego sprawdzenia tożsamości i typu źródła przez wykonawcę.
+
+## Integralność przodków ścieżki 0.39.5
+Metadane tego samego repozytorium i aktualnego commitu nie mogą wskazywać potomka zwykłego pliku, dowiązania, submodułu ani sprzecznego wpisu przodka. Jeżeli przodek jest obserwowany, musi mieć type=tree i mode=040000. Brak przodka na częściowej liście metadanych nie oznacza kompletności; obce i przestarzałe wpisy nie są dowodem aktualnego drzewa. Nie pobieraj zawartości na podstawie sprzecznych metadanych.

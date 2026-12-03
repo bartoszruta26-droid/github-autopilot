@@ -26,6 +26,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
             raise ValueError("Duplicate required path")
         expected.add(path)
     seen, required, optional, omitted = set(), [], [], []
+    current_paths, non_tree_paths = set(), set()
     blocked = False
     for entry in entries:
         if not isinstance(entry, dict):
@@ -43,7 +44,13 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
             raise ValueError("Invalid context metadata")
         must = must or path in expected
         reason = None
-        if "repository" in entry and immutable_read_key(entry["repository"], head, path)[0] != repo:
+        same_repository = ("repository" not in entry or
+                           immutable_read_key(entry["repository"], head, path)[0] == repo)
+        if same_repository and entry["head"] == head:
+            current_paths.add(path)
+            if entry.get("type") != "tree" or entry.get("mode") != "040000":
+                non_tree_paths.add(path)
+        if not same_repository:
             reason = "FOREIGN_REPOSITORY"
         elif ("mode" in entry and entry["mode"] not in ("100644", "100755")
               or "type" in entry and entry["type"] != "blob"):
@@ -63,6 +70,13 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
         clean = {"path": path, "blobSha": entry["blobSha"], "size": size,
                  "priority": priority, "required": must}
         (required if must else optional).append(clean)
+    # Only current, same-repository metadata can contradict the tree.
+    for path in current_paths:
+        parent = path.rpartition("/")[0]
+        while parent:
+            if parent in non_tree_paths:
+                raise ValueError("Non-tree ancestor in context metadata")
+            parent = parent.rpartition("/")[0]
     for path in sorted(expected - seen):
         blocked = True
         omitted.append({"path": path, "reason": "MISSING_REQUIRED", "required": True})
