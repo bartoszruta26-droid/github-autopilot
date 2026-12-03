@@ -238,5 +238,38 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["head_sha"], head)
         self.assertEqual(result["committed"], 0)
 
+
+    def test_runner_refuses_second_execution_on_same_worktree(self):
+        from autopilot.concurrency import exclusive_file_lock, ResourceBusy
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}):
+            with exclusive_file_lock(self.root / ".git/autopilot-run"):
+                with self.assertRaises(ResourceBusy):
+                    run(self.root, "a/b", "Audit code", 1, 1, 1)
+            self.assertFalse((Path(state) / "report.json").exists())
+            result = run(self.root, "a/b", "Audit code", 1, 1, 1)
+            self.assertEqual(result["status"], "completed")
+
+    def test_runner_refuses_competing_shared_state_writer(self):
+        from autopilot.concurrency import exclusive_file_lock, ResourceBusy
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}):
+            with exclusive_file_lock(Path(state) / "runner"):
+                with self.assertRaises(ResourceBusy):
+                    run(self.root, "a/b", "Audit code", 1, 1, 1)
+            self.assertFalse((Path(state) / "report.json").exists())
+
+    def test_runner_session_namespaces_do_not_overwrite_reports(self):
+        from autopilot.concurrency import session_state_key
+        import json
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": state}):
+            for session, task in (("session-a", "Task A"), ("session-b", "Task B")):
+                with patch.dict(os.environ, {"AUTOPILOT_SESSION_ID": session}):
+                    result = run(self.root, "a/b", task, 1, 1, 1)
+                    self.assertEqual(result["status"], "completed")
+            for session, task in (("session-a", "Task A"), ("session-b", "Task B")):
+                folder = Path(state) / session_state_key("a/b", "refs/heads/main", session)
+                report = json.loads((folder / "report.json").read_text())
+                self.assertEqual(report["task"], task)
+            self.assertFalse((Path(state) / "report.json").exists())
+
 if __name__ == "__main__":
     unittest.main()
