@@ -1,6 +1,6 @@
-# Dowody implementacyjne E01–E375 — etapy 1–2
+# Dowody implementacyjne E01–E375 — etapy 1–3
 
-Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. Poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
+Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -58,5 +58,36 @@ Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997]
 | E116 | [test_bootstrap.test_long_dependency_chain_and_fanout](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_bootstrap.py) | CI_TEST_OK | Graf; osobny test cyklu; test lokalny, nie host. |
 | E118 | [test_initialization.test_core_order_and_missing_status](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_initialization.py) | CI_TEST_OK | Kolejność rdzenia; test lokalny, nie host. |
 
-Pozostałe 327 scenariuszy historycznych nie ma jeszcze indywidualnego powiązania w tej macierzy. Wymagania hosta rozliczaj niezależnie.
+## Etap 3 — rejestr możliwości, mapa i kontekst
+
+Kod: a64c9947ec19df94dab7fbfe8a84bc3e99207e2a; [CI 47151531647](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47151531647), 879 testów, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144414219806. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E129 | [test_registry.test_select_provider_covering_more_needs](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Większe pokrycie potrzeb; pomocnik lokalny, nie dowód hosta. |
+| E130 | [test_registry.test_unavailable_or_unauthorized_cannot_cover_need](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | INSTALLED nie jest AVAILABLE; pomocnik lokalny, nie dowód hosta. |
+| E131 | [test_registry.test_stale_session_not_reused](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Odrzucenie starej obserwacji; pomocnik lokalny, nie dowód hosta. |
+| E132 | [test_registry.test_unavailable_or_unauthorized_cannot_cover_need](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Brak zgody lub dowodu; pomocnik lokalny, nie dowód hosta. |
+| E133 | [test_registry.test_stable_cost_then_name_order](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Stabilne rozstrzygnięcie remisu; pomocnik lokalny, nie dowód hosta. |
+| E134 | [test_registry.test_repository_write_only_github](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Zastrzeżone repo.write; pomocnik lokalny, nie dowód hosta. |
+| E135 | [test_registry.test_creator_requires_explicit_request](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Jawne upoważnienie Creator; pomocnik lokalny, nie dowód hosta. |
+| E136 | [test_registry.test_duplicate_alias_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Odrzucenie zduplikowanego aliasu; pomocnik lokalny, nie dowód hosta. |
+| E137 | [test_registry.test_partial_coverage_and_no_duplicate_provider](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Jawna lista braków; pomocnik lokalny, nie dowód hosta. |
+| E138 | [test_registry.test_empty_needs_no_selection](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_registry.py) | CI_TEST_OK | Brak zbędnego wyboru; pomocnik lokalny, nie dowód hosta. |
+| E142 | [test_repo_map.test_partial_tree_is_not_complete](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_repo_map.py) | CI_TEST_OK | treeComplete=false; pomocnik lokalny, nie dowód hosta. |
+| E143 | [test_repo_map.test_focus_and_priority_with_budget](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_repo_map.py) | CI_TEST_OK | Licznik pominiętych ścieżek; pomocnik lokalny, nie dowód hosta. |
+| E144 | [test_repo_map.test_secrets_and_generated_paths_excluded](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_repo_map.py) | CI_TEST_OK | Wyłączenie typowych sekretów; pomocnik lokalny, nie dowód hosta. |
+| E145 | [test_repo_map.test_symlinks_submodules_and_trees_not_followed](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_repo_map.py) | CI_TEST_OK | Wyłączenie nieregularnych źródeł; pomocnik lokalny, nie dowód hosta. |
+| E146 | [test_repo_map.test_reject_duplicate_and_unsafe_paths](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_repo_map.py) | CI_TEST_OK | Walidacja ścieżek; pomocnik lokalny, nie dowód hosta. |
+| E149 | [test_context.test_required_precedes_optional](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Pierwszeństwo wymaganych źródeł; pomocnik lokalny, nie dowód hosta. |
+| E150 | [test_context.test_required_over_budget_blocks_without_partial_selection](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Blokada budżetu; pomocnik lokalny, nie dowód hosta. |
+| E151 | [test_context.test_unknown_required_size_blocks](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Nieznany rozmiar blokuje; pomocnik lokalny, nie dowód hosta. |
+| E152 | [test_context.test_unknown_optional_size_is_not_zero](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | UNKNOWN_SIZE zamiast zera; pomocnik lokalny, nie dowód hosta. |
+| E153 | [test_context.test_stale_required_head_blocks](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | STALE_HEAD; pomocnik lokalny, nie dowód hosta. |
+| E154 | [test_context.test_stable_priority_size_path](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Stabilność rankingu; pomocnik lokalny, nie dowód hosta. |
+| E155 | [test_context.test_skip_large_optional_to_fit_smaller](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Wybór mniejszego źródła; pomocnik lokalny, nie dowód hosta. |
+| E156 | [test_context.test_scope_and_secret_exclusion](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Zakres i poufność; pomocnik lokalny, nie dowód hosta. |
+| E157 | [test_context.test_required_secret_blocks](https://github.com/bartoszruta26-droid/github-autopilot/blob/a64c9947ec19df94dab7fbfe8a84bc3e99207e2a/tests/test_context.py) | CI_TEST_OK | Wykluczenie wymaganego sekretu; pomocnik lokalny, nie dowód hosta. |
+
+Łącznie: 72 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 303 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
