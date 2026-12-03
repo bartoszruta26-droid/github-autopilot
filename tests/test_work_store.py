@@ -26,8 +26,45 @@ class StoreTests(unittest.TestCase):
         self.store = WorkStore(self.path)
         self.key = order()["operationKey"]
 
+    def submit_order(self, packet, *, authorized, required_checks=("verify",), require_change=True):
+        return self.store.submit(packet, authorized=authorized,
+                                 required_checks=required_checks, require_change=require_change)
+
+    def test_policy_persisted_and_cannot_be_weakened(self):
+        a = self.submit_order(order(), authorized=True, required_checks=["security", "verify"])
+        self.assertEqual(a["packet"]["verificationPolicy"]["requiredChecks"], ["security", "verify"])
+        self.assertEqual(self.submit_order(order(), authorized=True, required_checks=["verify", "security"]), a)
+        for changes in (dict(required_checks=["verify"]), dict(required_checks=["security","verify"], require_change=False)):
+            with self.subTest(changes=changes), self.assertRaises(Conflict):
+                self.submit_order(order(), authorized=True, **changes)
+        self.assertEqual(WorkStore(self.path).read(self.key), a)
+
+    def test_invalid_policy_rejected_without_write(self):
+        for checks in ([], ["verify","verify"], [""], "verify"):
+            with self.subTest(checks=checks), self.assertRaises(EvidenceError):
+                self.submit_order(order(), authorized=True, required_checks=checks)
+        with self.assertRaises(KeyError):
+            self.store.read(self.key)
+
+    def test_pinned_policy_requires_all_ci_checks(self):
+        a = self.submit_order(order(), authorized=True, required_checks=["verify","security"])
+        p = self.store.reserve(self.key, a["version"], **caps())
+        o = {k:p["packet"][k] for k in ("orderId","sessionId","taskId","operationKey",
+                                       "repository","branch","head","revision")}
+        o.update(attempt=1,workId="W1",status="SUCCEEDED",resultHead="b"*40)
+        v = self.store.monitor(self.key, p["version"], o, authenticated=True)
+        proof = dict(o, branchHead="b"*40, scopeVerified=True, ancestryVerified=True,
+                     criteria=[dict(index=0, passed=True, ref="test:1")],
+                     checks=[dict(name="verify", head="b"*40, status="success", ref="ci:1")])
+        with self.assertRaises(EvidenceError):
+            self.store.verify(self.key, v["version"], proof, authenticated=True)
+        self.assertEqual(self.store.read(self.key), v)
+        proof["checks"].append(dict(name="security",head="b"*40,status="success",ref="ci:2"))
+        self.assertEqual(self.store.verify(self.key, v["version"], proof, authenticated=True)
+                         ["packet"]["state"], "VERIFIED")
+
     def submit(self):
-        return self.store.submit(order(), authorized=True)
+        return self.submit_order(order(), authorized=True)
 
     def test_persistence(self):
         initial = self.submit()
@@ -41,12 +78,12 @@ class StoreTests(unittest.TestCase):
     def test_identity_conflict(self):
         self.submit()
         with self.assertRaises(Conflict):
-            self.store.submit(order(scope="different scope"), authorized=True)
+            self.submit_order(order(scope="different scope"), authorized=True)
 
     def test_unauthorized_duplicate(self):
         self.submit()
         with self.assertRaises(PermissionError):
-            self.store.submit(order(), authorized=False)
+            self.submit_order(order(), authorized=False)
 
     def test_cas_conflict(self):
         initial = self.submit()
@@ -155,20 +192,17 @@ class StoreTests(unittest.TestCase):
                      criteria=[dict(index=0, passed=True, ref="test:1")],
                      checks=[dict(name="verify", head="b"*40, status="success", ref="ci:1")])
         with self.assertRaises(PermissionError):
-            self.store.verify(self.key, v["version"], proof, authenticated=False,
-                              required_checks=["verify"])
-        with self.assertRaises(EvidenceError):
+            self.store.verify(self.key, v["version"], proof, authenticated=False)
+        with self.assertRaises(TypeError):
             self.store.verify(self.key, v["version"], proof, authenticated=True,
-                              required_checks=["verify", "security"])
+                              required_checks=["different"])
         self.assertEqual(self.store.read(self.key), v)
-        verified = self.store.verify(self.key, v["version"], proof, authenticated=True,
-                                     required_checks=["verify"])
+        verified = self.store.verify(self.key, v["version"], proof, authenticated=True)
         self.assertEqual(verified["packet"]["state"], "VERIFIED")
         self.assertTrue(self.store.report(self.key)["verified"])
         self.assertEqual(WorkStore(self.path).report(self.key)["verifiedCommit"], "b"*40)
         with self.assertRaises(Conflict):
-            self.store.verify(self.key, v["version"], proof, authenticated=True,
-                              required_checks=["verify"])
+            self.store.verify(self.key, v["version"], proof, authenticated=True)
 
     def test_stale_head_blocks_dispatch_without_callback(self):
         initial = self.submit()
@@ -188,7 +222,7 @@ class StoreTests(unittest.TestCase):
         first = self.submit()
         self.store.reserve(self.key, first["version"], **caps())
         key2 = "another-operation"
-        second = self.store.submit(order(operationKey=key2, sessionId="session-b",
+        second = self.submit_order(order(operationKey=key2, sessionId="session-b",
                                          repository="OWNER/REPO"), authorized=True)
         with self.assertRaises(Conflict):
             WorkStore(self.path).reserve(key2, second["version"], **caps())
@@ -198,7 +232,7 @@ class StoreTests(unittest.TestCase):
         first = self.submit()
         self.store.reserve(self.key, first["version"], **caps())
         key2 = "independent-branch"
-        second = self.store.submit(order(operationKey=key2, branch="feature"),
+        second = self.submit_order(order(operationKey=key2, branch="feature"),
                                    authorized=True)
         self.assertEqual(self.store.reserve(key2, second["version"], **caps())
                          ["packet"]["state"], "DISPATCH_PENDING")
@@ -209,15 +243,15 @@ class StoreTests(unittest.TestCase):
         self.store.recover(self.key, p["version"], probe=lambda p: "ABSENT",
                            authorized=True)
         key2 = "new-operation"
-        second = self.store.submit(order(operationKey=key2), authorized=True)
+        second = self.submit_order(order(operationKey=key2), authorized=True)
         self.assertEqual(self.store.reserve(key2, second["version"], **caps())
                          ["packet"]["state"], "DISPATCH_PENDING")
 
     def test_scoped_queue_preserves_insertion_order(self):
         self.submit()
         for key in ("next", "last"):
-            self.store.submit(order(operationKey=key), authorized=True)
-        self.store.submit(order(operationKey="hidden", sessionId="other"),
+            self.submit_order(order(operationKey=key), authorized=True)
+        self.submit_order(order(operationKey="hidden", sessionId="other"),
                           authorized=True)
         rows = self.store.session_queue(repository="OWNER/REPO", branch="dev",
                                         session_id="session-a", authorized=True)
