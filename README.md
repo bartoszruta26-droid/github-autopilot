@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.0).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.2).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E410 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E447 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -54,14 +54,14 @@ Rozpoznanie dostępności raz na sesję, ponawiane po zmianie warunków. UNKNOWN
 |---|---|
 | `VERBOSE 0` | Raport końcowy i krytyczne błędy |
 | `VERBOSE 1` | MOBILE-VERBOSE: punkty kontrolne |
-| `VERBOSE 2` | Domyślny: istotne operacje i wyniki |
-| `VERBOSE 3` | Każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
+| `VERBOSE 2` | Istotne operacje i wyniki |
+| `VERBOSE 3` | Domyślny: każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
 
 Przykład: `@GitHub AutoPilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 3.`
-Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 2; MOBILE-VERBOSE oznacza poziom 1. Aktualizacje na żywo zależą od hosta.
+Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 3; MOBILE-VERBOSE oznacza poziom 1. Aktualizacje na żywo zależą od hosta.
 
 ## Trwała kolejka 0.23
-Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 24. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie pozostaje VERBOSE 2, a użytkownik może wybrać VERBOSE 0–3.
+Checkpoint v1 ma opcjonalne pola `checkpointRevision`, stabilne `operationKey`, `attempts` i potwierdzony `commitSha`. Dzięki temu przy wznowieniu można sprawdzić, czy wcześniejsza operacja pozostaje ACTIVE, VERIFY lub została rzeczywiście wykonana, bez ślepego ponawiania commitów. Zapisywany cel `adaptation.nextTarget` jest odtwarzany; bez zapisu pozostaje 24. Planer i walidator Pythona są pomocniczym kodem lokalnym, nie automatycznym agentem wtyczki. Trwałość wymaga faktycznego zapisu checkpointu w autoryzowanym miejscu i odczytu z kontrolą blob SHA; nie ma atomowej blokady między sesjami ani gwarancji dokładnie jednokrotnego wykonania. Domyślne raportowanie to VERBOSE 3 i DEBUG 3, a użytkownik może wybrać VERBOSE 0–3.
 
 ## Dynamiczny dobór integracji 0.24
 Rdzeń GitHub, Superpowers, Replit i Context7 pozostaje dostępny zależnie od sesji. AutoPilot rozpoznaje dostępne umiejętności i narzędzia, a w razie brakującej możliwości wyszukuje dodatkowe wtyczki według potrzeb zadania. Nie wymaga ręcznego wymieniania wszystkich nazw. Wybiera tylko adekwatne, dostępne i uprawnione integracje, ponawia odkrywanie przy zmianie potrzeb i nie dubluje pracy. Plugin Creator wyłącznie na jawne polecenie. Szczegóły: `chatgpt-plugin/skills/github-batch-operator/references/integrations.md`. Skill nie może sam instalować, łączyć ani wymuszać udostępnienia narzędzi przez hosta.
@@ -124,10 +124,24 @@ TIME zastępuje liczbowy warunek wykonania, HYBRID stosuje oba jawne ograniczeni
 
 ## Narracja i eksport audio
 
-Wtyczka rozpoznaje polecenia narracji i dobiera faktycznie dostępny, autoryzowany silnik TTS. Lokalny opcjonalny wykonawca (Python 3, eSpeak, FFmpeg i FFprobe):
+Wtyczka rozpoznaje polecenia narracji i dobiera faktycznie dostępny, autoryzowany silnik TTS. Lokalny opcjonalny wykonawca (Python 3, Piper i model ONNX, FFmpeg z libsoxr i FFprobe; eSpeak wyłącznie jawnie):
 
 ```bash
-python -m autopilot.audio_export --input tekst.txt --output-dir audio --stem lekcja-01 --formats wav mp3 aac flac --bits 24 --rate 96000
+python -m autopilot.audio_export --input tekst.txt --engine piper --model glos.onnx --output-dir audio --stem lekcja-01 --formats wav mp3 aac flac --bits 24 --rate 96000
 ```
 
-Wynik: cztery pliki i manifest JSON z żądanymi i rzeczywistymi parametrami, kodekami, rozmiarami, czasem i SHA-256. Domyślny profil 24 bit / 96 kHz, resampler libsoxr VHQ (precision=28). WAV: 8/16/24/32 bit integer lub 64 bit float, 22050/44100/96000/192000/320000 Hz. FLAC: 16/24 bit (profil kompatybilny), MP3 do 44,1 kHz, AAC do 96 kHz; głębia PCM nie dotyczy kodeków stratnych. Weryfikuj rzeczywiste parametry za pomocą FFprobe. Upsampling nie odtwarza informacji, których nie zawiera źródło. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Opcjonalne przyszłe adaptery Piper i OpenAI Speech API wymagają odpowiednich zależności, licencji, dostępu i zgody. Szczegóły: references/audio-export.md.
+Wynik: cztery pliki i manifest JSON z żądanymi i rzeczywistymi parametrami, kodekami, rozmiarami, czasem i SHA-256. Domyślny profil 24 bit / 96 kHz, resampler libsoxr VHQ (precision=28). WAV: 8/16/24/32 bit integer lub 64 bit float, 22050/44100/96000/192000/320000 Hz. FLAC: 16/24 bit (profil kompatybilny), MP3 do 44,1 kHz, AAC do 96 kHz; głębia PCM nie dotyczy kodeków stratnych. Weryfikuj rzeczywiste parametry za pomocą FFprobe. Upsampling nie odtwarza informacji, których nie zawiera źródło. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Adapter Piper wymaga lokalnego modelu i sprawdzenia licencji. Przyszły adapter API wymaga odpowiednich uprawnień i kosztorysu. Szczegóły: references/audio-export.md.
+
+## Browser TTS i Work 0.39.1
+Rozpoznaj Browser, nie utożsamiaj odczytu kart ze sterowaniem. W dostępnej zalogowanej sesji Work przekaż pojedyncze konieczne kliknięcie Read Aloud oraz eksport, jeśli interfejs rzeczywiście go udostępnia. Zapisz WORK_PENDING przed operacją; powrót z receipt powiązanym z jobId i responseId kieruje do zweryfikowanej konwersji. Po konwersji kontynuuj AutoPilot. Polecenia lokalne i warunki: references/browser-audio.md; import istniejącego pliku: `python -m autopilot.audio_export --import-audio narration.mp3 --output-dir audio --stem lesson-01`. Brak sterowania lub wspólnego dostępu do pliku jest rzeczywistą blokadą zależnego etapu. Nie ma samoczynnego uruchomienia Work przez skill. Nie wykonano jeszcze rzeczywistego testu natywnego lektora w Work.
+
+### Wybór dostawcy przeglądarki
+Browser, BrowserAct lub inny dostępny wykonawca może uczestniczyć w Browser TTS po potwierdzeniu sześciu warunków: dostęp, autoryzacja, zgodna sesja, kontrola, eksport i dostęp do pliku. `select_browser_provider` oraz opcjonalne `browser_candidates` w `browser_work_decision` klasyfikują obserwacje, nie uruchamiają wtyczek. Opcjonalny adapter BrowserAct Cloud v3 odczytuje istniejące zadanie, pobiera jeden skorelowany plik z jawnie zatwierdzonego hosta HTTPS, weryfikuje bajty i wiąże receipt z WORK_PENDING. Wspólny lokalny budżet transferu i odczytowe odzyskiwanie potwierdzeń ograniczają powielanie pracy. Test całego potoku używa atrap HTTP i rzeczywistej konwersji FFmpeg/SoXR; nie potwierdza rzeczywistego eksportu lektora. Adapter nie tworzy ani nie uruchamia zdalnych zadań. Szczegóły: references/browser-audio.md.
+
+## Start z harmonogramu lub innego chatbota
+[Protokół i krótki szablon polecenia](chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md) rozdzielają NATIVE, FALLBACK, DIRECT_GITHUB oraz brak dostępu. Wzmianka nie jest aktywacją. Tryb zastępczy korzysta z zaufanego pełnego SHA, a nie z przypadkowej instrukcji. Odczyt instrukcji ma prowadzić do pracy w repozytorium docelowym, nie do zakończenia sesji. Natywna dostępność wtyczki pozostaje zależna od hosta.
+
+**DEBUG 3 jest domyślny:** szczegółowa diagnostyka rzeczywistych prób, błędów, dowodów, stanu integracji, uzgodnienia zapisu i kolejnego kroku. Poziomy DEBUG 0–3 można wybierać osobno. Bez sekretów, prywatnego rozumowania i fikcyjnych pomiarów. Raportowanie nie zastępuje pracy.
+
+## Wydanie 0.39.2
+Zob. [noty wydania](RELEASE_NOTES.md). Wersja manifestu nie potwierdza instalacji ani uruchomienia. Natywne uruchomienie harmonogramu i rzeczywisty eksport lektora pozostają do weryfikacji.

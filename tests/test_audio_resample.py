@@ -30,7 +30,7 @@ class ResampleTests(unittest.TestCase):
     def test_real_default_and_all_wav_profiles(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
-            p=export_audio("Próba.",root,"default")
+            p=export_audio("Próba.",root,"default",engine="espeak")
             self.assertEqual(p["resampler"],"soxr-vhq")
             self.assertEqual(p["requested"],{"bitDepth":24,"sampleRate":96000})
             for f in p["files"]:
@@ -38,5 +38,5 @@ class ResampleTests(unittest.TestCase):
                 self.assertEqual(f["sampleRate"],expected["sampleRate"])
                 self.assertEqual(f["bitDepth"],expected["bitDepth"])
             for i,(bits,rate) in enumerate((b,r) for b in (8,16,24,32,64) for r in (22050,44100,96000,192000,320000)):
-                p=export_audio("Próba.",root,"sample"+str(i),formats=["wav"],bits=bits,rate=rate)
+                p=export_audio("Próba.",root,"sample"+str(i),formats=["wav"],bits=bits,rate=rate,engine="espeak")
                 self.assertEqual((p["files"][0]["bitDepth"],p["files"][0]["sampleRate"]),(bits,rate))

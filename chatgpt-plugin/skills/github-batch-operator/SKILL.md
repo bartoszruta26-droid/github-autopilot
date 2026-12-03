@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39
+# AutoPilot 0.39.2
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -14,6 +14,9 @@ To deklaracja zamiaru użycia obowiązkowego rdzenia, nie potwierdzenie aktywacj
 
 ## Bootstrap
 Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo autoryzowany FALLBACK z niezmiennego SHA, dostępność GitHub i wymagane uprawnienia; w razie braku dowodów raportuj BLOCKED dla zależnej pracy. Nie utożsamiaj wpisu @ z załadowaniem wtyczki. Wykorzystuj ponownie wyłącznie pełne niezmienne odczyty w tym samym autoryzowanym zakresie; nie buforuj HEAD, PR, CI ani kontroli uprawnień.
+
+## Start harmonogramu i delegacji
+W sesji automatycznej lub delegowanej stosuj references/scheduled-bootstrap.md. Pusty rejestr umiejętności nie blokuje dostępnego GitHub. Po braku NATIVE przejdź do rzeczywistego odczytu autoryzowanego źródła FALLBACK; po nim natychmiast do HEAD i plików docelowych. Jeżeli źródło zawiodło, a użytkownik autoryzował niezależny zakres, DIRECT_GITHUB jest odrębnym trybem bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji.
 
 ## Obowiązkowa inicjalizacja
 Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator tylko na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
@@ -77,7 +80,7 @@ Domyślny cel początkowy 24 wartościowych zweryfikowanych jednostek, jeśli br
 Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Replit (autoryzowane projekty webowe), Context7 (dokumentacja API). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator tylko na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
 
 ## Raportowanie
-Odczytaj references/reporting.md. Domyślnie VERBOSE 2; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji. VERBOSE 3: rejestruj faktyczne odczyty, zapisy, testy i pominięcia wraz z ID celu/zadania, integracją, wynikiem, dowodem SHA/CI, licznikiem i następną operacją. Grupuj krótkie komunikaty, nie przerywaj wykonywania kolejki.
+Odczytaj references/reporting.md. Domyślnie VERBOSE 3 i DEBUG 3; użytkownik może wybrać VERBOSE 0, VERBOSE 1 (MOBILE-VERBOSE), VERBOSE 2 lub VERBOSE 3. Zmiana poziomu dotyczy tylko komunikatów, nie ogranicza liczby zadań, operacji ani czasu pracy. Pokazuj rzeczywiste wyniki z ikonami narzędzi; nie twórz sztucznych operacji. VERBOSE 3: rejestruj faktyczne odczyty, zapisy, testy i pominięcia wraz z ID celu/zadania, integracją, wynikiem, dowodem SHA/CI, licznikiem i następną operacją. Grupuj krótkie komunikaty, nie przerywaj wykonywania kolejki. DEBUG 3 raportuje rzeczywiste błędy, ich bezpieczne kody, etap, próbę, ostatni potwierdzony wynik, stan uzgodnienia i następną czynność; nie wypisuj sekretów ani wewnętrznego rozumowania. Jawny wybór poziomu 0–3 przez użytkownika ma pierwszeństwo.
 
 ## Tryby i granice
 Kod: naprawy i testy. Kurs: indeks, treść, Mermaid, bibliografia i zweryfikowane media. Audyt: dowody. Wydanie: rzeczywiste artefakty CI.
@@ -86,3 +89,8 @@ Brak transakcyjnej blokady między sesjami nie daje gwarancji exactly-once; najp
 
 ## Profil Hi-Res
 Przy eksporcie narracji stosuj references/audio-export.md. Domyślnie 24 bit / 96 kHz, SoXR VHQ precision=28. Weryfikuj rzeczywisty format, głębię i częstotliwość, jawnie raportuj ograniczenia kodeka i źródłowe parametry. Nie nazywaj lokalnego TTS lektorem ChatGPT.
+
+## Browser TTS, Work i Piper
+Stosuj references/browser-audio.md oraz references/audio-export.md. Rozpoznaj Browser przy zadaniu narracji; odczyt kart nie jest sterowaniem, a brak originating browser context nie jest zalogowaną sesją. W dostępnym Work przekaż wyłącznie konieczne kliknięcie Read Aloud i pobranie z rzeczywiście dostępnego eksportu, zapisz WORK_PENDING przed działaniem. Po zgodnym receipt AutoPilot weryfikuje plik, konwertuje i kontynuuje kolejkę bez ponownego kliknięcia. Brak sterowania lub eksportu oznacza HANDOFF_READY/BLOCKED, nie fikcyjne uruchomienie. Piper z lokalnym modelem jest alternatywą, eSpeak wyłącznie jawnie. Domyślnie SoXR VHQ 24 bit/96 kHz.
+
+Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_browser_provider według references/browser-audio.md: wybierz tylko rzeczywiście dostępny, autoryzowany interfejs właściwej sesji z kontrolą, eksportem i dostępem do pobranego pliku. Brak narzędzia nie jest aktywacją. Nie rozszerzaj zakresu danych między dostawcami. Dla istniejącego, rzeczywiście utworzonego zadania BrowserAct Cloud v3 stosuj sekwencję z references/browser-audio.md: utrwal WORK_PENDING i binding konkretnej odpowiedzi/GUID; po autoryzacji hosta i budżetu wykonaj fetch_bound_transfer wyłącznie w pustym katalogu, zapisz minimalny wynik; complete_bound_transfer tworzy zweryfikowany receipt, resume_browser_audio konwertuje. Przy niejednoznacznym wyniku najpierw recover_bound_transfer lub recover_browser_audio, nigdy automatyczny ponowny transfer. Moduły Python wymagają dostępnego lokalnego wykonawcy; sam skill nie wykonuje API ani nie uruchamia BrowserAct. Jeżeli nie ma dowodu gotowego zadania, zatwierdzonego hosta lub korelacji, raportuj blokadę zależnego etapu.

@@ -65,8 +65,14 @@ class PluginPackageTests(unittest.TestCase):
         for level in range(4):
             for source in (skill, guide, readme, description):
                 self.assertIn(f"VERBOSE {level}", source)
-        self.assertIn("Domyślnie VERBOSE 2", skill)
-        self.assertIn("Domyślnie VERBOSE 2", guide)
+        self.assertIn("Domyślnie VERBOSE 3", skill)
+        self.assertIn("Domyślnie VERBOSE 3", guide)
+        for source in (skill, guide, readme, description):
+            self.assertIn("DEBUG 3", source)
+        self.assertIn("Samo VERBOSE oznacza VERBOSE 3", guide)
+        self.assertIn("Samo DEBUG oznacza DEBUG 3", guide)
+        self.assertEqual(len(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"]), 3)
+        self.assertIn("DEBUG 3", description)
         self.assertIn("Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu", skill)
 
     def test_dynamic_integration_contract(self):
@@ -522,6 +528,24 @@ class ResumeQueueTests(unittest.TestCase):
         self.assertEqual(task["operationKey"]["minLength"], 1)
         self.assertEqual(task["attempts"]["minimum"], 0)
         self.assertEqual(task["commitSha"]["pattern"], "^[a-f0-9]{40}$")
+
+
+class ScheduledBootstrapPackageTests(unittest.TestCase):
+    def test_scheduled_bootstrap_discoverability_and_no_activation_claim(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "scheduled-bootstrap.md").read_text(encoding="utf-8")
+        for source in (skill, guide, (REFS / "automation.md").read_text(encoding="utf-8"),
+                       (ROOT.parent / "CUSTOM_INSTRUCTIONS.md").read_text(encoding="utf-8"),
+                       (ROOT.parent / "BOOTSTRAP.md").read_text(encoding="utf-8")):
+            self.assertIn("DIRECT_GITHUB", source)
+        self.assertIn("references/scheduled-bootstrap.md", skill)
+        self.assertIn("INITIALIZATION_NOT_ADVANCED", guide)
+        self.assertIn("Nie zakończ na odczycie instrukcji", guide)
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        description = manifest["extensions"]["com.openai"]["interface"]["longDescription"]
+        self.assertIn("GitHub-first", description)
+        self.assertIn("nie gwarantuje natywnego", description)
+
 
 if __name__ == "__main__":
     unittest.main()

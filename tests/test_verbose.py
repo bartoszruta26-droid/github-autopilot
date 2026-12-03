@@ -51,3 +51,46 @@ class VerboseTests(unittest.TestCase):
         for b in (self.event(),self.event(sequence=2,verified_units=1)):
             with self.assertRaises(ValueError):
                 summarize_events([a,b])
+
+
+class DebugReportingTests(unittest.TestCase):
+    def test_default_and_independent_overrides(self):
+        from autopilot.verbose import reporting_levels
+        self.assertEqual(reporting_levels(),{"verbose":3,"debug":3})
+        self.assertEqual(reporting_levels(verbose=0),{"verbose":0,"debug":3})
+        self.assertEqual(reporting_levels(debug=1),{"verbose":3,"debug":1})
+        for v in (True,"3",-1,4):
+            with self.subTest(v=v),self.assertRaises(ValueError):
+                reporting_levels(debug=v)
+
+    def event(self, **kw):
+        from autopilot.verbose import debug_event
+        return debug_event(**{"sequence":1,"stage":"WRITE","status":"FAILURE",
+            "code":"CONFLICT","attempted":True,"attempt":2,**kw})
+
+    def test_observed_write_failure_and_evidence(self):
+        e=self.event(commit_sha=SHA,run_id=123,elapsed_ms=450)
+        self.assertEqual(e["attempt"],2)
+        self.assertEqual(e["code"],"CONFLICT")
+        self.assertEqual(e["commitSha"],SHA)
+        self.assertEqual(e["elapsedMs"],450)
+
+    def test_unknown_attempt_is_not_a_failure(self):
+        e=self.event(attempted=False,attempt=None,status="UNKNOWN",
+                     code="NOT_ATTEMPTED")
+        self.assertIsNone(e["attempt"])
+        self.assertFalse(e["attempted"])
+        for kw in ({"attempted":False},{"attempted":False,"attempt":None},
+                   {"attempt":True},{"code":"NOT_ATTEMPTED"},
+                   {"attempted":False,"attempt":None,"status":"UNKNOWN","elapsed_ms":1}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.event(**kw)
+
+    def test_raw_remote_payload_not_accepted_as_code(self):
+        for kw in ({"code":"Authorization: secret"},{"stage":"https://host/?token=secret"},
+                   {"commit_sha":"private data"},{"run_id":"123"},{"elapsed_ms":-1}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.event(**kw)
+
+    def test_no_invented_timing(self):
+        self.assertIsNone(self.event()["elapsedMs"])

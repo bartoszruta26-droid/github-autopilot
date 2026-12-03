@@ -484,3 +484,44 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E408: odrzucenie nieprawidłowych parametrów.
 - E409: rzeczywisty eksport z libsoxr VHQ i manifest.
 - E410: CI wymaga rzeczywistego testu audio, nie tylko pominiętego testu opcjonalnego.
+
+## Piper i Browser/Work 0.39.1
+- E411: Brak modelu Piper blokuje syntezę.
+- E412: Nieznany silnik odrzuć.
+- E413: Adapter Piper i import zachowują źródło.
+- E414: Brak pliku importu.
+- E415: Nieukończone pobranie.
+- E416: Inny jobId.
+- E417: Ścieżka poza katalogiem.
+- E418: Niezgodny hash lub rozmiar.
+- E419: Symlink odrzuć.
+- E420: Częściowy plik.
+- E421: Oczekiwanie na konkretny marker.
+- E422: Ograniczony czas oczekiwania.
+- E423: Niepoprawny job lub timeout.
+- E424: Rzeczywista konwersja bez nadpisania.
+- E425: Atomowy marker.
+- E426: Browser tylko do odczytu nie klika.
+- E427: Dostępny Work z eksportem.
+- E428: Chat przygotowuje przekazanie.
+- E429: Brak eksportu bez kliknięcia.
+- E430: Potwierdzenie hosta respektowane.
+- E431: WORK_PENDING nie powiela kliknięcia.
+- E432: Powrót bez kontroli przeglądarki.
+- E433: Inna odpowiedź lub rewizja odrzucona.
+- E434: Niekompletny receipt.
+- E435: Budżet i autoryzacja.
+- E436: Zmieniony HEAD.
+- E437: Niepoprawny identyfikator.
+- E438: Rzeczywisty powrót po konwersji.
+
+## Wybór dostawcy przeglądarki
+- E439: Preferuj właściwy Browser.
+- E440: BrowserAct przy braku kontroli Browser.
+- E441: Wszystkie sześć obserwacji wymagane.
+- E442: Brak kandydatów nie oznacza dostępności.
+- E443: Powielony dostawca odrzucony.
+- E444: Błędny dowód lub flaga odrzucone.
+- E445: Zaobserwowany BrowserAct w istniejącym Work.
+- E446: Odczyt nie zastępuje kontroli mimo poprzednich flag.
+- E447: Chat i WORK_PENDING nie inicjują ponownego kliknięcia.

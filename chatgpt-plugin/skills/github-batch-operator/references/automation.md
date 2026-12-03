@@ -29,3 +29,6 @@ Stosuj host-routing.md i work-handoff.md w rzeczywiście dostępnej sesji. Zacho
 
 ## Tryb czasowy 0.39
 Opcjonalne durationMinutes (1–1440) oznacza nowy budżet dla każdego odrębnie autoryzowanego uruchomienia, nie każdego ponowienia. W TIME targetUnits może być pominięte. hardLimit pozostaje opcjonalny. Stosuj time-budget.md i utrwal pierwotny termin tej sesji.
+
+## Start GitHub-first
+Stosuj scheduled-bootstrap.md w sesjach automatycznych i delegowanych. Brak natywnej umiejętności przy dostępnym GitHub nie może zatrzymać odczytu autoryzowanego źródła zastępczego. Następna operacja po odczycie instrukcji to HEAD i pliki docelowe, nie ponowne rozpoznanie. DIRECT_GITHUB wymaga wyraźnie wystarczającego autoryzowanego zakresu, nie jest użyciem AutoPilot. Raportuj INITIALIZATION_NOT_ADVANCED, jeżeli nie wykonano pierwszego odczytu mimo dostępnego narzędzia.
