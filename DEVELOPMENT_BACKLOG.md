@@ -87,3 +87,7 @@ L-01..L-07 przeniesiono do zakresu 0.39.5 na wyraźne polecenie użytkownika. Sz
 
 ## Dalsza roadmapa
 0.41 kontrolowane uczenie się procedur i portfel; 0.42 profile programistyczne/edukacyjne; 0.43 przenośność i opcjonalny GitLab; 0.44 wydajność i pomiary Chat/Work/mobile; 1.0 RC testy integracyjne, licencje i A/B; 1.0 audyt końcowy.
+
+
+## Ujednolicona numeracja AP-001–AP-068 (projekt reorganizacji)
+Zobacz [jednolitą kolejkę 0.39–0.40](docs/development/UNIFIED_ROADMAP_039_040.md) i [rejestr JSON](docs/development/UNIFIED_ROADMAP_039_040.json). Po zatwierdzeniu stosować AP-ID jako nadrzędne identyfikatory pakietów roboczych. Wszystkie stare ID, szczegółowe kryteria, historia i bramki wydawnicze pozostają zachowane; reorganizacja nie jest dowodem ukończenia ani zgodą na publikację, scalenie lub nowe harmonogramy.
