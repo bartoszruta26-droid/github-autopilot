@@ -7,8 +7,9 @@ from contextlib import contextmanager
 import json
 from pathlib import Path
 import sqlite3
+import re
 
-from autopilot.concurrency import exclusive_file_lock
+from autopilot.concurrency import exclusive_file_lock, validate_session_id
 from autopilot.work_evidence import verify_work_evidence, work_report
 from autopilot.work_orchestration import (
     IDENTITY, julia_gateway, work_orchestrator, work_dispatcher,
@@ -85,7 +86,7 @@ class WorkStore:
             rows = db.execute("SELECT version,state,attempt FROM event WHERE key=? ORDER BY version", (key,))
             return [{"version": v, "state": s, "attempt": a} for v,s,a in rows]
 
-    def _transition(self, key, version, transform):
+    def _transition(self, key, version, transform, *, dispatch_head=None):
         if type(version) is not int or version < 0:
             raise ValueError("Expected a nonnegative integer version")
         with self._transaction() as db:
@@ -97,6 +98,15 @@ class WorkStore:
                 return previous, False
             if any(packet[k] != previous["packet"][k] for k in (*IDENTITY, "scope", "criteria")):
                 raise Conflict("Immutable order identity changed")
+            if dispatch_head is not None and packet["state"] == "DISPATCH_PENDING":
+                if packet["head"] != dispatch_head:
+                    raise Conflict("Repository head changed before dispatch")
+                for (other_json,) in db.execute("SELECT packet FROM work WHERE key<>?", (key,)):
+                    other = json.loads(other_json)
+                    if (other["repository"].lower() == packet["repository"].lower()
+                            and other["branch"] == packet["branch"]
+                            and other["state"] in {"DISPATCH_PENDING", "RUNNING", "VERIFY_PENDING"}):
+                        raise Conflict("Another task owns this repository branch")
             cursor = db.execute("UPDATE work SET version=?,packet=? WHERE key=? AND version=?",
                                 (version+1, _encode(packet), key, version))
             if cursor.rowcount != 1:
@@ -104,13 +114,43 @@ class WorkStore:
             self._event(db, key, version+1, packet)
             return {"version": version+1, "packet": packet}, True
 
-    def reserve(self, key, version, **capabilities):
-        """Record an intent for inspection; do not invoke a host outside dispatch."""
+    @staticmethod
+    def _check_dispatch_head(observed_head):
+        if not isinstance(observed_head, str) or re.fullmatch(r"[a-f0-9]{40}", observed_head) is None:
+            raise ValueError("Fresh repository head required")
+
+    def session_queue(self, *, repository, branch, session_id, authorized):
+        """Private FIFO snapshot for an externally authorized session.
+
+        This is a read, not a reservation. The dispatcher repeats branch
+        exclusion and version checks inside its write transaction.
+        """
+        if authorized is not True:
+            raise PermissionError("Queue access not authorized")
+        validate_session_id(session_id)
+        if not isinstance(repository, str) or re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) is None:
+            raise ValueError("Invalid repository")
+        if not isinstance(branch, str) or not branch.strip() or any(ord(c)<32 or ord(c)==127 for c in branch):
+            raise ValueError("Invalid branch")
+        with self._transaction() as db:
+            rows = []
+            for version, payload in db.execute("SELECT version,packet FROM work ORDER BY rowid"):
+                p = json.loads(payload)
+                if (p["repository"].lower() == repository.lower() and p["branch"] == branch
+                        and p["sessionId"] == session_id):
+                    rows.append(dict(operationKey=p["operationKey"], taskId=p["taskId"],
+                                     state=p["state"], version=version, attempts=p["attempts"]))
+            return rows
+
+    def reserve(self, key, version, *, observed_head, **capabilities):
+        """Record an intent; do not invoke a host outside dispatch."""
+        self._check_dispatch_head(observed_head)
         record, _ = self._transition(key, version,
-                                      lambda p: work_dispatcher(p, **capabilities))
+                                      lambda p: work_dispatcher(p, **capabilities),
+                                      dispatch_head=observed_head)
         return record
 
-    def dispatch(self, key, version, launch, **capabilities):
+    def dispatch(self, key, version, launch, *, observed_head, **capabilities):
         """Invoke a caller-supplied authorized adapter only after durable reservation.
 
         A crash between reservation and callback leaves an ambiguous pending state.
@@ -118,9 +158,11 @@ class WorkStore:
         """
         if not callable(launch):
             raise TypeError("An explicit host adapter is required")
+        self._check_dispatch_head(observed_head)
         with exclusive_file_lock(self.path):
             record, changed = self._transition(key, version,
-                                                lambda p: work_dispatcher(p, **capabilities))
+                                                lambda p: work_dispatcher(p, **capabilities),
+                                                dispatch_head=observed_head)
             if changed and record["packet"]["state"] == "DISPATCH_PENDING":
                 launch(json.loads(_encode(record["packet"])))
             return self.read(key)
