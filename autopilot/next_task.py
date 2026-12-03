@@ -45,7 +45,7 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
         return result("VERIFY_REMOTE", pending[0])
     done = {t["id"] for t in tasks if t["state"] == "DONE"}
     # Reconcile a previously observed mutation before initiating a new one.
-    known = sorted((t for t in tasks if t["state"] == "READY"
+    known = sorted((t for t in tasks if t["state"] in {"READY", "BLOCKED"}
                     and t.get("operationKey") in confirmed
                     and set(t["dependsOn"]) <= done
                     and not t.get("externalDependsOn")), key=lambda t: t["id"])

@@ -126,13 +126,14 @@ def select_next(projects, last_repository=None, observed_heads=None,
         ready = []
         known_waiting_for_head = False
         for task in queue:
-            if task["state"] != "READY" or not set(task["dependsOn"]) <= done:
+            known = task.get("operationKey") in confirmed_operations
+            if (task["state"] != "READY" and not (task["state"] == "BLOCKED" and known)) or not set(task["dependsOn"]) <= done:
                 continue
             if any(tasks[d]["state"] != "DONE" or d not in confirmed_dependencies
                    or stale(d.split("#", 1)[0])
                    for d in task.get("externalDependsOn", [])):
                 continue
-            if (task.get("operationKey") not in confirmed_operations
+            if (not known
                     and task.get("attempts", 0) >= MAX_OPERATION_ATTEMPTS):
                 continue
             needed = [d.split("#", 1)[0] for d in task.get("externalDependsOn", [])
@@ -141,7 +142,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
                 needed.insert(0, key)
             if needed:
                 missing_heads.extend(needed)
-                if task.get("operationKey") in confirmed_operations:
+                if known:
                     known_waiting_for_head = True
                 continue
             ready.append(task)
@@ -154,7 +155,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
             # Other projects may still perform independent work.
             continue
         for task in ready:
-            if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
+            if task["state"] == "READY" and task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
                 return result("EXECUTE", key, task)
     if missing_heads:
         return result("OBSERVE_HEAD", missing_heads[0])

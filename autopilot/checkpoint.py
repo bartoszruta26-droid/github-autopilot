@@ -274,8 +274,11 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
     ready = [task for task in tasks
              if task["state"] == "READY" and set(task["dependsOn"]) <= done
              and not task.get("externalDependsOn")]
-    for task in ready:
-        if task.get("operationKey") in confirmed:
+    for task in tasks:
+        if (task["state"] in {"READY", "BLOCKED"}
+                and task.get("operationKey") in confirmed
+                and set(task["dependsOn"]) <= done
+                and not task.get("externalDependsOn")):
             return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
     for task in ready:
         if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:

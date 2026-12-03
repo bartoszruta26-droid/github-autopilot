@@ -16,3 +16,6 @@ Przekaż potwierdzone identyfikatory zadań blokowanych przez bieżące braki za
 
 ## 0.39.5 — starsze snapshoty z dowodem zapisu
 READY lub BLOCKED z zapisanym commitSha jest obowiązkiem odzyskania VERIFY_REMOTE przed nową mutacją, a nie gotową jednostką wykonania. Zapisany SHA wymaga niezależnego potwierdzenia, nie oznacza DONE.
+
+## 0.39.5 — potwierdzony skutek BLOCKED
+Zadanie BLOCKED z niezależnie potwierdzonym operationKey i spełnionymi zależnościami wymaga VERIFY_EXISTING przed nowym zapisem w tej gałęzi, także po wyczerpaniu prób. Nie wykonuj ponownie BLOCKED, nie oznaczaj DONE bez dowodów i nie pomijaj zależności. W portfelu brak świeżego HEAD źródła zależności wstrzymuje nowy zapis tej gałęzi, ale nie niezależnych projektów.

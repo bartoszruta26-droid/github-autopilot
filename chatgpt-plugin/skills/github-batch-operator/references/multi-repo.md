@@ -30,3 +30,6 @@ Brak aktualnego HEAD nie jest równoznaczny ze zgodnością. Planer zwraca OBSER
 Projekt z READY/BLOCKED i zachowanym commitSha traktuj jak oczekujący VERIFY. Nie rozpoczynaj nowej mutacji tej gałęzi przed uzgodnieniem; niezależne projekty mogą kontynuować pracę. Wymagaj aktualnego HEAD przed VERIFY_REMOTE i faktycznych dowodów przed DONE.
 
 Jeżeli kwalifikujące się READY ma potwierdzony skutek i potwierdzoną zależność, lecz brakuje aktualnej obserwacji HEAD źródła, nie wybieraj nowego zapisu na tej samej gałęzi. Umożliwiaj niezależny projekt; przy jego braku zwróć OBSERVE_HEAD, a po odczycie VERIFY_EXISTING. Nie zmieniaj niepotwierdzonej zależności w dowód.
+
+## 0.39.5 — odzyskanie potwierdzonego BLOCKED
+Potwierdzony operationKey zadania BLOCKED traktuj jako obowiązek weryfikacji istniejącego skutku, o ile zależności są ukończone i potwierdzone. Wymagaj świeżych obserwacji HEAD gałęzi docelowej i źródłowych. Brak obserwacji chroni gałąź przed nową mutacją. Nie wybieraj BLOCKED do EXECUTE, także gdy próby nie są wyczerpane.
