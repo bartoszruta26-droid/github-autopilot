@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–6
+# Dowody implementacyjne E01–E375 — etapy 1–7
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -182,5 +182,36 @@ Kod: 4d36b6bdefae75fe1da7d247eb83e7dc5464b107; [CI 47163485452](https://github.c
 | E232 | [test_ci_diagnostics.test_completed_success_requires_named_job](https://github.com/bartoszruta26-droid/github-autopilot/blob/4d36b6bdefae75fe1da7d247eb83e7dc5464b107/tests/test_ci_diagnostics.py) | CI_TEST_OK | INCOMPLETE; pomocnik lokalny, nie dowód hosta. |
 | E233 | [test_ci_diagnostics.test_pass_requires_completed_success](https://github.com/bartoszruta26-droid/github-autopilot/blob/4d36b6bdefae75fe1da7d247eb83e7dc5464b107/tests/test_ci_diagnostics.py) | CI_TEST_OK | PASS; pomocnik lokalny, nie dowód hosta. |
 
-Łącznie: 144 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 231 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 7 — diagnostyka CI i kontrolowane naprawy
+
+Kod: 9e6fb30827d63a2ab7350fac23544e87079c2016; [CI 47167142841](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47167142841), 944 testy, 19 pominiętych; oba zadania CI zaliczone. Każdy z poniższych 24 wpisów ma konkretny wynik ok w jobie 144470358741. Powiązanie obejmuje wskazaną część kryterium, nie automatyczne zaliczenie hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E234 | [test_ci_diagnostics.test_skipped_required_job_not_pass](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Pominięte wymagane zadanie nie daje PASS; pomocnik lokalny, nie dowód hosta. |
+| E235 | [test_ci_diagnostics.test_duplicate_job_name_is_ambiguous](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Niejednoznaczna nazwa; pomocnik lokalny, nie dowód hosta. |
+| E236 | [test_ci_diagnostics.test_incomplete_listing_not_pass](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Niepełna lista; pomocnik lokalny, nie dowód hosta. |
+| E237 | [test_ci_diagnostics.test_failure_not_assumed_regression](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Nieznana przyczyna; pomocnik lokalny, nie dowód hosta. |
+| E238 | [test_ci_diagnostics.test_test_failure_with_evidence](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | CODE_FAILURE; pomocnik lokalny, nie dowód hosta. |
+| E239 | [test_ci_diagnostics.test_infrastructure_failure_not_code](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | INFRA_FAILURE; pomocnik lokalny, nie dowód hosta. |
+| E240 | [test_ci_diagnostics.test_cancelled_not_pass_or_code_failure](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | INTERRUPTED; pomocnik lokalny, nie dowód hosta. |
+| E241 | [test_ci_diagnostics.test_contradictory_success_and_failure](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Niespójność run/job; pomocnik lokalny, nie dowód hosta. |
+| E242 | [test_ci_diagnostics.test_invalid_or_empty_requirements](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Błędne wymagania; pomocnik lokalny, nie dowód hosta. |
+| E243 | [test_ci_diagnostics.test_diagnosis_provenance](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Pochodzenie identyfikatorów; pomocnik lokalny, nie dowód hosta. |
+| E244 | [test_ci_diagnostics.test_stale_or_missing_ci_observe](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | INSPECT; pomocnik lokalny, nie dowód hosta. |
+| E245 | [test_ci_diagnostics.test_waiting_preserves_verify](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | WAIT_VERIFY; pomocnik lokalny, nie dowód hosta. |
+| E246 | [test_ci_diagnostics.test_pass_verify_not_mark_done](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | VERIFY_ACCEPTANCE; pomocnik lokalny, nie dowód hosta. |
+| E247 | [test_ci_diagnostics.test_code_fix_requires_reproduction_and_scope](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Reprodukcja i zakres; pomocnik lokalny, nie dowód hosta. |
+| E248 | [test_ci_diagnostics.test_repair_not_authorized](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | BLOCKED; pomocnik lokalny, nie dowód hosta. |
+| E249 | [test_ci_diagnostics.test_infra_retry_bounded_and_authorized](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Ograniczone ponowienia; pomocnik lokalny, nie dowód hosta. |
+| E250 | [test_ci_diagnostics.test_interrupted_not_blind_retry](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Przerwanie nie uzasadnia replay; pomocnik lokalny, nie dowód hosta. |
+| E251 | [test_ci_diagnostics.test_no_progress_changes_strategy](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | CHANGE_STRATEGY; pomocnik lokalny, nie dowód hosta. |
+| E252 | [test_ci_diagnostics.test_no_scope_no_fix](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | REVIEW_SCOPE; pomocnik lokalny, nie dowód hosta. |
+| E253 | [test_ci_diagnostics.test_invalid_observations](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Błędne obserwacje; pomocnik lokalny, nie dowód hosta. |
+| E254 | [test_ci_diagnostics.test_job_from_different_run_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Niezgodny run ID; pomocnik lokalny, nie dowód hosta. |
+| E255 | [test_ci_diagnostics.test_job_from_old_attempt_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Starsza próba; pomocnik lokalny, nie dowód hosta. |
+| E256 | [test_ci_diagnostics.test_job_from_different_head_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Inny HEAD; pomocnik lokalny, nie dowód hosta. |
+| E257 | [test_ci_diagnostics.test_missing_job_provenance_not_pass](https://github.com/bartoszruta26-droid/github-autopilot/blob/9e6fb30827d63a2ab7350fac23544e87079c2016/tests/test_ci_diagnostics.py) | CI_TEST_OK | Brak pochodzenia; pomocnik lokalny, nie dowód hosta. |
+
+Łącznie: 168 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 207 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
