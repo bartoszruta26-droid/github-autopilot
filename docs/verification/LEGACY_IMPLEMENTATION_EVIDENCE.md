@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–10
+# Dowody implementacyjne E01–E375 — etapy 1–11
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -306,5 +306,36 @@ Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.c
 | E328 | [test_host_routing.test_no_authority](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Brak zgody; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 | E329 | [test_host_routing.test_no_alternate_repo_writer](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Bez zastępczego zapisu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 
-Łącznie: 240 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 135 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 11 — routing hosta i pamięć projektowa
+
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 24 wyniki ok w jobie 144481211575. Powiązanie części kryterium nie zalicza hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E330 | [test_host_routing.test_repo_write_cannot_fallback_to_work](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Brak zapisu nie uzasadnia obejścia; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E331 | [test_host_routing.test_repo_read_cannot_fallback_to_work](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Brak odczytu nie uzasadnia obejścia; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E332 | [test_host_routing.test_plugin_update_requires_creator](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Tylko Creator; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E333 | [test_host_routing.test_work_for_required_nonrepo_operation](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Istniejący Work w modelu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E334 | [test_host_routing.test_work_must_be_authorized](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Autoryzacja Work; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E335 | [test_host_routing.test_chat_does_not_start_work](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Chat nie uruchamia Work; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E336 | [test_host_routing.test_unknown_host_never_assumes_work](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | UNKNOWN nie zakłada Work; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E337 | [test_host_routing.test_no_quota_claim](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Brak pomiaru limitu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E338 | [test_host_routing.test_invalid_inputs](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Nieprawidłowe obserwacje; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E339 | [test_project_memory.test_same_head_and_matching_blob](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | HEAD i blob; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E340 | [test_project_memory.test_new_head_same_blob_requires_revalidation](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Ponowna weryfikacja HEAD; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E341 | [test_project_memory.test_changed_blob](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Zmieniony blob; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E342 | [test_project_memory.test_unknown_blob](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Niezaobserwowany blob; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E343 | [test_project_memory.test_repo_and_branch_separation](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Rozdział zakresów; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E344 | [test_project_memory.test_no_authority](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Brak autoryzacji; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E345 | [test_project_memory.test_unverified_record](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Niezweryfikowany rekord; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E346 | [test_project_memory.test_duplicate_ids](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Duplikaty ID; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E347 | [test_project_memory.test_no_secret_names](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Wykluczenie ścieżki poufnej; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E348 | [test_project_memory.test_invalid_record](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Nieprawidłowy rekord; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E349 | [test_project_memory.test_sorted_results](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Stabilne sortowanie; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E350 | [test_project_memory.test_no_mutation](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Brak mutacji wejścia; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E351 | [test_project_memory.test_public_write_needs_review](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Przegląd przed publicznym zapisem; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E352 | [test_project_memory.test_private_record_not_public](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Prywatny rekord nie jest publiczny; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E353 | [test_project_memory.test_authorized_private_write](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_project_memory.py) | CI_TEST_OK | Autoryzowany prywatny zapis w modelu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+
+Łącznie: 264 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 111 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
