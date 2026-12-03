@@ -22,3 +22,6 @@ Przy odzyskiwaniu starszych partii podaj jawnie pierwotny zestaw formatów zapis
 
 ## Wspólny budżet konwersji
 `export_audio` i `import_audio` oraz ich CLI przyjmują `budget_seconds` / `--budget-seconds` (1–900, domyślnie 300). Jeden zegar monotoniczny obejmuje przygotowanie źródła, syntezę, FFprobe, FFmpeg, kontrolę i publikację. Timeout podprocesu to mniejsza z pozostałej puli i 120 s. Po przekroczeniu zgłaszaj AudioBudgetExpired; nie publikuj nieukończonej partii. Przy przekroczeniu podczas publikacji wycofuj własne dowiązania. Blokujące operacje systemowe mogą przekroczyć termin; to nie jest twarda gwarancja czasu hosta. Przekazuj rzeczywisty pozostały budżet, nie odświeżaj go przy każdym formacie.
+
+### Prywatność publikowanych plików
+Na POSIX nowe pliki audio i manifest mają uprawnienia 0600 przed publikacją, a nowo tworzony docelowy katalog 0700. Wydzielony staging nie może zawierać dowiązań symbolicznych ani współdzielonych inode plików wynikowych. Nie zmieniaj uprawnień oryginału, istniejących wyników ani istniejących katalogów. Katalog nadrzędny, ACL i uprawnienia wykonawcy nadal wymagają osobnej kontroli. Nie deklaruj równoważnych gwarancji na innych systemach plików.

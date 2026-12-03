@@ -37,5 +37,9 @@ class DefaultFormatTests(unittest.TestCase):
             self.assertEqual(result["files"][0]["sampleRate"],44100)
             self.assertIsNone(result["files"][0]["bitDepth"])
             self.assertEqual(source.read_bytes(),original)
+            if __import__('os').name == 'posix':
+                import stat
+                for name in ('narration.mp3','narration.json'):
+                    self.assertEqual(stat.S_IMODE((root/name).stat().st_mode),0o600)
             self.assertEqual(verify_imported_export(root,"narration",
                 source_sha256=hashlib.sha256(original).hexdigest()),result)

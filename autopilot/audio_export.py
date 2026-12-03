@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import stat
 import tempfile
 import time
 
@@ -157,7 +158,11 @@ def _publish_outputs(stage, root, names, *, deadline=None):
             if deadline is not None:
                 _remaining(deadline)
             source, dest = stage / name, root / name
-            info = source.stat()
+            info = source.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Expected private regular staged output")
+            if os.name == "posix":
+                source.chmod(0o600)
             os.link(source, dest)
             created.append((dest, info.st_dev, info.st_ino))
             if deadline is not None:
@@ -183,7 +188,7 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
         raise ValueError("Expected unique supported formats")
     profiles = {fmt: audio_profile(fmt, bits=bits, rate=rate) for fmt in formats}
     root = Path(output_dir).resolve()
-    root.mkdir(parents=True, exist_ok=True)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
     names = [stem + "." + f for f in formats] + [stem + ".json"]
     if any((root / n).exists() or (root / n).is_symlink() for n in names):
         raise FileExistsError("Output already exists")
