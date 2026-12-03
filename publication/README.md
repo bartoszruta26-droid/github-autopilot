@@ -33,3 +33,6 @@ The public overlay now applies strict manifest JSON parsing and checks source ma
 
 ## 0.39.5 — source inventory and metadata consistency
 Both builders use the same allowlisted regular-file inventory and reject symlinks, nonregular entries and missing skills before parsing manifests. The primary and compatibility manifests must agree on a nonblank string name, stable numeric version X.Y.Z and object interface. Public listing sections must be objects and release notes must match the candidate version. The inventory assumes a trusted source directory, not concurrent adversarial filesystem modification. This is a package-integrity check, not authorization or public listing readiness.
+
+## 0.39.5 — public listing fields and PNG framing
+Public titles and descriptions must be nonblank strings within their size limits; default prompts must be a distinct list of one to three strings without control characters or @, and review prompts must be a nonempty string list. PNG inputs require a complete square image container with valid IHDR, chunk CRCs, palette constraints, contiguous nonempty IDAT and exact IEND; unknown critical chunks and trailing bytes are rejected. This validates framing only, not decoded pixels or portal approval. Publisher, verified URLs, commerce, host evidence and attestations remain separate gates.

@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 import struct
 import zipfile
+import zlib
 
 if __package__:
     from .prepare_private import _manifest, _manifest_pair, _source_inventory
@@ -15,6 +16,84 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "chatgpt-plugin"
 LISTING = ROOT / "publication" / "listing-draft.json"
+
+
+def _validate_listing_fields(interface, review):
+    for key, limit in (("displayName", 30), ("shortDescription", 30), ("longDescription", 4000)):
+        value = interface.get(key)
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise ValueError("Invalid public listing field: " + key)
+    prompts = interface.get("defaultPrompt")
+    if (not isinstance(prompts, list) or not 1 <= len(prompts) <= 3
+            or any(not isinstance(p, str) or not p.strip() or len(p) > 128
+                   or "@" in p or any(ord(ch) < 32 or ord(ch) == 127 for ch in p)
+                   for p in prompts) or len(set(prompts)) != len(prompts)):
+        raise ValueError("Invalid public start prompts")
+    prompts = review.get("prompts")
+    if (not isinstance(prompts, list) or not prompts
+            or any(not isinstance(p, str) or not p.strip() for p in prompts)):
+        raise ValueError("Invalid public review prompts")
+
+
+def _validate_png_structure(data):
+    """Check PNG framing, IHDR and CRCs; not a pixel decoder or portal approval."""
+    if len(data) > 5 * 1024 * 1024 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Expected PNG icon")
+    offset = 8
+    header_seen = False
+    data_seen = False
+    data_closed = False
+    idat_bytes = 0
+    palette_seen = False
+    colour = None
+    depth = None
+    valid_depths = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8},
+                    4: {8, 16}, 6: {8, 16}}
+    while offset < len(data):
+        if len(data) - offset < 12:
+            raise ValueError("Truncated PNG chunk")
+        length, kind = struct.unpack_from(">I4s", data, offset)
+        end = offset + 12 + length
+        if end > len(data) or length > 0x7fffffff:
+            raise ValueError("Truncated PNG chunk data")
+        payload = data[offset + 8:end - 4]
+        expected = struct.unpack_from(">I", data, end - 4)[0]
+        if zlib.crc32(kind + payload) != expected:
+            raise ValueError("PNG chunk CRC mismatch")
+        if (not all(65 <= ch <= 90 or 97 <= ch <= 122 for ch in kind)
+                or not 65 <= kind[2] <= 90):
+            raise ValueError("Invalid PNG chunk type")
+        if not header_seen and kind != b"IHDR":
+            raise ValueError("PNG must start with IHDR")
+        if kind == b"IHDR":
+            if header_seen or length != 13:
+                raise ValueError("Invalid PNG IHDR")
+            width, height, depth, colour, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
+            if (width != height or not 256 <= width <= 0x7fffffff
+                    or depth not in valid_depths.get(colour, ())
+                    or compression != 0 or filtering != 0 or interlace not in (0, 1)):
+                raise ValueError("Invalid PNG dimensions or IHDR fields")
+            header_seen = True
+        elif kind == b"PLTE":
+            if (palette_seen or data_seen or colour in (0, 4) or not 0 < length <= 768
+                    or length % 3 or (colour == 3 and length // 3 > 2 ** depth)):
+                raise ValueError("Invalid PNG palette")
+            palette_seen = True
+        elif kind == b"IDAT":
+            if data_closed or (colour == 3 and not palette_seen):
+                raise ValueError("Invalid PNG IDAT sequence")
+            data_seen = True
+            idat_bytes += length
+        elif kind == b"IEND":
+            if length or not data_seen or not idat_bytes or end != len(data):
+                raise ValueError("Invalid PNG end")
+            return
+        elif 65 <= kind[0] <= 90:
+            raise ValueError("Unknown critical PNG chunk")
+        if data_seen and kind != b"IDAT":
+            data_closed = True
+        offset = end
+    raise ValueError("Missing PNG IEND")
 
 
 def prepare_public(output, logo_png=None):
@@ -47,23 +126,11 @@ def prepare_public(output, logo_png=None):
     ext["review"] = draft["review"]
     ext["publication"] = draft["publication"]
     interface = ext["interface"]
-    if len(interface["displayName"]) > 30 or len(interface["shortDescription"]) > 30:
-        raise ValueError("Listing title or subtitle too long")
-    if len(interface["longDescription"]) > 4000:
-        raise ValueError("Listing description too long")
-    prompts = interface["defaultPrompt"]
-    if not 1 <= len(prompts) <= 3 or len(set(prompts)) != len(prompts) or any(
-            not p.strip() or len(p) > 128 or "\n" in p or "@" in p for p in prompts):
-        raise ValueError("Invalid public start prompts")
+    _validate_listing_fields(interface, draft["review"])
     logo_bytes = None
     if logo_png is not None:
         logo_bytes = Path(logo_png).read_bytes()
-        if (len(logo_bytes) > 5 * 1024 * 1024 or len(logo_bytes) < 33 or
-                logo_bytes[:8] != b"\x89PNG\r\n\x1a\n" or logo_bytes[12:16] != b"IHDR"):
-            raise ValueError("Expected PNG icon")
-        width, height = struct.unpack(">II", logo_bytes[16:24])
-        if width != height or width < 256:
-            raise ValueError("Expected square PNG of at least 256 pixels")
+        _validate_png_structure(logo_bytes)
         interface.update(logo="./assets/public-logo.png", composerIcon="./assets/public-logo.png")
     compat["interface"] = interface
     for path, data in (("plugin.json", public), (".codex-plugin/plugin.json", compat)):
