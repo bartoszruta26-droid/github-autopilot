@@ -1,7 +1,13 @@
 """Pure developer-side bootstrap decisions; no discovery or authorization side effects."""
 import re
 
-_VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+# SemVer 2.0.0, including the staged release versions used by AutoPilot.
+_NUM = r"(?:0|[1-9][0-9]*)"
+_PRE = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+_VERSION = re.compile(
+    rf"{_NUM}\.{_NUM}\.{_NUM}(?:-{_PRE}(?:\.{_PRE})*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
 _SHA = re.compile(r"[a-f0-9]{40}")
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 

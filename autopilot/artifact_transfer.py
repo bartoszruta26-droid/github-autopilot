@@ -122,10 +122,15 @@ def verify_transfer(intent, *, commit_sha, observed_head, remote_blob_sha,
     if not isinstance(remote_base64,str) or len(remote_base64)>2*MAX_INLINE_BYTES:
         raise ValueError("Missing or oversized base64 readback")
     # GitHub can wrap base64 in CR/LF; do not strip arbitrary characters.
+    encoded=remote_base64.replace("\r","").replace("\n","")
+    if len(encoded)!=4*((intent["size"]+2)//3):
+        raise ValueError("Encoded artifact length mismatch")
     try:
-        data=base64.b64decode(remote_base64.replace("\r","").replace("\n",""),validate=True)
+        data=base64.b64decode(encoded,validate=True)
     except (ValueError,binascii.Error) as exc:
         raise ValueError("Invalid remote base64") from exc
+    if base64.b64encode(data).decode("ascii")!=encoded:
+        raise ValueError("Noncanonical remote base64")
     if len(data)!=intent["size"] or _hashes(data)!=(intent["sha256"],intent["blobSha"]):
         raise ValueError("Remote content mismatch")
     link="https://github.com/"+intent["repository"]+"/blob/"+commit_sha+"/"+quote(intent["path"],safe="/")
