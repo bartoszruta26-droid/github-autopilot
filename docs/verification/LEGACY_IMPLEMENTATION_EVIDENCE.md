@@ -1,6 +1,6 @@
-# Dowody implementacyjne E01–E375 — etap 1
+# Dowody implementacyjne E01–E375 — etapy 1–2
 
-Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. Poniżej 24 powiązania kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
+Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. Poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
 | E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
 |---|---|---|---|
@@ -29,4 +29,34 @@ Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997]
 | E68 | [test_plugin_package.test_resume_reconciles_changed_head_before_write](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_plugin_package.py) | CI_TEST_OK | RECONCILE_HEAD. |
 | E69 | [test_plugin_package.test_checkpoint_rejects_replayed_operation_keys](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_plugin_package.py) | CI_TEST_OK | Integralność operationKey. |
 
-Pozostałe 351 scenariuszy historycznych nie ma jeszcze indywidualnego powiązania w tej macierzy. Kolejny etap: E70–E128, następnie dalsze zakresy. Wymagania hosta rozliczaj niezależnie.
+## Etap 2 — odzyskiwanie, portfel i bootstrap
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E04 | [test_operation_retry.test_ambiguous_write_never_replayed_without_readback](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_operation_retry.py) | CI_TEST_OK | Bramka odczytu po niejednoznacznym zapisie; test lokalny, nie host. |
+| E25 | [test_operation_retry.test_existing_write_verified_even_after_third_attempt](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_operation_retry.py) | CI_TEST_OK | Weryfikacja istniejącego skutku; test lokalny, nie host. |
+| E40 | [test_operation_retry.test_ambiguous_write_never_replayed_without_readback](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_operation_retry.py) | CI_TEST_OK | Brak ślepego replay; test lokalny, nie host. |
+| E70 | [test_adaptation.test_saved_outcome_reloads_and_repeated_record_is_idempotent](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_adaptation.py) | CI_TEST_OK | Lokalne odtworzenie adaptacji; test lokalny, nie host. |
+| E83 | [test_multi_repo.test_priority_and_rotation](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Ranking projektów; test lokalny, nie host. |
+| E84 | [test_multi_repo.test_priority_and_rotation](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Rotacja remisów; test lokalny, nie host. |
+| E85 | [test_multi_repo.test_pending_ci_does_not_block_independent_project](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Niezależna kolejka; test lokalny, nie host. |
+| E86 | [test_multi_repo.test_active_recovery_precedes_priority](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Pierwszeństwo odzyskania; test lokalny, nie host. |
+| E87 | [test_multi_repo.test_multiple_active_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Odrzucenie niespójności; test lokalny, nie host. |
+| E88 | [test_multi_repo.test_case_insensitive_duplicate_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Deduplikacja repozytoriów; test lokalny, nie host. |
+| E89 | [test_multi_repo.test_cross_repo_requires_done_and_fresh_proof](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Świeży dowód zależności; test lokalny, nie host. |
+| E90 | [test_multi_repo.test_cross_repo_cycle_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Cykle; osobny test unknown_dependency; test lokalny, nie host. |
+| E91 | [test_multi_repo.test_checkpoint_identity_mismatch_rejected](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Tożsamość checkpointu; test lokalny, nie host. |
+| E92 | [test_multi_repo.test_stale_head_requires_reconciliation_before_selection](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Uzgodnienie HEAD; test lokalny, nie host. |
+| E93 | [test_multi_repo.test_complete_not_replayed](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_multi_repo.py) | CI_TEST_OK | Brak replay po COMPLETE; test lokalny, nie host. |
+| E102 | [test_plugin_package.test_version_one_checkpoint_without_new_fields_still_works](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_plugin_package.py) | CI_TEST_OK | Kompatybilność v1; test lokalny, nie host. |
+| E103 | [test_operation_retry.test_third_failure_ends_retries](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_operation_retry.py) | CI_TEST_OK | Limit prób; osobne testy Retry-After; test lokalny, nie host. |
+| E104 | [test_operation_retry.test_existing_write_verified_even_after_third_attempt](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_operation_retry.py) | CI_TEST_OK | Weryfikacja bez replay; test lokalny, nie host. |
+| E105 | [test_bootstrap.test_catalog_or_name_is_not_version_evidence](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_bootstrap.py) | CI_TEST_OK | Nazwa nie dowodzi aktywacji; test lokalny, nie host. |
+| E108 | [test_bootstrap.test_fallback_requires_explicit_scope_and_immutable_source](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_bootstrap.py) | CI_TEST_OK | Zgoda i przypięte źródło; test lokalny, nie host. |
+| E109 | [test_bootstrap.test_mutable_source_is_not_fallback_evidence](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_bootstrap.py) | CI_TEST_OK | Odrzucenie ruchomego źródła; test lokalny, nie host. |
+| E110 | [test_bootstrap.test_missing_github_or_scope_blocks_even_native](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_bootstrap.py) | CI_TEST_OK | Bramka dostępności; test lokalny, nie host. |
+| E116 | [test_bootstrap.test_long_dependency_chain_and_fanout](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_bootstrap.py) | CI_TEST_OK | Graf; osobny test cyklu; test lokalny, nie host. |
+| E118 | [test_initialization.test_core_order_and_missing_status](https://github.com/bartoszruta26-droid/github-autopilot/blob/42c108b9730040b46295e705ce5c62866fcdb593/tests/test_initialization.py) | CI_TEST_OK | Kolejność rdzenia; test lokalny, nie host. |
+
+Pozostałe 327 scenariuszy historycznych nie ma jeszcze indywidualnego powiązania w tej macierzy. Wymagania hosta rozliczaj niezależnie.
+
