@@ -9,9 +9,9 @@ import zipfile
 import zlib
 
 if __package__:
-    from .prepare_private import _manifest, _manifest_pair, _source_inventory
+    from .prepare_private import _manifest, _manifest_pair, _source_inventory, _validate_portable_inventory
 else:
-    from prepare_private import _manifest, _manifest_pair, _source_inventory
+    from prepare_private import _manifest, _manifest_pair, _source_inventory, _validate_portable_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "chatgpt-plugin"
@@ -150,6 +150,8 @@ def prepare_public(output, logo_png=None):
     output = output.resolve()
     if output.is_relative_to(PLUGIN.resolve()):
         raise ValueError("Keep public archive outside private source")
+    if output == LISTING.resolve() or (logo_png is not None and output == Path(logo_png).resolve()):
+        raise ValueError("Output cannot replace public listing or input logo")
     contents = _source_inventory(PLUGIN)
     public, compat = _manifest_pair(contents)
     if LISTING.is_symlink() or not LISTING.is_file():
@@ -184,6 +186,7 @@ def prepare_public(output, logo_png=None):
         contents[path] = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if logo_bytes is not None:
         contents["assets/public-logo.png"] = logo_bytes
+    _validate_portable_inventory(contents)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:

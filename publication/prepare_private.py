@@ -7,6 +7,7 @@ import os
 import re
 from pathlib import Path
 import tempfile
+import unicodedata
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,33 @@ def _manifest(data):
                       parse_constant=_reject_constant, parse_float=_finite_float)
 
 
+_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL",
+                   *(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")}
+
+
+def _validate_portable_inventory(paths):
+    """Reject ambiguous or nonportable member names, including ancestor collisions."""
+    seen, leaves = {}, set()
+    for path in paths:
+        parts = path.split("/")
+        normalized = []
+        for i, part in enumerate(parts):
+            if (not part or part in (".", "..") or part.endswith((".", " "))
+                    or any(ch in '\\:<>"|?*' or ord(ch) < 32 or ord(ch) == 127
+                           or 0xD800 <= ord(ch) <= 0xDFFF for ch in part)
+                    or part.split(".", 1)[0].rstrip(" ").upper() in _RESERVED_NAMES):
+                raise ValueError("Nonportable archive member name: " + repr(path))
+            normalized.append(unicodedata.normalize("NFC", part).casefold())
+            key = tuple(normalized)
+            original = tuple(parts[:i + 1])
+            if key in seen and seen[key] != original:
+                raise ValueError("Ambiguous archive member path: " + repr(path))
+            seen[key] = original
+        leaves.add(tuple(normalized))
+    if any(key[:i] in leaves for key in leaves for i in range(1, len(key))):
+        raise ValueError("Archive member conflicts with a directory")
+
+
 def _source_inventory(source):
     """Read an allowlisted regular-file inventory in a trusted source tree."""
     source = Path(source)
@@ -55,10 +83,11 @@ def _source_inventory(source):
             raise ValueError("Unexpected packaged file: " + rel)
         if rel != ".codex-plugin/plugin.json" and any(part.startswith(".") for part in rel.split("/")):
             raise ValueError("Unexpected hidden file: " + rel)
-        files[rel] = path.read_bytes()
+        files[rel] = path
     if not any(path.startswith("skills/") and path.endswith("/SKILL.md") for path in files):
         raise ValueError("No skill in package")
-    return files
+    _validate_portable_inventory(files)
+    return {rel: path.read_bytes() for rel, path in files.items()}
 
 
 def _manifest_pair(files):

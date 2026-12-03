@@ -39,3 +39,6 @@ Public titles and descriptions must be nonblank strings within their size limits
 
 ## 0.39.5 — bounded PNG scanline verification
 Logo reads reject symlinks/nonregular sources and are limited to 5 MiB plus one sentinel byte. IDAT is decompressed with an exact expected filtered scanline layout (including Adam7 and indexed formats), a 64 MiB decoded data budget, zlib end-of-stream checks and valid filter bytes. This deliberately conservative resource cap is a local builder policy, not a portal specification. The builder does not unfilter/render pixels or validate every ancillary chunk's semantics; public portal validation remains independent.
+
+## 0.39.5 — portable archive member names
+Both builders reject nonportable path components (including backslashes, Windows-reserved punctuation/device names, trailing spaces/dots, ASCII controls and surrogate code points), canonical Unicode/case collisions, and file/directory conflicts. This conservative policy is for package portability, not a guarantee of extraction on every platform. Source inventory is validated before reading regular-file contents, and public overlay is checked again. The public output cannot replace the input listing or logo. Failed validation preserves the previous ZIP and source inputs.
