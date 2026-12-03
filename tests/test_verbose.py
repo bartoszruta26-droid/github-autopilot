@@ -94,3 +94,29 @@ class DebugReportingTests(unittest.TestCase):
 
     def test_no_invented_timing(self):
         self.assertIsNone(self.event()["elapsedMs"])
+
+
+class TextPaletteTests(unittest.TestCase):
+    def test_every_event_has_ascii_fallback(self):
+        from autopilot.verbose import status_marker, STATUSES
+        for status in STATUSES:
+            with self.subTest(status=status):
+                marker = status_marker(status, ascii_only=True)
+                self.assertTrue(marker.isascii())
+                self.assertRegex(marker, r"^\[[A-Z_]+\]$")
+
+    def test_success_failure_and_unknown_are_distinct(self):
+        from autopilot.verbose import status_marker
+        self.assertEqual(status_marker("SUCCESS", ascii_only=True), "[OK]")
+        self.assertEqual(status_marker("FAILURE", ascii_only=True), "[ERR]")
+        self.assertEqual(status_marker("UNKNOWN", ascii_only=True), "[UNKNOWN]")
+        self.assertEqual(status_marker("BLOCKED", ascii_only=True), "[BLOCKED]")
+        self.assertEqual(status_marker("WAITING", ascii_only=True), "[WAIT]")
+        self.assertEqual(status_marker("RETRY", ascii_only=True), "[RETRY]")
+        self.assertEqual(status_marker("SUCCESS"), "✅")
+
+    def test_invalid_status_and_render_mode_rejected(self):
+        from autopilot.verbose import status_marker
+        for status, mode in (("invented", True), ("SUCCESS", 1), ([], True)):
+            with self.subTest(status=status, mode=mode), self.assertRaises(ValueError):
+                status_marker(status, ascii_only=mode)

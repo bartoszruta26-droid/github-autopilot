@@ -1,6 +1,9 @@
 # Kolejka rozwojowa AutoPilot — 2026-12-03
 Źródła: main 065a7ff (0.39.3), PR #37 1aa6312 (773 testy, 19 pominiętych, CI 47123806072), PR #36 f0b3d76 (skills i EDGE-40), 872581d (0.38.1), PR #1–37, evaluation.md i publication/README.md. Lista rozpoznanych zaległości, nie dowód ukończenia testów hosta.
 
+## Rozliczenie 0.39.4
+R39-01..03 i L-08: DONE, wydanie prywatne 0.39.4, CI 47126365436 (775 testów, 19 pominiętych), main c547609e2a99533054c1ea830cf913223aec49fa; odczyt 40/40 plików, manifest kompatybilny semantycznie. Pozostałe bramki rzeczywistego hosta nie są zaliczone przez te dowody.
+
 ## Procedura sesji
 Odczytaj aktualny HEAD, PR, CI, ROADMAP.md i ten backlog z autoryzowanego ref. Cel 24 rzeczywistych zweryfikowanych jednostek, nie limit. Wybieraj zadania według zależności; zapisuj i weryfikuj każdą jednostkę. Stosuj concurrency.md: osobny stan i warunkowy zapis. DONE wymaga dowodu; test nieprzeprowadzony = NOT_RUN. Nie mieszaj wersji. Scalenie, publikacja, infrastruktura i delegacja wymagają rzeczywistej dostępności i osobnej zgody. Nie zakładaj dostępu do innych rozmów.
 
@@ -13,7 +16,7 @@ Odczytaj aktualny HEAD, PR, CI, ROADMAP.md i ten backlog z autoryzowanego ref. C
 | R39-04 | 0.39.5 | Prawdziwy harmonogram NATIVE/FALLBACK/DIRECT_GITHUB, wykonanie po inicjalizacji, retry generowania/zapisu. |
 | R39-05 | 0.39.5 | Test 3/6+ rozmów, osobne/wspólne ref, izolacja, CAS i deduplikacja; no-op probe niejednoznaczny. |
 | R39-06 | 0.39.5 | Konflikt, timeout po zapisie, restart, Retry-After, limit prób, trwałość dowodów i terminu. |
-| R39-07 | 0.39.5 | LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, mobilny raport i pomiar rzeczywistych sesji. |
+| R39-07 | 0.39.5 | LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, mobilny raport i pomiar rzeczywistych sesji; tekstowy profil ASCII przy braku ikon lub jawnym wyborze. |
 | R39-08 | 0.39.6 | Realny Read Aloud Chrome/Brave/Work: potwierdzony dozwolony eksport, responseId, plik, SHA, zgodność audio. |
 | R39-09 | 0.39.6 | Realny BrowserAct Cloud v3: autoryzowany job, transfer, receipt i odzyskiwanie bez duplikacji. |
 | R39-10 | 0.39.6 | Piper PL: legalny model, jakość, tempo/pauzy, MP3 CBR 320 kb/s, SoXR VHQ; FFprobe przy żądanych WAV/FLAC/AAC. |
@@ -55,7 +58,7 @@ Zachowaj audyt skills i EDGE-40 w PR #36. Numery są planem. Preferowany prywatn
 | C40-27 | 0.40.6 | Migracja, kompatybilność, plan wycofania, dowody CI i warunkowe wydanie. |
 
 ## EDGE-40 — plan z PR #36
-Pełne kryteria w ROADMAP.md gałęzi feat/0.40-skill-audit. Brak dowodu uruchomienia na tablecie.
+Pełne kryteria w ROADMAP.md tej gałęzi. Brak dowodu uruchomienia na tablecie.
 | ID | Zakres |
 |---|---|
 | EDGE-40-01 | Host: skill, Apps SDK/MCP, Chat, Work, przeglądarka, Android. |
