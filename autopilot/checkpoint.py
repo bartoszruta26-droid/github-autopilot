@@ -12,7 +12,10 @@ from pathlib import Path
 import re
 import tempfile
 
-from autopilot.time_budget import validate_budget
+from autopilot.time_budget import validate_budget, _instant
+from autopilot.concurrency import exclusive_file_lock, validate_session_id
+
+MAX_OPERATION_ATTEMPTS = 3
 
 
 def validate_dependencies(tasks):
@@ -104,6 +107,8 @@ def validate_checkpoint(checkpoint):
     if "branch" in checkpoint and (not isinstance(checkpoint["branch"], str) or
                                    not checkpoint["branch"].strip()):
         raise ValueError("Invalid checkpoint branch")
+    if "sessionId" in checkpoint:
+        validate_session_id(checkpoint["sessionId"])
     tasks = checkpoint.get("tasks")
     validate_dependencies(tasks)
     task_by_id = {task["id"]: task for task in tasks}
@@ -231,11 +236,14 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
             if task["state"] == state:
                 return {"action": action, "taskId": task["id"]}
     done = {task["id"] for task in tasks if task["state"] == "DONE"}
-    for task in tasks:
-        if (task["state"] == "READY" and set(task["dependsOn"]) <= done
-                and not task.get("externalDependsOn")):
-            if task.get("operationKey") in confirmed:
-                return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
+    ready = [task for task in tasks
+             if task["state"] == "READY" and set(task["dependsOn"]) <= done
+             and not task.get("externalDependsOn")]
+    for task in ready:
+        if task.get("operationKey") in confirmed:
+            return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
+    for task in ready:
+        if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
             return {"action": "EXECUTE", "taskId": task["id"]}
     if len(done) == len(tasks):
         return {"action": "COMPLETE", "taskId": None}
@@ -259,10 +267,13 @@ def load_checkpoint_file(path):
 
 
 def save_checkpoint_file(checkpoint, path, expected_revision=None):
-    """Atomically replace a local checkpoint, rejecting stale revisions.
+    """Serialize cooperating local writers around revision check and replace."""
+    path = Path(path)
+    with exclusive_file_lock(path):
+        return _save_checkpoint_locked(checkpoint, path, expected_revision)
 
-    A revision check is not a cross-process lock. For GitHub use blob-SHA CAS.
-    """
+
+def _save_checkpoint_locked(checkpoint, path, expected_revision):
     validate_checkpoint(checkpoint)
     if expected_revision is not None and (
         type(expected_revision) is not int or expected_revision < 0
@@ -271,9 +282,41 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
     path = Path(path)
     if path.exists():
         previous = load_checkpoint_file(path)
-        for field in ("version", "repository", "branch"):
+        for field in ("version", "repository", "branch", "sessionId"):
             if previous.get(field) != checkpoint.get(field):
                 raise ValueError(f"Checkpoint identity changed: {field}")
+        if "timeBudget" in previous:
+            if "timeBudget" not in checkpoint:
+                raise ValueError("Existing time budget cannot be removed")
+            before, after = previous["timeBudget"], checkpoint["timeBudget"]
+            if any(_instant(before[key]) != _instant(after[key])
+                   for key in ("startedAt", "deadlineAt")):
+                raise ValueError("Existing time budget cannot be reset")
+            if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
+                raise ValueError("Saved clock observation cannot regress")
+        # Prevent a restart from losing durable operation identity and attempts.
+        updated_tasks = {task["id"]: task for task in checkpoint["tasks"]}
+        for prior in previous["tasks"]:
+            current = updated_tasks.get(prior["id"])
+            if current is None:
+                if (prior["state"] in {"ACTIVE", "VERIFY", "DONE"}
+                        or "operationKey" in prior or prior.get("attempts", 0) > 0):
+                    raise ValueError("Cannot remove task with execution evidence")
+                continue
+            if prior["state"] == "DONE":
+                if current["state"] != "DONE":
+                    raise ValueError("Completed task cannot be requeued")
+                if current["acceptance"] != prior["acceptance"]:
+                    raise ValueError("Completed acceptance criteria cannot change")
+                if not set(prior["evidence"]) <= set(current["evidence"]):
+                    raise ValueError("Completed task evidence cannot be removed")
+                if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
+                    raise ValueError("Completed commit identity cannot change")
+            if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
+                raise ValueError("Existing operationKey cannot change")
+            if ("attempts" in prior and ("attempts" not in current
+                    or current["attempts"] < prior["attempts"])):
+                raise ValueError("Saved attempt counter cannot regress or disappear")
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)

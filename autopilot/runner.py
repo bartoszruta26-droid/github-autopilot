@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 
+from autopilot.concurrency import exclusive_file_lock, session_state_key
+
 
 def stamp():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -36,7 +38,76 @@ def verify_repo(repo):
 
 
 def changes(cwd):
-    return sorted(line[3:] for line in git(cwd, "status", "--porcelain", "--untracked-files=all").splitlines() if len(line) > 3)
+    """Read literal paths, including both sides of renames/copies."""
+    raw = subprocess.run(
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+        cwd=cwd, check=True, capture_output=True).stdout
+    if not raw:
+        return []
+    if not raw.endswith(b"\0"):
+        raise ValueError("Incomplete Git status record")
+    fields = iter(raw[:-1].split(b"\0"))
+    paths = set()
+    for field in fields:
+        if len(field) < 4 or field[2:3] != b" ":
+            raise ValueError("Invalid Git status record")
+        status = field[:2]
+        paths.add(field[3:].decode("utf-8"))
+        if b"R" in status or b"C" in status:
+            original = next(fields, b"")
+            if not original:
+                raise ValueError("Missing original Git path")
+            paths.add(original.decode("utf-8"))
+    return sorted(paths)
+
+
+def _protected(path):
+    normalized = path.casefold()
+    return (normalized in {".github", ".git", ".gitignore"}
+            or normalized.startswith((".github/", ".git/")))
+
+
+def _nul_paths(cwd, *args):
+    raw = subprocess.run(["git", *args], cwd=cwd, check=True,
+                         capture_output=True).stdout
+    if not raw:
+        return set()
+    if not raw.endswith(b"\0"):
+        raise ValueError("Incomplete Git path list")
+    return {path.decode("utf-8") for path in raw[:-1].split(b"\0")}
+
+
+def _stage_reviewed_paths(cwd, files):
+    # A staged deletion or rename source is absent from both index and tree.
+    # Retain it in the reviewed set, but do not pass it to git add again.
+    indexed = _nul_paths(cwd, "ls-files", "-z", "--cached")
+    candidates = [path for path in files if path in indexed
+                  or (cwd / path).exists() or (cwd / path).is_symlink()]
+    if candidates:
+        git(cwd, "--literal-pathspecs", "add", "--", *candidates)
+    staged = _nul_paths(cwd, "diff", "--cached", "--name-only", "--no-renames", "-z")
+    if not staged or not staged <= set(files) or any(_protected(path) for path in staged):
+        raise RuntimeError("Staged changes do not match reviewed path scope")
+
+
+def _check_state_location(worktree, state):
+    """Refuse to write private state into Git metadata or tracked worktree paths."""
+    if state != state.resolve():
+        raise ValueError("State directory identity changed")
+    git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
+    common_dir = (worktree / git(worktree, "rev-parse", "--git-common-dir")).resolve()
+    if state.is_relative_to(git_dir) or state.is_relative_to(common_dir):
+        raise ValueError("State directory cannot be in Git metadata")
+    if not state.is_relative_to(worktree):
+        return
+    for name in ("report.json", "checkpoint.json", "runner.lock"):
+        path = (state / name).relative_to(worktree).as_posix()
+        if _protected(path):
+            raise ValueError("State directory cannot be in protected paths")
+        status = subprocess.run(["git", "check-ignore", "-q", "--", path],
+                                cwd=worktree, capture_output=True).returncode
+        if status != 0:
+            raise ValueError("State files must be Git-ignored or outside the worktree")
 
 
 def invoke(prompt, cwd):
@@ -59,14 +130,44 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
     if not task.strip() or len(task) > 4000:
         raise ValueError("Task must contain 1–4000 characters")
     worktree = Path(worktree).resolve()
+    git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
+    # Protect the actual worktree/index even when state directories differ.
+    with exclusive_file_lock(git_dir / "autopilot-run"):
+        return _run_locked(worktree, repo, task, passes, cycles, launches, dry_run)
+
+
+def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run):
     if changes(worktree):
         raise RuntimeError("Refusing to start with dirty worktree")
     start = git(worktree, "rev-parse", "HEAD")
-    state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state")))
+    state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state"))).resolve()
+    session = os.environ.get("AUTOPILOT_SESSION_ID")
+    if session is not None:
+        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
+        state = state / session_state_key(repo, ref, session)
     report_path, checkpoint_path = state / "report.json", state / "checkpoint.json"
     total = passes * cycles * launches
     report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
                   base_sha=start, planned=total, committed=0, dry_run=dry_run, status="running", results=[])
+    if not dry_run:
+        try:
+            _check_state_location(worktree, state)
+        except (ValueError, subprocess.CalledProcessError) as exc:
+            report.update(status="failed", error=f"Invalid state location: {exc}",
+                          finished_at=stamp(), head_sha=start)
+            return report
+    state.mkdir(parents=True, exist_ok=True)
+    # A shared report directory also needs exclusion across distinct worktrees.
+    with exclusive_file_lock(state / "runner"):
+        if not dry_run:
+            _check_state_location(worktree, state)
+        return _execute_locked(worktree, repo, task, passes, cycles, launches,
+                               dry_run, state, report_path, checkpoint_path, report)
+
+
+def _execute_locked(worktree, repo, task, passes, cycles, launches,
+                    dry_run, state, report_path, checkpoint_path, report):
+    start, total = report["base_sha"], report["planned"]
     write_json(report_path, report)
     try:
         for p in range(1, passes + 1):
@@ -80,15 +181,20 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
                     if dry_run:
                         entry = dict(pass_number=p, cycle=c, launch=l, status="dry-run", files=[], sha=None, tests="not-run")
                     else:
+                        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
                         response = invoke(prompt, worktree)
+                        if (git(worktree, "rev-parse", "HEAD") != head
+                                or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
+                            raise RuntimeError("Executor changed HEAD or branch outside runner")
+                        _check_state_location(worktree, state)
                         files = changes(worktree)
                         if bool(files) != response["changed"]:
                             raise RuntimeError("Reported changes do not match git status")
-                        if any(f.startswith((".github/", ".git/")) or f == ".gitignore" for f in files):
+                        if any(_protected(f) for f in files):
                             raise RuntimeError("Executor modified protected configuration")
                         sha = None
                         if files:
-                            git(worktree, "add", "--", *files)
+                            _stage_reviewed_paths(worktree, files)
                             git(worktree, "diff", "--cached", "--check")
                             summary = response["summary"].replace("\n", " ")[:65]
                             git(worktree, "commit", "-m", f"autopilot: {summary}")
@@ -99,6 +205,8 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
                                      summary=response["summary"], files=files, sha=sha,
                                      tests=str(response.get("tests", "not-run")))
                     report["results"].append(entry)
+                    if not dry_run:
+                        _check_state_location(worktree, state)
                     write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start, head_sha=git(worktree, "rev-parse", "HEAD"),
                                                      pass_number=p, cycle=c, launch=l, recorded_at=stamp()))
                     write_json(report_path, report)
@@ -110,6 +218,13 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
             report["warning"] = "Dirty worktree retained for inspection (no automatic reset)"
     report["finished_at"] = stamp()
     report["head_sha"] = git(worktree, "rev-parse", "HEAD")
+    if not dry_run:
+        try:
+            _check_state_location(worktree, state)
+        except (ValueError, subprocess.CalledProcessError):
+            report["status"] = "failed"
+            report["state_warning"] = "Unsafe state location; final report returned without another file write"
+            return report
     write_json(report_path, report)
     return report
 

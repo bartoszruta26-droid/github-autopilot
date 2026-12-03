@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.3
+# AutoPilot 0.39.4
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -65,6 +65,12 @@ Stosuj references/code-review.md przy zmianach kodu: odczytaj diff i adekwatne �
 
 ## Bramki wydawnicze
 Stosuj references/release-gates.md: przed scaleniem sprawdź jawne upoważnienie, aktualną głowę i bazę PR, wymagane CI oraz pokrycie przeglądu. Przed publikacją sprawdź rzeczywiste drzewo, pakiet, tożsamość wtyczki, release ID i wzrost wersji; po publikacji odczytaj i zweryfikuj wydanie. Nie powtarzaj aktualizacji po niejednoznacznym wyniku bez uzgodnienia zdalnego stanu.
+
+## RETRY-0.39.4 — rzeczywiste ponowienia i trwałość
+Stosuj references/recovery.md: maksymalnie trzy rzeczywiste próby tej samej operacji w autoryzowanym zakresie, z zachowaniem operationKey i licznika. Po niejednoznacznym zapisie uzgodnij skutek przed ponowieniem. Respektuj Retry-After także przed odczytem kontrolnym, TIME_END i odmowę dostępu. Rozpoznanie wtyczek pozostaje odrębną procedurą. Nie zgłaszaj WORK_VERIFIED z niespójnego stanu inicjalizacji; po wznowieniu nie zmieniaj zapisanego terminu ani nie cofaj ostatniej obserwacji zegara. To procedura wykonawcza, nie gwarancja uruchomienia hosta.
+
+## Równoległe rozmowy i harmonogramy
+Stosuj references/concurrency.md przed wyborem kolejki i każdą współdzieloną mutacją. Oddziel sessionId, checkpoint, raport, budżet oraz gałąź zadaniową; nie zakładaj dostępu do innych rozmów. Przy wspólnym ref wymagaj warunkowego expected_sha i force=false, a przy konflikcie uzgodnij rzeczywisty stan przed ponowieniem. Nie twierdź, że skill zapewnia globalną blokadę lub samodzielny dostęp do ID rozmowy.
 
 ## Jeden ciągły przebieg
 1. Ustal zakres, repozytorium, HEAD, PR i CI. Odczytaj references/planning.md. Przygotuj kolejkę z kryteriami akceptacji.

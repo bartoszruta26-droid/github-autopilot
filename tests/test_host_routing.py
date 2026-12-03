@@ -41,3 +41,15 @@ class HostRoutingTests(unittest.TestCase):
         for kw in ({"host":"AUTO"},{"authorized":1},{"operation":""},{"direct_available":1}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 route(**kw)
+
+    def test_reserved_bare_namespace_requires_provider(self):
+        for operation in ("repo", "ci", "plugin"):
+            with self.subTest(operation=operation):
+                self.assertEqual(route(operation=operation, direct_provider="Replit",
+                    work_authorized=True)["action"], "BLOCKED")
+
+    def test_noncanonical_operation_rejected(self):
+        for operation in ("Repo.write", "repo..write", "repo. write", "repo/write",
+                          "repo.write\x7f", "repo.write\n", "repo."):
+            with self.subTest(operation=operation), self.assertRaises(ValueError):
+                route(operation=operation)

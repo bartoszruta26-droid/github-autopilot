@@ -49,3 +49,76 @@ class PrivatePackageTests(unittest.TestCase):
             source=self.fixture(Path(d))
             with self.assertRaises(ValueError):
                 prepare_private(source,source/"bad.zip")
+
+
+    def test_duplicate_manifest_keys_are_rejected_at_any_depth(self):
+        for name in ("plugin.json", ".codex-plugin/plugin.json"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                source = self.fixture(root)
+                path = source/name
+                raw = path.read_text(encoding="utf-8").replace(
+                    '"displayName": "Example"', '"displayName": "Other", "displayName": "Example"')
+                path.write_text(raw, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    prepare_private(source, root/"bad.zip")
+
+    def test_nonfinite_json_values_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            for name in ("plugin.json", ".codex-plugin/plugin.json"):
+                path = source/name
+                path.write_text(path.read_text(encoding="utf-8").replace(
+                    '"displayName": "Example"', '"displayName": Infinity'), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                prepare_private(source, root/"bad.zip")
+
+    def test_nested_hidden_compat_directory_is_not_allowed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            hidden = source/"skills/example/.codex-plugin"
+            hidden.mkdir()
+            (hidden/"private.json").write_text("{}", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                prepare_private(source, root/"bad.zip")
+
+    def test_output_symlink_does_not_replace_other_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            target = root/"existing.zip"
+            target.write_bytes(b"keep")
+            alias = root/"alias.zip"
+            alias.symlink_to(target)
+            with self.assertRaises(ValueError):
+                prepare_private(source, alias)
+            self.assertEqual(target.read_bytes(), b"keep")
+
+    def test_failed_archive_verification_preserves_previous_package(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            output = root/"private.zip"
+            prepare_private(source, output)
+            original = output.read_bytes()
+            (source/"skills/example/SKILL.md").write_text("changed", encoding="utf-8")
+            before = set(root.iterdir())
+            with patch.object(zipfile.ZipFile, "testzip", return_value="plugin.json"):
+                with self.assertRaises(ValueError):
+                    prepare_private(source, output)
+            self.assertEqual(output.read_bytes(), original)
+            self.assertEqual(set(root.iterdir()), before)
+
+    def test_successful_package_replaces_previous_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            output = root/"private.zip"
+            prepare_private(source, output)
+            (source/"skills/example/SKILL.md").write_text("changed", encoding="utf-8")
+            prepare_private(source, output)
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.read("skills/example/SKILL.md"), b"changed")

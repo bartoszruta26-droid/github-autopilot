@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.3).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.4).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -148,3 +148,11 @@ Zob. [noty wydania](RELEASE_NOTES.md). Wersja manifestu nie potwierdza instalacj
 
 ## Wydanie prywatne 0.39.3
 Nowe: wykonanie przed raportem, krótkie komunikaty z ikonami i rzeczywistymi znacznikami czasu, domyślny MP3 320 kb/s CBR i SoXR VHQ, wspólny budżet audio, prywatne pliki, kontrola odbioru i odzyskiwania BrowserAct oraz eksperymentalny adapter HiFi-GAN+ WaveNet z analizą A/B. Wydanie skill nie instaluje lokalnych modułów Python ani wag ONNX. Testy syntetyczne nie potwierdzają jakości wytrenowanego modelu ani rzeczywistego eksportu natywnego lektora; te bramki pozostają otwarte. Nie gwarantuje ukończenia harmonogramu ani emisji komunikatów podczas blokującego wywołania. Kod źródłowy adaptera oparty na audiosronnx (Apache-2.0, Copyright 2026 TigreGóticoLda), bez dystrybucji wag.
+
+## Kandydat 0.39.4
+Linia poprawek 0.39.x: spójne dowody inicjalizacji, migracja pełnego nagłówka harmonogramu, poprawne przesunięcia ISO 8601, ochrona zapisanego budżetu, odzyskiwanie znanych skutków przed nowym zapisem i klasyfikator maksymalnie trzech rzeczywistych prób. Przy rate limit respektuje czas ponowienia także przed odczytem kontrolnym. Zob. references/recovery.md i RELEASE_NOTES.md. Pomocniki Python są lokalne; tekstowe procedury są częścią pakietu skill. Nie oznacza to jeszcze publikacji ani testu rzeczywistego harmonogramu w hoście.
+
+Dodatkowe zabezpieczenia kandydata: trwała historia DONE, limit prób we wszystkich planerach, unikalne dowody wymaganych workflow, migracja BrowserAct/LF/CRLF i atomowa podmiana sprawdzonego prywatnego ZIP. Nie zmieniono automatycznie harmonogramów ani uprawnień.
+
+## Równoległe przebiegi 0.39.4
+Odrębne przestrzenie stanu i gałęzi, blokady lokalnego checkpointu i wykonawcy (POSIX flock), warunkowy zapis GitHub i protokół konfliktu. [Instrukcja współbieżności](chatgpt-plugin/skills/github-batch-operator/references/concurrency.md). Opcjonalne AUTOPILOT_SESSION_ID izoluje raporty lokalnego runnera. Wtyczka skills-only nie uruchamia centralnego koordynatora, nie odczytuje automatycznie innych czatów i nie zapewnia rozproszonego exactly-once.

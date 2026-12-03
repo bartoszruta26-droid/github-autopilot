@@ -24,3 +24,6 @@ Run from the repository root:
     python publication/prepare_public.py --output .autopilot-state/github-autopilot-public-DRAFT.zip
 
 Optional: --logo-png path/to/verified-logo.png. This is a deliberately incomplete draft ZIP, never a submission-ready package. The script does not mutate private source, submit, or claim to verify URLs. Inspect the package and resolve every blocker before portal upload. The publisher must review legal terms independently.
+
+## Private package integrity — 0.39.4
+`prepare_private.py` rejects duplicate manifest keys, non-finite JSON constants, nested hidden files and output symlinks. It builds and verifies a temporary ZIP in the destination directory before atomic replacement; a failed build or readback leaves the previous package intact. This is local file integrity, not a publication receipt or a cross-process lock.

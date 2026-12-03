@@ -60,6 +60,7 @@ def merge_gate(*, expected_head, observed_head, reviewed_base, observed_base,
         reasons.append("BASE_CHANGED")
     if draft or not mergeable:
         reasons.append("PR_NOT_MERGEABLE")
+    seen_runs, seen_jobs = set(), set()
     for name in required_workflows:
         rows = [x for x in checks if isinstance(x, dict) and x.get("name") == name]
         if len(rows) != 1:
@@ -74,6 +75,11 @@ def merge_gate(*, expected_head, observed_head, reviewed_base, observed_base,
                 or any(type(i) is not int or i < 1 for i in ids)
                 or len(set(ids)) != len(ids)):
             reasons.append("CI_UNVERIFIED:" + name)
+            continue
+        if row["runId"] in seen_runs or seen_jobs.intersection(ids):
+            reasons.append("CI_EVIDENCE_REUSED:" + name)
+        seen_runs.add(row["runId"])
+        seen_jobs.update(ids)
     if (review.get("headSha") != expected_head or review.get("reviewComplete") is not True
             or review.get("hasBlockingFindings") is not False
             or review.get("hasUnresolvedHigh") is not False):

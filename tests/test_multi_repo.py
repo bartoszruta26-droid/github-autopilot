@@ -98,3 +98,31 @@ class MultiRepoTests(unittest.TestCase):
     def test_pending_ci_protects_same_branch_from_new_writes(self):
         p = project("o/a", 1, [task("one", "VERIFY"), task("two")])
         self.assertEqual(multi_repo.select_next([p])["action"], "VERIFY_REMOTE")
+
+    def test_confirmed_later_ready_precedes_new_write_on_same_branch(self):
+        p = project("o/a", 1, [task("new"), task("existing")])
+        p["checkpoint"]["tasks"][1]["operationKey"] = "confirmed"
+        self.assertEqual(multi_repo.select_next([p], confirmed_operations={"confirmed"}),
+                         {"action": "VERIFY_EXISTING", "repository": "o/a", "taskId": "existing"})
+
+    def test_unconfirmed_external_dependency_does_not_skip_to_verification(self):
+        a = project("o/a", 1, [task("one", "DONE")])
+        b = project("o/b", 100, [task("new"), task("existing", external=["o/a#one"])])
+        b["checkpoint"]["tasks"][1]["operationKey"] = "confirmed"
+        p = multi_repo.select_next([a,b], confirmed_operations={"confirmed"})
+        self.assertEqual((p["action"],p["taskId"]),("EXECUTE","new"))
+
+    def test_exhausted_ready_task_does_not_block_independent_project(self):
+        a = project("o/a", 100, [{**task("old"), "attempts": 3}])
+        b = project("o/b", 1, [{**task("new"), "attempts": 2}])
+        self.assertEqual(multi_repo.select_next([a,b]),
+                         {"action": "EXECUTE", "repository": "o/b", "taskId": "new"})
+
+    def test_exhausted_ready_only_is_blocked(self):
+        a = project("o/a", 100, [{**task("old"), "attempts": 3}])
+        self.assertEqual(multi_repo.select_next([a])["action"], "BLOCKED")
+
+    def test_exhausted_operation_still_verifies_existing_effect(self):
+        a = project("o/a", 100, [{**task("old"), "attempts": 3, "operationKey": "known"}])
+        self.assertEqual(multi_repo.select_next([a], confirmed_operations=["known"])["action"],
+                         "VERIFY_EXISTING")

@@ -1,7 +1,7 @@
 """Pure multi-repository planner. No GitHub writes or implicit authorization."""
 
 import re
-from .checkpoint import validate_checkpoint, validate_dependencies
+from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS
 
 
 def select_next(projects, last_repository=None, observed_heads=None,
@@ -120,6 +120,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
             # Do not change this branch while its evidence is being verified.
             continue
         done = {t["id"] for t in queue if t["state"] == "DONE"}
+        ready = []
         for task in queue:
             if task["state"] != "READY" or not set(task["dependsOn"]) <= done:
                 continue
@@ -127,9 +128,14 @@ def select_next(projects, last_repository=None, observed_heads=None,
                    or stale(d.split("#", 1)[0])
                    for d in task.get("externalDependsOn", [])):
                 continue
+            ready.append(task)
+        # Reconcile a known effect on this branch before another mutation.
+        for task in ready:
             if task.get("operationKey") in confirmed_operations:
                 return result("VERIFY_EXISTING", key, task)
-            return result("EXECUTE", key, task)
+        for task in ready:
+            if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
+                return result("EXECUTE", key, task)
     if pending:
         return result("VERIFY_REMOTE", *pending[0])
     if all(t["state"] == "DONE" for t in tasks.values()):

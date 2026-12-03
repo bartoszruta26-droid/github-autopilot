@@ -21,3 +21,22 @@ Najpierw odczytaj tożsamość repozytorium i gałęzi oraz aktualny HEAD. Nie o
 
 ## Naprawa CI 0.35
 Stosuj ci-diagnostics.md przed zmianą kodu po błędzie CI. Potwierdź przyczynę i odtwórz błąd; nie osłabiaj testów. Awaria infrastruktury nie jest dowodem regresji. Przy ponowieniu respektuj uprawnienia i limit dwóch ponowień.
+
+## RETRY-0.39.4 — decyzja po rzeczywistym błędzie
+Zachowaj stały operationKey oraz liczbę faktycznie zakończonych niepowodzeniem prób tej operacji. Po pierwszej i drugiej próbie wolno ponowić przejściowy błąd odczytu, generowania, weryfikacji albo zapisu tylko w nadal autoryzowanym zakresie i przed terminem. Odkrywanie integracji według integration-retry.md pozostaje osobne; wzmianka @ nie jest próbą wywołania. Nie zeruj licznika przy zmianie strategii tej samej operacji.
+
+| Obserwacja | Następna czynność |
+|---|---|
+| Odmowa lub wymagana zgoda | BLOCKED / AWAIT_CONFIRMATION; bez ponowienia |
+| TIME_END | Zachowaj nierozstrzygnięte ACTIVE/VERIFY; bez nowej operacji |
+| RATE_LIMIT | OBSERVE_RETRY_AFTER albo WAIT_RETRY_AFTER; respektuj ograniczenie również przed odczytem kontrolnym |
+| Nieznany skutek zapisu | RECONCILE_WRITE: odczytaj historię, HEAD i plik, gdy dostęp i czas na to pozwalają |
+| Istniejący skutek zapisu | VERIFY_EXISTING; bez drugiego zapisu |
+| Potwierdzony brak skutku, konflikt lub nieaktualny HEAD/blob | REPLAN_WRITE; uzgodnij zakres i treść |
+| Potwierdzony brak skutku, świeży HEAD/blob, błąd przejściowy | RETRY, maksymalnie do trzeciej rzeczywistej próby |
+| Nieznana przyczyna lub błędne dane wejściowe | INSPECT / REVIEW_INPUT; nie powtarzaj w ciemno |
+| Trzecie niepowodzenie | CHANGE_STRATEGY; nie planuj czwartej próby; nierozstrzygnięty zapis nadal wymaga uzgodnienia |
+
+Pomocnik `autopilot.scheduled_start.operation_retry` zwraca jedną decyzję, attempts, nextAttempt, delaySeconds i reconcileRequired na podstawie niezależnie zaobserwowanych danych. nextAttempt to plan, nie wykonana próba. delaySeconds nie oznacza odczekania; przed rzeczywistym wywołaniem potwierdź wygaśnięcie ograniczenia, uprawnienia, termin i stan zapisu. Brak możliwości oczekiwania oznacza zachowanie stanu i wykonanie niezależnego dozwolonego zadania albo raport blokady. Pomocnik nie wykonuje sieci, nie aktywuje wtyczek i nie nadaje uprawnień.
+
+Przy wznowieniu odzyskaj licznik attempts zapisany dla operationKey. Lokalna kontrola następnej rewizji odrzuca jego zmniejszenie, usunięcie lub podmianę klucza. Zdalny zapis nadal wymaga uzgodnienia z aktualnym blob SHA; nie zakładaj automatycznej blokady współbieżności.
