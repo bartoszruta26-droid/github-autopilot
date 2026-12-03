@@ -28,7 +28,7 @@ class OperationRetryTests(unittest.TestCase):
         self.assertIsNone(self.decide(attempts=4)["nextAttempt"])
 
     def test_ambiguous_write_never_replayed_without_readback(self):
-        for failure in ("TRANSIENT", "AMBIGUOUS", "UNKNOWN", "RATE_LIMIT"):
+        for failure in ("TRANSIENT", "AMBIGUOUS", "UNKNOWN"):
             with self.subTest(failure=failure):
                 self.assertEqual(self.decide(stage="WRITE", failure=failure)["action"],
                                  "RECONCILE_WRITE")
@@ -80,3 +80,20 @@ class OperationRetryTests(unittest.TestCase):
                    {"failure": "RATE_LIMIT", "retry_after_seconds": -1}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 self.decide(**kw)
+
+    def test_rate_limit_precedes_remote_write_reconciliation(self):
+        for effect in ("UNKNOWN", "PRESENT", "ABSENT"):
+            with self.subTest(effect=effect):
+                args = dict(stage="WRITE", failure="RATE_LIMIT", effect=effect)
+                self.assertEqual(self.decide(**args)["action"], "OBSERVE_RETRY_AFTER")
+                self.assertEqual(self.decide(**args, retry_after_seconds=30)["action"],
+                                 "WAIT_RETRY_AFTER")
+        self.assertEqual(self.decide(stage="WRITE", failure="RATE_LIMIT",
+                                    retry_after_seconds=0)["action"], "RECONCILE_WRITE")
+        self.assertEqual(self.decide(stage="WRITE", failure="RATE_LIMIT",
+                                    effect="PRESENT", retry_after_seconds=0)["action"],
+                         "VERIFY_EXISTING")
+
+    def test_third_rate_limited_read_does_not_schedule_a_fourth_attempt(self):
+        self.assertEqual(self.decide(attempts=3, failure="RATE_LIMIT",
+                                    retry_after_seconds=30)["action"], "CHANGE_STRATEGY")
