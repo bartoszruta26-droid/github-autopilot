@@ -83,3 +83,6 @@ Każdy krok ma osobną kontrolę stanu; nie uruchamiaj całej sekwencji od pocz�
 
 ## Ochrona transportu HTTP
 Oba klienty HTTP jawnie wyłączają automatyczne proxy środowiska; konfiguracja pośrednika wymaga odrębnego projektu i zgody. Błędy protokołu http.client (w tym BadStatusLine i IncompleteRead) są mapowane na komunikaty bez treści odpowiedzi, podpisanych URL i fragmentów danych. Staging nie jest publikowany po błędzie. Nie zapisuj tracebacków z lokalnymi zmiennymi ani surowych wyjątków z warstwy transportowej.
+
+## Walidacja hostów magazynu
+Lista dozwolonych hostów jest ograniczona do 64 dokładnych nazw DNS (ASCII, poprawne etykiety, bez adresów IP, wildcardów i lokalnych końcówek). Nadal musi pochodzić z niezależnie zweryfikowanej konfiguracji operatora, nie z odpowiedzi dostawcy. Nie jest to pełna ochrona przed DNS rebinding: środowisko wykonawcze musi egzekwować zaufany DNS i reguły wyjściowego ruchu sieciowego. Nie stosuj tego modułu jako ogólnego serwera pobierającego URL od niezaufanych użytkowników.

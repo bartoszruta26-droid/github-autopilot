@@ -48,10 +48,19 @@ def _socket_timeout(timeout, deadline):
 
 
 def _validate_hosts(hosts):
-    if (not isinstance(hosts, (list, tuple)) or not hosts or
-            any(not isinstance(h, str) or not re.fullmatch(
-                r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", h) or "." not in h for h in hosts)):
+    # DNS names only: no IP literals, wildcards, empty or oversized labels,
+    # local-only suffixes, or numeric final labels (ambiguous IPv4 syntax).
+    if not isinstance(hosts, (list, tuple)) or not 1 <= len(hosts) <= 64:
         raise ValueError("Expected explicitly approved exact storage hosts")
+    for host in hosts:
+        if not isinstance(host, str) or len(host) > 253:
+            raise ValueError("Invalid approved storage hostname")
+        labels = host.split(".")
+        if (len(labels) < 2 or not all(re.fullmatch(
+                r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in labels) or not re.search(r"[a-z]", labels[-1])
+                or labels[-1] in {"localhost", "local", "internal", "lan", "home", "onion"}):
+            raise ValueError("Invalid approved storage hostname")
 
 
 def _approved_url(value, hosts):

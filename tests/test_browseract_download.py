@@ -96,3 +96,19 @@ class DownloadTests(unittest.TestCase):
                 self.fetch()
             self.assertTrue(caught.exception.__suppress_context__)
             self.assertEqual(list(self.root.iterdir()),[])
+
+    def test_invalid_storage_host_allowlist_rejected_before_network(self):
+        for host in ("127.0.0.1","169.254.169.254","0x7f.0.0.0x1",
+                     "example..com","-host.example","host-.example",
+                     "host.local","host.internal","*.example.com","host.example.",
+                     "a"*64+".example","localhost"):
+            self.row["download_url"]="https://"+host+"/file"
+            with self.subTest(host=host),self.assertRaises((ValueError,DownloadError)):
+                self.fetch(approved_hosts=[host])
+        self.open.assert_not_called()
+
+    def test_rejects_non_ascii_or_oversized_allowlists(self):
+        for hosts in (["żółć.example"],["storage.example.invalid"]*65,["a"*254+".example"]):
+            with self.subTest(hosts=hosts),self.assertRaises(ValueError):
+                self.fetch(approved_hosts=hosts)
+        self.open.assert_not_called()
