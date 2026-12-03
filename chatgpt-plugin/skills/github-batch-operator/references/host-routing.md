@@ -9,3 +9,8 @@ Rozpoznaj rzeczywisty host CHAT/WORK/UNKNOWN niezależnie od Bootstrap i trybu w
 5. Raportuj host, podstawę obserwacji, trasę DIRECT/WORK_NATIVE/BLOCKED i uzasadnienie. Licz rzeczywiste operacje i ukończone zadania. quotaSavings = null bez wiarygodnych danych. Nie obchodź limitów ani mechanizmów potwierdzenia platformy.
 
 Pomocnik autopilot.host_routing.route_operation klasyfikuje przekazane obserwacje. Nie przełącza hosta, nie uruchamia agenta, nie steruje naliczaniem limitów i nie nadaje uprawnień.
+
+## Browser 0.39.1
+Przy narracji rozpoznaj rozszerzenie Browser, które w trybie odczytu nie może klikać. Przy BROWSER_CONTEXT_MISSING nie deklaruj dostępu. Jeżeli istniejące Work oferuje rzeczywiste sterowanie i eksport, zastosuj browser-audio.md; nie uruchamiaj samoczynnie nowej sesji Work.
+
+Rozpoznaj również BrowserAct, jeśli jest dostępna; wybieraj przez kryteria browser-audio.md i select_browser_provider. Sama instalacja nie stanowi dowodu sterowania, eksportu, zgodności sesji ani dostępu do pliku.

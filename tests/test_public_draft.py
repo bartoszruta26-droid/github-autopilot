@@ -23,6 +23,7 @@ class PublicDraftTests(unittest.TestCase):
                 ext = manifest["extensions"]["com.openai"]
                 self.assertEqual(ext["interface"], compat["interface"])
                 self.assertEqual(ext["interface"]["category"], "Developer Tools")
+                self.assertTrue(ext["publication"]["release_notes"].startswith(manifest["version"] + " "))
                 self.assertTrue(all(len(p) <= 128 for p in ext["interface"]["defaultPrompt"]))
                 self.assertEqual(len(ext["review"]["prompts"]), 5)
                 self.assertNotIn("privacyPolicyURL", ext["interface"])

@@ -10,3 +10,6 @@ AutoPilot koordynuje jedną autoryzowaną kolejkę. Work wykonuje konieczne oper
 6. Raportuj faktyczną trasę, stan, dowód, oczekujące potwierdzenie i następny krok. Nie twierdź, że oszczędzono limit Work bez pomiaru. Jeśli nie ma dalszych zadań, zakończ COMPLETE.
 
 Pomocnik autopilot.handoff.handoff_decision klasyfikuje obserwacje. Nie uruchamia Work, nie wysyła wiadomości między sesjami, nie utrwala sam checkpointu i nie automatyzuje potwierdzeń hosta.
+
+## Browser TTS 0.39.1
+Przekazuj wyłącznie konieczne sterowanie i pobranie konkretnej odpowiedzi, z jobId i responseId. Zapisz WORK_PENDING przed kliknięciem. Po zweryfikowanym receipt i dostępie do pliku stosuj browser-audio.md i resume_browser_audio; dopiero faktyczna konwersja pozwala CONTINUE_AUTOPILOT. Nie pytaj ponownie o autoryzowany zakres ani nie powielaj kliknięcia. Nie zakładaj dostępności plików w innym hoście.

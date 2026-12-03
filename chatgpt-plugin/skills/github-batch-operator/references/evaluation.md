@@ -443,3 +443,85 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E373: Routing jest wskazany w SKILL.
 - E374: Pamięć jest wskazana w SKILL.
 - E375: Przekazanie jest wskazane w SKILL.
+
+## Budżet czasu 0.39
+- E376: Termin UTC.
+- E377: Rzeczywisty upływ.
+- E378: Dokładny termin.
+- E379: Przekroczenie.
+- E380: Brak zegara.
+- E381: Brak offsetu.
+- E382: Cofnięcie zegara.
+- E383: Wznowienie bez resetu.
+- E384: Zmiana strefy.
+- E385: Termin absolutny.
+- E386: Nieprawidłowy budżet.
+- E387: Brak mutacji wejścia.
+- E388: Walidacja stanu.
+- E389: Checkpoint.
+- E390: Rezerwa.
+- E391: Cel nie zatrzymuje TIME.
+- E392: TIME_END bez mutacji.
+- E393: Zachowanie ACTIVE.
+- E394: Brak zegara blokuje nową pracę.
+- E395: Jawny hardLimit.
+- E396: Wcześniejszy COMPLETE.
+- E397: Rezerwa blokuje nową pracę.
+- E398: Rezerwa dopuszcza odczyt.
+- E399: USER_STOP.
+
+## Narracja i eksport 0.39
+- E400: odrzuć nieprawidłowy tekst i formaty.
+- E401: odrzuć niebezpieczną nazwę pliku.
+- E402: nie nadpisuj pliku.
+- E403: rzeczywisty eksport i kontrola czterech formatów, gdy narzędzia są dostępne.
+
+## Resampling Hi-Res 0.39
+- E404: domyślny profil 24 bit / 96 kHz.
+- E405: wszystkie 25 kombinacji PCM WAV z rzeczywistym odczytem kodeka, głębi i częstotliwości.
+- E406: jawne limity MP3 i AAC, brak przypisywania głębi PCM.
+- E407: profil FLAC 16/24 bit.
+- E408: odrzucenie nieprawidłowych parametrów.
+- E409: rzeczywisty eksport z libsoxr VHQ i manifest.
+- E410: CI wymaga rzeczywistego testu audio, nie tylko pominiętego testu opcjonalnego.
+
+## Piper i Browser/Work 0.39.1
+- E411: Brak modelu Piper blokuje syntezę.
+- E412: Nieznany silnik odrzuć.
+- E413: Adapter Piper i import zachowują źródło.
+- E414: Brak pliku importu.
+- E415: Nieukończone pobranie.
+- E416: Inny jobId.
+- E417: Ścieżka poza katalogiem.
+- E418: Niezgodny hash lub rozmiar.
+- E419: Symlink odrzuć.
+- E420: Częściowy plik.
+- E421: Oczekiwanie na konkretny marker.
+- E422: Ograniczony czas oczekiwania.
+- E423: Niepoprawny job lub timeout.
+- E424: Rzeczywista konwersja bez nadpisania.
+- E425: Atomowy marker.
+- E426: Browser tylko do odczytu nie klika.
+- E427: Dostępny Work z eksportem.
+- E428: Chat przygotowuje przekazanie.
+- E429: Brak eksportu bez kliknięcia.
+- E430: Potwierdzenie hosta respektowane.
+- E431: WORK_PENDING nie powiela kliknięcia.
+- E432: Powrót bez kontroli przeglądarki.
+- E433: Inna odpowiedź lub rewizja odrzucona.
+- E434: Niekompletny receipt.
+- E435: Budżet i autoryzacja.
+- E436: Zmieniony HEAD.
+- E437: Niepoprawny identyfikator.
+- E438: Rzeczywisty powrót po konwersji.
+
+## Wybór dostawcy przeglądarki
+- E439: Preferuj właściwy Browser.
+- E440: BrowserAct przy braku kontroli Browser.
+- E441: Wszystkie sześć obserwacji wymagane.
+- E442: Brak kandydatów nie oznacza dostępności.
+- E443: Powielony dostawca odrzucony.
+- E444: Błędny dowód lub flaga odrzucone.
+- E445: Zaobserwowany BrowserAct w istniejącym Work.
+- E446: Odczyt nie zastępuje kontroli mimo poprzednich flag.
+- E447: Chat i WORK_PENDING nie inicjują ponownego kliknięcia.

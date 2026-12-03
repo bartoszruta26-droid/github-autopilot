@@ -10,3 +10,6 @@ Przypadek regresji: wykonano 2 z 24 zadań, GitHub i zapis dostępne, kolejka ni
 6. Raportuj liczbę unikalnych zweryfikowanych jednostek, ukończone cele, pozostałą kolejkę, ostatni SHA i przyczynę zakończenia. Nie deklaruj 24/24 bez dowodów. Po raporcie cząstkowym kontynuuj, jeżeli istnieje bezpieczna następna operacja i host pozwala. Nie próbuj obchodzić ograniczeń hosta ani samodzielnie uruchamiać nowych sesji.
 
 Pomocnik autopilot.continuity.decide_run działa na checkpointcie i przekazanych obserwacjach. Nie steruje cyklem życia ChatGPT, nie potwierdza samodzielnie dowodów i nie gwarantuje wykonania 24 zadań. Procedura instruktażowa obowiązuje również wtedy, gdy Python nie jest wykonywany.
+
+## Czas 0.39
+Jeżeli checkpoint zawiera timeBudget, stosuj time-budget.md przed wyborem zadania. TIME_END i TIME_DRAIN są odrębnymi przyczynami zatrzymania, nie COMPLETE. Brak zegara lub jego regresja wymaga odświeżenia obserwacji.

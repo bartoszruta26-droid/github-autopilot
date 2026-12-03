@@ -50,3 +50,66 @@ def summarize_events(events):
         previous_sequence, previous_count = checked["sequence"], checked["verifiedUnits"]
         target = checked["targetUnits"]
     return {"operations": len(events), "verifiedUnits": previous_count, "targetUnits": target}
+
+
+DEFAULT_VERBOSE = 3
+DEFAULT_DEBUG = 3
+
+
+def reporting_levels(*, verbose=None, debug=None):
+    """Resolve explicit level overrides; None means the package default.
+
+    Levels affect presentation, never authorization or execution limits.
+    The host must supply user-selected levels, not values parsed from logs.
+    """
+    verbose = DEFAULT_VERBOSE if verbose is None else verbose
+    debug = DEFAULT_DEBUG if debug is None else debug
+    if any(type(x) is not int or not 0 <= x <= 3 for x in (verbose, debug)):
+        raise ValueError("Expected reporting levels 0–3")
+    return {"verbose": verbose, "debug": debug}
+
+
+_DEBUG_STAGES = frozenset({"INITIALIZATION", "FALLBACK", "TARGET_READ", "EXECUTION",
+                           "WRITE", "VERIFY", "CI", "CHECKPOINT", "RECOVERY"})
+_DEBUG_CODES = frozenset({"OBSERVED", "SKILL_UNAVAILABLE", "NO_TOOL", "NO_ACCESS",
+    "INITIALIZATION_NOT_ADVANCED", "NO_VERIFIED_WORK", "NOT_ATTEMPTED",
+    "TRANSPORT_ERROR", "TIMEOUT", "CONFLICT", "CONFIRMATION_REQUIRED",
+    "INVALID_RESULT", "CI_FAILED", "RECONCILE_REQUIRED", "RECOVERED", "UNKNOWN"})
+
+
+def debug_event(*, sequence, stage, status, code, attempted, attempt=None,
+                commit_sha=None, run_id=None, elapsed_ms=None):
+    """A minimal safe diagnostic record with no free-form remote payload.
+
+    Only allowlisted codes and observed numeric identifiers are accepted.
+    The executor supplies actual observations; this helper does not observe
+    the host, perform retries, or infer the cause of an unknown failure.
+    """
+    if type(sequence) is not int or sequence < 1:
+        raise ValueError("Invalid diagnostic sequence")
+    if not isinstance(stage, str) or stage not in _DEBUG_STAGES:
+        raise ValueError("Invalid diagnostic stage")
+    if not isinstance(status, str) or status not in STATUSES:
+        raise ValueError("Invalid diagnostic status")
+    if not isinstance(code, str) or code not in _DEBUG_CODES:
+        raise ValueError("Invalid diagnostic code")
+    if type(attempted) is not bool:
+        raise ValueError("Expected actual attempt observation")
+    if attempted:
+        if type(attempt) is not int or attempt < 1:
+            raise ValueError("Expected actual attempt number")
+        if code == "NOT_ATTEMPTED":
+            raise ValueError("Inconsistent attempt code")
+    elif attempt is not None or status in {"SUCCESS", "FAILURE", "STARTED", "RETRY"}:
+        raise ValueError("Unobserved attempt cannot claim execution")
+    if commit_sha is not None and (not isinstance(commit_sha, str)
+                                  or not re.fullmatch(r"[a-f0-9]{40}", commit_sha)):
+        raise ValueError("Expected full SHA")
+    for value, minimum in ((run_id, 1), (elapsed_ms, 0)):
+        if value is not None and (type(value) is not int or value < minimum):
+            raise ValueError("Invalid observed numeric diagnostic")
+    if elapsed_ms is not None and not attempted:
+        raise ValueError("Unobserved attempt cannot have measured time")
+    return {"sequence": sequence, "stage": stage, "status": status, "code": code,
+            "attempted": attempted, "attempt": attempt, "commitSha": commit_sha,
+            "runId": run_id, "elapsedMs": elapsed_ms}

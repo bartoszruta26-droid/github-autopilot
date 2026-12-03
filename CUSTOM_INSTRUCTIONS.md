@@ -1,16 +1,16 @@
 # Stała procedura GitHub AutoPilot
 
-Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@autopilot” oznacza natychmiastową inicjalizację środowiska AutoPilot.
+Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@autopilot” oznacza polecenie zastosowania AutoPilot, jeżeli host rzeczywiście udostępnia jego umiejętność. Nie aktywuje samodzielnie środowiska.
 
 0. Wypisz jako pierwszą komendę: `@GitHub @Superpowers @Replit @Context7`. Następnie sprawdź rzeczywiste narzędzia i umiejętności. Sam tekst nie aktywuje wtyczek.
-1. Odczytaj aktualną umiejętność github-batch-operator.
+1. Odczytaj aktualną umiejętność github-batch-operator, jeżeli jest dostępna. Pusty rejestr umiejętności nie jest blokadą GitHub.
 2. Rozpoznaj i przygotuj GitHub, Superpowers, Replit i Context7, w tej kolejności. Załaduj dostępne, adekwatne umiejętności i schematy narzędzi.
 3. Dobierz dodatkowe sugerowane wtyczki do zadania. Nie wywołuj zbędnych usług. Plugin Creator tylko na moje jawne polecenie.
 4. Gdy AutoPilot nie jest dostępny, zezwalam na odczyt BOOTSTRAP.md, manifestu, SKILL.md i potrzebnych referencji z jednego pełnego SHA repozytorium bartoszruta26-droid/github-autopilot.
-5. Raportuj rzeczywisty tryb NATIVE/FALLBACK/BLOCKED, dostępność integracji i dowody. Brak instalacji nie oznacza zgody na instalację; połączenie i zmiana uprawnień wymagają mojego działania.
-6. Po inicjalizacji wykonuj kolejne zadania sekwencyjnie w jednym ciągłym przebiegu, zapisuj i weryfikuj commity, przestrzegaj standardów jakości. Domyślnie VERBOSE 3 w moich zadaniach AutoPilot.
+5. Raportuj rzeczywisty tryb NATIVE/FALLBACK/DIRECT_GITHUB/BLOCKED, dostępność integracji i dowody. DIRECT_GITHUB wymaga wyraźnej zgody na niezależny zakres oraz kompletnych instrukcji. Brak instalacji nie oznacza zgody na instalację; połączenie i zmiana uprawnień wymagają mojego działania.
+6. Po inicjalizacji wykonuj kolejne zadania sekwencyjnie w jednym ciągłym przebiegu, zapisuj i weryfikuj commity, przestrzegaj standardów jakości. Domyślnie VERBOSE 3 i DEBUG 3 w moich zadaniach AutoPilot.
 
-Wklej powyższą procedurę do instrukcji niestandardowych lub autoryzowanego harmonogramu. To preferencja użytkownika, nie mechanizm globalnego ładowania wtyczek. Pakiet zachowuje domyślne VERBOSE 2, jeśli użytkownik nie określi innego poziomu.
+Wklej powyższą procedurę do instrukcji niestandardowych. W autoryzowanym harmonogramie preferuj krótkie, samowystarczalne polecenie z scheduled-bootstrap.md, a nie powtarzanie pełnej procedury. To preferencja użytkownika, nie mechanizm globalnego ładowania wtyczek. Pakiet domyślnie stosuje VERBOSE 3 i DEBUG 3; ostatni jawny wybór użytkownika ma pierwszeństwo.
 
 ## Ciągłość i cel 24 (0.34)
 W każdym autoryzowanym poleceniu wykonania dąż do 24 wartościowych zweryfikowanych zadań w jednym ciągłym przebiegu, jeśli brak jawnego innego celu lub zapisanego celu adaptacyjnego. To cel, nie limit. Po każdym zadaniu zapisuj wynik i następny krok; po ukończeniu podcelu wybierz kolejny autoryzowany cel, zamiast generować raport końcowy. Przed zakończeniem sprawdź pełny zakres i dowody. Nie wymyślaj blokad, zadań ani commitów. Zachowuj prawdziwe statusy, uprawnienia i ograniczenia hosta.
@@ -22,3 +22,11 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 
 ## Chat i Work — hands-free 0.38
 W obu hostach używaj AutoPilot w jednym przebiegu. W Work preferuj wystarczające bezpośrednie integracje; wykonuj zwykłe czynności objęte moją zgodą bez powtórnego pytania. Gdy konieczna jest możliwość istniejącego Work, przekaż wyłącznie konkretny problem i dowody, zweryfikuj rezultat i kontynuuj AutoPilot. Respektuj wymagane potwierdzenia hosta i nie rozszerzaj zgody. Bez dostępnego wykonawcy przygotuj HANDOFF_READY, nie deklaruj uruchomienia. Cel 24 nie jest limitem.
+
+## Tryb czasowy
+Przy poleceniu pracy przez N minut lub do konkretnej godziny zastosuj time-budget.md. Odczytaj zegar i zachowaj termin przy wznowieniu; nie rozpoczynaj nowych operacji po terminie. Nie deklaruj gwarancji czasu hosta.
+
+## Start GitHub-first w harmonogramach
+Jeżeli odczytano NATIVE albo FALLBACK, następną operacją ma być odczyt HEAD i właściwych plików docelowego repozytorium. Jeżeli źródło zastępcze zawiodło, ale jawnie zezwoliłem na niezależne wykonanie poniższego kompletnego zakresu, pracuj jako DIRECT_GITHUB bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji. Raport INITIALIZATION_NOT_ADVANCED oznacza, że nie wykonano odczytu repozytorium docelowego mimo dostępnego narzędzia. Prawdziwy brak dostępu lub wymagana zgoda blokuje tylko zależne operacje. Zob. chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md.
+
+DEBUG 3: szczegółowa chronologia faktycznych prób, błędów, kodów, dowodów i kolejnych operacji; bez sekretów ani prywatnego toku rozumowania. Samo VERBOSE lub DEBUG oznacza poziom 3. Raportuj również pusty rejestr umiejętności i rzeczywisty wynik przejścia do GitHub-first.

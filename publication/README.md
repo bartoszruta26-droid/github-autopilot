@@ -1,4 +1,4 @@
-# Public release preparation — 0.28.0 (DRAFT, NOT SUBMISSION READY)
+# Public release preparation — 0.39.2 (DRAFT, NOT SUBMISSION READY)
 
 The private installation remains unchanged until explicitly published. This is a separate public candidate overlay; no submission or change of audience is authorized by building it.
 
@@ -14,7 +14,7 @@ See listing-draft.json: English listing, Developer Tools category, three concise
 - Confirm country targeting and commerce declaration. No values are inferred.
 - Convert supplied logo.svg to a square PNG (at least 256 px and at most 5 MiB), check actual file and appearance on light/dark backgrounds. Supply it with --logo-png.
 - Confirm public-host access to separately connected GitHub and optional integrations; no fabricated MCP endpoint or private binding. If a concrete required MCP endpoint is needed, resolve it before submission.
-- Verify practical scenarios E01–E128, including new chats, Android, and scheduled sessions; run controlled A/B comparisons. Unit tests are not host integration evidence.
+- Verify practical scenarios scenariusze z references/evaluation.md, including new chats, Android, and scheduled sessions; run controlled A/B comparisons. Unit tests are not host integration evidence.
 - Complete public submission portal validation, domain/developer verification and attestations by the authorized publisher. Skills-only plugins do not require own-MCP review cases, a demo recording or reviewer credentials.
 - No public upload, review submission or publication has been performed.
 
