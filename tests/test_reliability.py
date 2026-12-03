@@ -103,5 +103,51 @@ class ReliabilityTests(unittest.TestCase):
                                     confirmed_operations={"confirmed"}),
                          {"action": "VERIFY_EXISTING", "taskId": "existing"})
 
+
+    def test_existing_time_budget_cannot_be_reset_or_removed(self):
+        from autopilot.time_budget import start_budget
+        start = "2026-12-03T13:00:00Z"
+        budget = start_budget(start, minutes=10)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(timeBudget=budget)
+            save_checkpoint_file(original, path)
+            for replacement in (None, start_budget(start, minutes=15),
+                                start_budget("2026-12-03T13:01:00Z", minutes=9)):
+                updated = deepcopy(original)
+                updated["checkpointRevision"] = 1
+                if replacement is None:
+                    del updated["timeBudget"]
+                else:
+                    updated["timeBudget"] = replacement
+                with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+                self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_saved_clock_observation_cannot_regress(self):
+        from autopilot.time_budget import start_budget, observe_budget
+        budget = start_budget("2026-12-03T13:00:00Z", minutes=10)
+        current = observe_budget(budget, "2026-12-03T13:04:00Z")["budget"]
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(timeBudget=current)
+            save_checkpoint_file(original, path)
+            updated = {**original, "checkpointRevision": 1, "timeBudget": budget}
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(updated, path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path), original)
+
+    def test_saved_clock_observation_can_advance(self):
+        from autopilot.time_budget import start_budget, observe_budget
+        budget = start_budget("2026-12-03T13:00:00Z", minutes=10)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint(timeBudget=budget)
+            save_checkpoint_file(original, path)
+            updated = {**original, "checkpointRevision": 1,
+                "timeBudget": observe_budget(budget, "2026-12-03T13:04:00Z")["budget"]}
+            save_checkpoint_file(updated, path, expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path), updated)
+
 if __name__ == "__main__":
     unittest.main()

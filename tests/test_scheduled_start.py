@@ -182,3 +182,9 @@ class ScheduledStartTests(unittest.TestCase):
                      self.plan(fallback_authorized=True)):
             with self.subTest(plan=plan), self.assertRaises(ValueError):
                 startup_completion(plan, target_read=True, verified_units=1)
+
+    def test_inconsistent_startup_mode_cannot_claim_work(self):
+        plan = self.plan(native_version="0.39.3")
+        for mode in ("BLOCKED", "PENDING", "UNKNOWN", None):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                startup_completion({**plan, "mode": mode}, target_read=True, verified_units=1)
