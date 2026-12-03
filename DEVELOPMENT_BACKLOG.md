@@ -16,7 +16,7 @@ Odczytaj aktualny HEAD, PR, CI, ROADMAP.md i ten backlog z autoryzowanego ref. C
 | R39-04 | 0.39.5 | Prawdziwy harmonogram NATIVE/FALLBACK/DIRECT_GITHUB, wykonanie po inicjalizacji, retry generowania/zapisu. |
 | R39-05 | 0.39.5 | Test 3/6+ rozmów, osobne/wspólne ref, izolacja, CAS i deduplikacja; no-op probe niejednoznaczny. |
 | R39-06 | 0.39.5 | Konflikt, timeout po zapisie, restart, Retry-After, limit prób, trwałość dowodów i terminu. |
-| R39-07 | 0.39.5 | LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, mobilny raport i pomiar rzeczywistych sesji. |
+| R39-07 | 0.39.5 | LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, mobilny raport i pomiar rzeczywistych sesji; tekstowy profil ASCII przy braku ikon lub jawnym wyborze. |
 | R39-08 | 0.39.6 | Realny Read Aloud Chrome/Brave/Work: potwierdzony dozwolony eksport, responseId, plik, SHA, zgodność audio. |
 | R39-09 | 0.39.6 | Realny BrowserAct Cloud v3: autoryzowany job, transfer, receipt i odzyskiwanie bez duplikacji. |
 | R39-10 | 0.39.6 | Piper PL: legalny model, jakość, tempo/pauzy, MP3 CBR 320 kb/s, SoXR VHQ; FFprobe przy żądanych WAV/FLAC/AAC. |
