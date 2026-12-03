@@ -45,3 +45,6 @@ Both builders reject nonportable path components (including backslashes, Windows
 
 ## 0.39.5 — reproducible public draft and content receipt
 Both builders use the same deterministic ZIP writer: sorted member order, fixed 1980 timestamp, Unix regular-file mode 0644 and explicit DEFLATE level 9. Verification checks CRC, inventory and exact member bytes before atomic replacement. The public draft now returns SHA-256 of the resulting archive and each actual overlaid member (including supplied logo), without changing its DRAFT_NOT_SUBMISSION_READY status. Identical inputs and a compatible Python/zlib implementation give reproducible archives; cross-version compressor equality is not asserted. A digest is not a signature, portal validation or publication receipt.
+
+## 0.39.5 — dowód źródła artefaktów CI
+Zadanie verify zachowuje source-provenance.json z obserwowanym HEAD, drzewem, run ID, próbą i nazwą zadania obok private-package.json oraz public-draft.json i obu archiwów. BWE wypisuje własną obserwację źródła w logu. Odczyt API i identyczność skrótów nadal wymagają osobnego sprawdzenia; raport publiczny nie jest dowodem publikacji.
