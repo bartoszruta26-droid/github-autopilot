@@ -11,6 +11,7 @@ import tempfile
 from autopilot.browseract import reconcile_task
 from autopilot.browser_audio import (
     _inbox, _job_id, _snapshot, _source, record_completed_download,
+    reconcile_completed_download,
 )
 
 
@@ -52,3 +53,45 @@ def accept_local_transfer(task_id, observation, *, selected_guid, transfer_dir,
                    expected_bytes=expected_size, expected_sha256=expected_sha256)
     return {**plan, "action": "LOCAL_DOWNLOAD_READY", "download": receipt,
             "remoteDownloadGuid": selected_guid}
+
+
+def recover_local_transfer(task_id, observation, *, selected_guid, inbox,
+                           job_id, expected_sha256, authorized, within_budget,
+                           observed_at_ms, record_missing=False):
+    """Reconcile a historical transfer; never download or copy again.
+
+    observed_at_ms is the trusted time at which the executor selected the
+    remote artifact, not a way to extend a signed URL. Only local bytes are
+    accessed. Creating a missing marker requires explicit authorization
+    and independently observed completion of the original transfer.
+    """
+    if type(record_missing) is not bool:
+        raise ValueError("Invalid receipt recovery mode")
+    plan = reconcile_task(task_id, observation, authorized=authorized,
+                          within_budget=within_budget, selected_guid=selected_guid,
+                          now_ms=observed_at_ms)
+    if plan["action"] != "FETCH_SELECTED_DOWNLOAD":
+        return plan
+    job = _job_id(job_id)
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+        raise ValueError("Expected transfer SHA-256")
+    root = _inbox(inbox)
+    name, expected_size = plan["download"]["file"], plan["download"]["bytes"]
+    path = _source(root, name)
+    try:
+        size, digest = _snapshot(path)
+    except FileNotFoundError:
+        return {**plan, "action": "RECONCILE_TRANSFER"}
+    if size != expected_size or digest != expected_sha256:
+        raise ValueError("Local transfer differs from expected evidence")
+    try:
+        receipt = reconcile_completed_download(root, name, job_id=job)
+    except FileNotFoundError:
+        if not record_missing:
+            return {**plan, "action": "RECONCILE_RECEIPT"}
+        receipt = record_completed_download(root, name, job_id=job,
+                       expected_bytes=expected_size, expected_sha256=expected_sha256)
+    if receipt["bytes"] != expected_size or receipt["sha256"] != expected_sha256:
+        raise ValueError("Recovered receipt differs from expected evidence")
+    return {**plan, "action": "LOCAL_DOWNLOAD_READY", "download": receipt,
+            "remoteDownloadGuid": selected_guid, "recovered": True}
