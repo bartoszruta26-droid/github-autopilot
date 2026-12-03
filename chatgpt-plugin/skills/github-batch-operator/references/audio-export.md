@@ -50,3 +50,6 @@ Moduł autopilot.audio_bwe weryfikuje zaufane lokalne wagi ONNX po jawnej autory
 
 ### Odrębna bramka CI BWE CPU
 Job `bwe-cpu` testuje lokalną inferencję ONNX na syntetycznym grafie wygenerowanym przez test, z odrębnymi, przypiętymi zależnościami testowymi w efemerycznym runnerze. Wersje są profilem odtwarzalności testu, nie zaleceniem produkcyjnym. Nie instaluje modeli użytkownika ani nie wysyła nagrań. Podstawowy job nadal nie wymaga bibliotek ML. Sprawdzaj oddzielnie oba joby, nie licz pominiętych testów jako zaliczonych. CUDA, wytrenowane wagi, zgodność z publicznym modelem i odsłuch polskiej mowy pozostają osobnymi bramkami.
+
+### BWE: kontrolowany etap przygotowania przed kodowaniem
+`expand_for_export` wymaga jawnego lokalnego modelu z SHA-256, urządzenia CPU/CUDA, autoryzacji i wydzielonego stagingu. Uruchamia wyłącznie określony moduł ONNX przez zaufany runner z limitem czasu. Ponownie odczytuje wejściowe i wyjściowe PCM, kontroluje zgodność potwierdzenia podprocesu z lokalnymi bajtami. Nie zmienia źródła, nie obniża automatycznie jego częstotliwości i nie zastępuje błędu zwykłym resamplingiem. Wynik przygotowania pozostaje tymczasowy; nie jest jeszcze publikowany jako MP3. Testy atrapy podprocesu potwierdzają kontrolę danych, nie jakość rekonstrukcji.
