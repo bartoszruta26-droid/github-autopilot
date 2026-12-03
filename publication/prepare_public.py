@@ -1,17 +1,14 @@
 """Build a separate, explicitly incomplete public candidate. Never submits."""
 import argparse
 import json
-import os
-import tempfile
 from pathlib import Path
 import struct
-import zipfile
 import zlib
 
 if __package__:
-    from .prepare_private import _manifest, _manifest_pair, _source_inventory, _validate_portable_inventory
+    from .prepare_private import _manifest, _manifest_pair, _source_inventory, _validate_portable_inventory, _write_verified_zip
 else:
-    from prepare_private import _manifest, _manifest_pair, _source_inventory, _validate_portable_inventory
+    from prepare_private import _manifest, _manifest_pair, _source_inventory, _validate_portable_inventory, _write_verified_zip
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "chatgpt-plugin"
@@ -187,24 +184,8 @@ def prepare_public(output, logo_png=None):
     if logo_bytes is not None:
         contents["assets/public-logo.png"] = logo_bytes
     _validate_portable_inventory(contents)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=output.parent, suffix=".zip", delete=False) as handle:
-            temporary = Path(handle.name)
-        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for path, data in sorted(contents.items()):
-                archive.writestr(path, data)
-        with zipfile.ZipFile(temporary) as archive:
-            if (archive.testzip() is not None or len(archive.namelist()) != len(contents)
-                    or set(archive.namelist()) != set(contents)
-                    or any(archive.read(path) != data for path, data in contents.items())):
-                raise ValueError("Archive verification failed")
-        os.replace(temporary, output)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
-    return {"status": "DRAFT_NOT_SUBMISSION_READY", "files": len(contents),
+    receipt = _write_verified_zip(output, contents)
+    return {"status": "DRAFT_NOT_SUBMISSION_READY", **receipt,
             "version": public["version"], "png_supplied": logo_bytes is not None,
             "missing": ["verified publisher", "four verified URLs", "countries and commerce",
                         "host integration evidence", "portal validation and attestations"] +

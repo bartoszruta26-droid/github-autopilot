@@ -109,16 +109,8 @@ def _manifest_pair(files):
     return manifest, compat
 
 
-def prepare_private(source, output):
-    source = Path(source)
-    output = Path(output)
-    if output.is_symlink():
-        raise ValueError("Unexpected output symlink")
-    output = output.resolve()
-    if output.is_relative_to(source.resolve()):
-        raise ValueError("Invalid source or output within source")
-    files = _source_inventory(source)
-    manifest, compat = _manifest_pair(files)
+def _write_verified_zip(output, files):
+    """Create reproducible ZIP bytes, verify inventory and atomically replace output."""
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
@@ -141,9 +133,22 @@ def prepare_private(source, output):
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-    return {"status": "PACKAGE_VERIFIED", "version": manifest["version"],
-            "files": len(files), "sha256": digest,
+    return {"files": len(files), "sha256": digest,
             "fileSha256": {path: hashlib.sha256(data).hexdigest() for path,data in sorted(files.items())}}
+
+
+def prepare_private(source, output):
+    source = Path(source)
+    output = Path(output)
+    if output.is_symlink():
+        raise ValueError("Unexpected output symlink")
+    output = output.resolve()
+    if output.is_relative_to(source.resolve()):
+        raise ValueError("Invalid source or output within source")
+    files = _source_inventory(source)
+    manifest, compat = _manifest_pair(files)
+    return {"status": "PACKAGE_VERIFIED", "version": manifest["version"],
+            **_write_verified_zip(output, files)}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
