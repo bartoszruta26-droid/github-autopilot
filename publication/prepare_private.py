@@ -99,7 +99,7 @@ def _manifest_pair(files):
         interface = manifest["extensions"]["com.openai"]["interface"]
         if (not isinstance(name, str) or not name.strip()
                 or not isinstance(version, str) or not re.fullmatch(
-                    r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version)
+                    r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[1-9][0-9]*)?", version)
                 or not isinstance(interface, dict) or not isinstance(compat["interface"], dict)
                 or name != compat["name"] or version != compat["version"]
                 or interface != compat["interface"]):
