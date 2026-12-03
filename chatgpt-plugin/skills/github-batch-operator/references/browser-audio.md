@@ -40,3 +40,6 @@ Po utracie potwierdzenia zakończenia konwersji użyj recover_browser_audio zami
 
 ## Zgodność potwierdzenia transferu
 Przy odbiorze pliku z zewnętrznego wykonawcy porównaj wcześniej zaobserwowany rozmiar i, jeżeli dostępny, SHA-256 z niezmienną kopią źródła przed utworzeniem markera. record_completed_download przyjmuje expected_bytes i expected_sha256; CLI record udostępnia --expected-bytes i --expected-sha256. Rozbieżność nie tworzy markera i nie usuwa pliku. Zgodność bajtów nie dowodzi samodzielnie pochodzenia pliku ani poprawnego powiązania z odpowiedzią.
+
+## Lokalny most transferowy BrowserAct
+Autopilot.browseract_transfer.accept_local_transfer przyjmuje już pobrany przez uprawnionego wykonawcę plik z osobnego lokalnego katalogu transferu. Sprawdza stan konkretnego zadania Cloud, GUID, ważność metadanych, rozmiar i przekazaną przez wykonawcę sumę SHA-256. Kopiuje strumieniowo do staging, publikuje bez nadpisywania w dedykowanym inbox i dopiero wtedy zapisuje marker. LOCAL_DOWNLOAD_READY oznacza lokalnie zweryfikowane bajty, nie zdalne pobranie przez ten moduł. Używaj katalogów bez współbieżnych zapisujących procesów. Jeżeli publikacja markera zawiedzie, zachowaj kompletny plik i uzgodnij stan zamiast ponawiać transfer. Nadal wymagane jest niezależne powiązanie pliku z właściwą odpowiedzią i jobId; testy nie używają rzeczywistego konta BrowserAct.
