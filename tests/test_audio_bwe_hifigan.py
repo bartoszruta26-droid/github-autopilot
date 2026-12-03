@@ -54,3 +54,12 @@ class HiFiTests(unittest.TestCase):
             self.assertEqual(result['input']['sampleRate'],22050)
             self.assertEqual(result['output']['frames'],(2206*48000+22049)//22050)
             self.assertFalse(result['qualityVerified'])
+
+    def test_frontend_rejects_nonfinite_and_oversized_input(self):
+        import numpy as np
+        for x, rate in ((np.array([np.nan],dtype=np.float32),48000),
+                        (np.array([np.inf],dtype=np.float32),16000),
+                        (np.zeros(8000*120+1,dtype=np.float32),8000),
+                        (np.zeros(10,dtype=np.float32),48000.0)):
+            with self.subTest(rate=rate, size=x.size), self.assertRaises(ValueError):
+                kaiser_48k(x,rate)

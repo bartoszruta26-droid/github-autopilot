@@ -19,7 +19,9 @@ MODEL_FILENAME = 'hifiganbwe_wavenet.onnx'
 def kaiser_48k(x, rate):
     """Match the model's training frontend; avoid generic downsampling."""
     import numpy as np
-    if rate not in HIFI_RATES or x.ndim != 1 or x.dtype != np.float32 or not x.size:
+    if (type(rate) is not int or rate not in HIFI_RATES or not isinstance(x, np.ndarray)
+            or x.ndim != 1 or x.dtype != np.float32 or not x.size
+            or x.size > rate * 120 or not np.isfinite(x).all()):
         raise ValueError('Unsupported HiFi-GAN input')
     if rate == 48000:
         return x
