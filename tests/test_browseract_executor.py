@@ -94,3 +94,52 @@ class ExecutorTests(unittest.TestCase):
         with self.assertRaises(ExecutorError):
             self.click(snapshot)
         self.assertEqual(list(self.root.iterdir()), [])
+
+
+    def test_expired_budget_after_state_stops_before_marker(self):
+        snapshot = self.observe()
+        self.run.reset_mock()
+        clock = [100.0]
+        def slow_state(*args):
+            clock[0] += 2
+            return PAGE
+        self.run.side_effect = slow_state
+        with patch('autopilot.browseract_executor.time.monotonic', side_effect=lambda: clock[0]):
+            with self.assertRaises(ExecutorError):
+                self.click(snapshot, budget_seconds=1)
+        self.assertEqual(len(self.run.call_args_list), 1)
+        self.assertEqual(self.run.call_args.args[1], ['state'])
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_small_budget_caps_both_commands(self):
+        snapshot = self.observe()
+        self.run.reset_mock()
+        clock = [100.0]
+        def transport(*args):
+            clock[0] += 0.25
+            return PAGE
+        self.run.side_effect = transport
+        with patch('autopilot.browseract_executor.time.monotonic', side_effect=lambda: clock[0]):
+            self.click(snapshot, budget_seconds=1)
+        self.assertEqual(self.run.call_args_list[0].args[2], 1.0)
+        self.assertEqual(self.run.call_args_list[1].args[2], 0.75)
+
+    def test_overrun_after_click_keeps_pending_marker(self):
+        snapshot = self.observe()
+        clock = [100.0]
+        def transport(session, args, timeout):
+            if args[0] == 'click':
+                clock[0] += 2
+            return PAGE
+        self.run.side_effect = transport
+        with patch('autopilot.browseract_executor.time.monotonic', side_effect=lambda: clock[0]):
+            with self.assertRaises(ExecutorError):
+                self.click(snapshot, budget_seconds=1)
+        self.assertTrue((self.root / 'lesson-1.read-aloud.json').is_file())
+
+    def test_invalid_budget_rejected_without_transport(self):
+        self.run.reset_mock()
+        for value in (True, 0, 301, '1'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.observe(budget_seconds=value)
+        self.run.assert_not_called()

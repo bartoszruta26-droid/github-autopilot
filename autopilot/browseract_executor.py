@@ -63,10 +63,27 @@ def _state(session, expected_url, timeout):
     return {'session': session, 'url': expected_url, 'stateSha256': digest, 'state': raw}
 
 
-def observe_state(*, session, expected_url, authorized, within_budget, guide_verified):
+def _deadline(budget_seconds):
+    if type(budget_seconds) is not int or not 1 <= budget_seconds <= 300:
+        raise ValueError('Expected 1–300 second local budget')
+    return time.monotonic() + budget_seconds
+
+
+def _remaining(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ExecutorError('Local browser budget expired; reconcile any pending operation')
+    return min(10, remaining)
+
+
+def observe_state(*, session, expected_url, authorized, within_budget, guide_verified,
+                  budget_seconds=10):
     """Read fresh state. Raw state is private to the authorized executor."""
     _gate(session, expected_url, authorized, within_budget, guide_verified)
-    return _state(session, expected_url, 10)
+    deadline = _deadline(budget_seconds)
+    result = _state(session, expected_url, _remaining(deadline))
+    _remaining(deadline)
+    return result
 
 
 def _matches(state, index, label):
@@ -108,7 +125,7 @@ class _ButtonTag(HTMLParser):
 
 def click_once(snapshot, *, session, expected_url, response_id, job_id, action,
                index, label, journal_dir, authorized, within_budget, guide_verified,
-               correlation_verified, confirmation_required, export_verified):
+               correlation_verified, confirmation_required, export_verified, budget_seconds=20):
     """Issue one explicitly selected audio command, never replay uncertain clicks.
 
     CLI success means command returned, not that audio generation completed.
@@ -132,24 +149,21 @@ def click_once(snapshot, *, session, expected_url, response_id, job_id, action,
         raise FileExistsError('Existing click journal requires reconciliation')
     if not isinstance(snapshot, dict) or snapshot.get('session') != session or snapshot.get('url') != expected_url:
         raise ExecutorError('Snapshot does not match session and conversation')
-    deadline = time.monotonic() + 20
-    fresh = _state(session, expected_url, 10)
+    deadline = _deadline(budget_seconds)
+    fresh = _state(session, expected_url, _remaining(deadline))
+    _remaining(deadline)
     if fresh['stateSha256'] != snapshot.get('stateSha256') or not _matches(fresh['state'], index, label):
         raise ExecutorError('Changed state or unverified control; inspect again')
     record = {'state': 'CLICK_PENDING', 'jobId': job_id, 'responseId': response_id,
               'session': session, 'operation': action, 'stateSha256': fresh['stateSha256'],
               'index': index}
-    remaining = int(deadline - time.monotonic())
-    if remaining < 1:
-        raise ExecutorError('Local click budget expired')
+    _remaining(deadline)
     fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as stream:
         json.dump(record, stream)
         stream.flush()
         os.fsync(stream.fileno())
     # Never erase a pending marker after a failure or after a returned command.
-    remaining = int(deadline - time.monotonic())
-    if remaining < 1:
-        raise ExecutorError('Local click budget expired; reconcile marker')
-    _run(session, ['click', str(index)], min(10, remaining))
+    _run(session, ['click', str(index)], _remaining(deadline))
+    _remaining(deadline)
     return {**record, 'action': 'CLICK_COMMAND_RETURNED'}
