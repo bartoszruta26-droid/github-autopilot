@@ -79,3 +79,78 @@ class StateRecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 save_checkpoint_file(updated,path,expected_revision=0)
             self.assertEqual(load_checkpoint_file(path),original)
+
+
+class DurableExecutionEvidenceTests(unittest.TestCase):
+    def assert_rejected_revision(self, original, mutate):
+        with TemporaryDirectory() as d:
+            path=Path(d)/"state.json"
+            save_checkpoint_file(original,path)
+            updated=deepcopy(original)
+            updated["checkpointRevision"]=1
+            mutate(updated)
+            with self.assertRaises(ValueError):
+                save_checkpoint_file(updated,path,expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path),original)
+
+    def test_evidenced_blocked_task_cannot_disappear(self):
+        self.assert_rejected_revision(cp(task(state="BLOCKED",evidence=["observed timeout"])),
+                                      lambda x:x["tasks"].clear())
+
+    def test_pending_evidence_cannot_be_erased_before_commit(self):
+        for state in ("ACTIVE","VERIFY","BLOCKED","READY"):
+            with self.subTest(state=state):
+                self.assert_rejected_revision(cp(task(state=state,evidence=["observed result"])),
+                    lambda x:x["tasks"][0].update(evidence=[]))
+
+    def test_started_acceptance_is_immutable_before_commit(self):
+        for fields in ({"state":"ACTIVE"},{"state":"VERIFY"},{"attempts":1},
+                       {"state":"BLOCKED","evidence":["observed failure"]}):
+            with self.subTest(fields=fields):
+                self.assert_rejected_revision(cp(task(**fields)),
+                    lambda x:x["tasks"][0].update(acceptance=["weaker"]))
+
+    def test_started_local_dependencies_cannot_change(self):
+        original=cp(task("source",state="DONE",evidence=["proof"]),task("one",
+                    state="ACTIVE",dependsOn=["source"]))
+        self.assert_rejected_revision(original,lambda x:x["tasks"][1].update(dependsOn=[]))
+
+    def test_completed_external_dependencies_cannot_change(self):
+        original=cp(task(state="DONE",evidence=["proof"],externalDependsOn=["o/s#source"]))
+        self.assert_rejected_revision(original,lambda x:x["tasks"][0].update(externalDependsOn=[]))
+
+    def test_unstarted_task_can_still_be_replanned(self):
+        with TemporaryDirectory() as d:
+            path=Path(d)/"state.json"
+            original=cp(task(operationKey="planned"))
+            save_checkpoint_file(original,path)
+            updated=deepcopy(original)
+            updated["checkpointRevision"]=1
+            updated["tasks"][0]["acceptance"]=["revised before first attempt"]
+            save_checkpoint_file(updated,path,expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path),updated)
+
+    def test_evidence_can_be_appended_without_commit(self):
+        with TemporaryDirectory() as d:
+            path=Path(d)/"state.json"
+            original=cp(task(state="VERIFY",evidence=["readback"]))
+            save_checkpoint_file(original,path)
+            updated=deepcopy(original)
+            updated["checkpointRevision"]=1
+            updated["tasks"][0]["evidence"].append("tests observed")
+            save_checkpoint_file(updated,path,expected_revision=0)
+            self.assertEqual(load_checkpoint_file(path),updated)
+
+    def test_invalid_external_dependency_identity_rejected(self):
+        for dependency in ("./r#source","o/..#source","o/s#bad\nname","o/s#bad\x7fname"):
+            with self.subTest(dependency=dependency),self.assertRaises(ValueError):
+                validate_checkpoint(cp(task(externalDependsOn=[dependency])))
+
+    def test_adaptation_rejects_rewritten_historical_dependency(self):
+        from autopilot.continuity import record_run_outcome
+        baseline=cp(task("source",state="DONE",evidence=["source"]),
+                    task("one",state="DONE",evidence=["proof"],dependsOn=["source"]))
+        updated=deepcopy(baseline)
+        updated["tasks"][1]["dependsOn"]=[]
+        with self.assertRaises(ValueError):
+            record_run_outcome(baseline,updated,verified_ids=[],observed_head=SHA)
