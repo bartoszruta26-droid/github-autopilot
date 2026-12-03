@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 FORMATS = ("wav", "mp3", "aac", "flac")
 # Supported formats and default outputs are deliberately separate.
@@ -37,8 +38,31 @@ def audio_profile(fmt, *, bits=DEFAULT_BITS, rate=DEFAULT_RATE):
 
 
 
-def _run(args, **kw):
-    return subprocess.run(args, check=True, timeout=120, capture_output=True, **kw)
+class AudioBudgetExpired(TimeoutError):
+    """The shared audio operation budget has expired."""
+
+
+def _deadline(seconds):
+    if type(seconds) is not int or not 1 <= seconds <= 900:
+        raise ValueError("Expected audio budget of 1–900 seconds")
+    return time.monotonic() + seconds
+
+
+def _remaining(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise AudioBudgetExpired("Audio operation budget expired")
+    return min(120, remaining)
+
+
+def _run(args, *, deadline, **kw):
+    try:
+        result = subprocess.run(args, check=True, timeout=_remaining(deadline),
+                                capture_output=True, **kw)
+    except subprocess.TimeoutExpired:
+        raise AudioBudgetExpired("Audio subprocess timed out") from None
+    _remaining(deadline)
+    return result
 
 
 def _local_file(path):
@@ -50,17 +74,19 @@ def _local_file(path):
     return p.resolve()
 
 
-def _synthesize_piper(text, model, config, wav):
+def _synthesize_piper(text, model, config, wav, *, deadline):
     command = shutil.which("piper")
     if not command:
         raise RuntimeError("Piper is unavailable; install it explicitly. No eSpeak fallback.")
     _run([command, "-m", str(model), "-c", str(config), "-f", str(wav)],
-         input=text.encode("utf-8"))
+         input=text.encode("utf-8"), deadline=deadline)
 
 
 def export_audio(text, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
-                 rate=DEFAULT_RATE, engine="piper", model=None, config=None):
+                 rate=DEFAULT_RATE, engine="piper", model=None, config=None,
+                 budget_seconds=300):
     """Synthesize locally using a user-selected model; eSpeak is explicit only."""
+    deadline = _deadline(budget_seconds)
     if not isinstance(text, str) or not text.strip() or len(text) > 20000 or "\x00" in text:
         raise ValueError("Expected 1–20000 characters of plain text")
     if engine not in ("piper", "espeak"):
@@ -77,23 +103,24 @@ def export_audio(text, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAUL
     def provide(stage):
         wav = stage / "source.wav"
         if engine == "piper":
-            _synthesize_piper(text, model, config, wav)
+            _synthesize_piper(text, model, config, wav, deadline=deadline)
         else:
             command = shutil.which("espeak")
             if not command:
                 raise RuntimeError("eSpeak unavailable")
             source = stage / "source.txt"
             source.write_text(text, encoding="utf-8")
-            _run([command, "-v", "pl", "-s", "150", "-w", str(wav), "-f", str(source)])
+            _run([command, "-v", "pl", "-s", "150", "-w", str(wav), "-f", str(source)], deadline=deadline)
         return wav
 
     return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,
-                   provider=engine, language="pl")
+                   provider=engine, language="pl", deadline=deadline)
 
 
 def import_audio(source, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFAULT_BITS,
-                 rate=DEFAULT_RATE):
+                 rate=DEFAULT_RATE, budget_seconds=300):
     """Convert an existing completed audio download; never fetch or claim its origin."""
+    deadline = _deadline(budget_seconds)
     source = _local_file(source)
     if source.suffix.lower() not in IMPORT_FORMATS:
         raise ValueError("Unsupported imported media type")
@@ -109,10 +136,10 @@ def import_audio(source, output_dir, stem, *, formats=DEFAULT_FORMATS, bits=DEFA
         return copy
 
     return _export(provide, output_dir, stem, formats=formats, bits=bits, rate=rate,
-                   provider="imported_audio", language=None)
+                   provider="imported_audio", language=None, deadline=deadline)
 
 
-def _publish_outputs(stage, root, names):
+def _publish_outputs(stage, root, names, *, deadline=None):
     """Expose complete files without overwriting; publish the manifest last.
 
     The staging directory and output directory share a filesystem. A crash
@@ -122,10 +149,14 @@ def _publish_outputs(stage, root, names):
     created = []
     try:
         for name in names:
+            if deadline is not None:
+                _remaining(deadline)
             source, dest = stage / name, root / name
             info = source.stat()
             os.link(source, dest)
             created.append((dest, info.st_dev, info.st_ino))
+            if deadline is not None:
+                _remaining(deadline)
     except Exception:
         for dest, device, inode in reversed(created):
             try:
@@ -137,7 +168,8 @@ def _publish_outputs(stage, root, names):
         raise
 
 
-def _export(provide, output_dir, stem, *, formats, bits, rate, provider, language):
+def _export(provide, output_dir, stem, *, formats, bits, rate, provider, language, deadline):
+    _remaining(deadline)
     if (not isinstance(stem, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", stem)):
         raise ValueError("Invalid output stem")
     if (not isinstance(formats, (list, tuple)) or not formats
@@ -155,11 +187,13 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
         raise RuntimeError("Missing FFmpeg/FFprobe tools")
 
     def run(args, **kw):
-        return subprocess.run(args, check=True, timeout=120, capture_output=True, **kw)
+        return _run(args, deadline=deadline, **kw)
 
     with tempfile.TemporaryDirectory(prefix=".autopilot-audio-", dir=root) as tmp:
         stage = Path(tmp)
+        _remaining(deadline)
         wav = provide(stage)
+        _remaining(deadline)
         if not wav.is_file() or wav.stat().st_size == 0:
             raise ValueError("Missing or empty audio source")
         input_args = ["-protocol_whitelist", "file,pipe", "-f",
@@ -173,6 +207,7 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
         with wav.open("rb") as stream:
             source_hash = hashlib.file_digest(stream, "sha256").hexdigest()
         for fmt in formats:
+            _remaining(deadline)
             path = stage / (stem + "." + fmt)
             profile = profiles[fmt]
             actual_rate, depth = profile["sampleRate"], profile["bitDepth"]
@@ -212,7 +247,7 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
                              "sha256": source_hash},
                   "files": files}
         (stage / (stem + ".json")).write_text(json.dumps(result, indent=2)+"\n", encoding="utf-8")
-        _publish_outputs(stage, root, names)
+        _publish_outputs(stage, root, names, deadline=deadline)
         return result
 
 
@@ -229,8 +264,10 @@ if __name__ == "__main__":
     parser.add_argument("--formats", nargs="+", choices=FORMATS, default=list(DEFAULT_FORMATS))
     parser.add_argument("--bits", type=int, choices=sorted(PCM), default=DEFAULT_BITS)
     parser.add_argument("--rate", type=int, choices=RATES, default=DEFAULT_RATE)
+    parser.add_argument("--budget-seconds", type=int, default=300)
     args = parser.parse_args()
-    options = dict(formats=args.formats, bits=args.bits, rate=args.rate)
+    options = dict(formats=args.formats, bits=args.bits, rate=args.rate,
+                   budget_seconds=args.budget_seconds)
     if args.import_audio is not None:
         if args.model is not None or args.config is not None:
             parser.error("Import does not use a TTS model")
