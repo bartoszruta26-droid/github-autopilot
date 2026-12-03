@@ -1,6 +1,6 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
-from autopilot.live_clock import timestamp
+from autopilot.live_clock import timestamp, autopilot_marker
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -53,8 +53,8 @@ def summarize_events(events):
     return {"operations": len(events), "verifiedUnits": previous_count, "targetUnits": target}
 
 
-DEFAULT_VERBOSE = 3
-DEFAULT_DEBUG = 3
+DEFAULT_VERBOSE = 4
+DEFAULT_DEBUG = 4
 
 
 def reporting_levels(*, verbose=None, debug=None):
@@ -65,13 +65,15 @@ def reporting_levels(*, verbose=None, debug=None):
     """
     verbose = DEFAULT_VERBOSE if verbose is None else verbose
     debug = DEFAULT_DEBUG if debug is None else debug
-    if any(type(x) is not int or not 0 <= x <= 3 for x in (verbose, debug)):
-        raise ValueError("Expected reporting levels 0–3")
+    if any(type(x) is not int or not 0 <= x <= 4 for x in (verbose, debug)):
+        raise ValueError("Expected reporting levels 0–4")
     return {"verbose": verbose, "debug": debug}
 
 
 _DEBUG_STAGES = frozenset({"INITIALIZATION", "FALLBACK", "TARGET_READ", "EXECUTION",
-                           "WRITE", "VERIFY", "CI", "CHECKPOINT", "RECOVERY"})
+                           "WRITE", "VERIFY", "CI", "CHECKPOINT", "RECOVERY",
+                           "DISCOVERY", "AUTHORIZATION", "PLAN", "READ", "CACHE",
+                           "TEST", "PACKAGE", "PUBLISH", "READBACK", "TIME", "QUEUE", "HANDOFF"})
 _DEBUG_CODES = frozenset({"OBSERVED", "SKILL_UNAVAILABLE", "NO_TOOL", "NO_ACCESS",
     "INITIALIZATION_NOT_ADVANCED", "NO_VERIFIED_WORK", "NOT_ATTEMPTED",
     "TRANSPORT_ERROR", "TIMEOUT", "CONFLICT", "CONFIRMATION_REQUIRED",
@@ -136,6 +138,48 @@ def status_marker(status, *, ascii_only=False):
     if not isinstance(status, str) or status not in STATUSES:
         raise ValueError("Invalid operation status")
     return _STATUS_MARKERS[status][1 if ascii_only else 0]
+
+
+def message_marker(status=None, *, ascii_only=False):
+    """Stable identity on every message, with optional observed status."""
+    identity = autopilot_marker(ascii_only=ascii_only)
+    if status is None:
+        return identity
+    return identity + " " + status_marker(status, ascii_only=ascii_only)
+
+
+def diagnostic_message(event, *, debug=None, ascii_only=False):
+    """Render only validated diagnostic fields; never echo raw payloads.
+
+    Filtering delivery is the caller's responsibility. Level 4 exposes all
+    validated fields independently of VERBOSE. Missing evidence stays UNKNOWN.
+    """
+    level = reporting_levels(debug=debug)["debug"]
+    if not isinstance(event, dict):
+        raise ValueError("Expected diagnostic event")
+    row = debug_event(sequence=event.get("sequence"), stage=event.get("stage"),
+        status=event.get("status"), code=event.get("code"),
+        attempted=event.get("attempted"), attempt=event.get("attempt"),
+        commit_sha=event.get("commitSha"), run_id=event.get("runId"),
+        elapsed_ms=event.get("elapsedMs"), observed_at=event.get("observedAt"))
+    def field(name):
+        value = row[name]
+        if value is None:
+            return "UNKNOWN"
+        if type(value) is bool:
+            return str(value).lower()
+        return str(value)
+    parts = [message_marker(row["status"], ascii_only=ascii_only),
+             row["status"], row["code"]]
+    if level >= 1:
+        parts.append(row["stage"])
+    if level >= 2:
+        parts.extend(f"{k}={field(k)}" for k in ("attempted", "attempt"))
+    if level >= 3:
+        parts.extend(f"{k}={field(k)}" for k in ("commitSha", "runId", "elapsedMs"))
+    if level >= 4:
+        parts.extend(f"{k}={field(k)}" for k in ("sequence", "observedAt", "localTime"))
+    return " | ".join(parts)
 
 
 # Only known read operations are eligible. Unknown operations, even ones
