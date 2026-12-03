@@ -209,5 +209,34 @@ class RunnerTests(unittest.TestCase):
         invoked.assert_not_called()
         self.assertEqual((self.state / "report.json").read_text(), original)
 
+
+    def test_executor_cannot_force_stage_private_report(self):
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            self.git("add", "-f", "state/report.json")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["head_sha"], head)
+        self.assertEqual(result["committed"], 0)
+
+    def test_executor_cannot_remove_state_ignore_and_trigger_commit(self):
+        (self.root / ".git/info/exclude").write_text("state/\n")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        def executor(prompt, cwd):
+            (cwd / "README.md").write_text("new\n")
+            (cwd / ".git/info/exclude").write_text("")
+            return {"summary": "edit", "changed": True}
+        with patch.dict(os.environ, {"AUTOPILOT_STATE_DIR": str(self.state)}), \
+                patch("autopilot.runner.invoke", side_effect=executor):
+            result = run(self.root, "a/b", "Private task text", 1, 1, 1, dry_run=False)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["head_sha"], head)
+        self.assertEqual(result["committed"], 0)
+
 if __name__ == "__main__":
     unittest.main()
