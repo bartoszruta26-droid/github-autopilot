@@ -199,14 +199,14 @@ def wait_for_receipt(inbox, job_id, *, timeout=120):
 
 
 def process_download(inbox, receipt, output_dir, stem, *, job_id, formats=DEFAULT_FORMATS,
-                     bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300):
+                     bits=DEFAULT_BITS, rate=DEFAULT_RATE, budget_seconds=300, bwe=None):
     """Convert a verified immutable snapshot, keeping the original untouched."""
     return _process_download(inbox, receipt, output_dir, stem, job_id=job_id,
                              formats=formats, bits=bits, rate=rate,
-                             deadline=_deadline(budget_seconds))
+                             deadline=_deadline(budget_seconds), bwe=bwe)
 
 
-def _process_download(inbox, receipt, output_dir, stem, *, job_id, formats, bits, rate, deadline):
+def _process_download(inbox, receipt, output_dir, stem, *, job_id, formats, bits, rate, deadline, bwe=None):
     _remaining(deadline)
     root = _inbox(inbox)
     info = _validate_receipt(receipt, job_id)
@@ -220,7 +220,7 @@ def _process_download(inbox, receipt, output_dir, stem, *, job_id, formats, bits
         # No origin inference: a browser download is imported_audio, not proof
         # of ChatGPT synthesis. Existing outputs are rejected by import_audio.
         return _import_audio(snapshot, output_dir, stem, formats=formats,
-                             bits=bits, rate=rate, deadline=deadline)
+                             bits=bits, rate=rate, deadline=deadline, bwe=bwe)
 
 
 def main():

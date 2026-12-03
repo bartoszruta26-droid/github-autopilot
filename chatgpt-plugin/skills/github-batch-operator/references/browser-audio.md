@@ -142,3 +142,6 @@ Polecenia JSON `export` oraz `recover-export` rozszerzają parametry `record/rec
 `recover_work_download`, `reconcile_completed_download`, `recover_browser_audio`, `verify_imported_export` przyjmują budżet 1–900 s (domyślnie 300). `recover-export` przekazuje jeden termin od kontroli receipt aż do ostatniego skrótu wyniku. Nie zwracaj CONTINUE_AUTOPILOT po przekroczeniu budżetu; ponowienie wymaga odczytowej rekonsyliacji, nigdy kliknięcia ani ponownej syntezy. Haszowanie sprawdza termin pomiędzy blokami, ale blokujący odczyt może potrwać dłużej. Nie modyfikuj istniejących plików.
 
 Przy eksporcie domyślnego MP3 wymagaj potwierdzonego strumieniowego bitRate=320000 i 44100 Hz. Nie utożsamiaj resamplingu z odzyskaniem utraconych częstotliwości. Nie nadpisuj starszych plików MP3, których manifest nie potwierdza bieżącego profilu.
+
+### BWE w warstwie przekazania Work
+Funkcje process_download i resume_browser_audio przekazują opcjonalny parametr bwe do istniejącej zweryfikowanej migawki, we wspólnej puli czasu. recover_browser_audio przekazuje expected_bwe z zaufanego checkpointu i nigdy nie uruchamia inferencji. Domyślna ścieżka pozostaje niezmieniona. Interfejs JSON wykonawcy zostanie rozszerzony oddzielnie.
