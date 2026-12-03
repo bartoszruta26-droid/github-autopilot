@@ -64,3 +64,49 @@ class MemoryTests(unittest.TestCase):
     def test_no_write_authorization(self):
         self.assertFalse(prepare_memory([record()],authorized=False,
             destination_visibility="PRIVATE",privacy_reviewed=True)["ready"])
+
+
+    def test_denied_or_foreign_record_id_is_not_disclosed(self):
+        for args, row, reason in (({"authorized":False}, record("private-id",visibility="PRIVATE"), "NOT_AUTHORIZED"),
+                                  ({}, record("private-id",repository="foreign/repo",visibility="PRIVATE"), "OUTSIDE_SCOPE")):
+            with self.subTest(reason=reason):
+                p=self.classify([row],**args)
+                self.assertEqual(p["usable"],[])
+                self.assertEqual(p["deferred"],[{"reason":reason}])
+                self.assertNotIn("private-id",str(p))
+
+    def test_memory_write_without_target_scope_is_not_ready(self):
+        p=prepare_memory([record()],authorized=True,destination_visibility="PRIVATE",privacy_reviewed=True)
+        self.assertFalse(p["ready"])
+        self.assertIn("SCOPE_UNCONFIRMED",p["reasons"])
+
+    def scoped_write(self, records, **kw):
+        return prepare_memory(records,**{"authorized":True,"destination_visibility":"PRIVATE",
+            "privacy_reviewed":True,"repository":"owner/repo","branch":"dev","head":A,
+            "observed_blobs":{"src/a.py":B},**kw})
+
+    def test_scoped_write_accepts_fresh_matching_evidence(self):
+        p=self.scoped_write([record(visibility="PRIVATE")])
+        self.assertTrue(p["ready"])
+        self.assertEqual(len(p["records"]),1)
+
+    def test_scoped_write_blocks_foreign_or_stale_records(self):
+        for updates,reason in (({"repository":"other/repo"},"OUTSIDE_SCOPE"),
+                               ({"branch":"other"},"OUTSIDE_SCOPE"),({"head":C},"STALE_HEAD")):
+            with self.subTest(updates=updates):
+                p=self.scoped_write([record(**updates)])
+                self.assertFalse(p["ready"])
+                self.assertIn(reason,p["reasons"])
+                self.assertEqual(p["records"],[])
+
+    def test_scoped_write_requires_fresh_blob_observation(self):
+        for observed,reason in (({},"SOURCE_UNOBSERVED"),({"src/a.py":C},"SOURCE_CHANGED")):
+            with self.subTest(observed=observed):
+                p=self.scoped_write([record()],observed_blobs=observed)
+                self.assertFalse(p["ready"])
+                self.assertIn(reason,p["reasons"])
+
+    def test_incomplete_scope_rejected(self):
+        with self.assertRaises(ValueError):
+            prepare_memory([record()],authorized=True,destination_visibility="PRIVATE",
+                           privacy_reviewed=True,repository="owner/repo")
