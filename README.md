@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E403 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E410 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -127,7 +127,7 @@ TIME zastępuje liczbowy warunek wykonania, HYBRID stosuje oba jawne ograniczeni
 Wtyczka rozpoznaje polecenia narracji i dobiera faktycznie dostępny, autoryzowany silnik TTS. Lokalny opcjonalny wykonawca (Python 3, eSpeak, FFmpeg i FFprobe):
 
 ```bash
-python -m autopilot.audio_export --input tekst.txt --output-dir audio --stem lekcja-01 --formats wav mp3 aac flac
+python -m autopilot.audio_export --input tekst.txt --output-dir audio --stem lekcja-01 --formats wav mp3 aac flac --bits 24 --rate 96000
 ```
 
-Wynik: cztery pliki i manifest JSON z kodekami, rozmiarami, czasem i SHA-256. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Opcjonalne przyszłe adaptery Piper i OpenAI Speech API wymagają odpowiednich zależności, licencji, dostępu i zgody. Szczegóły: references/audio-export.md.
+Wynik: cztery pliki i manifest JSON z żądanymi i rzeczywistymi parametrami, kodekami, rozmiarami, czasem i SHA-256. Domyślny profil 24 bit / 96 kHz, resampler libsoxr VHQ (precision=28). WAV: 8/16/24/32 bit integer lub 64 bit float, 22050/44100/96000/192000/320000 Hz. FLAC: 16/24 bit (profil kompatybilny), MP3 do 44,1 kHz, AAC do 96 kHz; głębia PCM nie dotyczy kodeków stratnych. Weryfikuj rzeczywiste parametry za pomocą FFprobe. Upsampling nie odtwarza informacji, których nie zawiera źródło. Nie jest to eksport natywnego czytnika ChatGPT. W Chat/Work wykonanie zależy od udostępnionych narzędzi; nie ma automatycznego uruchomienia Pythona przez skill. Opcjonalne przyszłe adaptery Piper i OpenAI Speech API wymagają odpowiednich zależności, licencji, dostępu i zgody. Szczegóły: references/audio-export.md.

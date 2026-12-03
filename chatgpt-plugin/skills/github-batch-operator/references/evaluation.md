@@ -475,3 +475,12 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E401: odrzuć niebezpieczną nazwę pliku.
 - E402: nie nadpisuj pliku.
 - E403: rzeczywisty eksport i kontrola czterech formatów, gdy narzędzia są dostępne.
+
+## Resampling Hi-Res 0.39
+- E404: domyślny profil 24 bit / 96 kHz.
+- E405: wszystkie 25 kombinacji PCM WAV z rzeczywistym odczytem kodeka, głębi i częstotliwości.
+- E406: jawne limity MP3 i AAC, brak przypisywania głębi PCM.
+- E407: profil FLAC 16/24 bit.
+- E408: odrzucenie nieprawidłowych parametrów.
+- E409: rzeczywisty eksport z libsoxr VHQ i manifest.
+- E410: CI wymaga rzeczywistego testu audio, nie tylko pominiętego testu opcjonalnego.

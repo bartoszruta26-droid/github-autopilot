@@ -55,3 +55,6 @@ Raportuj rzeczywiste startedAt, deadlineAt, lastObservedAt, elapsedSeconds, rema
 
 ## Audio
 Podaj rzeczywisty silnik TTS, formaty, kodeki, czas, rozmiary i SHA-256, listę dostępnych plików i ograniczenia. Nie deklaruj pobrania Read Aloud ani zapisu GitHub bez dowodu.
+
+## Narracja Hi-Res
+Podaj silnik TTS, źródłową głębię i częstotliwość, żądany profil, rzeczywiste parametry każdego pliku, resampler, rozmiar, czas i SHA-256. Nie przedstawiaj parametrów docelowych jako jakości źródłowej.

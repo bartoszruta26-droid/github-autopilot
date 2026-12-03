@@ -37,6 +37,6 @@ class ResampleTests(unittest.TestCase):
                 expected=audio_profile(f["format"])
                 self.assertEqual(f["sampleRate"],expected["sampleRate"])
                 self.assertEqual(f["bitDepth"],expected["bitDepth"])
-            for i,(bits,rate) in enumerate(((8,22050),(16,44100),(32,192000),(64,320000))):
+            for i,(bits,rate) in enumerate((b,r) for b in (8,16,24,32,64) for r in (22050,44100,96000,192000,320000)):
                 p=export_audio("Próba.",root,"sample"+str(i),formats=["wav"],bits=bits,rate=rate)
                 self.assertEqual((p["files"][0]["bitDepth"],p["files"][0]["sampleRate"]),(bits,rate))
