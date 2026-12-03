@@ -56,8 +56,7 @@ class MemoryTests(unittest.TestCase):
         p=prepare_memory([record(visibility="PRIVATE")],authorized=True,destination_visibility="PUBLIC",privacy_reviewed=True)
         self.assertFalse(p["ready"])
     def test_authorized_private_write(self):
-        self.assertTrue(prepare_memory([record(visibility="PRIVATE")],authorized=True,
-            destination_visibility="PRIVATE",privacy_reviewed=True)["ready"])
+        self.assertTrue(self.scoped_write([record(visibility="PRIVATE")])["ready"])
     def test_unverified_not_persisted_as_fact(self):
         self.assertFalse(prepare_memory([record(verified=False)],authorized=True,
             destination_visibility="PRIVATE",privacy_reviewed=True)["ready"])
