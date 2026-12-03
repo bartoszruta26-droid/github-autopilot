@@ -3,6 +3,7 @@
 - Zachowuje wydanie 0.39.3: live status, znaczniki czasu, domyślny MP3/SoXR, Piper, kontrolowany transfer BrowserAct i eksperymentalny HiFi-GAN BWE.
 - Rozpoznaje pełny nagłówek migracji harmonogramu i odrzuca deklaracje sukcesu z niewykonalnego lub niespójnego planu startowego.
 - Waliduje przesunięcie strefy czasowej i chroni istniejący budżet czasu przy zapisie następnej rewizji.
+- Zachowuje operationKey i niemalejący licznik prób w kolejnych rewizjach; nie pozwala usuwać zadań ze śladami wykonania.
 - Weryfikuje znane skutki w kolejce READY przed nowym zapisem na tej samej gałęzi.
 - Klasyfikuje ponowienia na podstawie dowodów: maksymalnie trzy próby, uzgodnienie nieznanego zapisu, ponowna kontrola HEAD/blob, respektowanie Retry-After także przed readback.
 - Manifesty i instrukcje źródłowe są przygotowane do kontroli pakietu; to nie jest potwierdzenie scalenia, publikacji ani wdrożenia do harmonogramów.

@@ -285,6 +285,20 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
                 raise ValueError("Existing time budget cannot be reset")
             if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
                 raise ValueError("Saved clock observation cannot regress")
+        # Prevent a restart from losing durable operation identity and attempts.
+        updated_tasks = {task["id"]: task for task in checkpoint["tasks"]}
+        for prior in previous["tasks"]:
+            current = updated_tasks.get(prior["id"])
+            if current is None:
+                if (prior["state"] in {"ACTIVE", "VERIFY", "DONE"}
+                        or "operationKey" in prior or prior.get("attempts", 0) > 0):
+                    raise ValueError("Cannot remove task with execution evidence")
+                continue
+            if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
+                raise ValueError("Existing operationKey cannot change")
+            if ("attempts" in prior and ("attempts" not in current
+                    or current["attempts"] < prior["attempts"])):
+                raise ValueError("Saved attempt counter cannot regress or disappear")
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)

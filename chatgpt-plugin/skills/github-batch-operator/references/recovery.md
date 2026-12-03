@@ -38,3 +38,5 @@ Zachowaj stały operationKey oraz liczbę faktycznie zakończonych niepowodzenie
 | Trzecie niepowodzenie | CHANGE_STRATEGY; nie planuj czwartej próby; nierozstrzygnięty zapis nadal wymaga uzgodnienia |
 
 Pomocnik `autopilot.scheduled_start.operation_retry` zwraca jedną decyzję, attempts, nextAttempt, delaySeconds i reconcileRequired na podstawie niezależnie zaobserwowanych danych. nextAttempt to plan, nie wykonana próba. delaySeconds nie oznacza odczekania; przed rzeczywistym wywołaniem potwierdź wygaśnięcie ograniczenia, uprawnienia, termin i stan zapisu. Brak możliwości oczekiwania oznacza zachowanie stanu i wykonanie niezależnego dozwolonego zadania albo raport blokady. Pomocnik nie wykonuje sieci, nie aktywuje wtyczek i nie nadaje uprawnień.
+
+Przy wznowieniu odzyskaj licznik attempts zapisany dla operationKey. Lokalna kontrola następnej rewizji odrzuca jego zmniejszenie, usunięcie lub podmianę klucza. Zdalny zapis nadal wymaga uzgodnienia z aktualnym blob SHA; nie zakładaj automatycznej blokady współbieżności.

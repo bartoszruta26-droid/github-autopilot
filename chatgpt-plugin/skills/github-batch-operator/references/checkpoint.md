@@ -35,3 +35,5 @@ Opcjonalny timeBudget: startedAt, deadlineAt, lastObservedAt. Wznowienie tej sam
 
 ## Integralność budżetu i odzyskiwania 0.39.4
 W obrębie tego samego checkpointu nie usuwaj istniejącego timeBudget, nie zmieniaj startedAt ani deadlineAt oraz nie cofaj lastObservedAt. Porównuj rzeczywiste chwile po normalizacji UTC, a nie sam zapis tekstowy. Nowe autoryzowane uruchomienie może mieć osobny checkpoint. Lokalny save_checkpoint_file sprawdza te warunki przy zapisie kolejnej rewizji, ale nie jest blokadą transakcyjną GitHub. Przy wyborze zadań READY najpierw zweryfikuj wszystkie kwalifikujące się znane skutki w bieżącej kolejce, zanim rozpoczniesz nowy zapis; zachowaj kontrolę zależności.
+
+W kolejnej rewizji tego samego checkpointu zachowuj przypisane operationKey i niemalejące attempts. Nie usuwaj z kolejki zadań ACTIVE, VERIFY, DONE ani zadań z operationKey lub dodatnim licznikiem prób. Dopuszczalne są nowe zadania, zwiększenie licznika i uzgodniona zmiana stanu; nie wykorzystuj ponownego planowania do resetowania prób. Dla nowego uruchomienia stosuj odrębny checkpoint.
