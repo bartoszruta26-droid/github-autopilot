@@ -76,3 +76,56 @@ class ReleaseIdentityConsistencyTests(unittest.TestCase):
                      ("previous_release",)):
             with self.subTest(keys=keys), self.assertRaises(ValueError):
                 readback_gate(**{**args, **{key: "bad\x7fidentity" for key in keys}})
+
+
+class OptionalCIObservationTests(unittest.TestCase):
+    def verify(self, **kw):
+        from autopilot.operation_guard import verify_write
+        return verify_write(**{"commit_sha":HEAD,"observed_commit":HEAD,
+            "content_match":True,"diff_in_scope":True,"tests_required":False,**kw})
+
+    def test_optional_ci_cannot_use_another_commit(self):
+        for status in ("success","failure","pending"):
+            with self.subTest(status=status):
+                self.assertFalse(self.verify(ci_head=BASE,ci_status=status)["verified"])
+
+    def test_status_without_head_is_not_evidence(self):
+        for status in ("success","failure","pending"):
+            with self.subTest(status=status):
+                self.assertFalse(self.verify(ci_status=status)["verified"])
+
+    def test_head_without_status_is_incomplete(self):
+        self.assertFalse(self.verify(ci_head=HEAD)["verified"])
+
+    def test_no_optional_ci_and_matching_success_remain_valid(self):
+        self.assertTrue(self.verify()["verified"])
+        self.assertTrue(self.verify(ci_head=HEAD,ci_status="success")["verified"])
+
+    def test_matching_negative_optional_ci_remains_blocked(self):
+        for status in ("failure","pending","skipped","cancelled"):
+            with self.subTest(status=status):
+                self.assertFalse(self.verify(ci_head=HEAD,ci_status=status)["verified"])
+
+
+class IntegrationIdentityConsistencyTests(unittest.TestCase):
+    def test_registry_rejects_invalid_session_identity(self):
+        from autopilot.registry import select_capabilities
+        for value in (""," ","s\n1","s\x7f1","s\t1"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                select_capabilities([],[],session=value)
+
+    def test_registry_rejects_invalid_candidate_session(self):
+        from autopilot.registry import select_capabilities
+        for value in (""," ","s\n1","s\x7f1"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                select_capabilities(["review"],[dict(name="QA",capabilities=["review"],
+                    status="AVAILABLE",evidence="observed",authorized=True,cost=1,
+                    session=value)],session="s1")
+
+    def test_host_routing_rejects_control_characters_in_provider(self):
+        from autopilot.host_routing import route_operation
+        for value in ("QA\nprovider","QA\x7f","QA\tprovider"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                route_operation(host="WORK",host_observed=True,operation="ui.test",
+                    authorized=True,direct_available=True,direct_sufficient=True,
+                    direct_provider=value)
