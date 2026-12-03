@@ -446,3 +446,7 @@ Kod: ce730e5f36120b98cebcc8c6fe73dad39daa8d12; [CI 47174801936](https://github.c
 
 Łącznie: 337 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 38 pozostaje bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
+
+## Uzupełnienie audytu rzeczywistego checkout
+
+Zob. [CI_CHECKOUT_AUDIT_0395.md](CI_CHECKOUT_AUDIT_0395.md). W 20 zadaniach z 10 oryginalnych przebiegów odczytano rzeczywisty SHA checkout z logów i drzewo Git z API. Cztery przebiegi miały dokładny HEAD, sześć syntetyczny commit PR z identycznym drzewem. Wszystkie 337 powiązań zachowują dowód zgodności kodu; nie należy twierdzić, że wszystkie testy uruchomiono bezpośrednio na obiekcie HEAD. To nie jest dowód hosta.
