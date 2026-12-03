@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 from autopilot.work_store import WorkStore, Conflict
+from autopilot.concurrency import ResourceBusy
 
 def order(**overrides):
     return dict(dict(orderId="J1", sessionId="session-a", taskId="T1",
@@ -86,11 +87,54 @@ class StoreTests(unittest.TestCase):
     def test_recovery_requires_authoritative_absence(self):
         initial = self.submit()
         p = self.store.reserve(self.key, initial["version"], **caps())
-        r = self.store.recover(self.key, p["version"], effect="UNKNOWN", authorized=True)
+        r = self.store.recover(self.key, p["version"], probe=lambda packet: "UNKNOWN", authorized=True)
         self.assertEqual(r, p)
-        r = self.store.recover(self.key, p["version"], effect="ABSENT", authorized=True)
+        r = self.store.recover(self.key, p["version"], probe=lambda packet: "ABSENT", authorized=True)
         self.assertEqual(r["packet"]["state"], "HANDOFF_READY")
         self.assertEqual(r["packet"]["attempts"], 1)
+
+    def test_recovery_cannot_race_live_dispatch(self):
+        initial = self.submit()
+        probe = Mock(return_value="ABSENT")
+        def launch(packet):
+            record = self.store.read(self.key)
+            with self.assertRaises(ResourceBusy):
+                WorkStore(self.path).recover(self.key, record["version"],
+                                             probe=probe, authorized=True)
+        result = self.store.dispatch(self.key, initial["version"], launch, **caps())
+        probe.assert_not_called()
+        self.assertEqual(result["packet"]["state"], "DISPATCH_PENDING")
+
+    def test_stale_version_skips_probe(self):
+        initial = self.submit()
+        self.store.reserve(self.key, initial["version"], **caps())
+        probe = Mock(return_value="ABSENT")
+        with self.assertRaises(Conflict):
+            self.store.recover(self.key, initial["version"], probe=probe, authorized=True)
+        probe.assert_not_called()
+
+    def test_unauthorized_recovery_skips_probe(self):
+        initial = self.submit()
+        pending = self.store.reserve(self.key, initial["version"], **caps())
+        probe = Mock(return_value="ABSENT")
+        self.assertEqual(self.store.recover(self.key, pending["version"],
+                                           probe=probe, authorized=False), pending)
+        probe.assert_not_called()
+
+    def test_nonpending_recovery_skips_probe(self):
+        initial = self.submit()
+        probe = Mock(return_value="ABSENT")
+        self.assertEqual(self.store.recover(self.key, initial["version"],
+                                           probe=probe, authorized=True), initial)
+        probe.assert_not_called()
+
+    def test_probe_error_preserves_pending(self):
+        initial = self.submit()
+        pending = self.store.reserve(self.key, initial["version"], **caps())
+        with self.assertRaises(TimeoutError):
+            self.store.recover(self.key, pending["version"],
+                               probe=Mock(side_effect=TimeoutError), authorized=True)
+        self.assertEqual(self.store.read(self.key), pending)
 
     def test_monitor_requires_authentication_and_verification(self):
         initial = self.submit()
