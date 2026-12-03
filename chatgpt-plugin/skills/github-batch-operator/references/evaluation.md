@@ -514,3 +514,14 @@ Rejestruj liczbę interwencji, zweryfikowanych jednostek, czas, regresje i powó
 - E436: Zmieniony HEAD.
 - E437: Niepoprawny identyfikator.
 - E438: Rzeczywisty powrót po konwersji.
+
+## Wybór dostawcy przeglądarki
+- E439: Preferuj właściwy Browser.
+- E440: BrowserAct przy braku kontroli Browser.
+- E441: Wszystkie sześć obserwacji wymagane.
+- E442: Brak kandydatów nie oznacza dostępności.
+- E443: Powielony dostawca odrzucony.
+- E444: Błędny dowód lub flaga odrzucone.
+- E445: Zaobserwowany BrowserAct w istniejącym Work.
+- E446: Odczyt nie zastępuje kontroli mimo poprzednich flag.
+- E447: Chat i WORK_PENDING nie inicjują ponownego kliknięcia.

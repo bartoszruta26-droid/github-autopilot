@@ -89,3 +89,5 @@ Przy eksporcie narracji stosuj references/audio-export.md. Domyślnie 24 bit / 9
 
 ## Browser TTS, Work i Piper
 Stosuj references/browser-audio.md oraz references/audio-export.md. Rozpoznaj Browser przy zadaniu narracji; odczyt kart nie jest sterowaniem, a brak originating browser context nie jest zalogowaną sesją. W dostępnym Work przekaż wyłącznie konieczne kliknięcie Read Aloud i pobranie z rzeczywiście dostępnego eksportu, zapisz WORK_PENDING przed działaniem. Po zgodnym receipt AutoPilot weryfikuje plik, konwertuje i kontynuuje kolejkę bez ponownego kliknięcia. Brak sterowania lub eksportu oznacza HANDOFF_READY/BLOCKED, nie fikcyjne uruchomienie. Piper z lokalnym modelem jest alternatywą, eSpeak wyłącznie jawnie. Domyślnie SoXR VHQ 24 bit/96 kHz.
+
+Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_browser_provider według references/browser-audio.md: wybierz tylko rzeczywiście dostępny, autoryzowany interfejs właściwej sesji z kontrolą, eksportem i dostępem do pobranego pliku. Brak narzędzia nie jest aktywacją. Nie rozszerzaj zakresu danych między dostawcami.

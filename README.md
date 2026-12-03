@@ -20,7 +20,7 @@ Pełny pakiet do publikacji przez Plugin Creator znajduje się w katalogu `chatg
 python -m unittest discover -s tests -v
 ```
 
-Scenariusze E01–E438 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
+Scenariusze E01–E447 w `references/evaluation.md` są **planem ewaluacji zachowania w prawdziwym ChatGPT**, nie potwierdzeniem ich zaliczenia.
 
 ## Starszy prototyp — `autopilot/runner.py`
 
@@ -134,3 +134,6 @@ Wynik: cztery pliki i manifest JSON z żądanymi i rzeczywistymi parametrami, ko
 
 ## Browser TTS i Work 0.39.1
 Rozpoznaj Browser, nie utożsamiaj odczytu kart ze sterowaniem. W dostępnej zalogowanej sesji Work przekaż pojedyncze konieczne kliknięcie Read Aloud oraz eksport, jeśli interfejs rzeczywiście go udostępnia. Zapisz WORK_PENDING przed operacją; powrót z receipt powiązanym z jobId i responseId kieruje do zweryfikowanej konwersji. Po konwersji kontynuuj AutoPilot. Polecenia lokalne i warunki: references/browser-audio.md; import istniejącego pliku: `python -m autopilot.audio_export --import-audio narration.mp3 --output-dir audio --stem lesson-01`. Brak sterowania lub wspólnego dostępu do pliku jest rzeczywistą blokadą zależnego etapu. Nie ma samoczynnego uruchomienia Work przez skill. Nie wykonano jeszcze rzeczywistego testu natywnego lektora w Work.
+
+### Wybór dostawcy przeglądarki
+Browser, BrowserAct lub inny dostępny wykonawca może uczestniczyć w Browser TTS po potwierdzeniu sześciu warunków: dostęp, autoryzacja, zgodna sesja, kontrola, eksport i dostęp do pliku. `select_browser_provider` oraz opcjonalne `browser_candidates` w `browser_work_decision` klasyfikują obserwacje, nie uruchamiają wtyczek. BrowserAct ma udokumentowane API zadań i wyników, lecz adapter zdalnego wykonania oraz test rzeczywistego eksportu lektora pozostają do wykonania. Szczegóły: references/browser-audio.md.

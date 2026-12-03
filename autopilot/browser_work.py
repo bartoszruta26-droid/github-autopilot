@@ -9,10 +9,47 @@ from autopilot.browser_audio import _job_id, _validate_receipt, process_download
 from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, FORMATS
 
 
+def select_browser_provider(candidates):
+    """Select a capability-proven provider from independently observed facts.
+
+    This helper does not discover, connect or invoke host tools.
+    """
+    if not isinstance(candidates, (list, tuple)):
+        raise ValueError("Expected browser candidates")
+    flags = ("available", "authorized", "sessionMatches", "control",
+             "export", "fileAccessible")
+    seen, eligible, deferred = set(), [], []
+    for row in candidates:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid browser candidate")
+        name, evidence = row.get("name"), row.get("evidence")
+        if (not isinstance(name, str) or not name.strip() or len(name) > 128
+                or name != name.strip() or any(ord(c) < 32 or ord(c) == 127 for c in name)
+                or not isinstance(evidence, str) or not evidence.strip()
+                or len(evidence) > 2000):
+            raise ValueError("Invalid browser identity or evidence")
+        key = name.casefold()
+        if key in seen:
+            raise ValueError("Duplicate browser provider")
+        seen.add(key)
+        if any(type(row.get(flag)) is not bool for flag in flags):
+            raise ValueError("Expected observed capability flags")
+        missing = [flag for flag in flags if not row[flag]]
+        if missing:
+            deferred.append({"name": name, "missing": missing})
+        else:
+            eligible.append(name)
+    preference = {"browser": 0, "browseract": 1}
+    eligible.sort(key=lambda name: (preference.get(name.casefold(), 2), name.casefold()))
+    deferred.sort(key=lambda row: row["name"].casefold())
+    return {"provider": eligible[0] if eligible else None,
+            "eligible": eligible, "deferred": deferred}
+
+
 def browser_work_decision(packet, *, observed_head, observed_revision,
                           scope_authorized, host, browser_control,
                           export_available, platform_confirmation_required,
-                          within_budget, receipt=None):
+                          within_budget, receipt=None, browser_candidates=None):
     """Reuse the existing handoff protocol for a single response download."""
     if not isinstance(packet, dict):
         raise ValueError("Invalid browser handoff")
@@ -24,6 +61,8 @@ def browser_work_decision(packet, *, observed_head, observed_revision,
     if any(type(x) is not bool for x in
            (browser_control, export_available, within_budget)):
         raise ValueError("Expected observed capabilities and budget state")
+    selection = None if browser_candidates is None else select_browser_provider(browser_candidates)
+    work_available = (browser_control and export_available) if selection is None else selection['provider'] is not None
     matching_receipt = receipt
     if isinstance(receipt, dict) and packet.get("phase") == "WORK_PENDING":
         if receipt.get("jobId") != job or receipt.get("responseId") != response:
@@ -36,7 +75,7 @@ def browser_work_decision(packet, *, observed_head, observed_revision,
     result = handoff_decision(
         packet=packet, observed_head=observed_head, observed_revision=observed_revision,
         scope_authorized=scope_authorized, direct_sufficient=False,
-        work_necessary=True, work_available=browser_control and export_available,
+        work_necessary=True, work_available=work_available,
         host=host, platform_confirmation_required=platform_confirmation_required,
         receipt=matching_receipt)
     action = result["action"]
@@ -45,7 +84,8 @@ def browser_work_decision(packet, *, observed_head, observed_revision,
         result["nextEscalations"] = packet["escalations"]
     elif action == "RETURN_AUTOPILOT":
         action = "EXPORT_AUDIO"
-    return {**result, "action": action, "jobId": job, "responseId": response}
+    return {**result, "action": action, "jobId": job, "responseId": response,
+            "browserProvider": None if selection is None else selection["provider"]}
 
 
 def resume_browser_audio(packet, receipt, inbox, output_dir, stem, *,
