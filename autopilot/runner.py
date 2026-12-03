@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 
+from autopilot.concurrency import exclusive_file_lock, session_state_key
+
 
 def stamp():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -98,7 +100,7 @@ def _check_state_location(worktree, state):
         raise ValueError("State directory cannot be in Git metadata")
     if not state.is_relative_to(worktree):
         return
-    for name in ("report.json", "checkpoint.json"):
+    for name in ("report.json", "checkpoint.json", "runner.lock"):
         path = (state / name).relative_to(worktree).as_posix()
         if _protected(path):
             raise ValueError("State directory cannot be in protected paths")
@@ -128,10 +130,21 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
     if not task.strip() or len(task) > 4000:
         raise ValueError("Task must contain 1–4000 characters")
     worktree = Path(worktree).resolve()
+    git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
+    # Protect the actual worktree/index even when state directories differ.
+    with exclusive_file_lock(git_dir / "autopilot-run"):
+        return _run_locked(worktree, repo, task, passes, cycles, launches, dry_run)
+
+
+def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run):
     if changes(worktree):
         raise RuntimeError("Refusing to start with dirty worktree")
     start = git(worktree, "rev-parse", "HEAD")
     state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state"))).resolve()
+    session = os.environ.get("AUTOPILOT_SESSION_ID")
+    if session is not None:
+        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
+        state = state / session_state_key(repo, ref, session)
     report_path, checkpoint_path = state / "report.json", state / "checkpoint.json"
     total = passes * cycles * launches
     report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
@@ -143,6 +156,18 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
             report.update(status="failed", error=f"Invalid state location: {exc}",
                           finished_at=stamp(), head_sha=start)
             return report
+    state.mkdir(parents=True, exist_ok=True)
+    # A shared report directory also needs exclusion across distinct worktrees.
+    with exclusive_file_lock(state / "runner"):
+        if not dry_run:
+            _check_state_location(worktree, state)
+        return _execute_locked(worktree, repo, task, passes, cycles, launches,
+                               dry_run, state, report_path, checkpoint_path, report)
+
+
+def _execute_locked(worktree, repo, task, passes, cycles, launches,
+                    dry_run, state, report_path, checkpoint_path, report):
+    start, total = report["base_sha"], report["planned"]
     write_json(report_path, report)
     try:
         for p in range(1, passes + 1):
