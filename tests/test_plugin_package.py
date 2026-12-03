@@ -525,3 +525,18 @@ class ResumeQueueTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_scheduled_bootstrap_discoverability_and_no_activation_claim(self):
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        guide = (REFS / "scheduled-bootstrap.md").read_text(encoding="utf-8")
+        for source in (skill, guide, (REFS / "automation.md").read_text(encoding="utf-8"),
+                       (ROOT.parent / "CUSTOM_INSTRUCTIONS.md").read_text(encoding="utf-8"),
+                       (ROOT.parent / "BOOTSTRAP.md").read_text(encoding="utf-8")):
+            self.assertIn("DIRECT_GITHUB", source)
+        self.assertIn("references/scheduled-bootstrap.md", skill)
+        self.assertIn("INITIALIZATION_NOT_ADVANCED", guide)
+        self.assertIn("Nie zakończ na odczycie instrukcji", guide)
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        description = manifest["extensions"]["com.openai"]["interface"]["longDescription"]
+        self.assertIn("GitHub-first", description)
+        self.assertIn("nie gwarantuje natywnego", description)
