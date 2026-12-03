@@ -1,4 +1,4 @@
-# Dowody implementacyjne E01–E375 — etapy 1–9
+# Dowody implementacyjne E01–E375 — etapy 1–10
 
 Stan: kod źródłowy 42c108b9730040b46295e705ce5c62866fcdb593, [CI 47146610997](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47146610997), 876 testów, 19 pominiętych, oba zadania CI zaliczone. W etapach 1–2 poniżej 48 powiązań kryteriów z konkretnymi metodami testowymi. Każda metoda ma potwierdzony wpis ok w logu. Nie jest to zaliczenie scenariuszy rzeczywistego hosta. HOST_EVALUATION.md pozostaje bez zmian. Nie przeliczaj liczby powiązań na ukończone zadania.
 
@@ -275,5 +275,36 @@ Kod: b439c496d4effc20e554492912beff0fc5646471; [CI 47168200200](https://github.c
 | E304 | [test_release_gates.test_ready](https://github.com/bartoszruta26-droid/github-autopilot/blob/b439c496d4effc20e554492912beff0fc5646471/tests/test_release_gates.py) | CI_TEST_OK | Zgodność drzewa i potwierdzony pakiet w przekazanych obserwacjach, nie rzeczywista publikacja; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 | E305 | [test_release_gates.test_unauthorized](https://github.com/bartoszruta26-droid/github-autopilot/blob/b439c496d4effc20e554492912beff0fc5646471/tests/test_release_gates.py) | CI_TEST_OK | Brak zgody na publikację; pomocnik lub kontrakt lokalny, nie dowód hosta. |
 
-Łącznie: 216 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 159 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
+## Etap 10 — publikacja, odczyt i routing hosta
+
+Kod: 3badf2a5cb74cf9c448aefff84592ad7dfe718d2; [CI 47169385043](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47169385043), 960 testów, 19 pominiętych; oba zadania CI zaliczone. 24 wyniki ok w jobie 144481211575. Powiązanie części kryterium nie zalicza hosta.
+
+| E-ID | Test w przypiętym źródle | Dowód implementacyjny | Granica |
+|---|---|---|---|
+| E306 | [test_release_gates.test_merge_tree_mismatch](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Niezgodne drzewo; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E307 | [test_release_gates.test_main_moved](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Zmiana main; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E308 | [test_release_gates.test_identity_mismatch](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Niezgodny plugin ID; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E309 | [test_release_gates.test_release_conflict](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Niezgodny release ID; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E310 | [test_release_gates.test_no_downgrade_or_republish](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Brak wzrostu wersji; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E311 | [test_release_gates.test_package_and_metadata](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Brak dowodu pakietu/metadanych; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E312 | [test_release_gates.test_numeric_version_order](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Porządek numeryczny; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E313 | [test_release_gates.test_invalid_inputs](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Nieprawidłowe obserwacje; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E314 | [test_release_gates.test_exact_readback](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Zgodny model odczytu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E315 | [test_release_gates.test_stale_readback](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Stare release ID; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E316 | [test_release_gates.test_no_new_release](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Brak nowego wydania; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E317 | [test_release_gates.test_wrong_version_or_files](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Niezgodność wersji lub plików; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E318 | [test_release_gates.test_prerelease_numeric_order](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Porządek prerelease; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E319 | [test_release_gates.test_final_version_outranks_prerelease](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Final przed prerelease; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E320 | [test_release_gates.test_build_metadata_not_version_increase](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Build nie zwiększa wersji; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E321 | [test_release_gates.test_invalid_numeric_prerelease](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_release_gates.py) | CI_TEST_OK | Nieprawidłowy prerelease; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E322 | [test_plugin_package.test_release_gates_reference_contract](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_plugin_package.py) | CI_TEST_OK | Kontrakt instrukcji; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E323 | [test_plugin_package.test_release_reporting_does_not_conflate_publication](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_plugin_package.py) | CI_TEST_OK | Pakiet nie jest publikacją; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E324 | [test_host_routing.test_work_prefers_direct](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Preferencja bezpośrednia WORK; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E325 | [test_host_routing.test_chat_prefers_direct](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Preferencja bezpośrednia CHAT; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E326 | [test_host_routing.test_no_assumed_host](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | UNKNOWN; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E327 | [test_host_routing.test_unknown_host_direct](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | UNKNOWN i integracja; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E328 | [test_host_routing.test_no_authority](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Brak zgody; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+| E329 | [test_host_routing.test_no_alternate_repo_writer](https://github.com/bartoszruta26-droid/github-autopilot/blob/3badf2a5cb74cf9c448aefff84592ad7dfe718d2/tests/test_host_routing.py) | CI_TEST_OK | Bez zastępczego zapisu; pomocnik lub kontrakt lokalny, nie dowód hosta. |
+
+Łącznie: 240 z 375 historycznych scenariuszy mają indywidualne powiązanie implementacyjne; 135 pozostają bez takiego wpisu. Wymagania hosta rozliczaj niezależnie.
 
