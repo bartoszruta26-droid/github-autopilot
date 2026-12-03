@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 
 from autopilot.concurrency import exclusive_file_lock
+from autopilot.work_evidence import verify_work_evidence, work_report
 from autopilot.work_orchestration import (
     IDENTITY, julia_gateway, work_orchestrator, work_dispatcher,
     work_monitor, work_recovery,
@@ -124,14 +125,32 @@ class WorkStore:
                 launch(json.loads(_encode(record["packet"])))
             return self.read(key)
 
-    def monitor(self, key, version, observation, *, authenticated, **verification):
+    def monitor(self, key, version, observation, *, authenticated):
+        """Work observations cannot independently certify their own result."""
         if type(authenticated) is not bool:
             raise ValueError("Explicit authentication observation required")
         if not authenticated:
             raise PermissionError("Untrusted Work observation")
         record, _ = self._transition(key, version,
-            lambda p: work_monitor(p, observation, **verification))
+            lambda p: work_monitor(p, observation))
         return record
+
+    def verify(self, key, version, evidence, *, authenticated, required_checks,
+               require_change=True):
+        """Commit a complete independent receipt summary using checkpoint CAS.
+
+        Caller supplies trusted policy and independently authenticated evidence.
+        Keep underlying evidence in a private verifier log for later inspection.
+        """
+        record, _ = self._transition(key, version,
+            lambda p: verify_work_evidence(p, evidence, authenticated=authenticated,
+                                           required_checks=required_checks,
+                                           require_change=require_change))
+        return record
+
+    def report(self, key):
+        """Minimal report from the persisted checkpoint, without private IDs."""
+        return work_report(self.read(key)["packet"])
 
     def recover(self, key, version, *, probe, authorized):
         """Probe current effect under the same local gate as dispatch.
