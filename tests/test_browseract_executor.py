@@ -70,3 +70,27 @@ class ExecutorTests(unittest.TestCase):
         count=self.run.call_count
         with self.assertRaises(FileExistsError): self.click(snapshot)
         self.assertEqual(self.run.call_count,count)
+
+
+    def test_non_button_and_ambiguous_labels_never_click(self):
+        for page in (PAGE.replace('<button />', '<a />'),
+                     PAGE.replace('<button />', '<button disabled />'),
+                     PAGE.replace('<button />', '<button aria-disabled="true" />'),
+                     PAGE + '  Delete\n',
+                     PAGE.replace('<button />', '<button aria-label="Delete" />')):
+            with self.subTest(page=page), tempfile.TemporaryDirectory() as journal:
+                self.root = Path(journal)
+                self.run.return_value = page
+                snapshot = self.observe()
+                self.run.reset_mock()
+                with self.assertRaises(ExecutorError):
+                    self.click(snapshot)
+                self.assertTrue(all(c.args[1] == ['state'] for c in self.run.call_args_list))
+                self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_duplicate_index_rejected(self):
+        self.run.return_value = PAGE + '[7]<button />\n  Read aloud\n'
+        snapshot = self.observe()
+        with self.assertRaises(ExecutorError):
+            self.click(snapshot)
+        self.assertEqual(list(self.root.iterdir()), [])

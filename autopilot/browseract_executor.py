@@ -5,6 +5,7 @@ verify the target response and export function independently, and respect all
 confirmation gates. No profile creation, login, navigation or arbitrary shell.
 """
 import hashlib
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,7 @@ class ExecutorError(RuntimeError):
 
 _ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z')
 _URL = re.compile(r'https://chatgpt\.com/c/[A-Za-z0-9_-]{1,128}\Z')
-_INDEX = re.compile(r'^\s*\*?\[(\d+)\]<', re.M)
+_INDEX = re.compile(r'^[ \t]*\*?\[(\d+)\]<', re.M)
 _LABELS = {
     'read-aloud': {'Read aloud', 'Czytaj na głos', 'Odczytaj na głos'},
     'export-audio': {'Download audio', 'Pobierz audio', 'Download MP3', 'Pobierz MP3',
@@ -76,7 +77,33 @@ def _matches(state, index, label):
     i = selected[0]
     end = matches[i+1].start() if i+1 < len(matches) else len(state)
     block = state[matches[i].start():end]
-    return label in [line.strip() for line in block.splitlines()[1:]]
+    lines = block.splitlines()
+    tag = re.fullmatch(r'[ \t]*\*?\[\d+\](<button(?:[ \t]+[^<>]*)?[ \t]*/>)[ \t]*', lines[0])
+    if not tag or [line.strip() for line in lines[1:] if line.strip()] != [label]:
+        return False
+    parser = _ButtonTag()
+    parser.feed(tag.group(1))
+    parser.close()
+    attrs = parser.attrs
+    if attrs is None or len(dict(attrs)) != len(attrs):
+        return False
+    values = dict(attrs)
+    return ('disabled' not in values and 'hidden' not in values
+            and values.get('aria-disabled', 'false') == 'false'
+            and values.get('aria-hidden', 'false') == 'false'
+            and values.get('role', 'button') == 'button'
+            and values.get('type', 'button') == 'button'
+            and values.get('aria-label', label) == label)
+
+
+class _ButtonTag(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.attrs = None
+
+    def handle_startendtag(self, tag, attrs):
+        if tag == 'button':
+            self.attrs = attrs
 
 
 def click_once(snapshot, *, session, expected_url, response_id, job_id, action,
