@@ -90,6 +90,8 @@ def _stage_reviewed_paths(cwd, files):
 
 def _check_state_location(worktree, state):
     """Refuse to write private state into Git metadata or tracked worktree paths."""
+    if state != state.resolve():
+        raise ValueError("State directory identity changed")
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
     common_dir = (worktree / git(worktree, "rev-parse", "--git-common-dir")).resolve()
     if state.is_relative_to(git_dir) or state.is_relative_to(common_dir):
@@ -159,6 +161,7 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
                         if (git(worktree, "rev-parse", "HEAD") != head
                                 or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
                             raise RuntimeError("Executor changed HEAD or branch outside runner")
+                        _check_state_location(worktree, state)
                         files = changes(worktree)
                         if bool(files) != response["changed"]:
                             raise RuntimeError("Reported changes do not match git status")
@@ -177,6 +180,8 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
                                      summary=response["summary"], files=files, sha=sha,
                                      tests=str(response.get("tests", "not-run")))
                     report["results"].append(entry)
+                    if not dry_run:
+                        _check_state_location(worktree, state)
                     write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start, head_sha=git(worktree, "rev-parse", "HEAD"),
                                                      pass_number=p, cycle=c, launch=l, recorded_at=stamp()))
                     write_json(report_path, report)
@@ -188,6 +193,13 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True):
             report["warning"] = "Dirty worktree retained for inspection (no automatic reset)"
     report["finished_at"] = stamp()
     report["head_sha"] = git(worktree, "rev-parse", "HEAD")
+    if not dry_run:
+        try:
+            _check_state_location(worktree, state)
+        except (ValueError, subprocess.CalledProcessError):
+            report["status"] = "failed"
+            report["state_warning"] = "Unsafe state location; final report returned without another file write"
+            return report
     write_json(report_path, report)
     return report
 
