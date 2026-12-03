@@ -207,6 +207,32 @@ class TransportTests(unittest.TestCase):
                 self.coordinator(self.adapter()).dispatch(key,record["version"],confirmation_required=False)
             self.assertEqual(self.store.read(key)["packet"]["state"],"DISPATCH_PENDING")
 
+    def test_diagnose_without_host_invocation(self):
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        r=c.diagnose(self.key,initial["version"],observed_at="2026-12-03T18:00:00Z")
+        self.assertEqual(r["action"],"HANDOFF_READY")
+        self.launch.assert_not_called()
+        self.observe.assert_not_called()
+        self.probe.assert_not_called()
+        self.head_reader.assert_not_called()
+
+    def test_failure_reconciliation_never_relaunches(self):
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        r=c.dispatch(self.key,initial["version"],confirmation_required=False)
+        self.observe.side_effect=lambda p: receipt(p,status="FAILED")
+        failed=c.poll(self.key,r["version"])
+        proof=receipt(failed["packet"],status="FAILED",branchHead=BASE,
+                      terminalConfirmed=True,effectsReconciled=True,scopeVerified=True,ref="audit:1")
+        with self.assertRaises(PermissionError):
+            c.reconcile_failed(self.key,failed["version"],proof,authenticate_independent=lambda *_:False)
+        done=c.reconcile_failed(self.key,failed["version"],proof,authenticate_independent=lambda *_:True)
+        self.assertEqual(done["packet"]["state"],"FAILED")
+        self.assertEqual(c.diagnose(self.key,done["version"],observed_at="2026-12-03T18:00:00Z")
+                         ["action"],"FAILED_RECONCILED")
+        self.launch.assert_called_once()
+
     def test_wrong_work_id_rejected_after_binding(self):
         initial = self.accept()
         c = self.coordinator(self.adapter())

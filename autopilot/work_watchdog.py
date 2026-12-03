@@ -9,7 +9,7 @@ import math
 import re
 from autopilot.time_budget import _instant, observe_budget, MAX_SECONDS
 from autopilot.work_orchestration import IDENTITY, _packet
-from autopilot.work_evidence import _digest, work_report
+from autopilot.work_evidence import _digest, work_report, failure_reconciled
 
 _FIELDS = {"identity", "recordDigest", "progressDigest", "version", "attempts",
            "lastObservedAt", "lastProgressAt"}
@@ -105,7 +105,8 @@ def inspect_work(record, *, observed_at, authorized, previous=None, thresholds=N
     if state == "BLOCKED":
         return result("REVIEW_BLOCKER", "BLOCKED_CHECKPOINT", snapshot, idle)
     if state == "FAILED":
-        return result("RECONCILE_FAILED", "TERMINAL_EFFECTS_UNCONFIRMED", snapshot, idle)
+        return result("FAILED_RECONCILED" if failure_reconciled(p) else "RECONCILE_FAILED",
+                      "FAILURE_RECONCILED_NOT_COMPLETED" if failure_reconciled(p) else "TERMINAL_EFFECTS_UNCONFIRMED", snapshot, idle)
     if state == "DISPATCH_PENDING":
         return result("RECONCILE_DISPATCH" if stalled else "OBSERVE_DISPATCH",
                       "NO_PROGRESS" if stalled else "INTENT_PENDING", snapshot, idle, stalled)

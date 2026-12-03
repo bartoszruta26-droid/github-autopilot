@@ -247,6 +247,65 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.store.reserve(key2, second["version"], **caps())
                          ["packet"]["state"], "DISPATCH_PENDING")
 
+    def failed_fixture(self):
+        from autopilot.work_orchestration import IDENTITY
+        initial = self.submit()
+        pending = self.store.reserve(self.key, initial["version"], **caps())
+        o = {k:pending["packet"][k] for k in IDENTITY}
+        o.update(attempt=1,workId="W1",status="FAILED")
+        failed = self.store.monitor(self.key,pending["version"],o,authenticated=True)
+        proof = dict(o,branchHead="a"*40,terminalConfirmed=True,
+                     effectsReconciled=True,scopeVerified=True,ref="audit:1")
+        return failed,proof
+
+    def test_failed_branch_quarantined_until_independent_reconciliation(self):
+        failed,proof = self.failed_fixture()
+        key2="after-failure"
+        second=self.submit_order(order(operationKey=key2),authorized=True)
+        with self.assertRaises(Conflict):
+            self.store.reserve(key2,second["version"],**caps())
+        for changes in (dict(terminalConfirmed=False),dict(effectsReconciled=False),
+                        dict(scopeVerified=False),dict(attempt=2),dict(branchHead="b"*40),
+                        dict(workId="other"),dict(ref="")):
+            with self.subTest(changes=changes),self.assertRaises(EvidenceError):
+                self.store.reconcile_failed(self.key,failed["version"],dict(proof,**changes),
+                                            observed_head="a"*40,authenticated=True)
+        with self.assertRaises(PermissionError):
+            self.store.reconcile_failed(self.key,failed["version"],proof,
+                                        observed_head="a"*40,authenticated=False)
+        self.assertEqual(self.store.read(self.key),failed)
+        final=self.store.reconcile_failed(self.key,failed["version"],proof,
+                                         observed_head="a"*40,authenticated=True)
+        self.assertEqual(final["packet"]["state"],"FAILED")
+        self.assertFalse(self.store.report(self.key)["verified"])
+        self.assertEqual(WorkStore(self.path).reserve(key2,second["version"],**caps())
+                         ["packet"]["state"],"DISPATCH_PENDING")
+
+    def test_failed_branch_does_not_block_independent_branch(self):
+        self.failed_fixture()
+        other=self.submit_order(order(operationKey="other",branch="feature"),authorized=True)
+        self.assertEqual(self.store.reserve("other",other["version"],**caps())
+                         ["packet"]["state"],"DISPATCH_PENDING")
+
+    def test_failure_reconciliation_stale_version_rejected(self):
+        failed,proof=self.failed_fixture()
+        with self.assertRaises(Conflict):
+            self.store.reconcile_failed(self.key,failed["version"]-1,proof,
+                                        observed_head="a"*40,authenticated=True)
+
+    def test_legacy_missing_policy_cannot_dispatch(self):
+        import json, sqlite3
+        initial=self.submit()
+        old=initial["packet"].copy()
+        del old["verificationPolicy"]
+        with sqlite3.connect(str(self.path)) as db:
+            db.execute("UPDATE work SET packet=? WHERE key=?",(json.dumps(old),self.key))
+        launch=Mock()
+        with self.assertRaises(EvidenceError):
+            self.store.dispatch(self.key,initial["version"],launch,**caps())
+        launch.assert_not_called()
+        self.assertEqual(self.store.read(self.key)["packet"]["state"],"HANDOFF_READY")
+
     def test_scoped_queue_preserves_insertion_order(self):
         self.submit()
         for key in ("next", "last"):

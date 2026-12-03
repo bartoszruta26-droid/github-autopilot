@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import re
 from autopilot.work_orchestration import IDENTITY, julia_gateway
 from autopilot.work_store import Conflict
+from autopilot.work_watchdog import inspect_work
 
 
 class AdapterUnavailable(RuntimeError):
@@ -192,3 +193,24 @@ class WorkCoordinator:
         if authenticate_independent(deepcopy(evidence), deepcopy(record["packet"])) is not True:
             raise PermissionError("Independent evidence not authenticated")
         return self.store.verify(key, version, evidence, authenticated=True)
+
+
+    def diagnose(self, key, version, **observations):
+        """Inspect trusted local state without calling any host adapter."""
+        record = self._record(key, version, "inspect")
+        return inspect_work(record, authorized=True, **observations)
+
+    def reconcile_failed(self, key, version, evidence, *, authenticate_independent):
+        """Accept only a separate trusted verifier and fresh branch evidence."""
+        record = self._record(key, version, "reconcile_failed")
+        if record["packet"]["state"] != "FAILED":
+            raise ValueError("Expected failed Work")
+        if not callable(authenticate_independent):
+            raise TypeError("Independent failure verifier required")
+        p = record["packet"]
+        if authenticate_independent(deepcopy(evidence), deepcopy(p)) is not True:
+            raise PermissionError("Independent failure evidence not authenticated")
+        _authorized(self.authorize, "reconcile_failed", p)
+        head = self.head_reader(p["repository"], p["branch"])
+        return self.store.reconcile_failed(key, version, evidence,
+                                           observed_head=head, authenticated=True)

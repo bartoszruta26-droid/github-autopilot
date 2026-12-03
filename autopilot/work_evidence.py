@@ -129,3 +129,51 @@ def work_report(packet):
                 verifiedCommit=packet['resultHead'] if verified else None,
                 criteriaCount=proof['criteriaCount'] if verified else 0,
                 checkCount=proof['checkCount'] if verified else 0)
+
+
+def failure_reconciled(packet):
+    """Check local marker shape only; the authenticated receipt is external."""
+    proof = packet.get("failureReconciliation")
+    return (packet.get("state") == "FAILED" and isinstance(proof, dict)
+            and set(proof) == {"head", "digest", "attempt"}
+            and _sha(proof["head"]) and isinstance(proof["digest"], str)
+            and re.fullmatch(r"[a-f0-9]{64}", proof["digest"]) is not None
+            and type(proof["attempt"]) is int and 1 <= proof["attempt"] <= 3
+            and proof["attempt"] == packet.get("attempts"))
+
+
+def reconcile_work_failure(packet, evidence, *, observed_head, authenticated):
+    """Release quarantine only after independent terminal/effect reconciliation.
+
+    Never convert FAILED into VERIFIED or reissue the failed operation.
+    The caller must obtain fresh observations and persist via CAS.
+    """
+    if authenticated is not True:
+        raise PermissionError("Independent failure verifier not authenticated")
+    if not isinstance(packet, dict) or packet.get("state") != "FAILED":
+        raise EvidenceError("Expected failed Work packet")
+    if not isinstance(evidence, dict) or not _sha(observed_head):
+        raise EvidenceError("Fresh branch observation and receipt required")
+    for key in IDENTITY[:-1]:
+        value = packet.get(key)
+        valid = (type(value) is int and value >= 0 and type(evidence.get(key)) is int
+                 if key == "revision" else _sha(value) if key == "head" else _label(value))
+        if not valid or evidence.get(key) != value:
+            raise EvidenceError("Failure receipt identity mismatch: " + key)
+    attempt = packet.get("attempts")
+    if (type(attempt) is not int or not 1 <= attempt <= 3
+            or type(evidence.get("attempt")) is not int or evidence["attempt"] != attempt
+            or evidence.get("branchHead") != observed_head
+            or evidence.get("terminalConfirmed") is not True
+            or evidence.get("effectsReconciled") is not True
+            or evidence.get("scopeVerified") is not True
+            or not _label(evidence.get("ref"))):
+        raise EvidenceError("Incomplete failure reconciliation evidence")
+    marker = dict(head=observed_head, attempt=attempt,
+                  digest=_digest(dict(identity={k: packet[k] for k in IDENTITY[:-1]},
+                                      attempt=attempt, branchHead=observed_head, ref=evidence["ref"])))
+    if "failureReconciliation" in packet and packet["failureReconciliation"] != marker:
+        raise EvidenceError("Failure reconciliation already recorded")
+    updated = deepcopy(packet)
+    updated["failureReconciliation"] = marker
+    return updated

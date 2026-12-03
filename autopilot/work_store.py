@@ -10,7 +10,8 @@ import sqlite3
 import re
 
 from autopilot.concurrency import exclusive_file_lock, session_state_key
-from autopilot.work_evidence import verify_work_evidence, work_report, EvidenceError
+from autopilot.work_evidence import (verify_work_evidence, work_report, EvidenceError,
+                                    failure_reconciled, reconcile_work_failure)
 from autopilot.work_orchestration import (
     IDENTITY, julia_gateway, work_orchestrator, work_dispatcher,
     work_monitor, work_recovery,
@@ -112,13 +113,18 @@ class WorkStore:
             if any(packet.get(k) != previous["packet"].get(k) for k in (*IDENTITY, "scope", "criteria", "verificationPolicy")):
                 raise Conflict("Immutable order identity changed")
             if dispatch_head is not None and packet["state"] == "DISPATCH_PENDING":
+                policy = packet.get("verificationPolicy")
+                if not isinstance(policy, dict) or policy != self._policy(
+                        policy.get("requiredChecks"), policy.get("requireChange")):
+                    raise EvidenceError("Missing or invalid pinned verification policy")
                 if packet["head"] != dispatch_head:
                     raise Conflict("Repository head changed before dispatch")
                 for (other_json,) in db.execute("SELECT packet FROM work WHERE key<>?", (key,)):
                     other = json.loads(other_json)
                     if (other["repository"].lower() == packet["repository"].lower()
                             and other["branch"] == packet["branch"]
-                            and other["state"] in {"DISPATCH_PENDING", "RUNNING", "VERIFY_PENDING"}):
+                            and (other["state"] in {"DISPATCH_PENDING", "RUNNING", "VERIFY_PENDING"}
+                                 or (other["state"] == "FAILED" and not failure_reconciled(other)))):
                         raise Conflict("Another task owns this repository branch")
             cursor = db.execute("UPDATE work SET version=?,packet=? WHERE key=? AND version=?",
                                 (version+1, _encode(packet), key, version))
@@ -202,6 +208,17 @@ class WorkStore:
                                         require_change=canonical["requireChange"])
         record, _ = self._transition(key, version, verify_packet)
         return record
+
+    def reconcile_failed(self, key, version, evidence, *, observed_head, authenticated):
+        """Keep failed branch quarantined until independent reconciliation."""
+        if authenticated is not True:
+            raise PermissionError("Failure verifier not authenticated")
+        self._check_dispatch_head(observed_head)
+        with exclusive_file_lock(self.path):
+            record, _ = self._transition(key, version,
+                lambda p: reconcile_work_failure(p, evidence, observed_head=observed_head,
+                                                 authenticated=True))
+            return record
 
     def report(self, key):
         """Minimal report from the persisted checkpoint, without private IDs."""
