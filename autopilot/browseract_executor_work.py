@@ -1,7 +1,8 @@
 """Use the local BrowserAct executor only for a current pending Work operation."""
 from pathlib import Path
 import re
-from autopilot.browser_work import browser_work_decision
+from autopilot.browser_work import browser_work_decision, resume_browser_audio, recover_browser_audio
+from autopilot.audio_export import DEFAULT_BITS, DEFAULT_RATE, FORMATS
 from autopilot.browseract_executor import observe_state, click_once, inspect_click_journal
 from autopilot.browser_audio import record_completed_download, reconcile_completed_download, _MAX_BYTES, _inbox, _source, _snapshot
 from autopilot.browseract_session import prepare_local_session, read_local_session
@@ -163,3 +164,39 @@ def recover_work_download(packet, *, session, expected_url, journal_dir, inbox,
     if (download["bytes"], download["sha256"]) != (expected_bytes, expected_sha256):
         raise ValueError("Recovered receipt differs from observed download")
     return _receipt(packet, download, state)
+
+
+def export_work_download(packet, *, session, expected_url, journal_dir, inbox,
+                         observed_job_id, observed_response_id, download_action,
+                         download_completed, file_correlated, filename,
+                         expected_bytes, expected_sha256, output_dir, stem,
+                         output_authorized, recover=False, formats=FORMATS,
+                         bits=DEFAULT_BITS, rate=DEFAULT_RATE, **observations):
+    """Convert or recover an existing bound receipt. No new browser operations.
+
+    The output root must be a separately authorized existing directory. Never
+    overwrite previous output; only explicit recover may inspect it.
+    """
+    if output_authorized is not True:
+        raise PermissionError("Audio output not authorized")
+    if type(recover) is not bool:
+        raise ValueError("Invalid recovery choice")
+    root = Path(output_dir)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("Expected existing dedicated output directory")
+    root = root.resolve(strict=True)
+    for value in (journal_dir, inbox):
+        other = Path(value).resolve(strict=True)
+        if root == other or root in other.parents or other in root.parents:
+            raise ValueError("Output must be separate from inbox and journal")
+    receipt = recover_work_download(packet, session=session, expected_url=expected_url,
+                journal_dir=journal_dir, inbox=inbox, observed_job_id=observed_job_id,
+                observed_response_id=observed_response_id, download_action=download_action,
+                download_completed=download_completed, file_correlated=file_correlated,
+                filename=filename, expected_bytes=expected_bytes,
+                expected_sha256=expected_sha256, **observations)
+    if recover:
+        return recover_browser_audio(packet, receipt, root, stem, formats=formats,
+                                     bits=bits, rate=rate, **observations)
+    return resume_browser_audio(packet, receipt, inbox, root, stem, formats=formats,
+                                bits=bits, rate=rate, **observations)

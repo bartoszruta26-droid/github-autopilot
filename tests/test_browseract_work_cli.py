@@ -94,3 +94,66 @@ class WorkCliTests(unittest.TestCase):
         self.assertEqual(out.getvalue(),"")
         self.assertEqual(json.loads(err.getvalue())["code"],"INVALID_REQUEST_OR_EVIDENCE")
         self.assertNotIn("PRIVATE_SECRET",err.getvalue())
+
+
+    def test_export_requires_existing_receipt_and_distinct_authorized_output(self):
+        execute_request(self.request("prepare"))
+        out=self.root/"output"; out.mkdir()
+        with patch("autopilot.browseract_executor._run",return_value=CLICK_PAGE) as run:
+            snap=execute_request(self.request("observe"))
+            execute_request(self.request("click",{"state_sha256":snap["stateSha256"],
+                "action":"export-audio","index":7,"label":"Download audio"}))
+            data=b"fixture audio"
+            (self.inbox/"voice.mp3").write_bytes(data)
+            local={k:v for k,v in self.context.items() if k not in
+                   ("session_matches","guide_verified","exclusive_session")}
+            local.update(options(host="CHAT",browser_control=False,export_available=False))
+            p={"download_action":"export-audio","download_completed":True,
+               "file_correlated":True,"filename":"voice.mp3",
+               "expected_bytes":len(data),"expected_sha256":hashlib.sha256(data).hexdigest(),
+               "output_dir":str(out),"stem":"lesson","output_authorized":True}
+            count=run.call_count
+            for extra in ({"output_authorized":False},{"output_dir":str(self.inbox)},
+                          {"output_dir":str(self.root)},{"output_dir":str(self.journal)}):
+                with self.subTest(extra=extra),self.assertRaises((ValueError,PermissionError)):
+                    execute_request(self.request("export",{**p,**extra},local))
+            with self.assertRaises(FileNotFoundError):
+                execute_request(self.request("export",p,local))
+            self.assertEqual(list(out.iterdir()),[])
+            self.assertEqual(run.call_count,count)
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg") and __import__("shutil").which("ffprobe"),
+                         "FFmpeg required")
+    def test_terminal_conversion_and_recovery_with_real_wav(self):
+        import wave
+        execute_request(self.request("prepare"))
+        out=self.root/"output"; out.mkdir()
+        with patch("autopilot.browseract_executor._run",return_value=CLICK_PAGE) as run:
+            snap=execute_request(self.request("observe"))
+            execute_request(self.request("click",{"state_sha256":snap["stateSha256"],
+                "action":"export-audio","index":7,"label":"Download audio"}))
+            with wave.open(str(self.inbox/"voice.wav"),"wb") as w:
+                w.setparams((1,2,22050,0,"NONE","not compressed"))
+                w.writeframes(b"\0\0"*2205)
+            data=(self.inbox/"voice.wav").read_bytes()
+            local={k:v for k,v in self.context.items() if k not in
+                   ("session_matches","guide_verified","exclusive_session")}
+            local.update(options(host="CHAT",browser_control=False,export_available=False))
+            p={"download_action":"export-audio","download_completed":True,
+               "file_correlated":True,"filename":"voice.wav","expected_bytes":len(data),
+               "expected_sha256":hashlib.sha256(data).hexdigest()}
+            execute_request(self.request("record",p,local))
+            p.update(output_dir=str(out),stem="lesson",output_authorized=True,formats=["wav","flac"])
+            count=run.call_count
+            result=execute_request(self.request("export",p,local))
+            self.assertEqual(result["action"],"CONTINUE_AUTOPILOT")
+            self.assertEqual(len(result["manifest"]["files"]),2)
+            with self.assertRaises(FileExistsError):
+                execute_request(self.request("export",p,local))
+            before={f.name:f.stat().st_mtime_ns for f in out.iterdir()}
+            recovered=execute_request(self.request("recover-export",p,local))
+            self.assertTrue(recovered["recovered"])
+            self.assertEqual(recovered["manifest"],result["manifest"])
+            self.assertEqual({f.name:f.stat().st_mtime_ns for f in out.iterdir()},before)
+            self.assertEqual(run.call_count,count)
+            self.assertEqual((self.inbox/"voice.wav").read_bytes(),data)
