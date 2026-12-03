@@ -124,3 +124,61 @@ def execution_gate(*, stage, write_authorized, read_only, verified_units=0,
                "checked": "VERIFY_AUDIT_FINDINGS" if read_only else "ATTEMPT_WRITE",
                "write_attempted": "RECONCILE_WRITE"}
     return {"nextAction": actions[stage], "status": "CONTINUE"}
+
+
+def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
+                    effect="UNKNOWN", head_fresh=False, retry_after_seconds=None):
+    """Plan a retry from observed facts; never activate plugins or perform I/O.
+
+    Attempts counts actual failed calls, not plans or @ mentions. A write's
+    effect must be checked using real remote evidence. head_fresh means the
+    authorized scope, current HEAD and affected blob have been rechecked.
+    """
+    if stage not in ("INITIALIZATION_READ", "TARGET_READ", "GENERATE", "WRITE", "VERIFY"):
+        raise ValueError("Invalid retry stage")
+    if type(attempts) is not int or attempts < 1:
+        raise ValueError("Expected actual failed attempt count")
+    if failure not in ("TRANSIENT", "AMBIGUOUS", "CONFLICT", "RATE_LIMIT",
+                       "ACCESS_DENIED", "CONFIRMATION_REQUIRED", "INVALID_INPUT", "UNKNOWN"):
+        raise ValueError("Invalid observed failure")
+    if any(type(x) is not bool for x in (authorized, within_budget, head_fresh)):
+        raise ValueError("Expected explicit boolean observations")
+    if effect not in ("UNKNOWN", "PRESENT", "ABSENT"):
+        raise ValueError("Invalid write effect")
+    if stage != "WRITE" and (effect != "UNKNOWN" or head_fresh):
+        raise ValueError("Write evidence is only valid for a write")
+    if retry_after_seconds is not None and (
+            failure != "RATE_LIMIT" or type(retry_after_seconds) is not int
+            or retry_after_seconds < 0):
+        raise ValueError("Invalid observed Retry-After")
+    unresolved = stage == "WRITE" and effect != "ABSENT"
+
+    def result(action, next_attempt=None, delay=None):
+        return {"action": action, "attempts": attempts, "nextAttempt": next_attempt,
+                "delaySeconds": delay, "reconcileRequired": unresolved}
+
+    if not authorized or failure == "ACCESS_DENIED":
+        return result("BLOCKED")
+    if not within_budget:
+        return result("TIME_END")
+    if failure == "CONFIRMATION_REQUIRED":
+        return result("AWAIT_CONFIRMATION")
+    if stage == "WRITE" and effect == "PRESENT":
+        return result("VERIFY_EXISTING")
+    if failure == "INVALID_INPUT":
+        return result("REVIEW_INPUT")
+    if stage == "WRITE":
+        if effect == "UNKNOWN":
+            return result("RECONCILE_WRITE")
+        if failure == "CONFLICT" or not head_fresh:
+            return result("REPLAN_WRITE")
+    if attempts >= 3:
+        return result("CHANGE_STRATEGY")
+    if failure in ("UNKNOWN", "CONFLICT"):
+        return result("INSPECT")
+    if failure == "RATE_LIMIT":
+        if retry_after_seconds is None:
+            return result("OBSERVE_RETRY_AFTER")
+        if retry_after_seconds > 0:
+            return result("WAIT_RETRY_AFTER", delay=retry_after_seconds)
+    return result("RETRY", next_attempt=attempts + 1)
