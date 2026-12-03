@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.39.4 development candidate: schedule evidence consistency, checkpoint time integrity, safe bounded retries and recovery; retains 0.39.3 narration and experimental BWE. Live native browser export and trained model weights remain unverified."
+    "release_notes": "0.39.5-1 — Prywatny etap 0.39.5.1: rdzeń orkiestracji Julia–AutoPilot–Work, trwałe stany, niezależne dowody i izolacja gałęzi. Publiczny szkic nie jest gotowy do zgłoszenia."
   }
 }
