@@ -6,6 +6,8 @@ correlation, persist the binding, and obtain an actual transfer result.
 """
 from autopilot.browseract import _identifier, reconcile_task
 from autopilot.browseract_transfer import accept_local_transfer
+from autopilot.browseract_download import fetch_task_download
+from autopilot.browser_audio import _inbox
 from autopilot.browser_work import browser_work_decision
 
 _IDENTITY = ("taskId", "operationKey", "revision", "head", "jobId", "responseId")
@@ -28,9 +30,7 @@ def bind_download(packet, *, remote_task_id, selected_guid, observed_job_id,
             "remoteTaskId": remote_task_id, "remoteDownloadGuid": selected_guid}
 
 
-def complete_bound_transfer(packet, binding, transfer_result, *, transfer_dir,
-                            inbox, **observations):
-    """Validate the saved binding and actual transfer, then create a receipt."""
+def _bound_identity(packet, binding, observations):
     _pending(packet, observations)
     if (not isinstance(binding, dict) or set(binding) !=
             set(_IDENTITY) | {"remoteTaskId", "remoteDownloadGuid"} or
@@ -40,6 +40,31 @@ def complete_bound_transfer(packet, binding, transfer_result, *, transfer_dir,
     task, guid = binding["remoteTaskId"], binding["remoteDownloadGuid"]
     if not _identifier(task) or not _identifier(guid):
         raise ValueError("Invalid bound remote identity")
+    return task, guid
+
+
+def fetch_bound_transfer(packet, binding, *, api_key, transfer_dir, approved_hosts,
+                         timeout=10, budget_seconds=60, **observations):
+    """Fetch only a saved, current binding into an empty dedicated directory.
+
+    Before calling, reconcile any uncertain earlier operation. No network
+    request is made if a prior local artifact or staging directory exists.
+    """
+    task, guid = _bound_identity(packet, binding, observations)
+    if observations.get("platform_confirmation_required") is True:
+        raise PermissionError("Platform confirmation required before transfer")
+    root = _inbox(transfer_dir)
+    if any(root.iterdir()):
+        raise FileExistsError("Transfer directory requires reconciliation")
+    return fetch_task_download(task, selected_guid=guid, api_key=api_key,
+                transfer_dir=root, approved_hosts=approved_hosts, authorized=True,
+                within_budget=True, timeout=timeout, budget_seconds=budget_seconds)
+
+
+def complete_bound_transfer(packet, binding, transfer_result, *, transfer_dir,
+                            inbox, **observations):
+    """Validate the saved binding and actual transfer, then create a receipt."""
+    task, guid = _bound_identity(packet, binding, observations)
     if (not isinstance(transfer_result, dict) or
             transfer_result.get("action") != "TRANSFER_DOWNLOADED" or
             transfer_result.get("remoteTaskId") != task):
