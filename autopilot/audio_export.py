@@ -237,7 +237,8 @@ def _export(provide, output_dir, stem, *, formats, bits, rate, provider, languag
             # VHQ precision is a libsoxr setting, not the output PCM bit depth.
             # Resample before encoding each format directly from the original source.
             run([tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin",
-                 *input_args, "-i", str(wav), "-map", "0:a:0", "-af",
+                 *input_args, "-i", str(wav), "-map", "0:a:0",
+                 "-map_metadata", "-1", "-map_chapters", "-1", "-af",
                  f"aresample={actual_rate}:resampler=soxr:precision=28",
                  "-c:a", encoder, *options, str(path)])
             probe = json.loads(run([tools["ffprobe"], "-v", "error", "-select_streams", "a:0",

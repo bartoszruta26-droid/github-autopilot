@@ -28,3 +28,6 @@ Na POSIX nowe pliki audio i manifest mają uprawnienia 0600 przed publikacją, a
 
 ### Profil MP3 320 kb/s
 Przed LAME użyj `aresample=44100:resampler=soxr:precision=28`, następnie `-c:a libmp3lame -b:a 320000 -abr 0 -compression_level 0`. FFprobe musi potwierdzić strumieniowe `bit_rate=320000`, a manifest zapisuje `bitRate` w bit/s. To 40 kB/s strumienia audio, nie 320 kB/s. Weryfikacja odczytowa wymaga bieżącego profilu; starsze manifesty MP3 bez bitRate nie dowodzą nowego standardu i pozostają nienaruszone do osobnego uzgodnienia. Nie twórz dodatkowego pośredniego pliku stratnego; SoXR VHQ filtruje próbki przed kodowaniem, nie rekonstruuje brakującego pasma ani informacji. Źródło zachowaj.
+
+### Metadane eksportu
+Eksport mapuje wyłącznie pierwszy strumień audio i wyłącza automatyczne kopiowanie metadanych oraz rozdziałów (`-map_metadata -1 -map_chapters -1`). Nie zmienia bajtów oryginału. Enkoder może nadal dodawać własne znaczniki techniczne; dźwięk może zawierać dane osobowe, więc nie traktuj usunięcia metadanych jako anonimizacji.

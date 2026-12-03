@@ -48,3 +48,24 @@ class DefaultFormatTests(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE((root/name).stat().st_mode),0o600)
             self.assertEqual(verify_imported_export(root,"narration",
                 source_sha256=hashlib.sha256(original).hexdigest()),result)
+
+
+    @unittest.skipUnless(all(shutil.which(x) for x in ("ffmpeg","ffprobe")),"audio tools required")
+    def test_mp3_does_not_inherit_source_metadata(self):
+        import json
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            source=root/"original.wav"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i",
+                "sine=frequency=440:sample_rate=22050:duration=1",
+                "-metadata","title=PRIVATE_TITLE","-metadata","artist=PRIVATE_ARTIST",
+                "-metadata","comment=PRIVATE_COMMENT","-c:a","pcm_s16le",str(source)],check=True)
+            def tags(path):
+                return json.loads(subprocess.check_output(["ffprobe","-v","error",
+                    "-show_entries","format_tags:stream_tags","-of","json",str(path)]))
+            original=source.read_bytes()
+            self.assertIn("PRIVATE_TITLE",str(tags(source)))
+            import_audio(source,root,"narration")
+            self.assertNotIn("PRIVATE_",str(tags(root/"narration.mp3")))
+            self.assertEqual(source.read_bytes(),original)
