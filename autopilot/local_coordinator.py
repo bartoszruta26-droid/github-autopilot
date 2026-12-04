@@ -464,6 +464,11 @@ class LocalCoordinator:
             if result is None:
                 raise CoordinatorConflict("Result not recorded")
             sha = result["result_head"]
+            if db.execute("SELECT 1 FROM task_results r JOIN tasks t ON r.task=t.key "
+                          "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
+                          "AND r.result_head=? AND t.key<>?",
+                          (row["repository"], row["branch"], sha, row["key"])).fetchone():
+                raise CoordinatorConflict("Commit already credited in this branch")
             verdict = verify_write(commit_sha=sha, observed_commit=observed_commit,
                 content_match=content_match, diff_in_scope=diff_in_scope,
                 tests_required=True, ci_head=ci_head, ci_status=ci_status)

@@ -797,3 +797,14 @@ class ReceiptIntegrityTests(unittest.TestCase):
             self.absence(a["taskKey"], expected_revision=3, evidence_id="absence-one")
         self.assertEqual(self.absence(a["taskKey"], expected_revision=3,
                                      evidence_id="absence-two")["attempts"], 2)
+
+    def test_same_commit_cannot_be_counted_as_second_completed_task(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        self.verify(a["taskKey"])
+        b = self.task_record(task_id="next", operation_key="next")
+        self.claim(b["taskKey"])
+        self.submit(b["taskKey"], generation=2)
+        with self.assertRaisesRegex(CoordinatorConflict, "already credited"):
+            self.verify(b["taskKey"], evidence_id="different-proof")
