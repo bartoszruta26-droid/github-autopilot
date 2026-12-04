@@ -171,7 +171,7 @@ class ClaimLifecycleTests(unittest.TestCase):
         return self.store.reconcile_absence(self.verifier(), task_key, **{
             "worker_id": "worker-v", "expected_revision": 1,
             "observed_head": "a"*40, "effect_absent": True, "executor_stopped": True,
-            "evidence_id": "absence-proof", "authorized": True,
+            "evidence_id": "absence-" + task_key + "-" + str(kw.get("expected_revision", 1)), "authorized": True,
             "authenticated": True, **kw})
 
     def test_submit_does_not_complete_and_verify_releases_branch(self):
@@ -787,3 +787,13 @@ class ReceiptIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
             self.verify(b["taskKey"], **kw)
         self.assertEqual(self.verify(b["taskKey"], evidence_id="new-proof", **kw)["state"], "DONE")
+
+    def test_recovery_receipt_cannot_be_replayed_in_another_attempt(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"], evidence_id="absence-one")
+        self.claim(a["taskKey"], expected_revision=2)
+        with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
+            self.absence(a["taskKey"], expected_revision=3, evidence_id="absence-one")
+        self.assertEqual(self.absence(a["taskKey"], expected_revision=3,
+                                     evidence_id="absence-two")["attempts"], 2)

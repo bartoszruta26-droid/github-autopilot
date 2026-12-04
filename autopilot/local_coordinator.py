@@ -512,9 +512,13 @@ class LocalCoordinator:
             self._require_verifier(db, row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
             if not effect_absent or not executor_stopped or observed_head != row["head"]:
                 raise CoordinatorConflict("Effect absence or original HEAD unconfirmed")
+            receipt = _digest("recovery-v2", evidence_id)
+            if db.execute("SELECT 1 FROM recovery_receipts WHERE evidence IN (?,?,?)",
+                          (receipt, _digest("absence-v1", evidence_id),
+                           _digest("present-v1", evidence_id))).fetchone():
+                raise CoordinatorConflict("Recovery evidence already consumed")
             db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
-                       (row["key"], row["attempts"], _digest("absence-v1", evidence_id),
-                        session["key"]))
+                       (row["key"], row["attempts"], receipt, session["key"]))
             state = "BLOCKED" if row["attempts"] >= 3 else "READY"
             db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
                        (state, row["key"]))
@@ -634,9 +638,13 @@ class LocalCoordinator:
                 raise CoordinatorConflict("Late effect or stopped executor not established")
             db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
                        (row["key"], observed_commit))
+            receipt = _digest("recovery-v2", evidence_id)
+            if db.execute("SELECT 1 FROM recovery_receipts WHERE evidence IN (?,?,?)",
+                          (receipt, _digest("absence-v1", evidence_id),
+                           _digest("present-v1", evidence_id))).fetchone():
+                raise CoordinatorConflict("Recovery evidence already consumed")
             db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
-                       (row["key"], row["attempts"], _digest("present-v1", evidence_id),
-                        session["key"]))
+                       (row["key"], row["attempts"], receipt, session["key"]))
             db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
                        (row["key"],))
             return self._view(self._task(db, task_key, session))
