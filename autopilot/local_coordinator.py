@@ -44,6 +44,19 @@ def _key(value):
     return value
 
 
+def _sha(value):
+    if (not isinstance(value, str) or len(value) != 40
+            or any(ch not in "0123456789abcdef" for ch in value)):
+        raise ValueError("Expected full observed Git SHA")
+    return value
+
+
+def _revision(value):
+    if type(value) is not int or value < 0:
+        raise ValueError("Expected nonnegative revision")
+    return value
+
+
 class LocalCoordinator:
     """Dedicated, durable SQLite registry with explicit local scope."""
 
@@ -74,6 +87,15 @@ class LocalCoordinator:
             db.execute("CREATE TABLE IF NOT EXISTS sessions "
                        "(key TEXT PRIMARY KEY, repository TEXT NOT NULL, "
                        "branch TEXT NOT NULL, worker TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS tasks "
+                       "(key TEXT PRIMARY KEY, operation TEXT NOT NULL UNIQUE, "
+                       "repository TEXT NOT NULL, branch TEXT NOT NULL, "
+                       "head TEXT NOT NULL, dependencies TEXT NOT NULL, "
+                       "state TEXT NOT NULL, revision INTEGER NOT NULL, "
+                       "attempts INTEGER NOT NULL, owner TEXT REFERENCES sessions(key))")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_branch_claim "
+                       "ON tasks(repository,branch) "
+                       "WHERE state IN ('CLAIMED','VERIFY','QUARANTINED')")
 
     def _check_file(self):
         info = self.path.lstat()
@@ -129,3 +151,87 @@ class LocalCoordinator:
             row = self._session(db, session_key, worker_id)
             return {"sessionKey": row["key"], "repository": row["repository"],
                     "branch": row["branch"]}
+
+    @staticmethod
+    def _task(db, task_key, session):
+        row = db.execute("SELECT * FROM tasks WHERE key=?", (_key(task_key),)).fetchone()
+        if row is None or (row["repository"], row["branch"]) != (
+                session["repository"], session["branch"]):
+            raise KeyError("Unknown task in authorized scope")
+        return row
+
+    @staticmethod
+    def _view(row):
+        return {"taskKey": row["key"], "repository": row["repository"],
+                "branch": row["branch"], "head": row["head"],
+                "dependencies": json.loads(row["dependencies"]),
+                "state": row["state"], "revision": row["revision"],
+                "attempts": row["attempts"], "owner": row["owner"]}
+
+    def register_task(self, session_key, *, worker_id, task_id, operation_key,
+                      head, dependencies=(), authorized):
+        """Register a canonical task in the session scope, without claiming it."""
+        _authorized(authorized)
+        validate_session_id(task_id)
+        validate_session_id(operation_key)
+        _sha(head)
+        if not isinstance(dependencies, (list, tuple)):
+            raise ValueError("Expected explicit dependency keys")
+        deps = sorted(_key(x) for x in dependencies)
+        if len(set(deps)) != len(deps):
+            raise ValueError("Duplicate dependency")
+        encoded = json.dumps(deps, separators=(",", ":"))
+        operation = _digest("operation-v1", operation_key)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            repo, branch = session["repository"], session["branch"]
+            key = _digest("task-v1", repo, branch, task_id)
+            if key in deps:
+                raise ValueError("Task cannot depend on itself")
+            for dep in deps:
+                self._task(db, dep, session)
+            prior = db.execute("SELECT * FROM tasks WHERE key=? OR operation=?",
+                               (key, operation)).fetchall()
+            if prior:
+                if len(prior) != 1 or tuple(prior[0][k] for k in (
+                        "key", "operation", "repository", "branch", "head", "dependencies")) != (
+                        key, operation, repo, branch, head, encoded):
+                    raise CoordinatorConflict("Task or operation identity already bound")
+                return self._view(prior[0])
+            db.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,'READY',0,0,NULL)",
+                       (key, operation, repo, branch, head, encoded))
+            return self._view(self._task(db, key, session))
+
+    def task(self, session_key, task_key, *, worker_id, authorized):
+        """Read a task in the authenticated caller's repository/ref scope."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            return self._view(self._task(db, task_key, session))
+
+    def claim(self, session_key, task_key, *, worker_id, expected_revision,
+              observed_head, authorized):
+        """Atomically reserve one task and branch; no external effect is invoked."""
+        _authorized(authorized)
+        _revision(expected_revision)
+        _sha(observed_head)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            if (row["revision"] != expected_revision or row["state"] != "READY"
+                    or row["head"] != observed_head or row["attempts"] >= 3):
+                raise CoordinatorConflict("Task revision, state, HEAD or attempt limit changed")
+            for dep in json.loads(row["dependencies"]):
+                if self._task(db, dep, session)["state"] != "DONE":
+                    raise CoordinatorConflict("Dependency not verified")
+            occupied = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
+                "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
+                (row["repository"], row["branch"])).fetchone()
+            if occupied is not None:
+                raise CoordinatorConflict("Branch already reserved")
+            changed = db.execute("UPDATE tasks SET state='CLAIMED', owner=?, "
+                "revision=revision+1, attempts=attempts+1 WHERE key=? AND revision=?",
+                (session["key"], row["key"], expected_revision))
+            if changed.rowcount != 1:
+                raise CoordinatorConflict("Task revision changed")
+            return self._view(self._task(db, task_key, session))
