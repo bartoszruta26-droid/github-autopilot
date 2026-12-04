@@ -208,3 +208,63 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
     if failure in ("UNKNOWN", "CONFLICT"):
         return result("INSPECT")
     return result("RETRY", next_attempt=attempts + 1)
+
+
+def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
+                           read_only, verified_units=0, remaining_tasks=True,
+                           within_budget=True, dependent_blocked=False,
+                           blocker_evidence=None, independent_tasks_available=False,
+                           stop_reason=None, stop_evidence=None):
+    """Combine startup evidence and continuation before allowing a final report.
+
+    Pure classifier; the executor must observe facts and follow nextAction.
+    reportAllowed is a policy decision, not a way to control the host.
+    NO_VERIFIED_WORK is an observation, never by itself a stop reason.
+    """
+    for flag in (target_read, write_authorized, read_only, remaining_tasks,
+                 dependent_blocked, independent_tasks_available):
+        if type(flag) is not bool:
+            raise ValueError("Expected explicit boolean observations")
+    if within_budget is not None and type(within_budget) is not bool:
+        raise ValueError("Invalid budget observation")
+    for evidence in (blocker_evidence, stop_evidence):
+        if evidence is not None and (not isinstance(evidence, str) or not evidence.strip()):
+            raise ValueError("Expected nonempty observed evidence")
+    if not dependent_blocked and (blocker_evidence is not None or independent_tasks_available):
+        raise ValueError("Blocker evidence requires a dependent blocker")
+    if stop_reason not in (None, "USER_STOP", "HOST_LIMIT"):
+        raise ValueError("Invalid stop reason")
+    if (stop_reason is None) != (stop_evidence is None):
+        raise ValueError("Stop reason and observed evidence must be paired")
+    if not target_read and stage != "metadata":
+        raise ValueError("Advanced stage requires target read")
+    observed = startup_completion(plan, target_read=target_read,
+                                  verified_units=verified_units)
+    step = execution_gate(stage=stage, write_authorized=write_authorized,
+                          read_only=read_only, verified_units=verified_units,
+                          remaining_tasks=remaining_tasks)
+
+    def decision(action, status="CONTINUE", terminal=False):
+        return {"nextAction": action, "status": status, "reportAllowed": terminal,
+                "observedOutcome": observed, "verifiedUnits": verified_units}
+
+    if stop_reason is not None:
+        return decision("REPORT_" + stop_reason, stop_reason, True)
+    if within_budget is False:
+        return decision("REPORT_TIME_END", "TIME_END", True)
+    if within_budget is None:
+        return decision("OBSERVE_CLOCK")
+    if dependent_blocked:
+        if blocker_evidence is None:
+            return decision("REVIEW_BLOCKER")
+        if independent_tasks_available:
+            return decision("SELECT_INDEPENDENT_TASK")
+        return decision("REPORT_BLOCKED", "BLOCKED", True)
+    if plan["nextAction"] == "STOP_DEPENDENT_WORK":
+        return decision("REPORT_BLOCKED", "BLOCKED", True)
+    if plan["nextAction"] in ("CHECK_TARGET_ACCESS", "READ_FALLBACK_SOURCE"):
+        return decision(plan["nextAction"])
+    if not target_read:
+        return decision("READ_TARGET")
+    return decision(step["nextAction"], step["status"],
+                    step["nextAction"] in ("REPORT_COMPLETE", "REPORT_BLOCKED"))
