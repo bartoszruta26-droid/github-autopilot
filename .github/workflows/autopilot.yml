@@ -57,6 +57,22 @@ jobs:
                        test_code_repair.py test_scheduled_code_repair_flow.py test_skill_audit.py test_skill_generator.py test_modular_skills.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
+      - name: Controlled loopback WSS gate (no skipped cases)
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          venv="$(mktemp -d)"
+          trap 'rm -rf "$venv"' EXIT
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --timeout 30 --retries 2 --only-binary=:all: websockets==15.0.1
+          openssl version
+          "$venv/bin/python" - <<'PY'
+          import unittest,websockets
+          assert websockets.__version__=="15.0.1"
+          result=unittest.TextTestRunner(verbosity=2).run(
+              unittest.defaultTestLoader.discover("tests",pattern="test_application_event_transport.py"))
+          assert result.wasSuccessful() and not result.skipped and result.testsRun==7
+          PY
       - name: Install audio test dependencies (ephemeral CI runner)
         timeout-minutes: 14
         run: |
