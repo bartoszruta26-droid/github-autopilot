@@ -65,3 +65,68 @@ def plan_migration(prompt, *, expected_sha256):
     proposal = migrate_prompt(prompt)
     return {'prompt': proposal, 'beforeSha256': before,
             'afterSha256': prompt_sha256(proposal), 'changed': proposal != prompt}
+
+
+V3_MARKER = "AUTOPILOT-START-V3"
+V5_MARKER = "EXECUTION-GATE-V5"
+V5_BLOCK = (
+    V5_MARKER + " — wykonanie przed raportem końcowym\n"
+    "Po udanym odczycie HEAD, audytu i PR przejdź do konkretnego pliku i testu "
+    "pierwszego nieukończonego zadania. Uzgodnij aktualną gałąź i zakres, opracuj "
+    "oraz sprawdź poprawkę, wykonaj autoryzowany zapis, odczytaj nowy SHA i wynik "
+    "wymaganych testów. Następnie wybierz kolejne zadanie. "
+    "NO_VERIFIED_WORK opisuje licznik, nie warunek zakończenia. "
+    "Nie kończ po samych odczytach ani pierwszym zweryfikowanym zadaniu, gdy "
+    "pozostaje bezpieczna, autoryzowana operacja i host nadal ją umożliwia. "
+    "Przy nieznanym wyniku zapisu uzgodnij go przed ponowieniem. "
+    "Brak natywnej wtyczki nie blokuje niezależnie autoryzowanego DIRECT_GITHUB; "
+    "nie przyznaje nowych uprawnień. Dla zakresu wyłącznie odczytowego "
+    "weryfikuj konkretne ustalenia bez wymuszania zapisu. "
+    "Jeśli zakończenie jest konieczne, podaj ostatni wykonany etap, pierwszy "
+    "niewykonany krok, przyczynę i dowód; przy nieznanej przyczynie użyj UNKNOWN. "
+    "Zachowaj istniejący zakres, zgody, harmonogram, cel, poziomy raportowania "
+    "i budżet. Nie obiecuj nowej sesji ani pracy w tle.\n\n"
+)
+
+
+def propose_v5_addendum(prompt, *, expected_sha256):
+    """Add an exact, standalone V5 policy to a recognized V3 schedule prompt.
+
+    No legacy body is rewritten; this proposes a diff, not a platform write.
+    Existing unknown instructions or ambiguous markers need human review.
+    """
+    before = prompt_sha256(prompt)
+    if before != expected_sha256:
+        raise ValueError("Prompt changed; re-read and review")
+    # Retain exact LF/CRLF and reject mixed line endings rather than normalizing
+    # a private scope or changing the bytes of its existing instructions.
+    sep = "\r\n" if "\r\n" in prompt else "\n"
+    if "\r" in prompt.replace("\r\n", "") or (
+            sep == "\r\n" and "\n" in prompt.replace("\r\n", "")):
+        raise ValueError("Mixed or unsupported line endings")
+    header = next((h.replace("\n", sep)
+                   for h in (BROWSER_HEADER, FULL_HEADER, HEADER)
+                   if prompt.startswith(h.replace("\n", sep))), None)
+    if header is None:
+        raise ValueError("Unrecognized schedule header")
+    body = prompt[len(header):]
+    first, newline, rest = body.partition(sep)
+    if (not newline or not re.fullmatch(
+            r"AUTOPILOT-START-V3(?:[ \t]+[—–-][ \t]+[^\r\n]+)?", first)
+            or body.count(V3_MARKER) != 1
+            or MARKER in body):
+        raise ValueError("Expected unambiguous V3 startup marker")
+    block = V5_BLOCK.replace("\n", sep)
+    if V5_MARKER in body:
+        if not rest.startswith(block) or body.count(V5_MARKER) != 1:
+            raise ValueError("Existing V5 text requires review")
+        if not rest[len(block):].strip():
+            raise ValueError("Missing original scope")
+        proposal = prompt
+    else:
+        if not rest.strip():
+            raise ValueError("Missing original scope")
+        proposal = header + first + sep + block + rest
+    return {"prompt": proposal, "beforeSha256": before,
+            "afterSha256": prompt_sha256(proposal),
+            "changed": proposal != prompt, "requiresAuthorization": True}

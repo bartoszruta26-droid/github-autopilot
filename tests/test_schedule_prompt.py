@@ -90,3 +90,57 @@ class SchedulePromptTests(unittest.TestCase):
         prompt = '@GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @BrowserAct\n\nDEBUG 1\n' + SCOPE
         with self.assertRaises(ValueError):
             schedule_prompt.migrate_prompt(prompt)
+
+
+
+class V5AddendumTests(unittest.TestCase):
+    def proposal(self, prompt):
+        return schedule_prompt.propose_v5_addendum(
+            prompt, expected_sha256=schedule_prompt.prompt_sha256(prompt))
+
+    def test_v3_scope_bytes_and_reporting_preserved(self):
+        original = HEADER + "AUTOPILOT-START-V3 — WYKONANIE PRZED RAPORTEM\n"
+        scope = "VERBOSE 3 / DEBUG 3\nCel 18, do 45 minut.\n" + SCOPE
+        result = self.proposal(original + scope)
+        self.assertEqual(result["prompt"], original + schedule_prompt.V5_BLOCK + scope)
+        self.assertTrue(result["requiresAuthorization"])
+        self.assertTrue(result["changed"])
+        self.assertFalse(self.proposal(result["prompt"])["changed"])
+
+    def test_all_known_headers_and_crlf(self):
+        for header in (schedule_prompt.HEADER, schedule_prompt.FULL_HEADER,
+                       schedule_prompt.BROWSER_HEADER):
+            for sep in ("\n", "\r\n"):
+                with self.subTest(header=header, sep=sep):
+                    prompt = (header + "AUTOPILOT-START-V3\n" + SCOPE).replace("\n", sep)
+                    proposal = self.proposal(prompt)["prompt"]
+                    self.assertEqual(proposal.replace(
+                        schedule_prompt.V5_BLOCK.replace("\n", sep), "", 1), prompt)
+                    self.assertFalse(self.proposal(proposal)["changed"])
+
+    def test_stale_fingerprint_rejected(self):
+        prompt = HEADER + "AUTOPILOT-START-V3\n" + SCOPE
+        with self.assertRaises(ValueError):
+            schedule_prompt.propose_v5_addendum(
+                prompt + "changed", expected_sha256=schedule_prompt.prompt_sha256(prompt))
+
+    def test_unrelated_or_ambiguous_prompt_rejected(self):
+        for body in ("AUTOPILOT-START-V2\n" + SCOPE,
+                     "AUTOPILOT-START-V3\nAUTOPILOT-START-V3\n" + SCOPE,
+                     "AUTOPILOT-START-V3\nEXECUTION-GATE-V5\n" + SCOPE,
+                     "AUTOPILOT-START-V3\n", "other\n" + SCOPE,
+                     "AUTOPILOT-START-V3\nAUTOPILOT-START-V2\n" + SCOPE):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                self.proposal(HEADER + body)
+
+    def test_mixed_line_endings_and_unknown_header_rejected(self):
+        for prompt in (HEADER + "AUTOPILOT-START-V3\r\n" + SCOPE,
+                       "@Unknown\n\nAUTOPILOT-START-V3\n" + SCOPE):
+            with self.subTest(prompt=prompt), self.assertRaises(ValueError):
+                self.proposal(prompt)
+
+    def test_tampered_existing_addendum_rejected(self):
+        prompt = HEADER + "AUTOPILOT-START-V3\n" + SCOPE
+        proposal = self.proposal(prompt)["prompt"]
+        with self.assertRaises(ValueError):
+            self.proposal(proposal.replace("NO_VERIFIED_WORK", "SUCCESS"))
