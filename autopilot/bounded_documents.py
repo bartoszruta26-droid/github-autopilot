@@ -45,6 +45,7 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
             if len(infos)>limits.entries:
                 raise ValueError("Too many entries")
             seen={}
+            spellings={}
             files=set()
             declared=0
             validated=[]
@@ -53,6 +54,15 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
                 if key in seen:
                     raise ValueError("Duplicate or ambiguous path")
                 seen[key]=info.is_dir()
+                # Include implicit directory prefixes, not just complete names.
+                # A/x and a/y are distinct entries but ambiguous directories.
+                raw_prefix=normalized_prefix=""
+                for component in name.split("/"):
+                    raw_prefix+=("/" if raw_prefix else "")+component
+                    normalized_prefix+=("/" if normalized_prefix else "")+unicodedata.normalize("NFC",component).casefold()
+                    previous=spellings.setdefault(normalized_prefix,raw_prefix)
+                    if previous!=raw_prefix:
+                        raise ValueError("Ambiguous directory spelling")
                 mode=stat.S_IFMT(info.external_attr>>16) if info.create_system==3 else 0
                 expected=stat.S_IFDIR if info.is_dir() else stat.S_IFREG
                 if mode not in (0,expected) or info.flag_bits&1 or info.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):

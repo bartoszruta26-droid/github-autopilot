@@ -50,3 +50,12 @@ class BoundedDocumentsTests(unittest.TestCase):
     def test_invalid_limits(self):
         for kw in ({"entries":True},{"archive_bytes":0},{"entry_bytes":2**31}):
             with self.assertRaises(ValueError): ArchiveLimits(**kw)
+
+    def test_implicit_directory_aliases_rejected(self):
+        for names in (("A/x","a/y"),("é/x","e\u0301/y"),("a/B/x","a/b/y"),
+                      ("A/","a/x")):
+            with self.subTest(names=names),self.assertRaises(ValueError):
+                inspect_zip(archive([(name,b"" if name.endswith("/") else b"x")
+                                     for name in names]))
+        result=inspect_zip(archive([("a/x",b"x"),("a/y",b"y"),("a/",b"")]))
+        self.assertEqual(list(result),["a/x","a/y"])
