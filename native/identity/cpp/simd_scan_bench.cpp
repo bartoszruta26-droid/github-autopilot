@@ -33,6 +33,26 @@ static int avx2(const unsigned char* p,size_t n) {
     }
     return scalar(p,n);
 }
+// AVX-512 BW/F is isolated in a targeted function, never globally enabled.
+__attribute__((target("avx512f,avx512bw"),noinline))
+static int avx512(const unsigned char* p,size_t n) {
+    const auto c32=_mm512_set1_epi8(32), c92=_mm512_set1_epi8(92), c127=_mm512_set1_epi8(127);
+    while(n>=64) {
+        const auto v=_mm512_loadu_si512(p);
+        const auto bad=_mm512_cmp_epu8_mask(v,c32,_MM_CMPINT_LT) |
+                       _mm512_cmpeq_epi8_mask(v,c92) | _mm512_cmpeq_epi8_mask(v,c127);
+        if(bad) return 0;
+        p+=64; n-=64;
+    }
+    return apnc_path_bytes_ok(p,n);
+}
+static bool use_avx2=false, use_avx512=false;
+// Fixed predeclared experimental thresholds; not a production policy.
+__attribute__((noinline)) static int adaptive(const unsigned char* p,size_t n) {
+    if(use_avx512 && n>=256) return avx512(p,n);
+    if(use_avx2 && n>=64) return avx2(p,n);
+    return apnc_path_bytes_ok(p,n);
+}
 static void check(Scan fn,const unsigned char* p,size_t n) {
     if(fn(p,n)!=scalar(p,n)) throw std::runtime_error("scanner mismatch");
 }
@@ -85,11 +105,14 @@ static double sample(Scan fn,const unsigned char* p,size_t n,size_t loops) {
 }
 int main() {
     __builtin_cpu_init();
-    const bool has_avx2=__builtin_cpu_supports("avx2");
-    const std::vector<std::pair<const char*,Scan>> variants = has_avx2
-        ? std::vector<std::pair<const char*,Scan>>{{"scalar",scalar},{"sse2_asm",apnc_path_bytes_ok},{"avx2_intrinsics",avx2}}
-        : std::vector<std::pair<const char*,Scan>>{{"scalar",scalar},{"sse2_asm",apnc_path_bytes_ok}};
-    std::cout<<"avx2_available,"<<has_avx2<<"\n";
+    use_avx2=__builtin_cpu_supports("avx2");
+    use_avx512=__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512bw");
+    std::vector<std::pair<const char*,Scan>> variants{{"scalar",scalar},{"sse2_asm",apnc_path_bytes_ok}};
+    if(use_avx2) variants.emplace_back("avx2_intrinsics",avx2);
+    if(use_avx512) variants.emplace_back("avx512_intrinsics",avx512);
+    variants.emplace_back("adaptive_experiment",adaptive);
+    std::cout<<"avx2_available,"<<use_avx2<<"\n";
+    std::cout<<"avx512bw_available,"<<use_avx512<<"\n";
     for(auto [name,fn]:variants) std::cout<<"verified,"<<name<<","<<verify(fn)<<"\n";
     std::cout<<"length,variant,sample,ns_per_call\n";
     for(size_t n:{size_t(16),size_t(32),size_t(48),size_t(63),size_t(64),size_t(65),size_t(128),size_t(256),size_t(1024),size_t(4096)}) {
