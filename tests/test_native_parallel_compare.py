@@ -37,3 +37,16 @@ class ParallelFixtureTests(unittest.TestCase):
             verified_batch(canonicalize_frame,frames,expected,2,pool=pool)
         with self.assertRaises(ValueError):
             verified_batch(canonicalize_frame,frames,expected,1,pool=pool)
+
+
+    def test_benchmark_rejects_invalid_budget_before_expensive_fixture(self):
+        from unittest.mock import patch
+        from autopilot.native_parallel_compare import benchmark
+        with patch("autopilot.native_parallel_compare.fixtures") as build:
+            for repeats in (False,0,32,1.5):
+                with self.subTest(repeats=repeats),self.assertRaises(ValueError):
+                    benchmark({"python":canonicalize_frame},3,27,3,repeats)
+            for backends in ({},{"python":None},{"":canonicalize_frame}):
+                with self.subTest(backends=backends),self.assertRaises(ValueError):
+                    benchmark(backends,3,27,3,7)
+            build.assert_not_called()

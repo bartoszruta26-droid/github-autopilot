@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import hashlib
 import io
 import stat
+import struct
+import re
 import unicodedata
 import zipfile
 import zlib
@@ -19,6 +21,46 @@ class ArchiveLimits:
             if type(value) is not int or not 1<=value<=ceiling:
                 raise ValueError("Invalid archive limit")
 
+_EOCD=b"PK\x05\x06"
+_CENTRAL=b"PK\x01\x02"
+_RESERVED=re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])",re.I)
+
+
+def _central_entries(raw, limit):
+    """Bound the physical central directory before allocating ZipInfo objects.
+
+    This restricted document envelope supports single-disk ordinary ZIP,
+    not ZIP64, self-extracting prefixes, split disks or appended payloads.
+    """
+    # EOCD is 22 bytes plus a bounded 16-bit comment.
+    start=max(0,len(raw)-22-65535)
+    end=raw.rfind(_EOCD,start)
+    if end<0 or end+22>len(raw):
+        raise ValueError("Missing complete ZIP end record")
+    disk,central_disk,on_disk,count,size,offset,comment=struct.unpack_from("<4H2IH",raw,end+4)
+    if end+22+comment!=len(raw) or disk or central_disk or on_disk!=count:
+        raise ValueError("Unsupported ZIP envelope")
+    if count==65535 or size==0xffffffff or offset==0xffffffff or count>limit:
+        raise ValueError("ZIP entry limit or ZIP64 envelope")
+    if offset+size!=end:
+        raise ValueError("Invalid central directory bounds")
+    pos=offset
+    seen=0
+    while pos<end:
+        if seen>=count or seen>=limit or pos+46>end or raw[pos:pos+4]!=_CENTRAL:
+            raise ValueError("Invalid central directory entry count")
+        name,extra,comment_len,disk_start=struct.unpack_from("<4H",raw,pos+28)
+        if not name or disk_start:
+            raise ValueError("Unsupported central entry")
+        pos+=46+name+extra+comment_len
+        if pos>end:
+            raise ValueError("Truncated central directory")
+        seen+=1
+    if pos!=end or seen!=count:
+        raise ValueError("Central directory count mismatch")
+    return seen
+
+
 def _path(info):
     raw=info.orig_filename
     if not raw or len(raw)>1024 or any(ord(c)<32 or ord(c)==127 for c in raw) or "\\" in raw or ":" in raw:
@@ -27,7 +69,55 @@ def _path(info):
     parts=name.split("/")
     if any(not p or p in (".","..") or p.endswith((" ",".")) for p in parts):
         raise ValueError("Unsafe ZIP component")
+    if any(any(c in '<>"|?*' for c in p) or _RESERVED.fullmatch(p.split(".",1)[0].rstrip(" ")) for p in parts):
+        raise ValueError("Nonportable ZIP component")
     return name,unicodedata.normalize("NFC",name).casefold()
+
+def _exact_payload(raw, info):
+    """Hash the physical stored/deflated stream, not a truncated ZipExtFile prefix."""
+    off=info.header_offset
+    if not 0<=off<=len(raw)-30 or raw[off:off+4]!=b"PK\x03\x04":
+        raise ValueError("Invalid local ZIP header")
+    flags,method=struct.unpack_from("<HH",raw,off+6)
+    if flags!=info.flag_bits or method!=info.compress_type:
+        raise ValueError("Local ZIP flags or method mismatch")
+    name_len,extra_len=struct.unpack_from("<HH",raw,off+26)
+    start=off+30+name_len+extra_len
+    end=start+info.compress_size
+    if not 0<=start<=end<=len(raw):
+        raise ValueError("Invalid physical ZIP payload bounds")
+    digest=hashlib.sha256()
+    crc=0
+    count=0
+
+    def consume(block):
+        nonlocal crc,count
+        count+=len(block)
+        if count>info.file_size:
+            raise ValueError("Physical ZIP expansion exceeds declared size")
+        digest.update(block)
+        crc=zlib.crc32(block,crc)
+
+    view=memoryview(raw)
+    if method==zipfile.ZIP_STORED:
+        if info.compress_size!=info.file_size:
+            raise ValueError("Stored ZIP size mismatch")
+        consume(view[start:end])
+    else:
+        decoder=zlib.decompressobj(-zlib.MAX_WBITS)
+        for pos in range(start,end,65536):
+            if decoder.eof:
+                raise ValueError("Data after DEFLATE stream")
+            block=decoder.decompress(view[pos:min(pos+65536,end)],info.file_size-count+1)
+            consume(block)
+            if decoder.unused_data or decoder.unconsumed_tail:
+                raise ValueError("Trailing or overlong DEFLATE stream")
+        if not decoder.eof:
+            raise ValueError("Incomplete DEFLATE stream")
+    if count!=info.file_size or crc!=info.CRC:
+        raise ValueError("Physical ZIP size or CRC mismatch")
+    return count,digest.hexdigest()
+
 
 def inspect_zip(raw,*,limits=ArchiveLimits()):
     """Return deterministic per-file length and SHA-256, never extract paths.
@@ -38,12 +128,13 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
     """
     if type(raw) is not bytes or not isinstance(limits,ArchiveLimits) or not 1<=len(raw)<=limits.archive_bytes:
         raise ValueError("Invalid bounded ZIP input")
+    expected_entries=_central_entries(raw,limits.entries)
     out={}
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             infos=z.infolist()
-            if len(infos)>limits.entries:
-                raise ValueError("Too many entries")
+            if len(infos)!=expected_entries:
+                raise ValueError("ZIP parser count mismatch")
             # Component trie avoids quadratic storage of complete prefixes.
             # Node = [original spelling, child mapping, explicit entry kind].
             root={}
@@ -80,20 +171,15 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
                 validated.append((info,name,key))
             actual=0
             for info,name,_ in validated:
-                digest=hashlib.sha256()
-                count=0
-                with z.open(info,"r") as stream:
-                    while True:
-                        block=stream.read(65536)
-                        if not block: break
-                        count+=len(block);actual+=len(block)
-                        if count>info.file_size or count>limits.entry_bytes or actual>limits.total_bytes:
-                            raise ValueError("Expanded size exceeds contract")
-                        digest.update(block)
-                if count!=info.file_size:
-                    raise ValueError("ZIP size mismatch")
+                # ZipFile still validates the local filename and overlap; it
+                # is not trusted to prove full decompressed length or stream EOF.
+                with z.open(info,"r"):
+                    count,digest=_exact_payload(raw,info)
+                actual+=count
+                if count>limits.entry_bytes or actual>limits.total_bytes:
+                    raise ValueError("Expanded size exceeds contract")
                 if not info.is_dir():
-                    out[name]={"bytes":count,"sha256":digest.hexdigest()}
+                    out[name]={"bytes":count,"sha256":digest}
     except (zipfile.BadZipFile,RuntimeError,NotImplementedError,EOFError,OSError,zlib.error) as exc:
         raise ValueError("Invalid ZIP archive") from exc
     return dict(sorted(out.items()))
