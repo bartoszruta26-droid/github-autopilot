@@ -38,9 +38,9 @@ static void check(Scan fn,const unsigned char* p,size_t n) {
 }
 static size_t verify(Scan fn) {
     size_t cases=0;
-    std::array<unsigned char,192> b{};
-    for(size_t offset=0;offset<32;++offset) {
-        for(size_t n=0;n<=129;++n) {
+    std::array<unsigned char,256> b{};
+    for(size_t offset=0;offset<64;++offset) {
+        for(size_t n=0;n<=193;++n) {
             auto* p=b.data()+offset;
             std::fill(p,p+n,static_cast<unsigned char>('x'));
             check(fn,p,n); ++cases;
@@ -63,7 +63,7 @@ static size_t verify(Scan fn) {
     if(mprotect(end,size,PROT_NONE)!=0) {
         munmap(mapping,2*size); throw std::runtime_error("mprotect failed");
     }
-    for(size_t n=0;n<=129;++n) {
+    for(size_t n=0;n<=193;++n) {
         auto* p=end-n;
         std::fill(p,end,static_cast<unsigned char>('x'));
         check(fn,p,n); ++cases;
@@ -92,7 +92,7 @@ int main() {
     std::cout<<"avx2_available,"<<has_avx2<<"\n";
     for(auto [name,fn]:variants) std::cout<<"verified,"<<name<<","<<verify(fn)<<"\n";
     std::cout<<"length,variant,sample,ns_per_call\n";
-    for(size_t n:{size_t(16),size_t(32),size_t(64),size_t(256),size_t(1024),size_t(4096)}) {
+    for(size_t n:{size_t(16),size_t(32),size_t(48),size_t(63),size_t(64),size_t(65),size_t(128),size_t(256),size_t(1024),size_t(4096)}) {
         std::vector<unsigned char> bytes(n+1,'x');
         const size_t loops=std::max(size_t(2000),size_t(2000000)/n);
         for(size_t rep=0;rep<11;++rep) {
