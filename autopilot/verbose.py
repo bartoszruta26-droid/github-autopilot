@@ -148,11 +148,12 @@ def message_marker(status=None, *, ascii_only=False):
     return identity + " " + status_marker(status, ascii_only=ascii_only)
 
 
-def diagnostic_message(event, *, debug=None, ascii_only=False):
+def diagnostic_message(event, *, debug=None, ascii_only=False, emitted_at=None):
     """Render only validated diagnostic fields; never echo raw payloads.
 
     Filtering delivery is the caller's responsibility. Level 4 exposes all
-    validated fields independently of VERBOSE. Missing evidence stays UNKNOWN.
+    validated fields independently of VERBOSE. The prefix uses an observed
+    emission time if supplied, else the event observation or TIME_UNKNOWN.
     """
     level = reporting_levels(debug=debug)["debug"]
     if not isinstance(event, dict):
@@ -169,8 +170,11 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    parts = [message_marker(row["status"], ascii_only=ascii_only),
-             row["status"], row["code"]]
+    local_time = (timestamp(emitted_at)["localTime"] if emitted_at is not None
+                  else row["localTime"]) or "TIME_UNKNOWN"
+    identity = "[AP]" if ascii_only else "🤖 [AP]"
+    marker = status_marker(row["status"], ascii_only=ascii_only)
+    parts = [f"{identity} [{local_time}] {marker}", row["status"], row["code"]]
     if level >= 1:
         parts.append(row["stage"])
     if level >= 2:
