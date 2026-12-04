@@ -36,3 +36,16 @@ class ReadOptimizationTests(unittest.TestCase):
         self.assertIsNone(cache.get(*a,blob_sha=sha,**args))
         cache.clear()
         self.assertIsNone(cache.get(*b,blob_sha=sha,**args))
+
+
+    def test_context_dedup_retains_all_paths_and_never_truncates(self):
+        from autopilot.performance_reads import deduplicate_context,git_blob_sha
+        rows=[{**req(p),"blobSha":git_blob_sha(b"same"),"data":b"same","complete":True}
+              for p in ("a.py","b.py")]
+        result=deduplicate_context(rows,authorized=True,scope_id="s",budget_bytes=4)
+        self.assertEqual(result["usedBytes"],4)
+        self.assertEqual(result["sources"][0]["paths"],["a.py","b.py"])
+        self.assertFalse(deduplicate_context(rows,authorized=True,scope_id="s",budget_bytes=3)["ready"])
+        with self.assertRaises(ValueError):
+            deduplicate_context([rows[0],dict(rows[1],commit="b"*40)],
+                                authorized=True,scope_id="s",budget_bytes=8)
