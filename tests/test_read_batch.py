@@ -52,11 +52,11 @@ class ReadBatchTests(unittest.TestCase):
         p=self.plan([request("a",blobSha=git_blob_sha(b"1234")),request("b",blobSha=git_blob_sha(b"1234"))])
         item=dict(repository="Owner/Repo",head="a"*40,path="src/a.py",data=b"1234",
                   complete=True,regular=True,evidenceRef="proof")
-        self.assertFalse(reconcile_reads(p,[])["complete"])
-        self.assertEqual(reconcile_reads(p,[item])["verifiedRequestIds"],["a","b"])
+        self.assertFalse(reconcile_reads(p,[],authorized=True)["complete"])
+        self.assertEqual(reconcile_reads(p,[item],authorized=True)["verifiedRequestIds"],["a","b"])
         for bad in ([{**item,"data":b"4321"}],[item,item],[{**item,"complete":False}]):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
-                reconcile_reads(p,bad)
+                reconcile_reads(p,bad,authorized=True)
 
     def test_planned_cache_hit_is_rechecked_before_credit(self):
         from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
@@ -71,6 +71,15 @@ class ReadBatchTests(unittest.TestCase):
         plan=self.plan([request("a",required=True,blobSha=digest)],cache=cache,scope_id="session")
         kw=dict(cache=cache,scope_id="session",authorized=True)
         self.assertEqual(reconcile_reads(plan,[],**kw)["verifiedRequestIds"],["a"])
-        self.assertFalse(reconcile_reads(plan,[])["complete"])
+        self.assertFalse(reconcile_reads(plan,[],authorized=True)["complete"])
         put("other")
         self.assertFalse(reconcile_reads(plan,[],**kw)["complete"])
+
+    def test_remote_and_cached_reconciliation_require_current_authorization(self):
+        from autopilot.read_batch import reconcile_reads
+        plan=self.plan([request("a")])
+        for kw in ({},{"authorized":False}):
+            with self.subTest(kw=kw),self.assertRaises(PermissionError):
+                reconcile_reads(plan,[],**kw)
+        with self.assertRaises(ValueError):
+            reconcile_reads(plan,[],authorized=1)

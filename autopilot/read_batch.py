@@ -65,6 +65,10 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
     are externally established. The result is a receipt summary, not execution.
     """
     from autopilot.immutable_cache import git_blob_sha
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current authorization required")
+    if not authorized:
+        raise PermissionError("Read reconciliation not authorized")
     if not isinstance(plan,dict) or plan.get("ready") is not True:
         raise ValueError("Ready read plan required")
     if not isinstance(observations,(list,tuple)):
