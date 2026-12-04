@@ -47,3 +47,11 @@ class DependencyGraphTests(unittest.TestCase):
         r=self.graph({"a.py":b"import os"},external_roots=["os"],inventory_complete=False)
         self.assertIn("INCOMPLETE_INVENTORY",r["issues"])
         self.assertTrue(self.graph({"a.py":b"import os"},external_roots=["os"])["complete"])
+
+    def test_reverse_impact_handles_cycles_and_unknown_change(self):
+        from autopilot.incremental_analysis import impacted_paths
+        graph=self.graph({"a.py":b"import b","b.py":b"import a","c.py":b"import a",
+                          "unrelated.py":b"pass"})
+        self.assertEqual(impacted_paths(graph,["b.py"])["paths"],["a.py","b.py","c.py"])
+        self.assertEqual(impacted_paths(graph,["deleted.py"])["action"],"FULL_FALLBACK")
+        self.assertEqual(impacted_paths({**graph,"complete":False},["a.py"])["action"],"FULL_FALLBACK")

@@ -112,3 +112,27 @@ def dependency_graph(repository, head, indices, *, expected_paths, inventory_com
                     attach(child)
     return {"repository":repo,"head":head,"complete":not issues,
             "issues":sorted(issues),"edges":{k:sorted(v) for k,v in sorted(edges.items())}}
+
+def impacted_paths(graph, changed_paths):
+    """Return reverse transitive impact; unknown/deleted paths require full analysis."""
+    if not isinstance(changed_paths,(list,tuple)) or len(set(changed_paths))!=len(changed_paths):
+        raise ValueError("Expected distinct changed paths")
+    if not isinstance(graph,dict) or graph.get("complete") is not True:
+        return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_INCOMPLETE"}
+    edges=graph["edges"]
+    if any(path not in edges for path in changed_paths):
+        return {"action":"FULL_FALLBACK","paths":[],"reason":"CHANGE_OUTSIDE_GRAPH"}
+    reverse={path:set() for path in edges}
+    for path,deps in edges.items():
+        for dep in deps:
+            if dep not in reverse:
+                return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_EDGE_MISSING"}
+            reverse[dep].add(path)
+    affected=set(changed_paths)
+    pending=list(changed_paths)
+    while pending:
+        for dependent in reverse[pending.pop()]:
+            if dependent not in affected:
+                affected.add(dependent)
+                pending.append(dependent)
+    return {"action":"ADVISORY_IMPACT","paths":sorted(affected),"reason":None}
