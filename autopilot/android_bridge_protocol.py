@@ -1,0 +1,88 @@
+"""Read-only local Bridge v1 wire checks. No transport or authorization is implied."""
+import json
+import re
+
+MAX_BYTES = 4096
+MAX_TIMESTAMP = 9_007_199_254_740_991
+IDENTITY = ("protocolVersion", "requestId", "sessionId", "operationKey", "target", "command")
+REQUEST_FIELDS = frozenset((*IDENTITY, "issuedAtMs", "expiresAtMs", "arguments"))
+RECEIPT_FIELDS = frozenset((*IDENTITY, "completedAtMs", "result"))
+COMMANDS = ("health", "capabilities")
+ERRORS = ("DENIED", "UNAVAILABLE", "INVALID_REQUEST", "CANCELLED")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+
+
+def _unique_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("Duplicate JSON key")
+        value[key] = item
+    return value
+
+
+def _reject_number(_):
+    raise ValueError("Non-integer JSON number")
+
+
+def decode_message(raw):
+    """Strict bounded JSON decode; use the relevant validator afterwards."""
+    if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
+        raise ValueError("Invalid wire length or type")
+    try:
+        value = json.loads(raw.decode("utf-8", errors="strict"), object_pairs_hook=_unique_object,
+                           parse_float=_reject_number, parse_constant=_reject_number)
+    except (ValueError, RecursionError):
+        raise ValueError("Invalid Bridge JSON") from None
+    if type(value) is not dict:
+        raise ValueError("Expected JSON object")
+    pending = [(value, 1)]
+    while pending:
+        item, depth = pending.pop()
+        if type(item) is list or depth > 3:
+            raise ValueError("Invalid Bridge JSON nesting")
+        if type(item) is dict:
+            pending.extend((child, depth + 1) for child in item.values())
+    return value
+
+
+def _timestamp(value):
+    return type(value) is int and 0 <= value <= MAX_TIMESTAMP
+
+
+def _observed(value):
+    return type(value) is int and value >= 0
+
+
+def valid_request(value, now_ms):
+    """Validate shape and relative timing; no command is executed here."""
+    if type(value) is not dict or set(value) != REQUEST_FIELDS or not _observed(now_ms):
+        return False
+    if value["protocolVersion"] != "1.0" or value["target"] != "mobywatel":
+        return False
+    if not all(type(value[k]) is str and _ID.fullmatch(value[k]) is not None
+               for k in ("requestId", "sessionId", "operationKey")):
+        return False
+    if value["command"] not in COMMANDS or type(value["arguments"]) is not dict or value["arguments"]:
+        return False
+    start, end = value["issuedAtMs"], value["expiresAtMs"]
+    return (_timestamp(start) and _timestamp(end) and start <= now_ms < end
+            and 1 <= end - start <= 60_000)
+
+
+def valid_receipt(value, request, now_ms):
+    """Correlation only: the caller still needs authenticated, independent readback."""
+    if type(value) is not dict or set(value) != RECEIPT_FIELDS or not _observed(now_ms):
+        return False
+    completed = value["completedAtMs"]
+    if not _timestamp(completed) or completed > now_ms or not valid_request(request, completed):
+        return False
+    if any(value[key] != request[key] for key in IDENTITY):
+        return False
+    result = value["result"]
+    if type(result) is not dict:
+        return False
+    if set(result) == {"kind"}:
+        return result["kind"] == request["command"]
+    return (set(result) == {"kind", "code"} and result["kind"] == "error"
+            and result["code"] in ERRORS)
