@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m autopilot.performance_benchmark --source-sha "$(git rev-parse HEAD)" --repeats 7 > .autopilot-state/performance-benchmark.json
-          python -c 'import json; d=json.load(open(".autopilot-state/performance-benchmark.json")); assert d["observation"]=="SYNTHETIC" and len(d["reports"])==3 and all(r["equivalent"] and r["hostSpeedup"] is None for r in d["reports"])'
+          python -c 'import json; d=json.load(open(".autopilot-state/performance-benchmark.json")); assert d["observation"]=="SYNTHETIC" and len(d["reports"])==3 and len(d["validationComparisons"])==5 and all(r["equivalent"] and r["hostSpeedup"] is None and r["providerCallSavings"] is None for r in d["reports"]+d["validationComparisons"])'
       - name: Install audio test dependencies (ephemeral CI runner)
         timeout-minutes: 14
         run: |

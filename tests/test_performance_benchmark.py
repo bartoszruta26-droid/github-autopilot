@@ -44,6 +44,10 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(report["observation"],"SYNTHETIC")
         self.assertEqual([x["requested"] for x in report["reports"]],[3,9,27])
         self.assertTrue(all(x["equivalent"] for x in report["reports"]))
+        comparisons=report["validationComparisons"]
+        self.assertEqual([(x["requested"],x["unique"]) for x in comparisons],
+                         [(3,3),(9,3),(27,3),(27,27),(270,27)])
+        self.assertTrue(all(x["equivalent"] and x["hostSpeedup"] is None for x in comparisons))
 
     def test_candidate_uses_released_planner_and_never_credits_host_calls(self):
         from unittest.mock import patch
@@ -56,3 +60,14 @@ class BenchmarkTests(unittest.TestCase):
         self.assertTrue(result["equivalent"])
         self.assertIn("also validates",result["comparison"])
         self.assertIsNone(result["providerCallSavings"])
+
+    def test_validation_reuse_benchmark_compares_entire_plan_and_reports_local_only(self):
+        from autopilot.performance_benchmark import benchmark_validation_reuse
+        for unique in (3,27):
+            result=benchmark_validation_reuse(source_sha="a"*40,work_count=27,
+                        unique_count=unique,repeats=3,authorized=True)
+            self.assertTrue(result["equivalent"])
+            self.assertGreater(result["localMedianRatio"],0)
+            self.assertEqual(len(result["samples"]["uncached"]),3)
+            self.assertIsNone(result["hostSpeedup"])
+            self.assertIsNone(result["providerCallSavings"])

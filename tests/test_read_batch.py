@@ -103,3 +103,20 @@ class ReadBatchTests(unittest.TestCase):
                     {**plan,"deferred":plan["reads"]}):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 reconcile_reads(bad,[],authorized=True)
+
+    def test_memoized_identity_reduces_repeated_validation_without_skipping_row_checks(self):
+        from unittest.mock import patch
+        from autopilot import read_batch
+        rows=[request(str(i),required=i==4) for i in range(9)]
+        with patch.object(read_batch,"immutable_read_key",wraps=read_batch.immutable_read_key) as check:
+            result=self.plan(rows)
+            self.assertEqual(check.call_count,2)
+        baseline=read_batch._plan_reads(rows,max_reads=2,max_bytes=8,
+                                         authorized=True,reuse_validation=False)
+        self.assertEqual(result,baseline)
+        for changes in ({"size":5},{"blobSha":"c"*40},{"required":1},
+                        {"path":".env"},{"head":"HEAD"}):
+            with self.subTest(changes=changes),self.assertRaises((ValueError,PermissionError)):
+                self.plan(rows+[request("last",**changes)])
+        with self.assertRaises(ValueError):
+            self.plan(rows+[request("0")])

@@ -86,3 +86,34 @@ class ChangeInventoryTests(DependencyGraphTests):
         self.assertEqual(compare_impact(a,b,["b.py"],change_complete=True)["paths"],["b.py"])
         self.assertEqual(compare_impact({**a,"blobs":{}},b,["b.py"],change_complete=True)["reason"],
                          "GRAPH_BLOB_INVENTORY_MISSING")
+
+    def test_graph_edge_change_without_blob_change_cannot_be_omitted(self):
+        from autopilot.incremental_analysis import compare_impact
+        a=self.graph({"a.py":b"pass","b.py":b"pass"})
+        b={**a,"head":"b"*40,"edges":{"a.py":["b.py"],"b.py":[]}}
+        self.assertEqual(compare_impact(a,b,["b.py"],change_complete=True)["reason"],
+                         "CHANGE_INVENTORY_INCOMPLETE")
+        self.assertEqual(compare_impact(a,b,["a.py","b.py"],change_complete=True)["paths"],["a.py","b.py"])
+        bad={**b,"blobs":{**b["blobs"],"a.py":"HEAD"}}
+        self.assertEqual(compare_impact(a,bad,["a.py","b.py"],change_complete=True)["reason"],
+                         "GRAPH_BLOB_IDENTITY_INVALID")
+
+class GraphDifferentialTests(unittest.TestCase):
+    def test_incremental_closure_matches_independent_full_scan_on_generated_graphs(self):
+        import random
+        from autopilot.incremental_analysis import impacted_paths
+        rng=random.Random(105)
+        for size in (3,9,27,81):
+            nodes=[f"m{i}.py" for i in range(size)]
+            for trial in range(12):
+                edges={p:sorted(q for q in nodes if rng.random()<0.08) for p in nodes}
+                changed=rng.sample(nodes,min(3,size))
+                expected=set(changed)
+                while True:
+                    updated=expected|{p for p,deps in edges.items() if expected.intersection(deps)}
+                    if updated==expected:
+                        break
+                    expected=updated
+                result=impacted_paths({"complete":True,"edges":edges},changed)
+                self.assertEqual(result["action"],"ADVISORY_IMPACT")
+                self.assertEqual(result["paths"],sorted(expected))

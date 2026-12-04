@@ -6,6 +6,13 @@ _FIELDS={"requestId","repository","head","path","blobSha","size","required"}
 
 
 def plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None, scope_id=None):
+    return _plan_reads(requests,max_reads=max_reads,max_bytes=max_bytes,
+                       authorized=authorized,cache=cache,scope_id=scope_id,
+                       reuse_validation=True)
+
+
+def _plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None,
+                scope_id=None, reuse_validation=True):
     """Deduplicate identical immutable requests without dropping required reads."""
     if type(authorized) is not bool:
         raise ValueError("Explicit authorization observation required")
@@ -16,19 +23,30 @@ def plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None, scope_
     if not isinstance(requests,(list,tuple)):
         raise ValueError("Expected read request list")
     grouped,ids={},set()
+    validated={}
+    if type(reuse_validation) is not bool:
+        raise ValueError("Invalid local validation mode")
     for row in requests:
         if not isinstance(row,dict) or set(row)!=_FIELDS:
             raise ValueError("Invalid read request fields")
-        key=immutable_read_key(row["repository"],row["head"],row["path"])
-        immutable_read_key(row["repository"],row["blobSha"],row["path"])
+        identity=(row["repository"],row["head"],row["path"],row["blobSha"])
+        # Only exact built-in strings can reuse a previously validated tuple.
+        # No authorization, mutable state, request IDs or sizes are memoized.
+        memoizable=reuse_validation and all(type(value) is str for value in identity)
+        key=validated.get(identity) if memoizable else None
+        if key is None:
+            key=immutable_read_key(row["repository"],row["head"],row["path"])
+            immutable_read_key(row["repository"],row["blobSha"],row["path"])
+            if _excluded(row["path"]):
+                raise PermissionError("Excluded source path")
+            if memoizable:
+                validated[identity]=key
         request=row["requestId"]
         if not isinstance(request,str) or not request.strip() or request in ids:
             raise ValueError("Invalid or duplicate request ID")
         ids.add(request)
         if type(row["size"]) is not int or row["size"]<0 or type(row["required"]) is not bool:
             raise ValueError("Explicit observed size and requirement required")
-        if _excluded(row["path"]):
-            raise PermissionError("Excluded source path")
         if key in grouped:
             item=grouped[key]
             if (item["blobSha"],item["size"])!=(row["blobSha"],row["size"]):
