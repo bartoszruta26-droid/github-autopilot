@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.41.2-1 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.42.0-1 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -212,3 +212,7 @@ Integruje poprawki PR #69–71: niekompletne dowody CI i powody stronicowania, b
 Uzgadnia brakujące mechanizmy PR #68 z wydanym 0.39.9-8: rozłączność identyfikatorów jobów między workflow oraz stabilność obserwacji run przed i po stronicowaniu, z zachowaniem wcześniejszych szczegółowych diagnoz. Skill Generator odrzuca nieprzenośne ścieżki, kolizje Unicode/wielkości liter i konflikty plik–katalog. Pełne CI tego kandydata i ewaluacja hosta pozostają odrębnymi bramkami.
 
 PR #74–75 uzupełniają kandydata o kontrolę znacznika czasu CI, limit trzech prób, spójność bootstrap, ponowną kontrolę lokalnego flock, ciągłość rezerwacji portfela i skróty powiązania Work oraz wyniku. Łącznie 38 nowych metod regresyjnych względem wydania 0.39.9-8. Nie jest to blokada rozproszona ani dowód wykonania na rzeczywistym hoście ChatGPT.
+
+## Eksperymentalne jądra lokalne (0.42.0-1)
+
+Repozytorium zawiera referencyjny APNC1 w Pythonie, Rust, C++, ASM/SIMD, Go i WASM, testy procesowe i FFI, pomiary na x86-64/ARM64 oraz eksperymenty ZIP i SoXR. Pakiet ChatGPT nadal zawiera instrukcje i zasoby, nie uruchamialne binaria. Wyniki CI są lokalne/syntetyczne; aktywacja w hoście, pełna ewaluacja i dalsze etapy roadmapy pozostają otwarte. Zob. `docs/development/HYBRID_ENGINE_EXECUTION_PLAN.md`.
