@@ -41,6 +41,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=all)"
           mkdir -p .ffi-evidence
           git rev-parse HEAD > .ffi-evidence/source-sha.txt
+          python -c 'import json, os, sys; print(json.dumps({"headSha":sys.argv[1],"treeSha":sys.argv[2],"runId":int(os.environ["GITHUB_RUN_ID"]),"runAttempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),"job":os.environ["GITHUB_JOB"]},sort_keys=True))' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" > .ffi-evidence/source-provenance.json
           rustc --version --verbose > .ffi-evidence/rustc.txt
           g++ --version > .ffi-evidence/gcc.txt
           lscpu > .ffi-evidence/cpu.txt

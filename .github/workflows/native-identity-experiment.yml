@@ -36,6 +36,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=all)"
           mkdir -p .native-evidence
           git rev-parse HEAD > .native-evidence/source-sha.txt
+          python -c 'import json, os, sys; print(json.dumps({"headSha":sys.argv[1],"treeSha":sys.argv[2],"runId":int(os.environ["GITHUB_RUN_ID"]),"runAttempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),"job":os.environ["GITHUB_JOB"]},sort_keys=True))' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" > .native-evidence/source-provenance.json
           rustc --version --verbose > .native-evidence/rustc.txt
           cargo --version > .native-evidence/cargo.txt
       - name: Test Python oracle
