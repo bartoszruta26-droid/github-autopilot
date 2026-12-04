@@ -28,3 +28,20 @@ AP-106–108: ADR i prototyp APNC1, PR #92–94, brak pełnego transportu i inte
 6. AP-118–123: modele, fizyczne providery, wybór runtime, testy A/B hosta. Dopiero potem AP-124–132.
 
 Brak upoważnienia do automatycznego scalenia lub publikacji, brak potwierdzonego wykonawcy GPU/NPU/Android. Wersje 0.42.2/.3 i 0.43.2/.3 to dodatkowe etapy eksperymentalne, nie zamienniki zakresu historycznego. Aktualizować dowody w PR i rejestrze na podstawie dokładnego SHA. Nie tworzyć nowych numerów jako sposobu ominięcia zaległości.
+
+## Kolejny przebieg naprawczy — wcześniejsze wersje (2026-12-04)
+Nie nadpisuje wcześniejszych obserwacji. Main nadal 31265147bad8c0773a5736fa80a9b2d6c3fa5582, manifest 0.41.2-1. Prace na odrębnych gałęziach main lub stosie #113→#115, nie są obecne na gałęzi niniejszego rejestru. Żadna promocja DONE ani zwiększenie numeracji. Profil użytkownika 3 przebiegi × 3 wersje × 3 prace × 3 zadania, cel 81 jednostek i do 243 merytorycznych commitów; 180 s budżet na commit, nie potwierdzony pomiar wykonania wszystkich. Przebieg częściowy.
+
+Uzgodnienie #106–112: wszystkie 23 potoki CI na ostatnich SHA SUCCESS. #109 138 poprawnych wywołań Rust, 241 odrzuconych wejść, trzy awarie odrzucone. #111 Go 379 przypadków/backend, 7/7 CI, 9000 rekordów mediany rdzenia Go/Rust/C++SSE2 6.606/4.746/4.502 ms. #112 2/2 CI; na każdym z x86-64/AArch64 po cztery identyczne pary binariów z dwukrotnej lokalnej kompilacji, nie pełne SBOM ani dowód cross-runner.
+
+| Zakres | Kod i testy | Dowody exact-head | Pozostaje |
+|---|---|---|---|
+| AP-004/007 | #113 d150720d0fb26e950023a5670875b6cfc0f61920, 10 commitów | RED 47410884793; GREEN 47411579359, 9 nowych testów, 1656 testów pełnego zestawu | rzeczywisty harmonogram, trwały stan hosta i faktyczne ograniczenie dostawcy |
+| AP-006/031 | #114 b0f17cb7c6c4403f1bc385342cdca5f325a25cd7, 1 commit | 47411198331 SUCCESS; 3 testy procesów 3/6/12, 6 gałęzi, wyjście wykonawcy | odrębne rzeczywiste sesje ChatGPT, remote CAS i niezależna weryfikacja |
+| AP-007/057 | #115 d49c2219db7a9e3fe393ceb115c450fd2d513fa9, 4 commity | RED 47411830165; GREEN 47412196460, 4 nowe testy, 1660 testów pełnego zestawu | koordynacja wielu hostów i globalne limity dostawcy |
+| AP-023 | #116 e8112d7a3cdb5e868c8f46075d8c4416682f7c96, 4 commity | RED 47412064380; GREEN 47412572617, 4 nowe testy, 1651 testów pełnego zestawu | rzeczywisty runner na docelowych hostach, dalszy audyt bezpieczeństwa |
+| AP-024 | #117 b22720f4a3fe1b107fb2b080aa4cdd17ea61b7c4, 4 commity | 47412775339 błąd składni testu, poprawiono; RED 47412982703 brak API; 47413293370 w toku przy zapisie | wynik końcowego CI, rzeczywisty zdalny transfer dużych plików |
+
+Powyższe 23 commity kodu/testów/instrukcji plus niniejszy punkt kontrolny są zapisane kontrolnie; nie utożsamiać liczby commitów z ukończonymi pakietami. RED celowo na roboczej gałęzi; nie liczyć jako sukces. Ostatnie wyniki sprawdzić w PR. Wszystkie 447 scenariuszy historycznej macierzy hostów nadal wymagają osobnych dowodów; lokalnych procesów nie przypisywać rozmowom ChatGPT. Nie uruchomiono dodatkowych harmonogramów, nie scalono ani nie opublikowano.
+
+Następny wybór: uzgodnić #117 i rejestr na dokładnym SHA, następnie AP-004/006/007 rzeczywiste obserwacje harmonogramu w dostępnym autoryzowanym hoście, AP-029–036 rejestr aplikacji i autoryzowany transport, AP-018–022 realny Piper/BWE na zweryfikowanych legalnych modelach, AP-025 integracyjna bramka. Nie powtarzać zaliczonych eksperymentów ani nie pomijać nieukończonych zależności. Pozostałe prace linii 0.39–0.47 według istniejących ID.
