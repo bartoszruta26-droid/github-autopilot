@@ -1049,3 +1049,18 @@ class AdmissionWindowTests(unittest.TestCase):
         renewed = self.store.heartbeat(self.register(),a["taskKey"],worker_id="worker-a",
             expected_revision=1,generation=1,lease_seconds=3600,authorized=True)
         self.assertEqual(renewed["lease"]["expiresNs"],cap)
+
+    def test_planner_cannot_overstate_durable_budget_or_omit_claim_estimate(self):
+        self.fake_clock()
+        key = self.open(start_limit=1)
+        a = self.task_record()
+        def plan(**kw):
+            return self.store.plan_next(self.register(), **{
+                "worker_id":"worker-a","observed_head":"a"*40,"authorized":True, **kw})
+        self.assertEqual(plan()["excluded"][a["taskKey"]],"ESTIMATE_MISSING")
+        self.assertEqual(plan(remaining_seconds=900, estimates={a["taskKey"]:56})["excluded"][a["taskKey"]],"TIME_FIT")
+        choice = plan(estimates={a["taskKey"]:20})
+        self.assertEqual(choice["admission"],{"windowKey":key,"estimatedSeconds":20})
+        self.claim(a["taskKey"],window_key=key,estimated_seconds=20)
+        self.absence(a["taskKey"])
+        self.assertEqual(plan(remaining_starts=99,estimates={a["taskKey"]:20})["excluded"][a["taskKey"]],"START_LIMIT")

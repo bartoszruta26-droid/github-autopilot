@@ -895,6 +895,16 @@ class LocalCoordinator:
                 return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
                                    "QUARANTINED":"RECONCILE"}[occupied["state"]],
                         "task": self._view(occupied), "excluded": {}}
+            managed = self._active_admission(db, session)
+            window_view = None
+            if managed is not None:
+                self._check_admission_charges(db, managed)
+                window_view = self._admission_view(managed, self._now(db))
+                stored_time = window_view["remainingSeconds"]
+                stored_starts = window_view["remainingStarts"]
+                remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
+                remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
+                reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
             excluded, candidates = {}, []
             for row in rows:
                 if row["state"] != "READY":
@@ -921,7 +931,11 @@ class LocalCoordinator:
             if chosen is None:
                 return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
-            return {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
+            plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
+            if window_view is not None:
+                plan["admission"] = {"windowKey":window_view["windowKey"],
+                                     "estimatedSeconds":estimates[chosen["key"]]}
+            return plan
 
     def dashboard(self, session_key, *, worker_id, authorized):
         """One scoped aggregate snapshot; no host metrics or raw IDs."""
