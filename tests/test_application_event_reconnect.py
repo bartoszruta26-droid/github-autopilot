@@ -1,0 +1,86 @@
+"""AP-038 reconnect only on exact authenticated resume acknowledgement."""
+import unittest
+from autopilot.application_ledger import ApplicationLedger, LedgerConflict
+import test_application_event_cursor as cursor
+
+class ReconnectTests(unittest.TestCase):
+    def setUp(self):
+        fixture=cursor.CursorTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        self.store=fixture.store
+        self.command=fixture.command
+        self.auth=fixture.auth
+        self.path=fixture.path
+        self.frame=fixture.frame
+        fixture.reserve()
+        fixture.start()
+        self.running=fixture.advance()
+    def drop(self,revision=1,**kw):
+        return self.store.disconnect_event_cursor(self.command,expected_revision=revision,
+                    **dict(self.auth,**kw))
+    def ack(self,state=None,**kw):
+        state=state or self.running["state"]
+        return dict(streamId=state["streamId"],commandId=state["commandId"],
+                    handoffSha256=state["handoffSha256"],sequence=state["sequence"],
+                    lastEventSha256=state["lastEventSha256"],protocol=state["protocol"],
+                    evidenceId="provider-resume-1",observedAt=self.auth["observed_at"],**kw)
+    def resume(self,ack=None,revision=2,**kw):
+        return self.store.resume_event_cursor(self.command,ack or self.ack(),
+                    expected_revision=revision,previous_connection_closed=True,
+                    **dict(self.auth,**kw))
+    def test_disconnect_restart_exact_resume(self):
+        d=self.drop()
+        self.assertEqual(d["action"],"POLL_RECONCILE")
+        self.assertEqual(d["revision"],2)
+        self.assertTrue(d["resumeEligible"])
+        self.store=ApplicationLedger(self.path)
+        r=self.resume()
+        self.assertEqual(r["action"],"RESUME_OBSERVATION")
+        self.assertEqual(r["revision"],3)
+        self.assertEqual(r["state"]["sequence"],1)
+        self.assertFalse(r["dispatchAuthorized"])
+        a=self.store.advance_event_cursor(self.command,self.frame(2,"RUNNING"),
+                    expected_revision=3,**self.auth)
+        self.assertEqual(a["state"]["sequence"],2)
+    def test_mismatch_and_unconfirmed_closed_fail_without_resume(self):
+        self.drop()
+        for patch in ({"sequence":0},{"streamId":"other"},{"lastEventSha256":"a"*64},
+                      {"handoffSha256":"b"*64},{"observedAt":"2026-12-04T20:01:03Z"}):
+            self.assertNotEqual(self.resume(dict(self.ack(),**patch))["action"],"RESUME_OBSERVATION")
+        r=self.store.resume_event_cursor(self.command,self.ack(),expected_revision=2,
+                   previous_connection_closed=False,**self.auth)
+        self.assertNotEqual(r["action"],"RESUME_OBSERVATION")
+        self.assertEqual(self.resume()["action"],"RESUME_OBSERVATION")
+    def test_terminal_or_gap_never_reopens(self):
+        for frame in (self.frame(2,"SUCCESS"),self.frame(3,"RUNNING")):
+            # independent operation fixture for each branch
+            fixture=cursor.CursorTests();fixture.setUp()
+            self.addCleanup(fixture.doCleanups)
+            fixture.reserve();fixture.start();fixture.advance()
+            r=fixture.advance(1,raw=frame)
+            d=fixture.store.disconnect_event_cursor(fixture.command,
+                      expected_revision=r["revision"],**fixture.auth)
+            self.assertFalse(d["resumeEligible"])
+            result=fixture.store.resume_event_cursor(fixture.command,self.ack(r["state"]),
+                      expected_revision=d["revision"],previous_connection_closed=True,**fixture.auth)
+            self.assertEqual(result["action"],"POLL_RECONCILE")
+    def test_stale_cas_denied(self):
+        self.drop()
+        with self.assertRaises(LedgerConflict):self.resume(revision=1)
+    def test_expired_or_unauthorized_cannot_resume(self):
+        self.drop()
+        for kw in (dict(authorized=False),dict(authenticated=False),
+                   dict(observed_at="2026-12-04T20:10:00Z")):
+            self.assertEqual(self.resume(**kw)["action"],"BLOCKED")
+    def test_three_resume_limit(self):
+        revision=1
+        for n in range(3):
+            d=self.drop(revision)
+            self.assertTrue(d["resumeEligible"])
+            r=self.resume(revision=d["revision"])
+            self.assertEqual(r["action"],"RESUME_OBSERVATION")
+            revision=r["revision"]
+        d=self.drop(revision)
+        self.assertFalse(d["resumeEligible"])
+        self.assertEqual(self.resume(revision=d["revision"])["action"],"POLL_RECONCILE")
