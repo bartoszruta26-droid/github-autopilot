@@ -832,3 +832,22 @@ class StoreBoundaryTests(unittest.TestCase):
         self.path.unlink()
         moved.rename(self.path)
         self.assertEqual(self.register(), self.register())
+
+    def test_foreign_database_is_not_initialized_as_coordinator(self):
+        import sqlite3
+        path = self.path.with_name("foreign.sqlite")
+        with sqlite3.connect(path) as db:
+            db.execute("CREATE TABLE unrelated (id INTEGER)")
+        path.chmod(0o600)
+        with self.assertRaisesRegex(CoordinatorConflict, "another application"):
+            LocalCoordinator(path)
+        with sqlite3.connect(path) as db:
+            self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),
+                             [("unrelated",)])
+
+    def test_existing_database_requires_identity_marker(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM coordinator_meta WHERE name='local-v1'")
+        with self.assertRaisesRegex(CoordinatorConflict, "identity marker"):
+            LocalCoordinator(self.path)

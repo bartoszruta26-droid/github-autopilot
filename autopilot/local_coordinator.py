@@ -159,9 +159,16 @@ class LocalCoordinator:
         self._file_identity = None
         self._file_identity = self._check_file()
         with self._transaction() as db:
+            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master "
+                      "WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+            if tables and "coordinator_meta" not in tables:
+                raise CoordinatorConflict("Database belongs to another application")
             db.execute("CREATE TABLE IF NOT EXISTS coordinator_meta "
                        "(name TEXT PRIMARY KEY, version INTEGER NOT NULL)")
-            db.execute("INSERT OR IGNORE INTO coordinator_meta VALUES ('local-v1', 1)")
+            if not tables:
+                db.execute("INSERT INTO coordinator_meta VALUES ('local-v1', 1)")
+            if db.execute("SELECT 1 FROM coordinator_meta WHERE name='local-v1'").fetchone() is None:
+                raise CoordinatorConflict("Coordinator identity marker missing")
             if db.execute("SELECT version FROM coordinator_meta WHERE name='local-v1'").fetchone()[0] != 1:
                 raise ValueError("Unsupported coordinator schema")
             db.execute("CREATE TABLE IF NOT EXISTS sessions "
