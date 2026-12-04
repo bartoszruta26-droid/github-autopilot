@@ -57,6 +57,14 @@ jobs:
                        test_code_repair.py test_scheduled_code_repair_flow.py test_skill_audit.py test_skill_generator.py test_modular_skills.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
+      - name: Record synthetic read planning benchmark
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          python -m autopilot.performance_benchmark --source-sha "$EXPECTED_SOURCE_SHA" --repeats 7 > .autopilot-state/performance-benchmark.json
       - name: Install audio test dependencies (ephemeral CI runner)
         timeout-minutes: 14
         run: |

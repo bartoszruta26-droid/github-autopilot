@@ -169,3 +169,17 @@ class CoordinatorPreflightContractTests(unittest.TestCase):
         self.assertIn("run: python -m compileall -q autopilot tests publication",
                       verify[start:end])
         self.assertNotIn("continue-on-error", verify[start:end])
+
+
+class PerformanceBenchmarkCIContractTests(unittest.TestCase):
+    def test_synthetic_benchmark_uses_exact_sha_before_audio_install(self):
+        verify=WORKFLOW.read_text(encoding="utf-8").split("\n  bwe-cpu:",1)[0]
+        start=verify.index("- name: Record synthetic read planning benchmark")
+        end=verify.index("- name: Install audio test dependencies",start)
+        step=verify[start:end]
+        self.assertIn('test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"',step)
+        self.assertIn('--source-sha "$EXPECTED_SOURCE_SHA" --repeats 7',step)
+        self.assertIn(".autopilot-state/performance-benchmark.json",step)
+        self.assertIn("timeout-minutes: 2",step)
+        self.assertNotIn("continue-on-error",step)
+        self.assertIn("path: .autopilot-state/",verify)
