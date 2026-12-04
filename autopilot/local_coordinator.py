@@ -325,11 +325,19 @@ class LocalCoordinator:
         db.execute("INSERT INTO branch_fences VALUES (?,?,?) "
                    "ON CONFLICT(repository,branch) DO UPDATE SET generation=excluded.generation",
                    (*resource, generation))
+        cap = db.execute("SELECT w.deadline_ns-w.reserve_seconds*1000000000 "
+                         "FROM admission_charges a JOIN admission_windows w ON a.window=w.key "
+                         "WHERE a.task=? AND a.attempt=?", (row["key"],row["attempts"]+1)).fetchone()
+        expires = now+seconds*10**9
+        if cap is not None:
+            expires = min(expires, cap[0])
+            if expires <= now:
+                raise CoordinatorConflict("Admission deadline elapsed before lease issue")
         db.execute("INSERT INTO task_leases VALUES (?,?,?,?,?,?) "
                    "ON CONFLICT(task) DO UPDATE SET attempt=excluded.attempt, "
                    "generation=excluded.generation, issued_ns=excluded.issued_ns, "
                    "heartbeat_ns=excluded.heartbeat_ns, expires_ns=excluded.expires_ns",
-                   (row["key"], row["attempts"]+1, generation, now, now, now+seconds*10**9))
+                   (row["key"], row["attempts"]+1, generation, now, now, expires))
         return self._lease(db, row["key"])
 
     @staticmethod
@@ -632,6 +640,11 @@ class LocalCoordinator:
             else:
                 deadline = min(lease["issuedNs"]+3600*10**9,
                                max(lease["expiresNs"], now+lease_seconds*10**9))
+                cap = db.execute("SELECT w.deadline_ns-w.reserve_seconds*1000000000 "
+                                 "FROM admission_charges a JOIN admission_windows w ON a.window=w.key "
+                                 "WHERE a.task=? AND a.attempt=?", (row["key"],row["attempts"])).fetchone()
+                if cap is not None:
+                    deadline = min(deadline,cap[0])
                 db.execute("UPDATE task_leases SET heartbeat_ns=?, expires_ns=? WHERE task=?",
                            (now, deadline, row["key"]))
                 db.execute("UPDATE tasks SET revision=revision+1 WHERE key=?", (row["key"],))

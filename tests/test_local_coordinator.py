@@ -1037,3 +1037,15 @@ class AdmissionWindowTests(unittest.TestCase):
             self.store.admission(self.register(), worker_id="worker-a", authorized=True)
         with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
             self.claim(a["taskKey"], expected_revision=2, window_key=key, estimated_seconds=20)
+
+    def test_managed_lease_and_heartbeat_cannot_extend_past_admission_reserve(self):
+        self.fake_clock()
+        key = self.open()
+        a = self.task_record()
+        claim = self.claim(a["taskKey"], window_key=key, estimated_seconds=20)
+        cap = self.now+55*10**9
+        self.assertEqual(claim["lease"]["expiresNs"], cap)
+        self.now += 5*10**9
+        renewed = self.store.heartbeat(self.register(),a["taskKey"],worker_id="worker-a",
+            expected_revision=1,generation=1,lease_seconds=3600,authorized=True)
+        self.assertEqual(renewed["lease"]["expiresNs"],cap)
