@@ -50,13 +50,48 @@ jobs:
                        test_plugin_package.py test_private_package.py test_public_draft.py \
                        test_ci_diagnostics.py test_release_gates.py test_adaptation.py \
                        test_evidence_ledger.py test_discovery.py test_work_orchestration.py \
-                       test_work_store.py test_work_evidence.py test_work_transport.py test_work_watchdog.py test_local_coordinator.py \
+                       test_work_store.py test_work_evidence.py test_work_transport.py test_work_watchdog.py test_local_coordinator.py test_performance_evidence.py test_performance_reads.py test_incremental_analysis.py test_performance_benchmark.py \
                        test_multi_repo.py test_time_budget.py test_portfolio_budget.py \
                        test_run_reporting.py test_android_benchmark.py test_course_progress.py test_artifact_transfer.py test_artifact_stream.py test_runner.py test_github_release.py test_github_release_workflow.py test_ci_workflow_contract.py \
                        test_scheduled_start.py test_scheduled_run_decision.py test_schedule_prompt.py \
                        test_code_repair.py test_scheduled_code_repair_flow.py test_skill_audit.py test_skill_generator.py test_modular_skills.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
+      - name: Record synthetic read planning benchmark
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          python -m autopilot.performance_benchmark --source-sha "$EXPECTED_SOURCE_SHA" --repeats 7 > .autopilot-state/performance-benchmark.json
+      - name: Verify synthetic benchmark provenance and result shape
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(".autopilot-state")
+          report = json.loads((root / "performance-benchmark.json").read_text())
+          provenance = json.loads((root / "source-provenance.json").read_text())
+          assert report["schemaVersion"] == 1
+          assert report["observation"] == "SYNTHETIC"
+          assert report["sourceSha"] == provenance["headSha"] == os.environ["EXPECTED_SOURCE_SHA"]
+          assert provenance["runId"] == int(os.environ["GITHUB_RUN_ID"])
+          assert provenance["runAttempt"] == int(os.environ["GITHUB_RUN_ATTEMPT"])
+          assert [r["requested"] for r in report["reports"]] == [3, 9, 27]
+          for r in report["reports"]:
+              assert r["sourceSha"] == report["sourceSha"] and r["observation"] == "SYNTHETIC"
+              assert r["equivalent"] is True and r["repeats"] == 7
+              assert r["hostSpeedup"] is None and r["providerCallSavings"] is None
+              for name in ("reference", "candidate"):
+                  samples = r["samples"][name]
+                  assert len(samples) == 7
+                  assert all(s["wallNs"] > 0 and s["metrics"]["verifiedUnits"] == 1
+                             and s["metrics"]["regressions"] == 0 for s in samples)
+          PY
       - name: Install audio test dependencies (ephemeral CI runner)
         timeout-minutes: 14
         run: |

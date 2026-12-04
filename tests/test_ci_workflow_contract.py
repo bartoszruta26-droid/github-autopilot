@@ -26,7 +26,8 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_ci_diagnostics.py", "test_release_gates.py", "test_adaptation.py",
                       "test_evidence_ledger.py", "test_discovery.py", "test_work_orchestration.py",
                       "test_work_store.py", "test_work_evidence.py", "test_work_transport.py", "test_work_watchdog.py",
-                      "test_local_coordinator.py",
+                      "test_local_coordinator.py", "test_performance_evidence.py",
+                      "test_performance_reads.py", "test_incremental_analysis.py", "test_performance_benchmark.py",
                       "test_multi_repo.py", "test_time_budget.py", "test_portfolio_budget.py",
                       "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py",
                       "test_scheduled_start.py", "test_scheduled_run_decision.py",
@@ -168,3 +169,29 @@ class CoordinatorPreflightContractTests(unittest.TestCase):
         self.assertIn("run: python -m compileall -q autopilot tests publication",
                       verify[start:end])
         self.assertNotIn("continue-on-error", verify[start:end])
+
+
+class PerformanceBenchmarkCIContractTests(unittest.TestCase):
+    def test_synthetic_benchmark_uses_exact_sha_before_audio_install(self):
+        verify=WORKFLOW.read_text(encoding="utf-8").split("\n  bwe-cpu:",1)[0]
+        start=verify.index("- name: Record synthetic read planning benchmark")
+        end=verify.index("- name: Install audio test dependencies",start)
+        step=verify[start:end]
+        self.assertIn('test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"',step)
+        self.assertIn('--source-sha "$EXPECTED_SOURCE_SHA" --repeats 7',step)
+        self.assertIn(".autopilot-state/performance-benchmark.json",step)
+        self.assertIn("timeout-minutes: 2",step)
+        self.assertNotIn("continue-on-error",step)
+        self.assertIn("path: .autopilot-state/",verify)
+
+
+    def test_ci_benchmark_checks_source_and_run_provenance(self):
+        verify=WORKFLOW.read_text(encoding="utf-8").split("\n  bwe-cpu:",1)[0]
+        start=verify.index("- name: Verify synthetic benchmark provenance")
+        end=verify.index("- name: Install audio test dependencies",start)
+        step=verify[start:end]
+        for marker in ('provenance["headSha"]','GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT',
+                       '["equivalent"] is True','["hostSpeedup"] is None',
+                       '["providerCallSavings"] is None','[3, 9, 27]'):
+            self.assertIn(marker,step)
+        self.assertNotIn("continue-on-error",step)

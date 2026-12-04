@@ -156,7 +156,10 @@ def record_local_sample(work, *, run, receipt, source_sha, workload, environment
         raise ValueError("Local timer did not advance")
     shell["wallNs"]=end-start
     shell["phaseNs"]["local"]=end-start
-    shell["metrics"]["verifiedUnits"]=int(value==expected)
-    shell["metrics"]["regressions"]=int(value!=expected)
+    equivalent = value == expected
+    if type(equivalent) is not bool:
+        raise ValueError("Benchmark equivalence must be an explicit boolean")
+    shell["metrics"]["verifiedUnits"]=int(equivalent)
+    shell["metrics"]["regressions"]=int(not equivalent)
     validate_sample(shell)
     return shell
