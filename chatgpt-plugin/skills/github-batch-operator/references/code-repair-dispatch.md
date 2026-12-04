@@ -32,3 +32,6 @@ Użyj committed_repair_decision lub równoważnej procedury tekstowej. Nieuzgodn
 
 ## Wymagane workflow a licznik napraw
 Gdy projekt wymaga CI, stosuj committed_repair_with_ci (lub równoważne sprawdzenie tekstowe): ustal wszystkie obowiązkowe workflow i joby z reguł projektu, potwierdź dokładny SHA, identyfikator workflow, run ID i próbę oraz kompletność listy jobów. Jeden zielony job, niepełna lista albo wynik z wcześniejszej próby nie wystarcza do DONE. Brak dowodów = VERIFY. Starszy committed_repair_decision przyjmuje już zagregowany, niezależnie zweryfikowany status, nie zastępuje kontroli workflow. Nadal sprawdź odczyt commitu, treść, zakres i unikalny identyfikator zadania przed zwiększeniem licznika.
+
+## Jawny pusty zakres i niezakończona inicjalizacja
+Jawne allowed_read_paths=[] blokuje również LOCATE_SOURCE, nawet jeżeli nie ustalono jeszcze żadnej ścieżki źródłowej ani testowej. Nie uruchamiaj wyszukiwania bez autoryzowanego zakresu. PENDING podczas bootstrap oznacza INITIALIZATION_NOT_ADVANCED również przy wcześniejszym odczycie celu: taki odczyt nie potwierdza aktualnej dostępności ani gotowości do wykonania. Nie raportuj tego jako ukończonej inicjalizacji.

@@ -109,3 +109,59 @@ class SkillAuditTests(unittest.TestCase):
         files = {ROOT: BASE + "Read references/config.json",
                  "skills/example/references/config.json": '{"n":1e308}'}
         self.assertEqual(audit_skill_library(files)["findings"], [])
+
+    def test_malformed_duplicate_name_cannot_hide_behind_valid_name(self):
+        for extra in ("name: Upper", 'name: "other"', "name:", "name: example # comment",
+                      "name: [other]"):
+            with self.subTest(extra=extra):
+                content = BASE.replace("name: example\n", "name: example\n" + extra + "\n")
+                findings = audit_skill_library({ROOT: content})["findings"]
+                self.assertIn("SKILL_IDENTITY_MISMATCH", {f["code"] for f in findings})
+
+    def test_name_trailing_horizontal_whitespace_is_accepted(self):
+        self.assertEqual(audit_skill_library({ROOT: BASE.replace(
+            "name: example\n", "name: example \t\n")})["findings"], [])
+
+    def test_orphan_skill_directory_not_hidden_by_valid_skill(self):
+        files = {ROOT: BASE, "skills/orphan/guide.md": "Unlinked document."}
+        result = audit_skill_library(files)
+        self.assertIn({"code": "MISSING_SKILL_ROOT", "path": "skills/orphan",
+                       "target": "skills/orphan/SKILL.md"}, result["findings"])
+        self.assertEqual(result["skills"], 1)
+
+    def test_reference_only_directory_requires_root(self):
+        result = audit_skill_library({"skills/orphan/references/a.md": "Text."})
+        self.assertEqual({f["code"] for f in result["findings"]},
+                         {"NO_SKILL_ROOT", "MISSING_SKILL_ROOT", "UNREACHABLE_REFERENCE"})
+
+    def test_library_level_readme_is_not_a_skill_directory(self):
+        result = audit_skill_library({ROOT: BASE, "skills/README.md": "Overview."})
+        self.assertEqual(result["findings"], [])
+
+    def test_case_equivalent_filenames_collide(self):
+        files = {ROOT: BASE + "Read references/first.md",
+                 "skills/example/references/first.md": "Text.",
+                 "skills/example/references/First.md": "Text."}
+        self.assertIn("PORTABLE_PATH_COLLISION",
+                      {f["code"] for f in audit_skill_library(files)["findings"]})
+
+    def test_case_equivalent_directory_prefixes_collide(self):
+        files = {ROOT: BASE,
+                 "skills/example/references/Foo/a.md": "Text.",
+                 "skills/example/references/foo/b.md": "Text."}
+        matches = [f for f in audit_skill_library(files)["findings"]
+                   if f["code"] == "PORTABLE_PATH_COLLISION"]
+        self.assertEqual(matches, [{"code": "PORTABLE_PATH_COLLISION",
+            "path": "skills/example/references/foo", "target": "skills/example/references/Foo"}])
+
+    def test_canonically_equivalent_unicode_paths_collide(self):
+        files = {ROOT: BASE, "skills/example/references/café.md": "Text.",
+                 "skills/example/references/cafe\u0301.md": "Text."}
+        self.assertIn("PORTABLE_PATH_COLLISION",
+                      {f["code"] for f in audit_skill_library(files)["findings"]})
+
+    def test_distinct_portable_paths_do_not_collide(self):
+        files = {ROOT: BASE + "Read references/a.md and references/b.md",
+                 "skills/example/references/a.md": "Text.",
+                 "skills/example/references/b.md": "Text."}
+        self.assertEqual(audit_skill_library(files)["findings"], [])

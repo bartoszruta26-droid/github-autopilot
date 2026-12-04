@@ -97,3 +97,19 @@ class OperationRetryTests(unittest.TestCase):
     def test_third_rate_limited_read_does_not_schedule_a_fourth_attempt(self):
         self.assertEqual(self.decide(attempts=3, failure="RATE_LIMIT",
                                     retry_after_seconds=30)["action"], "CHANGE_STRATEGY")
+
+    def test_invalid_input_does_not_discard_unknown_write_effect(self):
+        for attempts in (1, 2, 3):
+            with self.subTest(attempts=attempts):
+                result = self.decide(stage="WRITE", failure="INVALID_INPUT",
+                                     attempts=attempts)
+                self.assertEqual(result["action"], "RECONCILE_WRITE")
+                self.assertTrue(result["reconcileRequired"])
+                self.assertIsNone(result["nextAttempt"])
+
+    def test_invalid_write_input_with_observed_effect(self):
+        absent = self.decide(stage="WRITE", failure="INVALID_INPUT", effect="ABSENT")
+        self.assertEqual(absent["action"], "REVIEW_INPUT")
+        self.assertFalse(absent["reconcileRequired"])
+        present = self.decide(stage="WRITE", failure="INVALID_INPUT", effect="PRESENT")
+        self.assertEqual(present["action"], "VERIFY_EXISTING")

@@ -46,3 +46,6 @@ Stosuj references/watchdog.md po zaobserwowanym braku postępu, przy wznowieniu 
 
 ## AP-023 — ochrona lokalnego runnera
 Runner zapisuje EXECUTOR_PENDING przed wywołaniem zewnętrznego wykonawcy i RECORDED po zapisaniu wyniku, synchronizuje JSON oraz katalog i odrzuca ponowne wykorzystanie katalogu z raportem lub checkpointem (STATE_RECONCILIATION_REQUIRED). Dotyczy również dry-run; nie resetuj ani nie usuwaj dowodów. Uzgodnij rzeczywisty Git HEAD i skutek, zachowaj stare pliki, dopiero potem użyj jawnie nowego namespace dla odrębnego przebiegu. Nie jest to automatyczny resume po awarii. Raport testów wykonawcy oznaczony jest UNVERIFIED_EXECUTOR_REPORT, a nie niezależnym dowodem. Pliki prywatnego stanu nie mogą być śledzone, dowiązane ani dostępne grupie lub innym użytkownikom. Ochrona jest lokalna, kooperacyjna; nie zabezpiecza przed niezaufanym procesem posiadającym te same uprawnienia.
+
+## Priorytet uzgodnienia nieznanego zapisu
+Nawet odpowiedź INVALID_INPUT nie dowodzi braku skutku zapisu. Gdy effect=UNKNOWN, zachowaj ACTIVE i RECONCILE_WRITE, jeśli dostęp, zgoda, termin oraz embargo dostawcy na to pozwalają. Dopiero po potwierdzonym ABSENT przejdź do REVIEW_INPUT; przy PRESENT zweryfikuj istniejący skutek. Nie zwiększaj licznika prób przy samym odczycie kontrolnym i nie wykonuj kolejnego zapisu bez uzgodnienia.

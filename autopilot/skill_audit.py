@@ -3,6 +3,7 @@ import re
 import json
 import math
 import posixpath
+import unicodedata
 from collections import deque
 
 _ROOT = re.compile(r"skills/([a-z0-9][a-z0-9-]*)/SKILL\.md\Z")
@@ -97,6 +98,18 @@ def audit_skill_library(files):
         if row not in findings:
             findings.append(row)
 
+    # Compare every path prefix: distinct files in case-equivalent
+    # directories can collide even when their full filenames differ.
+    portable = {}
+    for path in sorted(docs):
+        parts = path.split("/")
+        for n in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:n])
+            key = unicodedata.normalize("NFC", prefix).casefold()
+            prior = portable.setdefault(key, prefix)
+            if prior != prefix:
+                issue("PORTABLE_PATH_COLLISION", prefix, prior)
+
     for p, content in docs.items():
         if not content.strip():
             issue("EMPTY_DOCUMENT", p)
@@ -106,6 +119,12 @@ def audit_skill_library(files):
                            parse_constant=_reject_constant, parse_float=_finite_float)
             except ValueError:
                 issue("INVALID_JSON", p)
+    # A directory can contain documents yet have no valid skill entry point.
+    root_dirs = {root.rsplit("/", 1)[0] for root in roots}
+    document_dirs = {"/".join(path.split("/")[:2]) for path in docs
+                     if len(path.split("/")) >= 3}
+    for directory in sorted(document_dirs - root_dirs):
+        issue("MISSING_SKILL_ROOT", directory, directory + "/SKILL.md")
     reached = set()
     for root in roots:
         base = root.rsplit("/", 1)[0]
@@ -116,8 +135,10 @@ def audit_skill_library(files):
             issue("MISSING_FRONTMATTER", root)
         else:
             fields = header.group(1).replace("\r\n", "\n")
-            names = re.findall(r"^name:[ \t]*([a-z0-9-]+)[ \t]*$", fields, re.M)
-            if names != [expected]:
+            # Count every top-level declaration, including malformed values.
+            # This is intentionally a plain-key scan, not a YAML parser.
+            names = re.findall(r"^name:[ \t]*(.*)$", fields, re.M)
+            if [name.strip() for name in names] != [expected]:
                 issue("SKILL_IDENTITY_MISMATCH", root)
             descriptions = re.findall(r"^description:[ \t]*(.*)$", fields, re.M)
             if len(descriptions) > 1:
