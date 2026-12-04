@@ -32,3 +32,12 @@ class ParallelWaveTests(unittest.TestCase):
             self.plan([task("a")],[worker("w"),worker("w")])
         with self.assertRaises(PermissionError):
             self.plan([],[],authorized=False)
+
+    def test_observed_budget_limits_wave_without_inventing_provider_capacity(self):
+        tasks=[task("a",branch="a"),task("b",branch="b"),task("c",branch="c"),task("d",branch="d")]
+        r=self.plan(tasks,[worker("w1"),worker("w2")],remaining_seconds=30,
+                    reserve_seconds=5,remaining_starts=1,estimates={"b":26,"c":25,"d":1})
+        self.assertEqual(r["deferred"],{"a":"ESTIMATE_MISSING","b":"TIME_FIT","d":"START_LIMIT"})
+        self.assertEqual(r["assignments"][0]["taskId"],"c")
+        with self.assertRaises(ValueError):
+            self.plan(tasks,[],remaining_starts=True)

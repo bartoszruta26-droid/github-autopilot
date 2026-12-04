@@ -10,7 +10,8 @@ def _resource(repository,branch):
     return repo,validate_branch_name(branch)
 
 
-def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized):
+def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
+              remaining_starts=None, remaining_seconds=None, reserve_seconds=0, estimates=None):
     """Match distinct observed available workers to nonconflicting branches.
 
     Caller must independently authorize all scoped resources and worker
@@ -24,6 +25,14 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized):
         raise ValueError("Invalid parallel ceiling")
     if not isinstance(tasks,(tuple,list)) or not isinstance(workers,(tuple,list)) or not isinstance(occupied,(tuple,list)):
         raise ValueError("Expected observed inventories")
+    for value in (remaining_starts,remaining_seconds):
+        if value is not None and (type(value) is not int or value<0):
+            raise ValueError("Invalid observed remaining budget")
+    if type(reserve_seconds) is not int or reserve_seconds<0:
+        raise ValueError("Invalid time reserve")
+    estimates={} if estimates is None else estimates
+    if not isinstance(estimates,dict) or any(type(v) is not int or v<=0 for v in estimates.values()):
+        raise ValueError("Invalid observed task estimates")
     used={_resource(*item) for item in occupied}
     eligible,worker_ids=[],set()
     for worker in workers:
@@ -51,6 +60,8 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized):
         if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
             raise ValueError("Invalid dependency or priority observation")
         rows.append((item,resource))
+    if not set(estimates)<=task_ids:
+        raise ValueError("Estimate outside task inventory")
     assignments,deferred=[],{}
     limit=min(max_parallel,len(eligible))
     for item,resource in sorted(rows,key=lambda pair:-pair[0]["priority"]):
@@ -61,6 +72,12 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized):
             deferred[tid]="DEPENDENCY_UNVERIFIED"
         elif resource in used:
             deferred[tid]="BRANCH_OCCUPIED"
+        elif remaining_starts is not None and len(assignments)>=remaining_starts:
+            deferred[tid]="START_LIMIT"
+        elif remaining_seconds is not None and tid not in estimates:
+            deferred[tid]="ESTIMATE_MISSING"
+        elif remaining_seconds is not None and estimates[tid]+reserve_seconds>remaining_seconds:
+            deferred[tid]="TIME_FIT"
         elif len(assignments)>=limit:
             deferred[tid]="NO_OBSERVED_SLOT"
         else:
