@@ -87,3 +87,16 @@ class BenchmarkTests(unittest.TestCase):
         data[3]["evidenceRef"]=data[0]["evidenceRef"]
         with self.assertRaisesRegex(ValueError,"Duplicate benchmark evidence"):
             analyze_benchmark(data)
+
+    def test_different_termination_excludes_pair(self):
+        data=rows()
+        data[1]["termination"]="HOST_LIMIT"
+        self.assertEqual(analyze_benchmark(data)["excluded"],
+                         [{"pair":"0","reason":"TERMINATION_MISMATCH"}])
+
+    def test_blocked_pairs_and_zero_duration_are_not_host_ready(self):
+        data=[{**x,"observation":"HOST","termination":"BLOCKED"} for x in rows()]
+        self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+        data=[{**x,"observation":"HOST"} for x in rows()]
+        data[0]["seconds"]=0
+        self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])

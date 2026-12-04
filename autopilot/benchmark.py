@@ -84,6 +84,8 @@ def analyze_benchmark(records):
                 reason = "CONTEXT_MISMATCH"
             elif a["branch"] == b["branch"] or a["evidenceRef"] == b["evidenceRef"]:
                 reason = "NOT_INDEPENDENT"
+            elif a["termination"] != b["termination"]:
+                reason = "TERMINATION_MISMATCH"
             elif any(row["termination"] in ("UNKNOWN", "USER_STOP") for row in (a, b)):
                 reason = "TERMINATION_UNCOMPARABLE"
         if reason:
@@ -110,7 +112,7 @@ def analyze_benchmark(records):
     # Complete matched observations are a minimum evidence gate, not a result
     # of independent inspection and not a statistical significance claim.
     ready = (len(matched) >= 3 and not excluded and homogeneous
-             and all(a["observation"] == b["observation"] == "HOST" for a, b in matched)
+             and all(a["observation"] == b["observation"] == "HOST"\n                     and a["termination"] in ("COMPLETE", "BATCH_END")\n                     and a["seconds"] not in (None, 0) and b["seconds"] not in (None, 0)\n                     for a, b in matched)
              and all(metrics[k]["pairs"] == len(matched) for k in METRICS))
     return {"matchedPairs": len(matched), "excluded": excluded,
             "hostEvidenceReady": ready, "metrics": metrics}
