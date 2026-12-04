@@ -1,0 +1,97 @@
+"""Advisory incremental analysis and test planning, never test authorization."""
+import ast
+from autopilot.bootstrap import immutable_read_key
+
+
+def python_surface(source, *, max_bytes=1024*1024):
+    """Extract imports and top-level symbol names from bounded verified bytes."""
+    if type(max_bytes) is not int or max_bytes<1 or not isinstance(source,bytes):
+        raise ValueError("Invalid source or limit")
+    if len(source)>max_bytes:
+        return {"complete":False,"reason":"SOURCE_LIMIT"}
+    try:
+        tree=ast.parse(source)
+    except (SyntaxError,ValueError,RecursionError):
+        return {"complete":False,"reason":"PARSE_FAILED"}
+    symbols, imports = set(),set()
+    dynamic=False
+    for node in tree.body:
+        if isinstance(node,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
+            symbols.add(node.name)
+    for node in ast.walk(tree):
+        if isinstance(node,ast.Import):
+            imports.update(x.name for x in node.names)
+        elif isinstance(node,ast.ImportFrom):
+            imports.add("."*node.level+(node.module or ""))
+            dynamic |= node.level>0 or any(n.name=="*" for n in node.names)
+        elif isinstance(node,ast.Call):
+            target=node.func
+            if (isinstance(target,ast.Name) and target.id in ("eval","exec","__import__")
+                    or isinstance(target,ast.Attribute) and target.attr in ("import_module",)):
+                dynamic=True
+    return {"complete":not dynamic,"reason":"DYNAMIC_OR_RELATIVE_IMPORT" if dynamic else "STATIC_SURFACE",
+            "symbols":sorted(symbols),"imports":sorted(imports)}
+
+
+def select_fast_tests(changed, mapping, *, inventory, complete, authorized):
+    """Select optional early tests. Full CI is mandatory for every decision."""
+    if authorized is not True:
+        raise PermissionError("Test planning not authorized")
+    if type(complete) is not bool or not isinstance(mapping,dict):
+        raise ValueError("Explicit mapping completeness required")
+    if not isinstance(inventory,(tuple,list)) or not isinstance(changed,(tuple,list)):
+        raise ValueError("Expected explicit path lists")
+    def path(p):
+        return immutable_read_key("local/repo","a"*40,p)[2]
+    all_tests={path(p) for p in inventory}
+    if any(not p.startswith("tests/") or not p.endswith(".py") for p in all_tests):
+        raise ValueError("Invalid test inventory")
+    for p,suites in mapping.items():
+        path(p)
+        if not isinstance(suites,(list,tuple)) or not {path(x) for x in suites}<=all_tests:
+            raise ValueError("Invalid test mapping")
+    selected=set()
+    reasons=[]
+    if not complete:
+        reasons.append("MAPPING_INCOMPLETE")
+    for p in changed:
+        path(p)
+        if p not in mapping or not mapping[p]:
+            reasons.append("UNMAPPED_CHANGE")
+        else:
+            selected.update(mapping[p])
+    if not changed:
+        reasons.append("NO_OBSERVED_DIFF")
+    return {"fastTests":sorted(all_tests if reasons else selected),
+            "fallback":bool(reasons),"reasons":sorted(set(reasons)),
+            "fullCIRequired":True}
+
+
+def independent_wave(tasks, *, authorized, max_workers):
+    """Plan a wave across distinct branches; no dispatch or host concurrency claim."""
+    from autopilot.bootstrap import validate_branch_name
+    if authorized is not True:
+        raise PermissionError("Wave planning not authorized")
+    if type(max_workers) is not int or not 1<=max_workers<=24 or not isinstance(tasks,(list,tuple)):
+        raise ValueError("Invalid local worker bound or tasks")
+    seen,operations,resources=set(),set(),set()
+    selected,excluded=[],[]
+    for t in tasks:
+        if not isinstance(t,dict) or set(t)!={"id","operation","repository","branch","head","ready"}:
+            raise ValueError("Invalid candidate")
+        if not all(isinstance(t[k],str) and t[k].strip() for k in ("id","operation")) or type(t["ready"]) is not bool:
+            raise ValueError("Invalid task identity or readiness")
+        repo,head,_=immutable_read_key(t["repository"],t["head"],"README.md")
+        branch=validate_branch_name(t["branch"])
+        resource=(repo,branch)
+        if t["id"] in seen or t["operation"] in operations:
+            raise ValueError("Duplicate candidate identity")
+        seen.add(t["id"]); operations.add(t["operation"])
+        reason=("NOT_READY" if not t["ready"] else "RESOURCE_CONFLICT" if resource in resources
+                else "WORKER_BOUND" if len(selected)>=max_workers else None)
+        if reason:
+            excluded.append({"id":t["id"],"reason":reason})
+        else:
+            selected.append(dict(t))
+            resources.add(resource)
+    return {"selected":selected,"excluded":excluded,"dispatchAuthorized":False}

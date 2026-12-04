@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.41.2-1 — kandydat rozwojowy
+
+- Domyślna hierarchia trzech kolejnych wersji roadmapy, 27 zadań, do 81 merytorycznych commitów; jawne nadpisania.
+- Rozszerzona lista rozpoznania integracji, znaczniki czasu, ASCII i kooperacyjny heartbeat 60 s.
+- Zawiera linię lokalnego koordynatora 0.40 i referencyjną optymalizację 0.41 z PR #88; bez deklaracji natywnej aktywacji, pomiarów hosta ani pełnej akceptacji AP-025.
+- Równoległe PR #84–86 wymagają osobnego uzgodnienia; nie nadpisano ich.
+
 # GitHub AutoPilot 0.39.9-9 — kandydat rozwojowy
 
 - Uzgodniono mechanizmy diagnostyczne PR #68 z aktualnym main, bez nadpisywania nowszych napraw.

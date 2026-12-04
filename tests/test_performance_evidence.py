@@ -1,0 +1,55 @@
+import unittest
+from autopilot.performance_evidence import validate_sample
+
+
+def sample(**kw):
+    return {"run":"run-a", "receipt":"proof-a", "sourceSha":"a"*40,
+            "workload":"b"*64, "environment":"local-test", "observation":"SYNTHETIC",
+            "wallNs":100, "phaseNs":{"model":None,"transport":50,"local":10,"ci":None,"other":None},
+            "metrics":{"calls":4,"bytes":1000,"verifiedUnits":1,"regressions":0}, **kw}
+
+
+class PerformanceEvidenceTests(unittest.TestCase):
+    def test_explicit_unknowns_accepted(self):
+        self.assertTrue(validate_sample(sample()))
+        self.assertTrue(validate_sample(sample(wallNs=None)))
+
+    def test_invalid_identity_and_measurement_rejected(self):
+        for changes in ({"sourceSha":"short"},{"workload":"bad"},{"wallNs":True},
+                        {"wallNs":0},{"wallNs":20},{"observation":"ESTIMATE"},
+                        {"metrics":{"calls":1}}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_sample(sample(**changes))
+
+
+    def test_summary_rejects_mixed_and_replayed_evidence(self):
+        from autopilot.performance_evidence import summarize_samples
+        for changes in ({"observation":"HOST"},{"sourceSha":"c"*40},{"receipt":"proof-a"}):
+            second = sample(**{"run":"run-b","receipt":"proof-b",**changes})
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                summarize_samples([sample(),second],authorized=True)
+
+    def test_summary_reports_median_p95_and_unknown(self):
+        from autopilot.performance_evidence import summarize_samples
+        s = summarize_samples([sample(),sample(run="b",receipt="b",wallNs=200)],authorized=True)
+        self.assertEqual(s["wallNs"]["median"],150)
+        self.assertEqual(s["wallNs"]["p95"],200)
+        self.assertIsNone(s["phaseNs"]["model"]["median"])
+        with self.assertRaises(PermissionError):
+            summarize_samples([sample()],authorized=False)
+
+
+    def test_amdahl_hypothesis(self):
+        from autopilot.performance_evidence import amdahl
+        self.assertAlmostEqual(amdahl(.05,100),1/.9505)
+        with self.assertRaises(ValueError):
+            amdahl(True,100)
+
+    def test_comparison_preserves_gates_and_requires_samples(self):
+        from autopilot.performance_evidence import compare_cohorts
+        a=[sample(run=str(i),receipt="a"+str(i)) for i in range(3)]
+        b=[sample(run="b"+str(i),receipt="b"+str(i),sourceSha="c"*40,wallNs=80) for i in range(3)]
+        gates=dict(authorization=True,verification=True,fullCI=True)
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["speedup"],1.25)
+        self.assertEqual(compare_cohorts(a,b[:1],authorized=True,required_gates=gates)["decision"],"PARTIAL")
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=dict(gates,fullCI=False))["decision"],"BLOCKED")

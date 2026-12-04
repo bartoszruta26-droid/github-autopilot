@@ -1,0 +1,128 @@
+"""Measured performance evidence helpers. No host instrumentation or authority."""
+import math
+import re
+from statistics import median
+
+PHASES = ("model", "transport", "local", "ci", "other")
+METRICS = ("calls", "bytes", "verifiedUnits", "regressions")
+SHA = re.compile(r"[a-f0-9]{40}")
+DIGEST = re.compile(r"[a-f0-9]{64}")
+
+
+def _count(v):
+    if type(v) is not int or v < 0:
+        raise ValueError("Expected nonnegative integer")
+    return v
+
+
+def _label(v):
+    if not isinstance(v, str) or not v or len(v)>256 or not v.isprintable():
+        raise ValueError("Invalid evidence label")
+    return v
+
+
+def validate_sample(sample):
+    """Validate exclusive measured phases; missing observations stay unknown."""
+    fields = {"run", "receipt", "sourceSha", "workload", "environment",
+              "observation", "wallNs", "phaseNs", "metrics"}
+    if not isinstance(sample, dict) or set(sample) != fields:
+        raise ValueError("Invalid sample shape")
+    for k in ("run", "receipt", "environment"):
+        _label(sample[k])
+    for key, pattern in (("sourceSha",SHA), ("workload",DIGEST)):
+        if not isinstance(sample[key],str) or not pattern.fullmatch(sample[key]):
+            raise ValueError("Invalid pinned sample identity")
+    if sample["observation"] not in ("HOST","SYNTHETIC"):
+        raise ValueError("Unknown observation class")
+    wall = sample["wallNs"]
+    if wall is not None:
+        _count(wall)
+        if wall == 0:
+            raise ValueError("Measured wall duration must be positive")
+    for field, names in (("phaseNs", PHASES), ("metrics", METRICS)):
+        values = sample[field]
+        if not isinstance(values,dict) or set(values) != set(names):
+            raise ValueError("Explicit observation availability required")
+        for v in values.values():
+            if v is not None:
+                _count(v)
+    known = sum(v for v in sample["phaseNs"].values() if v is not None)
+    if wall is not None and known > wall:
+        raise ValueError("Exclusive phase observations overlap or exceed wall")
+    return True
+
+
+def _series(values):
+    known = sorted(v for v in values if v is not None)
+    complete = bool(known) and len(known)==len(values)
+    return {"observed":len(known),"total":len(values),
+            "median":median(known) if complete else None,
+            "p95":known[math.ceil(.95*len(known))-1] if complete else None}
+
+
+def summarize_samples(samples, *, authorized):
+    """Summarize one pinned cohort, excluding mixed host/synthetic evidence."""
+    if authorized is not True:
+        raise PermissionError("Performance evidence access not authorized")
+    if not isinstance(samples,(tuple,list)) or not samples:
+        raise ValueError("Explicit nonempty sample cohort required")
+    identities, receipts = set(), set()
+    cohort = None
+    for s in samples:
+        validate_sample(s)
+        key = tuple(s[k] for k in ("sourceSha","workload","environment","observation"))
+        if cohort is not None and key != cohort:
+            raise ValueError("Incomparable cohort")
+        cohort = key
+        if s["run"] in identities or s["receipt"] in receipts:
+            raise ValueError("Duplicate run or receipt")
+        identities.add(s["run"]); receipts.add(s["receipt"])
+    return {"sourceSha":cohort[0],"workload":cohort[1],"environment":cohort[2],
+            "observation":cohort[3],"samples":len(samples),
+            "wallNs":_series([s["wallNs"] for s in samples]),
+            "phaseNs":{k:_series([s["phaseNs"][k] for s in samples]) for k in PHASES},
+            "metrics":{k:_series([s["metrics"][k] for s in samples]) for k in METRICS}}
+
+
+def amdahl(local_fraction, local_speedup):
+    """Hypothetical bound only, not a measured AutoPilot speedup."""
+    if (type(local_fraction) not in (int,float) or not math.isfinite(local_fraction)
+            or not 0 <= local_fraction <= 1 or type(local_speedup) not in (int,float)
+            or not math.isfinite(local_speedup) or local_speedup < 1):
+        raise ValueError("Invalid Amdahl inputs")
+    return 1/(1-local_fraction+local_fraction/local_speedup)
+
+
+def compare_cohorts(before, after, *, authorized, minimum_samples=3,
+                    min_speedup=1.0, required_gates):
+    """Advisory comparison; caller must independently verify gate receipts."""
+    if type(minimum_samples) is not int or minimum_samples < 2:
+        raise ValueError("Minimum sample count must be at least two")
+    if type(min_speedup) not in (float,int) or not math.isfinite(min_speedup) or min_speedup < 1:
+        raise ValueError("Invalid target speedup")
+    if not isinstance(required_gates,dict) or set(required_gates)!={"authorization","verification","fullCI"}:
+        raise ValueError("Explicit required gates")
+    if any(type(x) is not bool for x in required_gates.values()):
+        raise ValueError("Explicit gate observations")
+    a,b = (summarize_samples(x,authorized=authorized) for x in (before,after))
+    if any(a[k]!=b[k] for k in ("workload","environment","observation")):
+        raise ValueError("Incomparable benchmark")
+    if ({s["receipt"] for s in before} & {s["receipt"] for s in after}
+            or {s["run"] for s in before} & {s["run"] for s in after}):
+        raise ValueError("Replayed comparison evidence")
+    if not all(required_gates.values()):
+        return {"decision":"BLOCKED","reason":"REQUIRED_GATE","speedup":None}
+    if min(a["samples"],b["samples"]) < minimum_samples:
+        return {"decision":"PARTIAL","reason":"SAMPLE_SIZE","speedup":None}
+    for rows in (before,after):
+        if any(s["wallNs"] is None or any(s["metrics"][k] is None
+                 for k in ("verifiedUnits","regressions")) for s in rows):
+            return {"decision":"PARTIAL","reason":"MEASUREMENT_MISSING","speedup":None}
+    counts = {s["metrics"]["verifiedUnits"] for s in before+after}
+    if len(counts)!=1 or 0 in counts:
+        return {"decision":"BLOCKED","reason":"WORK_NOT_EQUIVALENT","speedup":None}
+    if any(s["metrics"]["regressions"] for s in after):
+        return {"decision":"BLOCKED","reason":"REGRESSION","speedup":None}
+    gain = a["wallNs"]["median"]/b["wallNs"]["median"]
+    return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",
+            "speedup":gain,"observation":a["observation"]}
