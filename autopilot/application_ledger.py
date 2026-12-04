@@ -296,8 +296,11 @@ class ApplicationLedger:
             raise LedgerConflict("Cursor revision changed")
         return revision+1
 
-    def disconnect_event_cursor(self,command,*,expected_revision,authorized,authenticated,observed_at):
-        """Persist a disconnect; only a known OPEN cursor may become resumable."""
+    def disconnect_event_cursor(self,command,*,expected_revision,authorized,authenticated,observed_at,
+                                connection_closed=True):
+        """Persist a disconnect or uncertain receive; only confirmed closure may resume."""
+        if type(connection_closed) is not bool:
+            raise ValueError("Explicit connection closure observation required")
         if type(expected_revision) is not int or not 0<=expected_revision<2**53-1:
             raise ValueError("Expected bounded cursor revision")
         if not self._cursor_access(command,authorized,authenticated,observed_at):
@@ -311,7 +314,7 @@ class ApplicationLedger:
             if revision!=expected_revision:
                 raise LedgerConflict("Stale cursor revision")
             current=_instant(state["lastObservedAt"])<=now<_instant(command["expiresAt"])
-            candidate=(state["state"]=="OPEN" or eligible) and current and count<3
+            candidate=connection_closed and (state["state"]=="OPEN" or eligible) and current and count<3
             result=events.disconnect(state,command,authorized=authorized,authenticated=authenticated)
             updated=result["state"]
             if state["state"]=="OPEN" and current:

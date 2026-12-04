@@ -5,6 +5,7 @@ on:
       - 'autopilot/application_registry.py'
       - 'autopilot/application_ledger.py'
       - 'autopilot/application_events.py'
+      - 'autopilot/application_event_transport.py'
       - 'autopilot/gateway_read_adapter.py'
       - 'autopilot/time_budget.py'
       - 'tests/test_application_*.py'
