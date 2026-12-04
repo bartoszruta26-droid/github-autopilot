@@ -1,6 +1,7 @@
 """Read-only static inventory of supplied skill documents, not host discovery."""
 import re
 import json
+import math
 import posixpath
 from collections import deque
 
@@ -22,6 +23,13 @@ def _unique_pairs(pairs):
 
 def _reject_constant(value):
     raise ValueError("Nonfinite JSON constant")
+
+
+def _finite_float(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("Nonfinite JSON number")
+    return result
 
 
 def _targets(text, path, base, docs, issue):
@@ -95,7 +103,7 @@ def audit_skill_library(files):
         elif p.endswith(".json"):
             try:
                 json.loads(content, object_pairs_hook=_unique_pairs,
-                           parse_constant=_reject_constant)
+                           parse_constant=_reject_constant, parse_float=_finite_float)
             except ValueError:
                 issue("INVALID_JSON", p)
     reached = set()
