@@ -61,6 +61,9 @@ def validate_request(r):
 
 def validate_ci(r, run, jobs, artifact):
     validate_request(r)
+    require(isinstance(run, dict) and isinstance(run.get("repository"), dict)
+            and isinstance(run.get("head_repository"), dict),
+            "Malformed CI run metadata")
     require(_exact_int(run.get("id"), r["runId"])
             and _exact_int(run.get("run_attempt"), r["runAttempt"])
             and run.get("head_sha") == r["sourceSha"] and run.get("head_branch") == "main"
@@ -70,14 +73,18 @@ def validate_ci(r, run, jobs, artifact):
             and run.get("head_repository", {}).get("full_name") == REPO,
             "CI not exact successful main push")
     require(isinstance(jobs, list) and len(jobs) == len(REQUIRED_JOBS)
-            and {j.get("name") for j in jobs} == REQUIRED_JOBS
-            and len({j.get("id") for j in jobs}) == len(REQUIRED_JOBS), "Missing or ambiguous CI jobs")
+            and all(isinstance(j, dict) and isinstance(j.get("name"), str)
+                    and type(j.get("id")) is int for j in jobs)
+            and {j["name"] for j in jobs} == REQUIRED_JOBS
+            and len({j["id"] for j in jobs}) == len(REQUIRED_JOBS), "Missing or ambiguous CI jobs")
     for j in jobs:
         require(type(j.get("id")) is int and j["id"] > 0 and _exact_int(j.get("run_id"), r["runId"])
                 and _exact_int(j.get("run_attempt"), r["runAttempt"]) and j.get("head_sha") == r["sourceSha"]
                 and j.get("status") == "completed" and j.get("conclusion") == "success",
                 "CI job not exact successful attempt")
-    w = artifact.get("workflow_run", {})
+    require(isinstance(artifact, dict) and isinstance(artifact.get("workflow_run"), dict),
+            "Malformed artifact metadata")
+    w = artifact["workflow_run"]
     require(_exact_int(artifact.get("id"), r["artifactId"]) and artifact.get("expired") is False
             and artifact.get("name") == "autopilot-report-" + str(r["runId"])
             and artifact.get("digest") == "sha256:" + r["artifactSha256"]
@@ -142,12 +149,16 @@ def release_files(r, package):
 
 
 def check_release(r, release, files, *, draft):
+    require(isinstance(release, dict), "Malformed release metadata")
     require(release.get("tag_name") == validate_request(r) and release.get("prerelease") is True
             and release.get("draft") is draft and release.get("target_commitish") == r["sourceSha"]
             and type(release.get("id")) is int and release["id"] > 0, "Release identity mismatch")
-    assets = release.get("assets", [])
-    require(len(assets) == len(files) and {a.get("name") for a in assets} == set(files)
-            and len({a.get("id") for a in assets}) == len(files), "Release asset inventory mismatch")
+    assets = release.get("assets")
+    require(isinstance(assets, list) and len(assets) == len(files)
+            and all(isinstance(a, dict) and isinstance(a.get("name"), str)
+                    and type(a.get("id")) is int for a in assets)
+            and {a["name"] for a in assets} == set(files)
+            and len({a["id"] for a in assets}) == len(files), "Release asset inventory mismatch")
     for a in assets:
         data = files[a["name"]]
         require(type(a.get("id")) is int and a["id"] > 0 and a.get("state") == "uploaded"
@@ -195,7 +206,8 @@ def publish(r):
     main_head(r)
     run = api("actions/runs/" + str(r["runId"]))
     jobs = api("actions/runs/" + str(r["runId"]) + "/attempts/" + str(r["runAttempt"]) + "/jobs?per_page=100")
-    require(_exact_int(jobs.get("total_count"), len(REQUIRED_JOBS)), "Unexpected CI job count")
+    require(isinstance(jobs, dict) and _exact_int(jobs.get("total_count"), len(REQUIRED_JOBS))
+            and isinstance(jobs.get("jobs"), list), "Unexpected CI job count or inventory")
     artifact = api("actions/artifacts/" + str(r["artifactId"]))
     validate_ci(r, run, jobs["jobs"], artifact)
     outer = gh("api", "repos/" + REPO + "/actions/artifacts/" + str(r["artifactId"]) + "/zip")

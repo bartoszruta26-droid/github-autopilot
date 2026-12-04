@@ -99,6 +99,70 @@ class GitHubReleaseTests(unittest.TestCase):
             elif bad=="failed":jobs[1]["conclusion"]="failure"
             else:jobs[1]["run_attempt"]=2
             with self.subTest(bad=bad),self.assertRaises(ValueError):validate_ci(r,run,jobs,art)
+    def test_malformed_ci_rows_report_validation_error(self):
+        r, *_ = fixture()
+        cases = (
+            ("run", None, "Malformed CI run"),
+            ("repository", ["name"], "Malformed CI run"),
+            ("head_repository", None, "Malformed CI run"),
+            ("job", None, "Missing or ambiguous CI jobs"),
+            ("job_name", ["verify"], "Missing or ambiguous CI jobs"),
+            ("job_id", {}, "Missing or ambiguous CI jobs"),
+            ("artifact", [], "Malformed artifact"),
+            ("workflow_run", None, "Malformed artifact"),
+        )
+        for field, invalid, message in cases:
+            run, jobs, artifact = observations(r)
+            if field == "run":
+                run = invalid
+            elif field in ("repository", "head_repository"):
+                run[field] = invalid
+            elif field == "job":
+                jobs[0] = invalid
+            elif field.startswith("job_"):
+                jobs[0][field[4:]] = invalid
+            elif field == "artifact":
+                artifact = invalid
+            else:
+                artifact["workflow_run"] = invalid
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, message):
+                validate_ci(r, run, jobs, artifact)
+
+    def test_malformed_job_envelopes_stop_before_artifact_fetch(self):
+        r, *_ = fixture()
+        run, jobs, _ = observations(r)
+        for envelope in (None, [], {"total_count": len(jobs)},
+                         {"total_count": len(jobs), "jobs": {}}):
+            with self.subTest(envelope=envelope), patch(
+                "publication.github_release.main_head"
+            ), patch("publication.github_release.api", side_effect=[run, envelope]) as api_mock, patch(
+                "publication.github_release.gh"
+            ) as gh_mock:
+                with self.assertRaisesRegex(ValueError, "Unexpected CI job count"):
+                    publish(r)
+                self.assertEqual(api_mock.call_count, 2)
+                gh_mock.assert_not_called()
+
+    def test_malformed_release_inventory_stops_before_asset_read(self):
+        from publication.github_release import readback
+        r, inner, *_ = fixture()
+        files = release_files(r, inner)
+        for field, invalid in (("release", None), ("assets", None), ("asset", None),
+                               ("name", {}), ("id", [])):
+            candidate = release(r, files)
+            if field == "release":
+                candidate = invalid
+            elif field == "assets":
+                candidate["assets"] = invalid
+            elif field == "asset":
+                candidate["assets"][0] = invalid
+            else:
+                candidate["assets"][0][field] = invalid
+            with self.subTest(field=field), patch("publication.github_release.gh") as gh_mock:
+                with self.assertRaisesRegex(ValueError, "Malformed release|asset inventory mismatch"):
+                    readback(r, candidate, files, draft=True)
+                gh_mock.assert_not_called()
+
     def test_artifact_expired_or_wrong_binding(self):
         r,*_=fixture()
         for change in ({"expired":True},{"id":21},{"digest":"sha256:"+"f"*64},{"workflow_run":{}}):
