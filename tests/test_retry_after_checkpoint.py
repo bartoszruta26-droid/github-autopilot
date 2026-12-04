@@ -58,3 +58,27 @@ class DurableRetryAfterTests(unittest.TestCase):
             with self.assertRaises(ValueError):validate_checkpoint(cp)
     def test_clock_regression_does_not_clear_hold(self):
         self.assertEqual(choose_next(fixture(),observed_head=SHA,observed_at="2026-12-04T18:59:00Z")["action"],"CLOCK_REGRESSED")
+
+    def test_record_numeric_observation_and_revision(self):
+        from autopilot.checkpoint import record_retry_after
+        cp=fixture();cp.pop("retryAfter")
+        updated=record_retry_after(cp,observed_at=BEFORE,delay_seconds=120,
+                                   evidence_id="observed-429",expected_revision=0)
+        self.assertEqual(updated["checkpointRevision"],1)
+        self.assertEqual(updated["retryAfter"]["notBefore"],"2026-12-04T19:02:00+00:00")
+        self.assertNotIn("retryAfter",cp)
+        for kw in ({"delay_seconds":True},{"delay_seconds":-1},{"expected_revision":2},
+                   {"delay_seconds":10**30}):
+            args=dict(observed_at=BEFORE,delay_seconds=120,evidence_id="observed-429",expected_revision=0)
+            args.update(kw)
+            with self.assertRaises(ValueError): record_retry_after(cp,**args)
+    def test_new_hold_extends_but_same_receipt_cannot_change(self):
+        from autopilot.checkpoint import record_retry_after
+        cp=fixture()
+        later="2026-12-04T19:01:00Z"
+        updated=record_retry_after(cp,observed_at=later,delay_seconds=180,
+                                   evidence_id="another-429",expected_revision=0)
+        self.assertEqual(updated["retryAfter"]["notBefore"],"2026-12-04T19:04:00+00:00")
+        with self.assertRaises(ValueError):
+            record_retry_after(cp,observed_at=later,delay_seconds=180,
+                               evidence_id=cp["retryAfter"]["evidenceId"],expected_revision=0)
