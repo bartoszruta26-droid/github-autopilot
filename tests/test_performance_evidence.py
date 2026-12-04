@@ -88,3 +88,17 @@ class PerformanceEvidenceTests(unittest.TestCase):
         self.assertEqual(s["metrics"]["regressions"],1)
         with self.assertRaises(ValueError):
             record_local_sample(lambda:3,clock=iter([20,10]).__next__,**args)
+
+    def test_local_sample_evaluates_equivalence_once(self):
+        from autopilot.performance_evidence import record_local_sample
+        class Result:
+            checks=0
+            def __eq__(self, other):
+                self.checks+=1
+                return self.checks==1
+        value=Result()
+        s=record_local_sample(lambda:value,run="a",receipt="a",source_sha="a"*40,
+                              workload="b"*64,environment="test",expected=3,
+                              authorized=True,clock=iter([10,20]).__next__)
+        self.assertEqual(value.checks,1)
+        self.assertEqual((s["metrics"]["verifiedUnits"],s["metrics"]["regressions"]),(1,0))
