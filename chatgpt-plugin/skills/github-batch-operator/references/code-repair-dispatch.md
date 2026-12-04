@@ -29,3 +29,6 @@ Przed odczytem i przygotowaniem poprawki potwierdź dokładny zakres ścieżek o
 
 ## Potwierdzony commit a zakończona naprawa
 Użyj committed_repair_decision lub równoważnej procedury tekstowej. Nieuzgodniony zapis pozostaje ACTIVE, potwierdzony zapis bez pełnego wymaganego CI pozostaje VERIFY, a dopiero poprawny odczyt, diff w zakresie i wynik wymaganych testów dla dokładnego SHA pozwalają na DONE. Nie zwiększaj licznika w stanie VERIFY. Przy WAIT_VERIFY wybierz wyłącznie rzeczywiście niezależną pracę bez zmiany testowanego kandydata, zgodnie z kanonicznym checkpointem. Nie licz ponownie tego samego identyfikatora; nie utożsamiaj klasyfikatora z wykonaniem hosta.
+
+## Wymagane workflow a licznik napraw
+Gdy projekt wymaga CI, stosuj committed_repair_with_ci (lub równoważne sprawdzenie tekstowe): ustal wszystkie obowiązkowe workflow i joby z reguł projektu, potwierdź dokładny SHA, identyfikator workflow, run ID i próbę oraz kompletność listy jobów. Jeden zielony job, niepełna lista albo wynik z wcześniejszej próby nie wystarcza do DONE. Brak dowodów = VERIFY. Starszy committed_repair_decision przyjmuje już zagregowany, niezależnie zweryfikowany status, nie zastępuje kontroli workflow. Nadal sprawdź odczyt commitu, treść, zakres i unikalny identyfikator zadania przed zwiększeniem licznika.

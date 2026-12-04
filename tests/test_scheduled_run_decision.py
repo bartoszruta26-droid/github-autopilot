@@ -259,3 +259,73 @@ class CommittedRepairDecisionTests(unittest.TestCase):
     def test_test_free_path_requires_no_contradictory_ci(self):
         self.assertTrue(self.decide(tests_required=False, ci_head=None, ci_status=None)["verified"])
         self.assertFalse(self.decide(tests_required=False, ci_status="failure")["verified"])
+
+
+class StrictCommittedRepairTests(unittest.TestCase):
+    def observation(self, workflow_id, run_id, **kw):
+        sha = "a" * 40
+        return {"run": {"id": run_id, "workflow_id": workflow_id,
+                        "head_sha": sha, "run_attempt": 1,
+                        "status": "completed", "conclusion": "success"},
+                "jobs": [{"id": run_id + 100, "name": "tests",
+                          "run_id": run_id, "run_attempt": 1, "head_sha": sha,
+                          "status": "completed", "conclusion": "success"}],
+                "jobsComplete": True, **kw}
+
+    def decide(self, **kw):
+        from autopilot.scheduled_start import committed_repair_with_ci
+        sha = "a" * 40
+        return committed_repair_with_ci(**{
+            "repository": "owner/project", "branch": "fix/one",
+            "commit_sha": sha, "observed_commit": sha, "content_match": True,
+            "diff_in_scope": True, "requirements": {11: ["tests"], 12: ["tests"]},
+            "observations": {11: self.observation(11, 101),
+                             12: self.observation(12, 102)}, **kw})
+
+    def test_complete_workflows_allow_verified_count(self):
+        result = self.decide()
+        self.assertTrue(result["eligibleForVerifiedCount"])
+        self.assertEqual(result["nextAction"], "RECORD_VERIFIED_UNIT")
+        self.assertEqual(len(result["ciEvidence"]["workflows"]), 2)
+
+    def test_one_green_workflow_cannot_complete_task(self):
+        result = self.decide(observations={11: self.observation(11, 101)})
+        self.assertFalse(result["eligibleForVerifiedCount"])
+        self.assertEqual((result["state"], result["nextAction"]),
+                         ("VERIFY", "OBSERVE_EXACT_CI"))
+
+    def test_pending_ci_is_not_done(self):
+        first = self.observation(11, 101)
+        second = self.observation(12, 102)
+        second["run"].update(status="in_progress", conclusion=None)
+        result = self.decide(observations={11: first, 12: second})
+        self.assertEqual(result["nextAction"], "WAIT_VERIFY")
+        self.assertFalse(result["verified"])
+
+    def test_actual_failure_keeps_verify_state(self):
+        first = self.observation(11, 101)
+        second = self.observation(12, 102)
+        second["run"]["conclusion"] = "failure"
+        second["jobs"][0]["conclusion"] = "failure"
+        second["failureCause"] = "TEST_FAILURE"
+        result = self.decide(observations={11: first, 12: second})
+        self.assertEqual((result["state"], result["nextAction"]),
+                         ("VERIFY", "DIAGNOSE_CI"))
+        self.assertFalse(result["verified"])
+
+    def test_all_green_cannot_override_unconfirmed_write_or_bad_diff(self):
+        for kw, action in (({"observed_commit": None}, "RECONCILE_WRITE"),
+                           ({"diff_in_scope": False}, "REVIEW_COMMITTED_DIFF"),
+                           ({"content_match": False}, "REVIEW_COMMITTED_DIFF")):
+            with self.subTest(kw=kw):
+                result = self.decide(**kw)
+                self.assertEqual(result["nextAction"], action)
+                self.assertFalse(result["eligibleForVerifiedCount"])
+
+    def test_unknown_workflow_and_incomplete_listing_never_count(self):
+        for second in (self.observation(13, 102),
+                       self.observation(12, 102, jobsComplete=False)):
+            result = self.decide(observations={11: self.observation(11, 101),
+                                               12: second})
+            self.assertFalse(result["eligibleForVerifiedCount"])
+            self.assertEqual(result["nextAction"], "OBSERVE_EXACT_CI")
