@@ -1,0 +1,73 @@
+name: APNC1 SIMD scanner experiment
+on:
+  pull_request:
+    paths:
+      - 'native/identity/cpp/**'
+      - '.github/workflows/native-simd.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record source and compiler
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = x86_64
+          mkdir -p .simd-evidence
+          git rev-parse HEAD > .simd-evidence/source-sha.txt
+          g++ --version > .simd-evidence/compiler.txt
+          lscpu > .simd-evidence/cpu.txt
+      - name: Compile and run equivalent scanners
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd
+          /tmp/apnc-simd > .simd-evidence/samples.csv
+          g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd-sanitized
+          /tmp/apnc-simd-sanitized > /tmp/apnc-sanitized.csv
+      - name: Summarize measured timings
+        run: |
+          python3 - <<'PY'
+          import csv, json, statistics, math
+          from pathlib import Path
+          lines=Path(".simd-evidence/samples.csv").read_text().splitlines()
+          index=lines.index("length,variant,sample,ns_per_call")
+          available=lines[0]=="avx2_available,1"
+          variants={"scalar","sse2_asm"} | ({"avx2_intrinsics"} if available else set())
+          counts={row[1]:int(row[2]) for row in csv.reader(lines[1:index]) if row[0]=="verified"}
+          assert set(counts)==variants and min(counts.values())>3000000
+          data={}
+          for row in csv.DictReader(lines[index:]):
+              key=(int(row["length"]),row["variant"])
+              sample=int(row["sample"]); ns=float(row["ns_per_call"])
+              assert math.isfinite(ns) and ns>0
+              group=data.setdefault(key,{})
+              assert sample not in group
+              group[sample]=ns
+          assert set(data)=={(n,v) for n in (16,32,64,256,1024,4096) for v in variants}
+          report=[]
+          for (n,v),samples in sorted(data.items()):
+              assert set(samples)==set(range(11))
+              values=sorted(samples.values())
+              report.append({"length":n,"variant":v,"samples":11,"medianNs":statistics.median(values),"p95Ns":values[math.ceil(.95*len(values))-1]})
+          result={"schema":"APNC1-SIMD-1","observation":"SYNTHETIC","sourceSha":Path(".simd-evidence/source-sha.txt").read_text().strip(),"avx2Available":available,"verifiedCases":counts,"report":report,"productionEnabled":False,"hostSpeedup":None}
+          Path(".simd-evidence/report.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
+          print(json.dumps(result,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apnc1-simd-${{ github.run_id }}
+          path: .simd-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
