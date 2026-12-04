@@ -131,6 +131,11 @@ class LocalCoordinator:
                        "attempt INTEGER NOT NULL, generation INTEGER NOT NULL, "
                        "issued_ns INTEGER NOT NULL, heartbeat_ns INTEGER NOT NULL, "
                        "expires_ns INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS task_replans "
+                       "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
+                       "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
+                       "evidence TEXT NOT NULL, actor TEXT REFERENCES sessions(key), "
+                       "PRIMARY KEY(task,revision))")
 
     def _check_file(self):
         info = self.path.lstat()
@@ -545,4 +550,36 @@ class LocalCoordinator:
                         session["key"]))
             db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
                        (row["key"],))
+            return self._view(self._task(db, task_key, session))
+
+    def replan_ready(self, session_key, task_key, *, worker_id,
+                     expected_revision, expected_head, observed_head,
+                     evidence_id, authorized, authenticated):
+        """Rebind only unclaimed READY work after independently observed HEAD.
+
+        Existing operation identity, attempts and dependencies remain immutable.
+        The caller verifies the diff and continued suitability of the plan.
+        """
+        _authorized(authorized)
+        _authorized(authenticated)
+        _revision(expected_revision)
+        _sha(expected_head)
+        _sha(observed_head)
+        validate_session_id(evidence_id)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            if (row["state"] != "READY" or row["owner"] is not None
+                    or row["revision"] != expected_revision or row["head"] != expected_head
+                    or row["attempts"] >= 3 or expected_head == observed_head):
+                raise CoordinatorConflict("Replan requires fresh unclaimed READY work")
+            if db.execute("SELECT 1 FROM tasks WHERE repository=? AND branch=? "
+                          "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
+                          (row["repository"], row["branch"])).fetchone():
+                raise CoordinatorConflict("Branch has an unresolved claim")
+            db.execute("INSERT INTO task_replans VALUES (?,?,?,?,?,?)",
+                       (row["key"], expected_revision+1, expected_head, observed_head,
+                        _digest("replan-v1", evidence_id), session["key"]))
+            db.execute("UPDATE tasks SET head=?, revision=revision+1 WHERE key=?",
+                       (observed_head, row["key"]))
             return self._view(self._task(db, task_key, session))

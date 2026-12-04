@@ -495,3 +495,44 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaises(CoordinatorConflict):
             self.submit(a["taskKey"])
         self.assertEqual(self.submit(a["taskKey"], expected_revision=2)["state"], "VERIFY")
+
+class ConflictPlanningTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def replan(self, key, **kw):
+        return self.store.replan_ready(self.register(), key, **{
+            "worker_id": "worker-a", "expected_revision": 0,
+            "expected_head": "a"*40, "observed_head": "b"*40,
+            "evidence_id": "checked-diff", "authorized": True,
+            "authenticated": True, **kw})
+
+    def test_replan_retains_identity_dependencies_and_attempts(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        result = self.replan(a["taskKey"], expected_revision=2)
+        self.assertEqual((result["taskKey"], result["head"], result["attempts"],
+                          result["revision"], result["dependencies"]),
+                         (a["taskKey"], "b"*40, 1, 3, []))
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(a["taskKey"], expected_revision=3)
+        self.assertEqual(self.claim(a["taskKey"], expected_revision=3,
+                                    observed_head="b"*40)["attempts"], 2)
+
+    def test_replan_rejects_stale_revision_noop_and_occupied_branch(self):
+        a = self.task_record()
+        for kw in ({"expected_revision": 1}, {"expected_head": "c"*40},
+                   {"observed_head": "a"*40}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.replan(a["taskKey"], **kw)
+        b = self.task_record(task_id="next", operation_key="next")
+        self.claim(b["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "unresolved"):
+            self.replan(a["taskKey"])
+        with self.assertRaises(PermissionError):
+            self.replan(a["taskKey"], authenticated=False)
