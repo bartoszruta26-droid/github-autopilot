@@ -120,7 +120,7 @@ class LegacyDiagnosticsRegressionTests(unittest.TestCase):
 class RequiredWorkflowsTests(unittest.TestCase):
     def observation(self, identity=11, run_id=101, **kw):
         return {"run": run(id=run_id, workflow_id=identity),
-                "jobs": [job(run_id=run_id)], "jobsComplete": True, **kw}
+                "jobs": [job(id=run_id + 100, run_id=run_id)], "jobsComplete": True, **kw}
 
     def aggregate(self, observations, requirements=None):
         from autopilot.ci_diagnostics import diagnose_required_workflows
