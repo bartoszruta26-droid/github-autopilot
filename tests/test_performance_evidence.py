@@ -37,3 +37,19 @@ class PerformanceEvidenceTests(unittest.TestCase):
         self.assertIsNone(s["phaseNs"]["model"]["median"])
         with self.assertRaises(PermissionError):
             summarize_samples([sample()],authorized=False)
+
+
+    def test_amdahl_hypothesis(self):
+        from autopilot.performance_evidence import amdahl
+        self.assertAlmostEqual(amdahl(.05,100),1/.9505)
+        with self.assertRaises(ValueError):
+            amdahl(True,100)
+
+    def test_comparison_preserves_gates_and_requires_samples(self):
+        from autopilot.performance_evidence import compare_cohorts
+        a=[sample(run=str(i),receipt="a"+str(i)) for i in range(3)]
+        b=[sample(run="b"+str(i),receipt="b"+str(i),sourceSha="c"*40,wallNs=80) for i in range(3)]
+        gates=dict(authorization=True,verification=True,fullCI=True)
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["speedup"],1.25)
+        self.assertEqual(compare_cohorts(a,b[:1],authorized=True,required_gates=gates)["decision"],"PARTIAL")
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=dict(gates,fullCI=False))["decision"],"BLOCKED")

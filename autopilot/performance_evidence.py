@@ -82,3 +82,47 @@ def summarize_samples(samples, *, authorized):
             "wallNs":_series([s["wallNs"] for s in samples]),
             "phaseNs":{k:_series([s["phaseNs"][k] for s in samples]) for k in PHASES},
             "metrics":{k:_series([s["metrics"][k] for s in samples]) for k in METRICS}}
+
+
+def amdahl(local_fraction, local_speedup):
+    """Hypothetical bound only, not a measured AutoPilot speedup."""
+    if (type(local_fraction) not in (int,float) or not math.isfinite(local_fraction)
+            or not 0 <= local_fraction <= 1 or type(local_speedup) not in (int,float)
+            or not math.isfinite(local_speedup) or local_speedup < 1):
+        raise ValueError("Invalid Amdahl inputs")
+    return 1/(1-local_fraction+local_fraction/local_speedup)
+
+
+def compare_cohorts(before, after, *, authorized, minimum_samples=3,
+                    min_speedup=1.0, required_gates):
+    """Advisory comparison; caller must independently verify gate receipts."""
+    if type(minimum_samples) is not int or minimum_samples < 2:
+        raise ValueError("Minimum sample count must be at least two")
+    if type(min_speedup) not in (float,int) or not math.isfinite(min_speedup) or min_speedup < 1:
+        raise ValueError("Invalid target speedup")
+    if not isinstance(required_gates,dict) or set(required_gates)!={"authorization","verification","fullCI"}:
+        raise ValueError("Explicit required gates")
+    if any(type(x) is not bool for x in required_gates.values()):
+        raise ValueError("Explicit gate observations")
+    a,b = (summarize_samples(x,authorized=authorized) for x in (before,after))
+    if any(a[k]!=b[k] for k in ("workload","environment","observation")):
+        raise ValueError("Incomparable benchmark")
+    if ({s["receipt"] for s in before} & {s["receipt"] for s in after}
+            or {s["run"] for s in before} & {s["run"] for s in after}):
+        raise ValueError("Replayed comparison evidence")
+    if not all(required_gates.values()):
+        return {"decision":"BLOCKED","reason":"REQUIRED_GATE","speedup":None}
+    if min(a["samples"],b["samples"]) < minimum_samples:
+        return {"decision":"PARTIAL","reason":"SAMPLE_SIZE","speedup":None}
+    for rows in (before,after):
+        if any(s["wallNs"] is None or any(s["metrics"][k] is None
+                 for k in ("verifiedUnits","regressions")) for s in rows):
+            return {"decision":"PARTIAL","reason":"MEASUREMENT_MISSING","speedup":None}
+    counts = {s["metrics"]["verifiedUnits"] for s in before+after}
+    if len(counts)!=1 or 0 in counts:
+        return {"decision":"BLOCKED","reason":"WORK_NOT_EQUIVALENT","speedup":None}
+    if any(s["metrics"]["regressions"] for s in after):
+        return {"decision":"BLOCKED","reason":"REGRESSION","speedup":None}
+    gain = a["wallNs"]["median"]/b["wallNs"]["median"]
+    return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",
+            "speedup":gain,"observation":a["observation"]}
