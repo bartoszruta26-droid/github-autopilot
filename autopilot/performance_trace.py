@@ -81,3 +81,21 @@ def amdahl_bounds(record, phase, speedup):
         return 1/(1-fraction+fraction/speedup)
     return {"status":"HYPOTHETICAL","lower":gain(measured/wall),
             "upper":gain((measured+s["unclassifiedNs"])/wall)}
+
+def compare_traces(baseline, candidate):
+    """Compare equal-workload traces; different source builds remain explicit."""
+    a,b = summarize_trace(baseline),summarize_trace(candidate)
+    if a["traceId"]==b["traceId"]:
+        raise ValueError("Duplicate trace identity")
+    def receipts(record):
+        return {record["evidenceRef"],*(span["evidenceRef"] for span in record["spans"])}
+    if receipts(baseline) & receipts(candidate):
+        raise ValueError("Trace evidence reused")
+    if any(a[k]!=b[k] for k in ("environment","workload","observation")):
+        return {"status":"INCOMPARABLE","wallSpeedup":None,"phaseDeltaNs":None}
+    return {"status":"DESCRIPTIVE","sourceShaA":a["sourceSha"],"sourceShaB":b["sourceSha"],
+            "observation":a["observation"],
+            "wallSpeedup":a["wallNs"]/b["wallNs"] if a["wallNs"] and b["wallNs"] else None,
+            "phaseDeltaNs":{k:b["phaseNs"][k]-v if v is not None and b["phaseNs"][k] is not None
+                            else None for k,v in a["phaseNs"].items()},
+            "unclassifiedDeltaNs":b["unclassifiedNs"]-a["unclassifiedNs"]}

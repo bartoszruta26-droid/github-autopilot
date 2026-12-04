@@ -41,3 +41,17 @@ class PerformanceTraceTests(unittest.TestCase):
         for speed in (0,True,float("inf")):
             with self.assertRaises(ValueError):
                 amdahl_bounds(trace(),"local_compute",speed)
+
+    def test_trace_comparison_requires_distinct_receipts_and_comparable_context(self):
+        from autopilot.performance_trace import compare_traces
+        a=trace()
+        b=trace(traceId="t-2",sourceSha="b"*40,evidenceRef="root-2",wallNs=80)
+        with self.assertRaisesRegex(ValueError,"reused"):
+            compare_traces(a,b)
+        for span in b["spans"]:
+            span["evidenceRef"] += "-b"
+        r=compare_traces(a,b)
+        self.assertEqual(r["status"],"DESCRIPTIVE")
+        self.assertEqual(r["wallSpeedup"],1.25)
+        self.assertIsNone(r["phaseDeltaNs"]["model_observed"])
+        self.assertEqual(compare_traces(a,{**b,"workload":"other"})["status"],"INCOMPARABLE")
