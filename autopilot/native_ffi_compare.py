@@ -59,22 +59,24 @@ def benchmark(backends, n, unique, width, repeats, *, asm):
     expected=canonicalize_frame(frame)
     loops=max(2,min(200,1000//n))
     workspace=FfiWorkspace(asm,capacity=len(frame))
-    backends={**backends,"cppAsmLegacyCopy":lambda x:legacy_copy(asm,x),
-              "cppAsmWorkspace":workspace.canonicalize}
-    samples={name:[] for name in backends}
-    names=list(backends)
-    for i in range(repeats):
-        order=names[i%len(names):]+names[:i%len(names)]
-        for name in order:
-            fn=backends[name]
-            start=time.perf_counter_ns()
-            for _ in range(loops):
-                if fn(frame)!=expected:
-                    raise RuntimeError("Timed FFI output mismatch")
-            ns=time.perf_counter_ns()-start
-            if ns<=0: raise RuntimeError("Invalid timing")
-            samples[name].append(ns/loops)
-    workspace.close()
+    try:
+        backends={**backends,"cppAsmLegacyCopy":lambda x:legacy_copy(asm,x),
+                  "cppAsmWorkspace":workspace.canonicalize}
+        samples={name:[] for name in backends}
+        names=list(backends)
+        for i in range(repeats):
+            order=names[i%len(names):]+names[:i%len(names)]
+            for name in order:
+                fn=backends[name]
+                start=time.perf_counter_ns()
+                for _ in range(loops):
+                    if fn(frame)!=expected:
+                        raise RuntimeError("Timed FFI output mismatch")
+                ns=time.perf_counter_ns()-start
+                if ns<=0: raise RuntimeError("Invalid timing")
+                samples[name].append(ns/loops)
+    finally:
+        workspace.close()
     return {"requests":n,"unique":unique,"pathPayloadBytes":width,"inputBytes":len(frame),
             "iterationsPerSample":loops,"equivalent":True,
             "timings":{name:summarize(s) for name,s in samples.items()}}

@@ -82,3 +82,13 @@ class FfiBoundaryTests(unittest.TestCase):
             w.canonicalize(b"APNC1\n")
         for size in (0,True,1048577):
             with self.assertRaises(ValueError): FfiWorkspace(obj,capacity=size)
+
+    def test_benchmark_closes_workspace_on_failed_comparison(self):
+        from autopilot.native_ffi_compare import benchmark
+        from unittest.mock import Mock
+        workspace=Mock()
+        workspace.canonicalize.return_value=b"wrong"
+        with patch("autopilot.native_ffi_compare.FfiWorkspace",return_value=workspace):
+            with self.assertRaisesRegex(RuntimeError,"Timed FFI output mismatch"):
+                benchmark({"broken":lambda frame:b"wrong"},3,3,16,7,asm=Mock())
+        workspace.close.assert_called_once_with()
