@@ -74,3 +74,25 @@ class SkillAuditTests(unittest.TestCase):
                  'skills/example/references/config.json': '{"bad": }'}
         self.assertIn('INVALID_JSON',
                       {f['code'] for f in audit_skill_library(files)['findings']})
+
+    def test_crlf_frontmatter_matches_skill_identity(self):
+        files = {ROOT: BASE.replace("\n", "\r\n") + "Workflow."}
+        self.assertEqual(audit_skill_library(files)["findings"], [])
+
+    def test_duplicate_keys_and_nonfinite_json_rejected(self):
+        for value in ('{"key":1,"key":2}', '{"value":NaN}',
+                      '{"value":Infinity}', '{"nested":{"a":1,"a":2}}'):
+            with self.subTest(value=value):
+                files = {ROOT: BASE + "Read references/config.json",
+                         "skills/example/references/config.json": value}
+                self.assertIn("INVALID_JSON",
+                              {f["code"] for f in audit_skill_library(files)["findings"]})
+
+    def test_prose_reference_cannot_escape_skill(self):
+        files = {ROOT: BASE + "Read references/../../outside.md"}
+        self.assertIn("REFERENCE_OUTSIDE_SKILL",
+                      {f["code"] for f in audit_skill_library(files)["findings"]})
+
+    def test_delete_control_character_in_path_rejected(self):
+        with self.assertRaises(ValueError):
+            audit_skill_library({ROOT: BASE, "skills/example/references/a\x7f.md": "x"})
