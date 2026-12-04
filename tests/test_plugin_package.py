@@ -32,8 +32,13 @@ class PluginPackageTests(unittest.TestCase):
         for content in (skill, readme, prompts):
             self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|12|16)\b")
         self.assertNotIn("wieloprzebiegowy", prompts)
-        self.assertIn("24 zweryfikowanych jednostek", prompts)
+        self.assertIn("po 3 nastepujące wersje", prompts)
         self.assertIn("cel początkowy 24", skill)
+        self.assertIn("3 bezpośrednio kolejne wersje roadmapy", skill)
+        profile = (REFS / "default-profile.md").read_text(encoding="utf-8")
+        self.assertIn("dwie bezpośrednio po niej", profile)
+        self.assertIn("Nie chodzi o trzy warianty", profile)
+        self.assertIn("60 s", profile)
         self.assertIn("cel adaptacyjny to 24", readme)
         self.assertNotRegex(skill + readme + prompts, r"(?i)cel (?:początkowy |adaptacyjny to )?(?:9|12|16)\\b")
 
