@@ -22,3 +22,10 @@ Na podstawie obserwowanych opóźnień apt w poprzednich przebiegach ograniczono
 
 ## 0.39.5 — rzeczywisty checkout kandydata
 Oba zadania CI jawnie pobierają github.event.pull_request.head.sha (PR) lub github.sha (pozostałe zdarzenia), bez zachowywania poświadczeń. Przed testami porównują rzeczywisty HEAD, wymagają czystego stanu śledzonych i nieignorowanych plików, rejestrują SHA drzewa, run ID, próbę i nazwę zadania. Samo API head_sha nie jest dowodem checkout; odczytaj obserwację z logu i źródłowy zapis artefaktu. Historyczne 20 zadań skontrolowano pod kątem tożsamości drzewa (CI_CHECKOUT_AUDIT_0395.md). Test dokładnego kandydata nie zastępuje niezależnej kontroli scalenia z aktualną bazą; w przypadku zmiany bazy uzgodnij drzewo, przegląd i testy. Sukces Core preflight nie zastępuje pełnego CI.
+
+
+## Kompletność dowodów wielu workflow i stronicowania
+
+Dla wszystkich wymaganych workflow ustal ich rzeczywiste ID oraz wymagane joby. Pomocnik diagnose_required_workflows sprawdza osobno każde wymaganie i nie uznaje częściowego sukcesu za pełny PASS. Preferuj obserwacje jobPages z numerem żądanej strony, total_count i rzeczywistą listą jobs oraz pageSize. assemble_job_pages sprawdza brakujące/duplikowane strony, spójność liczby wyników, długości stron i powtarzające się job ID. Nie zastępuje rzeczywistego odczytu ani kontroli pochodzenia, SHA, aktualnej próby i uprawnień. Gdy API zwraca niespójny stan, odśwież dokładny run i strony, nie ustawiaj jobsComplete na podstawie domysłu.
+
+Przy ponowieniu testów nie mieszaj dowodów prób. W zaobserwowanym run 47282499131 dla 0.39.9-6 pierwsza próba miała verify SUCCESS i bwe-cpu FAILURE, druga oba wymagane joby SUCCESS z odrębnymi job ID i run_attempt=2. To przykład rzeczywistych danych, a nie ogólna gwarancja semantyki każdego ponowienia. Jeśli pełne obowiązkowe dowody tej próby są niedostępne, pozostaw VERIFY; w autoryzowanym zakresie można przygotować pełny rerun, bez wymuszania zielonego statusu.

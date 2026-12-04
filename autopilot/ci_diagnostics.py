@@ -177,10 +177,17 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
             diagnosis = diagnose_ci(expected_head, None, [],
                                     required_jobs=requirements[identity])
         else:
-            if (not isinstance(observation, dict)
-                    or set(observation) - {"run", "jobs", "jobsComplete", "failureCause"}
-                    or not {"run", "jobs", "jobsComplete"} <= set(observation)):
-                raise ValueError("Expected run, jobs and explicit pagination evidence")
+            if not isinstance(observation, dict):
+                raise ValueError("Expected workflow observation")
+            keys = set(observation) - {"failureCause"}
+            if keys == {"run", "jobPages", "pageSize"}:
+                listing = assemble_job_pages(observation["jobPages"],
+                                             page_size=observation["pageSize"])
+                observation = {"run": observation["run"], "jobs": listing["jobs"],
+                               "jobsComplete": listing["jobsComplete"],
+                               "failureCause": observation.get("failureCause")}
+            elif keys != {"run", "jobs", "jobsComplete"}:
+                raise ValueError("Expected run and unambiguous pagination evidence")
             run = observation["run"]
             if run is not None and not isinstance(run, dict):
                 raise ValueError("Expected workflow run observation")
@@ -204,3 +211,58 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
         results.append({"workflowId": identity, **diagnosis})
     return {"headSha": expected_head, "allRequiredPassed":
             all(row["state"] == "PASS" for row in results), "workflows": results}
+
+
+def assemble_job_pages(pages, *, page_size):
+    """Check completeness of one run-attempt job listing from observed API pages.
+
+    Each item contains its requested page number and the response's total_count
+    and jobs. Page and page_size are the request parameters, not inferred
+    from the response. Caller observes the actual endpoint and latest attempt.
+    """
+    if type(page_size) is not int or not 1 <= page_size <= 100:
+        raise ValueError("Invalid job page size")
+    if not isinstance(pages, (list, tuple)):
+        raise ValueError("Expected ordered page observations")
+    if not pages:
+        return {"jobs": [], "jobsComplete": False, "reason": "NO_JOB_PAGES"}
+    by_page = {}
+    totals = set()
+    for page in pages:
+        if not isinstance(page, dict) or set(page) != {"page", "total_count", "jobs"}:
+            raise ValueError("Invalid page observation")
+        number = _positive(page["page"])
+        total = page["total_count"]
+        if type(total) is not int or total < 0:
+            raise ValueError("Invalid job total")
+        if not isinstance(page["jobs"], list):
+            raise ValueError("Expected job list")
+        if number in by_page:
+            raise ValueError("Duplicate page")
+        if len(page["jobs"]) > page_size:
+            raise ValueError("Job page exceeds requested size")
+        by_page[number] = page["jobs"]
+        totals.add(total)
+    rows = [job for number in sorted(by_page) for job in by_page[number]]
+    def result(complete, reason):
+        return {"jobs": rows, "jobsComplete": complete, "reason": reason}
+    if len(totals) != 1:
+        return result(False, "JOB_TOTAL_CHANGED")
+    total = next(iter(totals))
+    last = max(1, (total + page_size - 1) // page_size)
+    # Compare counts and actual observed keys without allocating by remote total.
+    if len(by_page) != last or min(by_page) != 1 or max(by_page) != last:
+        return result(False, "JOB_PAGES_MISSING_OR_EXTRA")
+    for number, jobs in by_page.items():
+        expected = min(page_size, max(0, total - (number - 1) * page_size))
+        if len(jobs) != expected:
+            return result(False, "JOB_PAGE_LENGTH_MISMATCH")
+    ids = set()
+    for job in rows:
+        if not isinstance(job, dict):
+            raise ValueError("Expected job observation")
+        identity = _positive(job.get("id"))
+        if identity in ids:
+            return result(False, "DUPLICATE_JOB_ACROSS_PAGES")
+        ids.add(identity)
+    return result(True, "JOB_PAGES_COMPLETE")

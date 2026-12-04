@@ -168,3 +168,63 @@ class RequiredWorkflowsTests(unittest.TestCase):
         self.assertEqual(result["workflows"][0], {
             "workflowId": 11, "headSha": SHA, "runId": 101, "runAttempt": 1,
             "requiredJobIds": [201], "state": "PASS", "reason": "REQUIRED_JOBS_PASSED"})
+
+
+class JobPageCompletenessTests(unittest.TestCase):
+    def page(self, n, total, ids):
+        return {"page": n, "total_count": total,
+                "jobs": [job(id=i) for i in ids]}
+
+    def assemble(self, pages, size=2):
+        from autopilot.ci_diagnostics import assemble_job_pages
+        return assemble_job_pages(pages, page_size=size)
+
+    def test_complete_pages_reassemble_in_numeric_order(self):
+        result = self.assemble([self.page(2, 3, [203]), self.page(1, 3, [201, 202])])
+        self.assertTrue(result["jobsComplete"])
+        self.assertEqual([x["id"] for x in result["jobs"]], [201, 202, 203])
+
+    def test_missing_extra_and_empty_pages(self):
+        for pages in ([], [self.page(1, 3, [201, 202])],
+                      [self.page(2, 1, [201])],
+                      [self.page(1, 1, [201]), self.page(2, 1, [])]):
+            with self.subTest(pages=pages):
+                self.assertFalse(self.assemble(pages)["jobsComplete"])
+        self.assertTrue(self.assemble([self.page(1, 0, [])])["jobsComplete"])
+
+    def test_changing_total_and_wrong_length_are_incomplete(self):
+        for pages in ([self.page(1, 3, [201, 202]), self.page(2, 4, [203, 204])],
+                      [self.page(1, 3, [201]), self.page(2, 3, [202])]):
+            self.assertFalse(self.assemble(pages)["jobsComplete"])
+
+    def test_duplicate_job_on_multiple_pages_is_not_complete(self):
+        result = self.assemble([self.page(1, 3, [201, 202]), self.page(2, 3, [202])])
+        self.assertEqual(result["reason"], "DUPLICATE_JOB_ACROSS_PAGES")
+        self.assertFalse(result["jobsComplete"])
+
+    def test_malformed_page_and_size_are_rejected(self):
+        for pages, size in (([self.page(1, 1, [201])], 0),
+                            ([self.page(1, 1, [201])], True),
+                            ([self.page(1, 1, [201]), self.page(1, 1, [201])], 2),
+                            ([self.page(1, -1, [])], 2),
+                            ([self.page(1, 3, [201, 202, 203])], 2)):
+            with self.subTest(size=size, pages=pages), self.assertRaises(ValueError):
+                self.assemble(pages, size)
+
+    def test_paged_workflow_evidence_cannot_hide_missing_pages(self):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        def aggregate(pages):
+            return diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+                observations={11: {"run": run(workflow_id=11), "jobPages": pages,
+                                   "pageSize": 1}})
+        self.assertFalse(aggregate([self.page(1, 2, [201])])["allRequiredPassed"])
+        second = {"page": 2, "total_count": 2,
+                  "jobs": [job(name="optional", id=202, conclusion="skipped")]}
+        self.assertTrue(aggregate([self.page(1, 2, [201]), second])["allRequiredPassed"])
+
+    def test_mixed_pagination_contract_rejected(self):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        with self.assertRaises(ValueError):
+            diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+                observations={11: {"run": run(workflow_id=11), "jobPages": [],
+                                   "pageSize": 1, "jobsComplete": True}})
