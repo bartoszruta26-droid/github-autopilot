@@ -171,6 +171,7 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
 
     results = []
     run_ids = set()
+    passed_job_ids = set()
     for identity in sorted(requirements):
         observation = observations.get(identity)
         if observation is None:
@@ -208,6 +209,14 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                     if rid in run_ids:
                         raise ValueError("Duplicate run across workflow requirements")
                     run_ids.add(rid)
+                # PASS implies every supplied job has been validated for
+                # provenance and identity. Reject reuse even for optional
+                # jobs; a job ID cannot belong to two distinct runs.
+                if diagnosis["state"] == "PASS":
+                    ids = {job["id"] for job in observation["jobs"]}
+                    if ids & passed_job_ids:
+                        raise ValueError("Duplicate job across workflow requirements")
+                    passed_job_ids.update(ids)
         results.append({"workflowId": identity, **diagnosis})
     return {"headSha": expected_head, "allRequiredPassed":
             all(row["state"] == "PASS" for row in results), "workflows": results}

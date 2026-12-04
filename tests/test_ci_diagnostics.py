@@ -228,3 +228,42 @@ class JobPageCompletenessTests(unittest.TestCase):
             diagnose_required_workflows(SHA, requirements={11: ["unit"]},
                 observations={11: {"run": run(workflow_id=11), "jobPages": [],
                                    "pageSize": 1, "jobsComplete": True}})
+
+
+class CrossWorkflowJobIdentityTests(unittest.TestCase):
+    def observation(self, workflow_id, run_id, rows):
+        return {"run": run(id=run_id, workflow_id=workflow_id),
+                "jobs": rows, "jobsComplete": True}
+
+    def aggregate(self, first, second):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        return diagnose_required_workflows(SHA,
+            requirements={11: ["unit"], 12: ["unit"]},
+            observations={11: first, 12: second})
+
+    def test_same_job_id_cannot_be_relabelled_as_another_required_run(self):
+        first = self.observation(11, 101, [job(id=201)])
+        second = self.observation(12, 102, [job(id=201, run_id=102)])
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.aggregate(first, second)
+
+    def test_optional_job_identity_cannot_be_reused_across_workflows(self):
+        first = self.observation(11, 101, [job(id=201),
+            job("optional", id=202, conclusion="skipped")])
+        second = self.observation(12, 102, [job(id=203, run_id=102),
+            job("optional", id=202, run_id=102, conclusion="skipped")])
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.aggregate(first, second)
+
+    def test_distinct_jobs_with_same_name_in_distinct_runs_are_valid(self):
+        first = self.observation(11, 101, [job(id=201)])
+        second = self.observation(12, 102, [job(id=202, run_id=102)])
+        self.assertTrue(self.aggregate(first, second)["allRequiredPassed"])
+
+    def test_paged_observations_cannot_reuse_job_identity(self):
+        first = self.observation(11, 101, [job(id=201)])
+        second = {"run": run(id=102, workflow_id=12), "pageSize": 100,
+                  "jobPages": [{"page": 1, "total_count": 1,
+                                "jobs": [job(id=201, run_id=102)]}]}
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.aggregate(first, second)
