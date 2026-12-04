@@ -49,5 +49,5 @@ def assess_placement(requested, available, active, events):
     return {"requestedProvider":requested,"availableProviders":list(available),
             "sessionProviders":list(active),"kernelEventsByProvider":dict(sorted(counts.items())),
             "unattributedKernelEvents":unknown,"status":status,
-            "acceleratorVerified":status=="EXECUTED_REQUESTED" and requested in ACCELERATOR_CANDIDATES,
+            "nonCpuProviderPlacementVerified":status=="EXECUTED_REQUESTED" and requested in ACCELERATOR_CANDIDATES,
             "physicalDeviceUtilizationVerified":False,"productionEnabled":False}
