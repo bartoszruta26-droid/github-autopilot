@@ -36,6 +36,19 @@ def fixtures():
                  b"\xff",b"\xc0\xaf",b"\xe0\x80\x80",b"\xed\xa0\x80",b"\xf4\x90\x80\x80",
                  b"\xf0\x90",b"\xc2\x80",b"\xef\xbf\xbf","Łódź/źródło😀.py".encode()):
         yield MAGIC+record(0,path=path)
+    # Exercise exact limits, full identity (including commit SHA), and atomic
+    # rejection after valid/duplicate prefixes, not just single invalid rows.
+    prefix=record(0,path=b"same.py")
+    second=record(0,repo=b"owner/repo",sha=b"b"*40,path=b"same.py")
+    yield MAGIC+prefix+second+prefix
+    yield MAGIC+prefix+record(0,repo=b"other/repo",path=b"same.py")+prefix
+    yield MAGIC+prefix+record(0,path=b"Same.py")+prefix
+    yield MAGIC+prefix*32+record(0,path=b"bad/../tail")
+    yield MAGIC+prefix*32+b"unterminated"
+    fixed=len(MAGIC)+len(record(0,path=b""))
+    exact_path=b"x"*(MAX_INPUT-fixed)
+    yield MAGIC+record(0,path=exact_path)
+    yield MAGIC+record(0,path=exact_path+b"x")
     # Check forbidden bytes across scalar/vector boundaries, and valid tails.
     for n in (15,16,17,31,32,33,63,64,65):
         yield MAGIC+record(0,path=b"x"*n)
