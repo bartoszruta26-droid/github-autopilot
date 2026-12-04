@@ -32,13 +32,17 @@ class NativeIdentity:
         # No retained pointers; independent writable output, bounded capacity.
         # ctypes holds the input bytes alive during the synchronous call.
         output=ctypes.create_string_buffer(max(1,len(frame)))
+        return self._invoke(frame,output,reuse=reuse,exact_copy=True)
+
+    def _invoke(self,frame,output,*,reuse,exact_copy):
+        """Internal trusted buffer boundary; never return a view of native memory."""
         written=ctypes.c_size_t()
         status=self.call(frame,len(frame),output,len(frame),ctypes.byref(written),int(reuse))
         if status==2 and written.value==0:
             raise ValueError("Invalid APNC1 frame")
         if status!=0 or not 0< written.value<=len(frame):
             raise RuntimeError("Native ABI failed")
-        return output.raw[:written.value]
+        return ctypes.string_at(output,written.value) if exact_copy else output.raw[:written.value]
 
 def reference_checked(native, frame, *, reuse=True):
     """Compare outputs or fail closed; intended for experiments, not fast path."""

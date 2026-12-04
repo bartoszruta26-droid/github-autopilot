@@ -42,3 +42,14 @@ class FfiBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError): obj.canonicalize(b"bad")
         obj.call=lambda *args:3
         with self.assertRaises(RuntimeError): obj.canonicalize(b"bad")
+
+    def test_exact_copy_avoids_materializing_unused_output_capacity(self):
+        obj=NativeIdentity.__new__(NativeIdentity)
+        def fake(frame,n,output,capacity,written,reuse):
+            ctypes.memmove(output,b"APNC1\n",6)
+            ctypes.cast(written,ctypes.POINTER(ctypes.c_size_t))[0]=6
+            return 0
+        obj.call=fake
+        with patch("ctypes.string_at",wraps=ctypes.string_at) as copy:
+            self.assertEqual(obj.canonicalize(b"APNC1\n"+b"x"*4096),b"APNC1\n")
+            self.assertEqual(copy.call_args.args[1],6)
