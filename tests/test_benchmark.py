@@ -81,3 +81,9 @@ class BenchmarkTests(unittest.TestCase):
             analyze_benchmark([sample(0,"B",pluginVersion=None)])
     def test_input_order_independent(self):
         self.assertEqual(analyze_benchmark(rows()),analyze_benchmark(list(reversed(rows()))))
+
+    def test_evidence_cannot_be_reused_across_distinct_pairs(self):
+        data=rows()
+        data[3]["evidenceRef"]=data[0]["evidenceRef"]
+        with self.assertRaisesRegex(ValueError,"Duplicate benchmark evidence"):
+            analyze_benchmark(data)

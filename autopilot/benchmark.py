@@ -53,7 +53,7 @@ def analyze_benchmark(records):
     """
     if not isinstance(records, (list, tuple)):
         raise ValueError("Expected benchmark records")
-    groups, sessions = {}, set()
+    groups, sessions, receipts = {}, set(), set()
     for row in records:
         _validate(row)
         key = row.get("sessionId")
@@ -61,6 +61,11 @@ def analyze_benchmark(records):
             if key in sessions:
                 raise ValueError("Duplicate session")
             sessions.add(key)
+        receipt = row.get("evidenceRef")
+        if receipt is not None:
+            if receipt in receipts:
+                raise ValueError("Duplicate benchmark evidence")
+            receipts.add(receipt)
         group = groups.setdefault(row["pair"], {})
         if row["group"] in group:
             raise ValueError("Duplicate pair group")
