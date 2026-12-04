@@ -928,3 +928,14 @@ class CompletionBoundaryTests(unittest.TestCase):
             db.execute("UPDATE tasks SET owner=? WHERE key=?", (other,a["taskKey"]))
         with self.assertRaisesRegex(CoordinatorConflict, "owner scope mismatch"):
             self.verify(a["taskKey"])
+
+    def test_inconsistent_pending_result_cannot_overwrite_existing_evidence(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_results SET evidence=? WHERE task=?",
+                       ("f"*64,a["taskKey"]))
+        with self.assertRaisesRegex(CoordinatorConflict, "already contains"):
+            self.verify(a["taskKey"])

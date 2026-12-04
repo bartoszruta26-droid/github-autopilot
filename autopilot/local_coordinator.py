@@ -507,11 +507,16 @@ class LocalCoordinator:
                 raise ValueError("Explicit executor-stop observation required")
             if not executor_stopped:
                 raise CoordinatorConflict("Prior executor has not been confirmed stopped")
-            result = db.execute("SELECT result_head FROM task_results WHERE task=?",
+            result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
                                 (row["key"],)).fetchone()
             if result is None:
                 raise CoordinatorConflict("Result not recorded")
+            if result["evidence"] is not None or result["verifier"] is not None:
+                raise CoordinatorConflict("Pending result already contains verification evidence")
             sha = result["result_head"]
+            _sha(sha)
+            if sha == row["head"]:
+                raise CoordinatorConflict("Result does not change pinned HEAD")
             if db.execute("SELECT 1 FROM task_results r JOIN tasks t ON r.task=t.key "
                           "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
                           "AND r.result_head=? AND t.key<>?",
