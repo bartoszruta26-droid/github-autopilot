@@ -311,3 +311,94 @@ class LeaseTests(unittest.TestCase):
             operation_key="other", head="a"*40, authorized=True)
         self.assertEqual(self.store.claim(other, b["taskKey"], worker_id="worker-a",
             expected_revision=0, observed_head="a"*40, authorized=True)["lease"]["generation"], 1)
+
+    def heartbeat(self, key, **kw):
+        return self.store.heartbeat(self.register(), key, **{
+            "worker_id": "worker-a", "expected_revision": 1, "generation": 1,
+            "lease_seconds": 10, "authorized": True, **kw})
+
+    def inspect(self, key, **kw):
+        return self.store.inspect_claim(self.verifier(), key, **{
+            "worker_id": "worker-v", "expected_revision": 1,
+            "authorized": True, **kw})
+
+    def test_heartbeat_renews_without_incrementing_attempt_or_generation(self):
+        self.fake_clock()
+        a = self.task_record()
+        first = self.claim(a["taskKey"], lease_seconds=10)
+        self.now += 5*10**9
+        result = self.heartbeat(a["taskKey"])
+        self.assertEqual((result["revision"], result["attempts"]), (2,1))
+        self.assertEqual(result["lease"]["generation"], first["lease"]["generation"])
+        self.assertEqual(result["lease"]["expiresNs"], self.now+10*10**9)
+        self.assertEqual(result["lease"]["heartbeatNs"], self.now)
+
+    def test_heartbeat_never_shortens_deadline_and_has_fixed_upper_bound(self):
+        self.fake_clock()
+        a = self.task_record()
+        first = self.claim(a["taskKey"], lease_seconds=100)
+        self.now += 5*10**9
+        result = self.heartbeat(a["taskKey"], lease_seconds=1)
+        self.assertEqual(result["lease"]["expiresNs"], first["lease"]["expiresNs"])
+        result = self.heartbeat(a["taskKey"], expected_revision=2, lease_seconds=3600)
+        self.assertEqual(result["lease"]["expiresNs"],
+                         first["lease"]["issuedNs"]+3600*10**9)
+
+    def test_expired_heartbeat_quarantines_at_boundary_without_releasing_branch(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"], lease_seconds=10)
+        self.now += 10*10**9
+        result = self.heartbeat(a["taskKey"])
+        self.assertEqual((result["state"], result["attempts"]), ("QUARANTINED",1))
+        b = self.task_record(task_id="next", operation_key="next")
+        with self.assertRaisesRegex(CoordinatorConflict, "Branch"):
+            self.claim(b["taskKey"])
+        with self.assertRaises(CoordinatorConflict):
+            self.heartbeat(a["taskKey"], expected_revision=2)
+
+    def test_inspection_quarantines_expired_claim_and_retains_generation(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"], lease_seconds=10)
+        self.now += 9*10**9
+        self.assertEqual(self.inspect(a["taskKey"])["state"], "CLAIMED")
+        self.now += 10**9
+        q = self.inspect(a["taskKey"])
+        self.assertEqual(q["state"], "QUARANTINED")
+        self.assertEqual(q["lease"]["generation"], 1)
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+        self.assertEqual(self.inspect(a["taskKey"], expected_revision=2)["state"],
+                         "QUARANTINED")
+
+    def test_stale_heartbeat_revision_and_generation_rejected(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        for kw in ({"generation": 2}, {"expected_revision": 0}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.heartbeat(a["taskKey"], **kw)
+        with self.assertRaises(PermissionError):
+            self.heartbeat(a["taskKey"], authorized=False)
+        self.assertEqual(self.inspect(a["taskKey"])["revision"], 1)
+
+    def test_clock_rollback_after_successful_inspection_is_rejected(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.now += 10**9
+        self.inspect(a["taskKey"])
+        self.now -= 1
+        with self.assertRaisesRegex(CoordinatorConflict, "clock regressed"):
+            self.heartbeat(a["taskKey"])
+
+    def test_legacy_claim_without_lease_is_quarantined_not_reissued(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM task_leases")
+        q = self.inspect(a["taskKey"])
+        self.assertEqual(q["state"], "QUARANTINED")
+        self.assertIsNone(q["lease"])

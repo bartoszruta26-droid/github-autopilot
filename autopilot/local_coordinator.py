@@ -278,7 +278,8 @@ class LocalCoordinator:
         _authorized(authorized)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
-            return self._view(self._task(db, task_key, session))
+            row = self._task(db, task_key, session)
+            return {**self._view(row), "lease": self._lease(db, row["key"])}
 
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
               observed_head, authorized, lease_seconds=300):
@@ -419,3 +420,71 @@ class LocalCoordinator:
             db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
                        (state, row["key"]))
             return self._view(self._task(db, task_key, session))
+
+    @staticmethod
+    def _assert_fence(db, row, generation):
+        _fence(generation)
+        lease = LocalCoordinator._lease(db, row["key"])
+        latest = db.execute("SELECT generation FROM branch_fences WHERE repository=? AND branch=?",
+                            (row["repository"], row["branch"])).fetchone()
+        if (lease is None or latest is None or lease["attempt"] != row["attempts"]
+                or lease["generation"] != generation or latest[0] != generation):
+            raise CoordinatorConflict("Stale or missing fencing generation")
+        return lease
+
+    @staticmethod
+    def _expire(db, row):
+        db.execute("UPDATE tasks SET state='QUARANTINED', revision=revision+1 WHERE key=?",
+                   (row["key"],))
+
+    def heartbeat(self, session_key, task_key, *, worker_id, expected_revision,
+                  generation, lease_seconds, authorized):
+        """Renew a live claim in one transaction; expiry retains branch exclusion.
+
+        A heartbeat increments revision, not attempts or fencing generation.
+        A claim cannot be prolonged past one hour after its original issue.
+        """
+        _authorized(authorized)
+        _revision(expected_revision)
+        _lease_seconds(lease_seconds)
+        _fence(generation)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            lease = self._assert_fence(db, row, generation)
+            now = self._now(db)
+            if now >= lease["expiresNs"]:
+                self._expire(db, row)
+            else:
+                deadline = min(lease["issuedNs"]+3600*10**9,
+                               max(lease["expiresNs"], now+lease_seconds*10**9))
+                db.execute("UPDATE task_leases SET heartbeat_ns=?, expires_ns=? WHERE task=?",
+                           (now, deadline, row["key"]))
+                db.execute("UPDATE tasks SET revision=revision+1 WHERE key=?", (row["key"],))
+            return {**self._view(self._task(db, task_key, session)),
+                    "lease": self._lease(db, row["key"])}
+
+    def inspect_claim(self, session_key, task_key, *, worker_id,
+                      expected_revision, authorized):
+        """Explicit scoped observation, not a timer or background reaper.
+
+        Expired or legacy claims without lease evidence become quarantined;
+        they are never returned directly to READY or given a new generation.
+        """
+        _authorized(authorized)
+        _revision(expected_revision)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            if row["revision"] != expected_revision:
+                raise CoordinatorConflict("Task revision changed")
+            lease = self._lease(db, row["key"])
+            now = self._now(db)
+            if row["state"] == "CLAIMED":
+                if lease is None or now >= lease["expiresNs"]:
+                    self._expire(db, row)
+                else:
+                    self._assert_fence(db, row, lease["generation"])
+            return {**self._view(self._task(db, task_key, session)),
+                    "lease": lease, "observedNs": now}
