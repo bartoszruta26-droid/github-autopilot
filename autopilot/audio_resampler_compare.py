@@ -58,6 +58,33 @@ def analyze(raw,rate,seconds,freqs):
             "analysisWindowFrames":len(center),"sha256":hashlib.sha256(raw).hexdigest(),
             "listeningQualityVerified":False,"bandwidthRestorationVerified":False}
 
+def validate_spectrum(name, report):
+    """Check all declared synthetic tones and selected images/aliases.
+
+    These conservative fixture thresholds are not a perceptual quality test
+    or a claim that source bandwidth has been reconstructed.
+    """
+    if name not in WORKLOADS or not isinstance(report,dict):
+        raise ValueError("Invalid spectral fixture")
+    _,dst,tones,freqs=WORKLOADS[name]
+    amps=report.get("amplitudes")
+    if not isinstance(amps,dict) or set(amps)!=set(map(str,freqs)):
+        raise ValueError("Incomplete measured frequency coverage")
+    if any(type(x) not in (int,float) or not math.isfinite(x) or not 0<=x<=2 for x in amps.values()):
+        raise ValueError("Invalid measured amplitude")
+    passband={str(f):a for f,a in tones if f<dst/2}
+    tolerance=.015
+    image_limit=.005
+    if any(abs(amps[f]-expected)>tolerance for f,expected in passband.items()):
+        raise ValueError("Passband regression")
+    if any(value>image_limit for f,value in amps.items() if f not in passband):
+        raise ValueError("Image or alias suppression regression")
+    return {"verified":True,"absolutePassbandTolerance":tolerance,
+            "maxImageOrAliasAmplitude":image_limit,
+            "passbandHz":[int(f) for f in passband],
+            "checkedImageOrAliasHz":[int(f) for f in amps if f not in passband]}
+
+
 def benchmark(ffmpeg,name,repeats):
     if type(repeats) is not int or not 1<=repeats<=31:
         raise ValueError("Invalid sample budget")
@@ -77,8 +104,7 @@ def benchmark(ffmpeg,name,repeats):
             digest=hashlib.sha256(r.stdout).hexdigest()
             if p not in outputs:
                 outputs[p]=analyze(r.stdout,dst,1,freqs)
-                if abs(outputs[p]["amplitudes"]["1000"]-.3)>.015:
-                    raise RuntimeError("Gross passband regression")
+                outputs[p]["spectralGate"]=validate_spectrum(name,outputs[p])
             elif digest!=outputs[p]["sha256"]: raise RuntimeError("Non-deterministic PCM")
             timings[p].append(ns)
     return {"workload":name,"inputRate":src,"outputRate":dst,"durationSeconds":1,
