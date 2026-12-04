@@ -200,3 +200,62 @@ class ScheduledRunDecisionTests(unittest.TestCase):
                         {"stage": "write_attempted", "reconciliation_access": 1}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 self.decide(**options)
+
+
+class CommittedRepairDecisionTests(unittest.TestCase):
+    def decide(self, **kw):
+        from autopilot.scheduled_start import committed_repair_decision
+        sha = "a" * 40
+        return committed_repair_decision(**{
+            "repository": "owner/project", "branch": "repair/one",
+            "commit_sha": sha, "observed_commit": sha, "content_match": True,
+            "diff_in_scope": True, "tests_required": True,
+            "ci_head": sha, "ci_status": "success", **kw})
+
+    def test_pending_ci_never_counts_as_verified(self):
+        for status in ("pending", "queued", "in_progress"):
+            with self.subTest(status=status):
+                result = self.decide(ci_status=status)
+                self.assertEqual((result["state"], result["nextAction"]),
+                                 ("VERIFY", "WAIT_VERIFY"))
+                self.assertFalse(result["eligibleForVerifiedCount"])
+
+    def test_missing_or_stale_ci_requires_exact_observation(self):
+        for kw in ({"ci_head": None, "ci_status": None},
+                   {"ci_head": "b" * 40}):
+            with self.subTest(kw=kw):
+                result = self.decide(**kw)
+                self.assertEqual(result["nextAction"], "OBSERVE_EXACT_CI")
+                self.assertFalse(result["verified"])
+
+    def test_failed_or_interrupted_ci_remains_verify(self):
+        for status, action in (("failure", "DIAGNOSE_CI"),
+                               ("cancelled", "REVIEW_CI_BLOCKER"),
+                               ("skipped", "REVIEW_CI_BLOCKER"),
+                               ("timed_out", "REVIEW_CI_BLOCKER")):
+            with self.subTest(status=status):
+                result = self.decide(ci_status=status)
+                self.assertEqual((result["state"], result["nextAction"]), ("VERIFY", action))
+                self.assertFalse(result["eligibleForVerifiedCount"])
+
+    def test_unconfirmed_write_has_priority_over_ci(self):
+        result = self.decide(observed_commit=None)
+        self.assertEqual((result["state"], result["nextAction"]),
+                         ("ACTIVE", "RECONCILE_WRITE"))
+        self.assertFalse(result["verified"])
+
+    def test_successful_ci_cannot_override_bad_diff(self):
+        for kw in ({"content_match": False}, {"diff_in_scope": False}):
+            result = self.decide(**kw)
+            self.assertEqual(result["nextAction"], "REVIEW_COMMITTED_DIFF")
+            self.assertFalse(result["eligibleForVerifiedCount"])
+
+    def test_exact_verified_receipt_is_eligible_for_count(self):
+        result = self.decide()
+        self.assertEqual((result["state"], result["nextAction"]),
+                         ("DONE", "RECORD_VERIFIED_UNIT"))
+        self.assertTrue(result["eligibleForVerifiedCount"])
+
+    def test_test_free_path_requires_no_contradictory_ci(self):
+        self.assertTrue(self.decide(tests_required=False, ci_head=None, ci_status=None)["verified"])
+        self.assertFalse(self.decide(tests_required=False, ci_status="failure")["verified"])
