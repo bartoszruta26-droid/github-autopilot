@@ -96,3 +96,16 @@ class SkillAuditTests(unittest.TestCase):
     def test_delete_control_character_in_path_rejected(self):
         with self.assertRaises(ValueError):
             audit_skill_library({ROOT: BASE, "skills/example/references/a\x7f.md": "x"})
+
+    def test_nonfinite_exponents_are_rejected(self):
+        for value in ('{"n":1e309}', '{"n":-1e309}', '{"nested":[1e309]}'):
+            with self.subTest(value=value):
+                files = {ROOT: BASE + "Read references/config.json",
+                         "skills/example/references/config.json": value}
+                self.assertIn("INVALID_JSON",
+                              {f["code"] for f in audit_skill_library(files)["findings"]})
+
+    def test_finite_exponents_are_accepted(self):
+        files = {ROOT: BASE + "Read references/config.json",
+                 "skills/example/references/config.json": '{"n":1e308}'}
+        self.assertEqual(audit_skill_library(files)["findings"], [])

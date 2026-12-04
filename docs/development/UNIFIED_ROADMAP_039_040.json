@@ -458,7 +458,7 @@
           "id": "AP-076",
           "title": "Skill: skill-generator",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "skill": "skill-generator",
           "acceptance": "Twórz SKILL.md, referencje, schematy, przykłady i testy na izolowanej gałęzi; waliduj format, nazwy, zakres i zgodność przed zapisaniem. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
