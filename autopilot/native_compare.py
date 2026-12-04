@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import platform
 import random
 import statistics
@@ -89,8 +90,11 @@ def differential(commands):
     return count
 
 def summarize(samples):
-    return {"samples":len(samples),"medianNs":statistics.median(samples),
-            "p95Ns":sorted(samples)[(95*len(samples)+99)//100-1],"rawNs":samples}
+    values=list(samples)
+    if not values or any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in values):
+        raise ValueError("Positive finite timing observations required")
+    return {"samples":len(values),"medianNs":statistics.median(values),
+            "p95Ns":sorted(values)[(95*len(values)+99)//100-1],"rawNs":values}
 
 def benchmark(commands, n, unique, width, repeats):
     frame=MAGIC+b"".join(record(i%unique,path=(f"src/{i%unique:05}-".encode()+b"x"*width)) for i in range(n))
