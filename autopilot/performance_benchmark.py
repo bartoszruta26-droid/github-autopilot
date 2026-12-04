@@ -53,3 +53,23 @@ def benchmark_read_planning(*, source_sha, work_count, unique_count, repeats=7,
             "requested":work_count,"unique":unique_count,"repeats":repeats,
             "equivalent":equivalent,"samples":samples,"summary":summary,
             "hostSpeedup":None,"providerCallSavings":None}
+
+
+def main(argv=None):
+    """Print a machine-readable local report; no service or external action."""
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-sha",required=True)
+    parser.add_argument("--repeats",type=int,default=7)
+    args=parser.parse_args(argv)
+    reports=[benchmark_read_planning(source_sha=args.source_sha,work_count=n,
+                                    unique_count=min(n,3),repeats=args.repeats,authorized=True)
+             for n in (3,9,27)]
+    print(json.dumps({"schemaVersion":1,"observation":"SYNTHETIC",
+                      "sourceSha":args.source_sha,"reports":reports},
+                     sort_keys=True,allow_nan=False))
+    return 0 if all(r["equivalent"] for r in reports) else 1
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

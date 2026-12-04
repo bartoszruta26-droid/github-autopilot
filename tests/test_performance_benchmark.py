@@ -29,3 +29,18 @@ class BenchmarkTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             benchmark_read_planning(source_sha="a"*40,work_count=9,unique_count=3,
                                     repeats=3,authorized=False)
+
+
+    def test_cli_report_is_json_and_never_host_evidence(self):
+        import contextlib
+        import io
+        import json
+        from autopilot.performance_benchmark import main
+        buffer=io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            result=main(["--source-sha","a"*40,"--repeats","3"])
+        report=json.loads(buffer.getvalue())
+        self.assertEqual(result,0)
+        self.assertEqual(report["observation"],"SYNTHETIC")
+        self.assertEqual([x["requested"] for x in report["reports"]],[3,9,27])
+        self.assertTrue(all(x["equivalent"] for x in report["reports"]))
