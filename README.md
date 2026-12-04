@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-8 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-9 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -206,3 +206,7 @@ Zawiera prace PR #62–63, kontrolę zakresów ścieżek, testy rzeczywistych lo
 ### Kandydat 0.39.9-8
 
 Integruje poprawki PR #69–71: niekompletne dowody CI i powody stronicowania, blokadę wyszukiwania bez zakresu odczytu, uzgadnianie skutku zapisu, niezakończony bootstrap oraz walidację statycznej tożsamości i przenośności ścieżek skills. Wcześniejsze CI poszczególnych PR nie zastępuje testu połączonego drzewa. Prywatną publikację i ewaluację hosta należy zweryfikować niezależnie.
+
+### Kandydat 0.39.9-9
+
+Uzgadnia brakujące mechanizmy PR #68 z wydanym 0.39.9-8: rozłączność identyfikatorów jobów między workflow oraz stabilność obserwacji run przed i po stronicowaniu, z zachowaniem wcześniejszych szczegółowych diagnoz. Skill Generator odrzuca nieprzenośne ścieżki, kolizje Unicode/wielkości liter i konflikty plik–katalog. Pełne CI tego kandydata i ewaluacja hosta pozostają odrębnymi bramkami.
