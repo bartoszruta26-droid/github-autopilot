@@ -19,3 +19,6 @@ W jednym repozytorium kwalifikuj zadania identyfikatorem kursu, rozdziału i eta
 
 ## 0.39.5-5
 Dla kursów Moodle stosuj moodle-progress.md: ilość i jakość oceniaj osobno; import Moodle ma odrębną bramkę. Wybieraj faktycznie brakujące etapy.
+
+## Ciągłość rezerwacji prób
+Pierwsza rezerwacja może dotyczyć próby po wcześniejszej pracy poza bieżącym portfelem; dalsze wpisy tego samego taskKey muszą być kolejne i uporządkowane, także przy przeplataniu innych zadań. Jeżeli READY/BLOCKED ma licznik większy niż ostatnia zachowana rezerwacja, zgłoś RESERVATION_ATTEMPT_GAP i zablokuj nowe mutacje gałęzi do uzgodnienia księgi i checkpointu. Nie uzupełniaj brakujących dowodów fikcyjną rezerwacją ani nie zeruj licznika.

@@ -16,3 +16,6 @@ Use when the user explicitly authorizes creating or refactoring a skill. The can
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4 (default 4/4). Do not count generated boilerplate or an unverified claim as completed work. Preserve one source of truth for queue ownership and cross-module safety.
 
 Acceptance: a duplicate name must fail; malformed frontmatter or missing references must be reported; an absent executor must not imply successful tests; unauthorized publication must not occur.
+
+## Portable inventory preflight
+Validate the complete supplied path inventory before proposing a new skill. Reject reserved device names, prohibited filename characters, invalid Unicode surrogate code points, trailing dots/spaces, case-folded or NFC-equivalent path prefixes, and file/directory conflicts. Keep unrelated valid Unicode paths unchanged. This check is advisory and does not prove that the caller supplied a complete snapshot or that the host activated the generated skill.

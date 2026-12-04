@@ -120,7 +120,7 @@ class LegacyDiagnosticsRegressionTests(unittest.TestCase):
 class RequiredWorkflowsTests(unittest.TestCase):
     def observation(self, identity=11, run_id=101, **kw):
         return {"run": run(id=run_id, workflow_id=identity),
-                "jobs": [job(run_id=run_id)], "jobsComplete": True, **kw}
+                "jobs": [job(id=run_id + 100, run_id=run_id)], "jobsComplete": True, **kw}
 
     def aggregate(self, observations, requirements=None):
         from autopilot.ci_diagnostics import diagnose_required_workflows
@@ -279,3 +279,128 @@ class IncompleteInventoryRegressionTests(unittest.TestCase):
     def test_pending_run_not_overwritten_by_pagination_reason(self):
         result = self.aggregate([], status="queued", conclusion=None)
         self.assertEqual(result["workflows"][0]["reason"], "RUN_PENDING")
+
+class CrossWorkflowJobIdentityTests(unittest.TestCase):
+    def observation(self, workflow_id, run_id, rows):
+        return {"run": run(id=run_id, workflow_id=workflow_id),
+                "jobs": rows, "jobsComplete": True}
+
+    def aggregate(self, first, second):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        return diagnose_required_workflows(SHA,
+            requirements={11: ["unit"], 12: ["unit"]},
+            observations={11: first, 12: second})
+
+    def test_same_job_id_cannot_be_relabelled_as_another_required_run(self):
+        first = self.observation(11, 101, [job(id=201)])
+        second = self.observation(12, 102, [job(id=201, run_id=102)])
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.aggregate(first, second)
+
+    def test_optional_job_identity_cannot_be_reused_across_workflows(self):
+        first = self.observation(11, 101, [job(id=201),
+            job("optional", id=202, conclusion="skipped")])
+        second = self.observation(12, 102, [job(id=203, run_id=102),
+            job("optional", id=202, run_id=102, conclusion="skipped")])
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.aggregate(first, second)
+
+    def test_distinct_jobs_with_same_name_in_distinct_runs_are_valid(self):
+        first = self.observation(11, 101, [job(id=201)])
+        second = self.observation(12, 102, [job(id=202, run_id=102)])
+        self.assertTrue(self.aggregate(first, second)["allRequiredPassed"])
+
+    def test_paged_observations_cannot_reuse_job_identity(self):
+        first = self.observation(11, 101, [job(id=201)])
+        second = {"run": run(id=102, workflow_id=12), "pageSize": 100,
+                  "jobPages": [{"page": 1, "total_count": 1,
+                                "jobs": [job(id=201, run_id=102)]}]}
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.aggregate(first, second)
+
+class StableRunObservationTests(unittest.TestCase):
+    def observation(self, **kw):
+        first = run(workflow_id=11, updated_at="2026-12-04T10:00:00Z")
+        return {"run": first, "runAfter": dict(first),
+                "jobPages": [{"page": 1, "total_count": 1, "jobs": [job()]}],
+                "pageSize": 100, **kw}
+
+    def aggregate(self, observation):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        return diagnose_required_workflows(SHA,
+            requirements={11: ["unit"]}, observations={11: observation})
+
+    def test_stable_run_and_complete_pages_pass(self):
+        self.assertTrue(self.aggregate(self.observation())["allRequiredPassed"])
+
+    def test_changed_attempt_status_or_run_id_never_pass(self):
+        for changed in ({"run_attempt": 2}, {"id": 102},
+                        {"status": "in_progress", "conclusion": None},
+                        {"head_sha": OLD}, {"workflow_id": 12},
+                        {"updated_at": "2026-12-04T10:01:00Z"}):
+            with self.subTest(changed=changed):
+                obs = self.observation()
+                obs["runAfter"].update(changed)
+                result = self.aggregate(obs)
+                self.assertFalse(result["allRequiredPassed"])
+                self.assertEqual(result["workflows"][0]["reason"],
+                                 "RUN_CHANGED_DURING_OBSERVATION")
+
+    def test_bad_second_snapshot_rejected(self):
+        for after in (None, {}, {"id": True}):
+            with self.subTest(after=after), self.assertRaises(ValueError):
+                self.aggregate(self.observation(runAfter=after))
+
+    def test_stable_snapshot_does_not_override_missing_pages(self):
+        obs = self.observation(pageSize=1)
+        obs["jobPages"][0]["total_count"] = 2
+        self.assertFalse(self.aggregate(obs)["allRequiredPassed"])
+
+    def test_legacy_observation_remains_compatible(self):
+        obs = self.observation()
+        del obs["runAfter"]
+        self.assertTrue(self.aggregate(obs)["allRequiredPassed"])
+
+    def test_stable_pair_preserves_exact_missing_page_reason(self):
+        obs = self.observation(pageSize=1)
+        obs["jobPages"][0]["total_count"] = 2
+        result = self.aggregate(obs)
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "JOB_PAGES_MISSING_OR_EXTRA")
+
+    def test_stable_pair_preserves_duplicate_page_job_reason(self):
+        obs = self.observation(pageSize=1)
+        obs["jobPages"] = [{"page": n, "total_count": 2, "jobs": [job()]}
+                           for n in (1, 2)]
+        result = self.aggregate(obs)
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "DUPLICATE_JOB_ACROSS_PAGES")
+        self.assertFalse(result["allRequiredPassed"])
+
+    def test_equal_missing_timestamps_do_not_prove_stability(self):
+        obs = self.observation()
+        del obs["run"]["updated_at"]
+        del obs["runAfter"]["updated_at"]
+        result = self.aggregate(obs)
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED")
+
+    def test_equal_invalid_timestamps_do_not_prove_stability(self):
+        for value in (None, "", " ", 42, True, "bad\nvalue", "bad\x7f"):
+            with self.subTest(value=value):
+                obs = self.observation()
+                obs["run"]["updated_at"] = value
+                obs["runAfter"]["updated_at"] = value
+                result = self.aggregate(obs)
+                self.assertEqual(result["workflows"][0]["reason"],
+                                 "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED")
+                self.assertFalse(result["allRequiredPassed"])
+
+    def test_changed_attempt_with_missing_timestamps_still_reports_race(self):
+        obs = self.observation()
+        del obs["run"]["updated_at"]
+        del obs["runAfter"]["updated_at"]
+        obs["runAfter"]["run_attempt"] = 2
+        self.assertEqual(self.aggregate(obs)["workflows"][0]["reason"],
+                         "RUN_CHANGED_DURING_OBSERVATION")

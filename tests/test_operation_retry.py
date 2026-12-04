@@ -113,3 +113,38 @@ class OperationRetryTests(unittest.TestCase):
         self.assertFalse(absent["reconcileRequired"])
         present = self.decide(stage="WRITE", failure="INVALID_INPUT", effect="PRESENT")
         self.assertEqual(present["action"], "VERIFY_EXISTING")
+
+    def test_exhausted_absent_write_cannot_replan_another_attempt(self):
+        for attempts in (3, 4):
+            for failure in ("CONFLICT", "TRANSIENT", "AMBIGUOUS", "UNKNOWN"):
+                for fresh in (False, True):
+                    with self.subTest(attempts=attempts, failure=failure, fresh=fresh):
+                        result = self.decide(stage="WRITE", attempts=attempts,
+                            failure=failure, effect="ABSENT", head_fresh=fresh)
+                        self.assertEqual(result["action"], "CHANGE_STRATEGY")
+                        self.assertIsNone(result["nextAttempt"])
+                        self.assertFalse(result["reconcileRequired"])
+
+    def test_absent_write_before_limit_still_replans_conflict_or_stale_head(self):
+        for attempts in (1, 2):
+            for failure, fresh in (("CONFLICT", True), ("TRANSIENT", False)):
+                with self.subTest(attempts=attempts, failure=failure, fresh=fresh):
+                    result = self.decide(stage="WRITE", attempts=attempts,
+                        failure=failure, effect="ABSENT", head_fresh=fresh)
+                    self.assertEqual(result["action"], "REPLAN_WRITE")
+                    self.assertIsNone(result["nextAttempt"])
+
+    def test_exhaustion_does_not_discard_observed_or_uncertain_effect(self):
+        for effect, action in (("UNKNOWN", "RECONCILE_WRITE"),
+                               ("PRESENT", "VERIFY_EXISTING")):
+            with self.subTest(effect=effect):
+                result = self.decide(stage="WRITE", attempts=3,
+                    failure="CONFLICT", effect=effect)
+                self.assertEqual(result["action"], action)
+                self.assertIsNone(result["nextAttempt"])
+
+    def test_exhausted_invalid_input_remains_review_not_retry(self):
+        result = self.decide(stage="WRITE", attempts=3,
+                             failure="INVALID_INPUT", effect="ABSENT")
+        self.assertEqual(result["action"], "REVIEW_INPUT")
+        self.assertIsNone(result["nextAttempt"])

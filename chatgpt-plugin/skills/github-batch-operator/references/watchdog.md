@@ -22,3 +22,6 @@ Watchdog jest kontrolą kooperacyjną przy kolejnych rzeczywistych odczytach, ni
 
 ## Przykład: kurs Moodle
 Jeżeli zapis fragmentu rozdziału nie zwrócił wyniku, najpierw odczytaj rzeczywisty plik, HEAD i historię operationKey. Jeżeli fragment już istnieje, zweryfikuj źródła, treść, format oraz checkpoint zamiast pisać go drugi raz. Przy oczekującym CI nie zmieniaj tej samej gałęzi; wybierz niezależną dozwoloną pracę, jeżeli istnieje. Nie deklaruj ukończenia rozdziału na podstawie wygenerowanego tekstu ani samej długości. Kontynuuj po uzgodnieniu, w granicach pozostałego budżetu.
+
+## Trwałość tożsamości wykonania i wyniku
+Nowy snapshot Watchdoga zachowuje skróty powiązania Work ID, trasy i próby (boundDigest) oraz wyniku (resultDigest). Wyższa rewizja nie pozwala zastąpić, usunąć ani zmienić raz powiązanego wykonania lub SHA wyniku. Sprzeczność wymaga uzgodnienia z autorytatywnym magazynem; nie resetuj zegara postępu. Starszy snapshot bez obu pól można odczytać i uzupełnić na podstawie aktualnego zweryfikowanego rekordu, ale nie dowodzi on wcześniejszej ciągłości powiązania. Skróty nie uwierzytelniają hosta i nie są globalną blokadą.

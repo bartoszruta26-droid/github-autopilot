@@ -1,3 +1,18 @@
+# GitHub AutoPilot 0.39.9-9 — kandydat rozwojowy
+
+- Uzgodniono mechanizmy diagnostyczne PR #68 z aktualnym main, bez nadpisywania nowszych napraw.
+- Rozłączność job ID między wymaganymi workflow, kontrola runAfter i zachowanie precyzyjnych przyczyn niepełnych stron.
+- Przenośny inwentarz Skill Generator: nazwy zastrzeżone, Unicode NFC, wielkość liter i kolizje plików z katalogami.
+- PR #74: jawne znaczniki czasu CI, limit ponowień przy potwierdzonym braku skutku oraz przyczyny bootstrap (10 metod regresyjnych).
+- PR #75: ponowna kontrola inode i metadanych lokalnej blokady, ciągłość rezerwacji i niezmienne skróty Work oraz wyniku Watchdoga (11 metod regresyjnych).
+- Łącznie 38 nowych metod regresyjnych względem 0.39.9-8. CI poprzednich kandydatów #73–75 zakończyło się sukcesem; końcowe drzewo wydania wymaga odrębnego pełnego CI. AP-025 BLOCKED, ewaluacja hosta otwarta.
+
+# GitHub AutoPilot 0.39.9-8 — wydanie prywatne
+
+- Scalono PR #69–72, pełne CI 47315112073 zakończone sukcesem; main fe037318b112a3a43245a3831ce1d1f4d28c912e.
+- Prywatne wydanie 0.39.9-8 zweryfikowano: 74 pliki, 25 umiejętności; 73 identyczne bajtowo, jeden manifest identyczny semantycznie.
+- Nie deklarowano pełnej ewaluacji zachowania hosta.
+
 # GitHub AutoPilot 0.39.9-7 — kandydat rozwojowy
 
 - Integruje historie PR #62–63 z zaliczonym CI, bez deklaracji ich scalenia.

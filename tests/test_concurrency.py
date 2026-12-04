@@ -239,3 +239,37 @@ class LocalRecoveryTests(unittest.TestCase):
                 self.assertEqual(before.st_mode & 0o777,0o600)
             with exclusive_file_lock(target):
                 self.assertEqual(lock.stat().st_ino,before.st_ino)
+
+    def test_lock_rejects_replaced_sidecar_after_acquisition(self):
+        from unittest.mock import patch
+        from autopilot import concurrency as c
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / "state.json"
+            sidecar = Path(d) / "state.json.lock"
+            real_flock = c.fcntl.flock
+            def replaced(fd, flags):
+                real_flock(fd, flags)
+                sidecar.rename(Path(d) / "old.lock")
+                sidecar.touch(mode=0o600)
+            with patch.object(c.fcntl, "flock", side_effect=replaced):
+                with self.assertRaisesRegex(ValueError, "pathname changed"):
+                    with c.exclusive_file_lock(target):
+                        self.fail("Replaced lock must not yield")
+            with c.exclusive_file_lock(target):
+                pass
+
+    def test_lock_rejects_permission_change_after_acquisition(self):
+        from unittest.mock import patch
+        from autopilot import concurrency as c
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / "state.json"
+            sidecar = Path(d) / "state.json.lock"
+            real_flock = c.fcntl.flock
+            def changed(fd, flags):
+                real_flock(fd, flags)
+                sidecar.chmod(0o644)
+            with patch.object(c.fcntl, "flock", side_effect=changed):
+                with self.assertRaisesRegex(ValueError, "metadata changed"):
+                    with c.exclusive_file_lock(target):
+                        self.fail("Nonprivate lock must not yield")
+            self.assertEqual(sidecar.stat().st_mode & 0o777, 0o644)
