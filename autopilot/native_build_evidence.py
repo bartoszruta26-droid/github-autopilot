@@ -2,6 +2,8 @@
 import argparse
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 import platform
 import re
@@ -19,12 +21,38 @@ def needed_sonames(text):
         names.add(m.group(1))
     return sorted(names)
 
+def _identity(s):
+    return (s.st_dev,s.st_ino,s.st_mode,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+
 def _digest(path):
+    """Hash a bounded, stable regular-file snapshot; reject observed mutation."""
     p=Path(path)
-    if p.is_symlink() or not p.is_file() or not 1<=p.stat().st_size<=MAX_BINARY:
-        raise ValueError("Expected bounded regular build artifact")
-    with p.open("rb") as f: sha=hashlib.file_digest(f,"sha256").hexdigest()
-    return {"sha256":sha,"bytes":p.stat().st_size}
+    try:
+        initial=p.lstat()
+        if not stat.S_ISREG(initial.st_mode) or not 1<=initial.st_size<=MAX_BINARY:
+            raise ValueError("Expected bounded regular build artifact")
+        if not hasattr(os,"O_NOFOLLOW") or not hasattr(os,"O_NONBLOCK"):
+            raise ValueError("Safe artifact descriptor flags unavailable")
+        fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        try:
+            before=os.fstat(fd)
+            if _identity(initial)!=_identity(before):
+                raise ValueError("Build artifact changed before hashing")
+            digest=hashlib.sha256()
+            remaining=before.st_size
+            while remaining:
+                chunk=os.read(fd,min(remaining,1024*1024))
+                if not chunk:
+                    raise ValueError("Build artifact truncated during hashing")
+                digest.update(chunk)
+                remaining-=len(chunk)
+            if os.read(fd,1) or _identity(before)!=_identity(os.fstat(fd)) or _identity(before)!=_identity(p.lstat()):
+                raise ValueError("Build artifact changed during hashing")
+            return {"sha256":digest.hexdigest(),"bytes":before.st_size}
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        raise ValueError("Unable to read stable build artifact") from exc
 
 def compare_pair(a,b):
     x,y=_digest(a),_digest(b)
