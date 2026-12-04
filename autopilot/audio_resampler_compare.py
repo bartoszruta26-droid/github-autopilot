@@ -36,7 +36,9 @@ def fixture(name):
 def analyze(raw,rate,seconds,freqs):
     if (type(raw) is not bytes or type(rate) is not int or rate not in RATES
             or type(seconds) is not int or seconds!=1 or len(raw)!=rate*seconds*4
-            or not freqs or any(type(f) is not int or not 0<f<rate/2 for f in freqs)):
+            or type(freqs) not in (tuple,list) or not 1<=len(freqs)<=32
+            or any(type(f) is not int or not 0<f<rate/2 for f in freqs)
+            or len(set(freqs))!=len(freqs)):
         raise ValueError("Invalid audio contract")
     samples=array("f");samples.frombytes(raw)
     if sys.byteorder!="little": samples.byteswap()
@@ -57,6 +59,8 @@ def analyze(raw,rate,seconds,freqs):
             "listeningQualityVerified":False,"bandwidthRestorationVerified":False}
 
 def benchmark(ffmpeg,name,repeats):
+    if type(repeats) is not int or not 1<=repeats<=31:
+        raise ValueError("Invalid sample budget")
     raw,src,dst,freqs=fixture(name)
     timings={p:[] for p in PROFILES}
     outputs={}

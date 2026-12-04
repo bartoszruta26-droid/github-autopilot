@@ -70,3 +70,12 @@ class BoundedDocumentsTests(unittest.TestCase):
         prefix="/".join(["a"]*400)
         names=[prefix+"/x",prefix+"/y"]
         self.assertEqual(list(inspect_zip(archive([(n,b"x") for n in names]))),names)
+
+    def test_document_sample_budget_validated_before_fixture_creation(self):
+        from unittest.mock import patch
+        from autopilot.document_compare import benchmark
+        with patch("autopilot.document_compare.fixture") as fixture:
+            for repeats in (False,0,32,1.5):
+                with self.assertRaises(ValueError):
+                    benchmark("markdown",repeats)
+            fixture.assert_not_called()

@@ -25,6 +25,8 @@ def fixture(kind):
     return {f"assets/{i:03}.bin":rng.randbytes(65536) for i in range(32)}
 
 def benchmark(kind,repeats):
+    if type(repeats) is not int or not 1<=repeats<=31:
+        raise ValueError("Invalid sample budget")
     corpus=fixture(kind)
     expected={k:{"bytes":len(v),"sha256":hashlib.sha256(v).hexdigest()} for k,v in sorted(corpus.items())}
     samples={k:[] for k in PROFILES}

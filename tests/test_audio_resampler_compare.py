@@ -23,3 +23,18 @@ class ResamplerEvidenceTests(unittest.TestCase):
         raw=encode(array("f",[0])*16000)
         for rate,seconds,freq in ((16000,True,(1000,)),(16000,1,(8000,)),(16000,1,(-1,)),(0,1,(1000,))):
             with self.assertRaises(ValueError): analyze(raw,rate,seconds,freq)
+
+    def test_analysis_frequency_budget_and_duplicates(self):
+        raw=encode(array("f",[0])*16000)
+        for freqs in ((1000,1000),range(1,34),tuple(range(1,34)),None):
+            with self.subTest(freqs=freqs),self.assertRaises(ValueError):
+                analyze(raw,16000,1,freqs)
+
+    def test_benchmark_rejects_bad_sample_budget_before_running_ffmpeg(self):
+        from unittest.mock import patch
+        from autopilot.audio_resampler_compare import benchmark
+        with patch("autopilot.audio_resampler_compare.subprocess.run") as run:
+            for repeats in (False,0,32,1.5):
+                with self.assertRaises(ValueError):
+                    benchmark("unused","upsample96",repeats)
+            run.assert_not_called()
