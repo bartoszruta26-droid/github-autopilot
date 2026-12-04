@@ -73,6 +73,52 @@ def _path(info):
         raise ValueError("Nonportable ZIP component")
     return name,unicodedata.normalize("NFC",name).casefold()
 
+def _exact_payload(raw, info):
+    """Hash the physical stored/deflated stream, not a truncated ZipExtFile prefix."""
+    off=info.header_offset
+    if not 0<=off<=len(raw)-30 or raw[off:off+4]!=b"PK\x03\x04":
+        raise ValueError("Invalid local ZIP header")
+    flags,method=struct.unpack_from("<HH",raw,off+6)
+    if flags!=info.flag_bits or method!=info.compress_type:
+        raise ValueError("Local ZIP flags or method mismatch")
+    name_len,extra_len=struct.unpack_from("<HH",raw,off+26)
+    start=off+30+name_len+extra_len
+    end=start+info.compress_size
+    if not 0<=start<=end<=len(raw):
+        raise ValueError("Invalid physical ZIP payload bounds")
+    digest=hashlib.sha256()
+    crc=0
+    count=0
+
+    def consume(block):
+        nonlocal crc,count
+        count+=len(block)
+        if count>info.file_size:
+            raise ValueError("Physical ZIP expansion exceeds declared size")
+        digest.update(block)
+        crc=zlib.crc32(block,crc)
+
+    view=memoryview(raw)
+    if method==zipfile.ZIP_STORED:
+        if info.compress_size!=info.file_size:
+            raise ValueError("Stored ZIP size mismatch")
+        consume(view[start:end])
+    else:
+        decoder=zlib.decompressobj(-zlib.MAX_WBITS)
+        for pos in range(start,end,65536):
+            if decoder.eof:
+                raise ValueError("Data after DEFLATE stream")
+            block=decoder.decompress(view[pos:min(pos+65536,end)],info.file_size-count+1)
+            consume(block)
+            if decoder.unused_data or decoder.unconsumed_tail:
+                raise ValueError("Trailing or overlong DEFLATE stream")
+        if not decoder.eof:
+            raise ValueError("Incomplete DEFLATE stream")
+    if count!=info.file_size or crc!=info.CRC:
+        raise ValueError("Physical ZIP size or CRC mismatch")
+    return count,digest.hexdigest()
+
+
 def inspect_zip(raw,*,limits=ArchiveLimits()):
     """Return deterministic per-file length and SHA-256, never extract paths.
 
@@ -125,20 +171,15 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
                 validated.append((info,name,key))
             actual=0
             for info,name,_ in validated:
-                digest=hashlib.sha256()
-                count=0
-                with z.open(info,"r") as stream:
-                    while True:
-                        block=stream.read(65536)
-                        if not block: break
-                        count+=len(block);actual+=len(block)
-                        if count>info.file_size or count>limits.entry_bytes or actual>limits.total_bytes:
-                            raise ValueError("Expanded size exceeds contract")
-                        digest.update(block)
-                if count!=info.file_size:
-                    raise ValueError("ZIP size mismatch")
+                # ZipFile still validates the local filename and overlap; it
+                # is not trusted to prove full decompressed length or stream EOF.
+                with z.open(info,"r"):
+                    count,digest=_exact_payload(raw,info)
+                actual+=count
+                if count>limits.entry_bytes or actual>limits.total_bytes:
+                    raise ValueError("Expanded size exceeds contract")
                 if not info.is_dir():
-                    out[name]={"bytes":count,"sha256":digest.hexdigest()}
+                    out[name]={"bytes":count,"sha256":digest}
     except (zipfile.BadZipFile,RuntimeError,NotImplementedError,EOFError,OSError,zlib.error) as exc:
         raise ValueError("Invalid ZIP archive") from exc
     return dict(sorted(out.items()))
