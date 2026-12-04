@@ -56,3 +56,14 @@ class BenchmarkTests(unittest.TestCase):
         self.assertTrue(result["equivalent"])
         self.assertIn("also validates",result["comparison"])
         self.assertIsNone(result["providerCallSavings"])
+
+    def test_validation_reuse_benchmark_compares_entire_plan_and_reports_local_only(self):
+        from autopilot.performance_benchmark import benchmark_validation_reuse
+        for unique in (3,27):
+            result=benchmark_validation_reuse(source_sha="a"*40,work_count=27,
+                        unique_count=unique,repeats=3,authorized=True)
+            self.assertTrue(result["equivalent"])
+            self.assertGreater(result["localMedianRatio"],0)
+            self.assertEqual(len(result["samples"]["uncached"]),3)
+            self.assertIsNone(result["hostSpeedup"])
+            self.assertIsNone(result["providerCallSavings"])

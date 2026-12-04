@@ -4,7 +4,7 @@ import json
 import platform
 import uuid
 from autopilot.performance_evidence import record_local_sample, summarize_samples
-from autopilot.read_batch import plan_reads
+from autopilot.read_batch import plan_reads, _plan_reads
 from autopilot.immutable_cache import git_blob_sha
 
 
@@ -66,6 +66,41 @@ def benchmark_read_planning(*, source_sha, work_count, unique_count, repeats=7,
             "equivalent":equivalent,"samples":samples,"summary":summary,
             "hostSpeedup":None,"providerCallSavings":None,
             "comparison":"identity-order equivalence; candidate also validates evidence and budgets"}
+
+
+def benchmark_validation_reuse(*,source_sha,work_count,unique_count,repeats=7,authorized):
+    """Measure equivalent complete planner outputs, differing only in local memoization."""
+    if authorized is not True:
+        raise PermissionError("Benchmark not authorized")
+    if type(repeats) is not int or not 3<=repeats<=100:
+        raise ValueError("Invalid repeat count")
+    rows,workload=fixture(work_count,unique_count=unique_count)
+    workload=hashlib.sha256((workload+":validation-reuse-v1").encode()).hexdigest()
+    digest=git_blob_sha(b"fixture")
+    requests=[dict(requestId=str(i),repository=x["repository"],head=x["commit"],
+                   path=x["path"],blobSha=digest,size=7,required=i%2==0)
+              for i,x in enumerate(rows)]
+    kw=dict(max_reads=unique_count,max_bytes=unique_count*7,authorized=True)
+    expected=_plan_reads(requests,**kw,reuse_validation=False)
+    env=platform.system()+"-"+platform.machine()+"-Python-"+platform.python_version()
+    nonce=uuid.uuid4().hex
+    samples={"uncached":[],"memoized":[]}
+    for i in range(repeats):
+        order=tuple(samples) if i%2==0 else tuple(reversed(samples))
+        for name in order:
+            label=f"{nonce}-{name}-{i}"
+            sample=record_local_sample(
+                lambda: _plan_reads(requests,**kw,reuse_validation=name=="memoized"),
+                run=label,receipt=label,source_sha=source_sha,workload=workload,
+                environment=env,expected=expected,authorized=True)
+            samples[name].append(sample)
+    summary={k:summarize_samples(v,authorized=True) for k,v in samples.items()}
+    equivalent=all(s["metrics"]["verifiedUnits"]==1 for v in samples.values() for s in v)
+    return {"observation":"SYNTHETIC","sourceSha":source_sha,"workload":workload,
+            "requested":work_count,"unique":unique_count,"repeats":repeats,
+            "equivalent":equivalent,"samples":samples,"summary":summary,
+            "localMedianRatio":summary["uncached"]["wallNs"]["median"]/summary["memoized"]["wallNs"]["median"] if equivalent else None,
+            "hostSpeedup":None,"providerCallSavings":None}
 
 
 def main(argv=None):
