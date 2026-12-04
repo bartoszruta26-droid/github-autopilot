@@ -91,9 +91,11 @@ class LoopbackTransportTests(unittest.IsolatedAsyncioTestCase):
             await ws.send(json.dumps(ack).encode())
             await ws.send(self.frame(2,"SUCCESS"))
         async with self.server(second) as server,self.client(server) as ws:
-            observed=json.loads(await asyncio.wait_for(ws.recv(),2))
-            resumed=self.store.resume_event_cursor(self.command,observed,
-                     expected_revision=r["revision"],previous_connection_closed=True,**self.auth)
+            from autopilot.application_event_transport import receive_resume_ack
+            resumed=await receive_resume_ack(self.store,self.command,ws,
+                    expected_revision=r["revision"],previous_connection_closed=True,
+                    clock=lambda:self.auth["observed_at"],authorization=lambda:(True,True),
+                    peer_certificate_sha256=self.pin,budget_seconds=2)
             self.assertEqual(resumed["action"],"RESUME_OBSERVATION")
             next_result=await self.consume(ws,expected_revision=resumed["revision"])
         self.assertEqual(next_result["action"],"POLL_VERIFY")
