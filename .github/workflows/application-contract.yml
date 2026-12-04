@@ -4,6 +4,7 @@ on:
     paths:
       - 'autopilot/application_registry.py'
       - 'autopilot/application_ledger.py'
+      - 'autopilot/gateway_read_adapter.py'
       - 'autopilot/time_budget.py'
       - 'tests/test_application_*.py'
       - '.github/workflows/application-contract.yml'
