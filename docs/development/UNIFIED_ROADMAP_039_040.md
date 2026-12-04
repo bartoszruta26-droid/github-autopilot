@@ -297,39 +297,39 @@ Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja te
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-106 | ADR architektury hybrydowej Python/Rust/C/C++ | P0 | PROPOSED | AP-097, AP-099 | Zidentyfikować gorące ścieżki i rzeczywisty transport uruchomienia; porównać Python, Rust, C/C++, Go dla usługi, WASM. Zachować Markdown/YAML i Python fallback; wybór GO/PARTIAL/NO-GO oparty na pomiarach. |
-| AP-107 | Wersjonowany kontrakt Native Core | P1 | PROPOSED | AP-106 | Zdefiniować wejścia/wyjścia, limity, błędy, anulowanie, SHA i deterministyczne wyniki; kompatybilność Python/Rust przez CLI/FFI/IPC tylko w obsługiwanym środowisku, brak dowolnego wykonania z hosta. |
-| AP-108 | Rust — prototyp rdzenia obliczeniowego | P1 | PROPOSED | AP-107 | Przenieść wyłącznie zmierzoną ścieżkę (np. parsowanie, haszowanie, graf) do bezpiecznego Rust; testy różnicowe i fuzz, release builds, pomiary całego wywołania z kosztami transferu. |
+| AP-106 | ADR architektury hybrydowej Python/Rust/C/C++ | P0 | PARTIAL | AP-097, AP-099 | Zidentyfikować gorące ścieżki i rzeczywisty transport uruchomienia; porównać Python, Rust, C/C++, Go dla usługi, WASM. Zachować Markdown/YAML i Python fallback; wybór GO/PARTIAL/NO-GO oparty na pomiarach. |
+| AP-107 | Wersjonowany kontrakt Native Core | P1 | PARTIAL | AP-106 | Zdefiniować wejścia/wyjścia, limity, błędy, anulowanie, SHA i deterministyczne wyniki; kompatybilność Python/Rust przez CLI/FFI/IPC tylko w obsługiwanym środowisku, brak dowolnego wykonania z hosta. |
+| AP-108 | Rust — prototyp rdzenia obliczeniowego | P1 | PARTIAL | AP-107 | Przenieść wyłącznie zmierzoną ścieżkę (np. parsowanie, haszowanie, graf) do bezpiecznego Rust; testy różnicowe i fuzz, release builds, pomiary całego wywołania z kosztami transferu. |
 
 ### 0.42.1 — Integracja natywna i wydania wieloplatformowe
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-109 | Adapter Python i automatyczny fallback | P1 | PROPOSED | AP-108 | Bezpieczne wywołania rdzenia, kontrola wersji i dostępności, timeout, limity RAM, równoważne wyniki i brak niejawnego ponawiania skutków; niedostępny rdzeń wraca do Pythona. |
-| AP-110 | C/C++ i Go — ocena wyspecjalizowanych komponentów | P2 | PROPOSED | AP-106, AP-107 | Porównać do istniejących zoptymalizowanych bibliotek C/C++ (SQLite, audio, ONNX) i Go jako opcję usługi; używać tylko legalnych, audytowanych zależności; brak uzasadnionego zysku = NO-GO. |
-| AP-111 | Reprodukowalna kompilacja, pakiety i bezpieczeństwo ABI | P1 | PROPOSED | AP-109 | Macierz Linux x86-64/AArch64, opcjonalny Android/Windows według dostępności; SBOM, licencje, SHA, zależności przypięte, sanitizery i testy zgodności. Nie pakować binariów do hosta bez potwierdzonego wsparcia. |
+| AP-109 | Adapter Python i automatyczny fallback | P1 | PARTIAL | AP-108 | Bezpieczne wywołania rdzenia, kontrola wersji i dostępności, timeout, limity RAM, równoważne wyniki i brak niejawnego ponawiania skutków; niedostępny rdzeń wraca do Pythona. |
+| AP-110 | C/C++ i Go — ocena wyspecjalizowanych komponentów | P2 | PARTIAL | AP-106, AP-107 | Porównać do istniejących zoptymalizowanych bibliotek C/C++ (SQLite, audio, ONNX) i Go jako opcję usługi; używać tylko legalnych, audytowanych zależności; brak uzasadnionego zysku = NO-GO. |
+| AP-111 | Reprodukowalna kompilacja, pakiety i bezpieczeństwo ABI | P1 | PARTIAL | AP-109 | Macierz Linux x86-64/AArch64, opcjonalny Android/Windows według dostępności; SBOM, licencje, SHA, zależności przypięte, sanitizery i testy zgodności. Nie pakować binariów do hosta bez potwierdzonego wsparcia. |
 
 ### 0.43.0 — CPU, SIMD i selektywny ASM
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-112 | Profiler CPU i Hardware Capability Matrix | P1 | PROPOSED | AP-097, AP-106 | Wykryć rzeczywiste cechy CPU, instrukcje, architekturę, dostępne API i koszty; oddzielić deklarowaną sprzętową obsługę od wykonanej instrukcji; baseline scalar. |
-| AP-113 | SIMD AVX2/NEON i bezpieczne wykrywanie w runtime | P1 | PROPOSED | AP-112, AP-108 | Porównać autowektoryzację, intrinsics i istniejące biblioteki; feature dispatch, scalar fallback, testy wyrównania pamięci, granic i równoważności. |
-| AP-114 | ASM x86-64/AArch64 — mikrojądra warunkowe | P2 | PROPOSED | AP-113, AP-099 | Najpierw udokumentować przewagę nad zoptymalizowanym kompilatorem i SIMD; oddzielne ABI, rejestry, alignment, testy różnicowe i fuzz. Nie przepisywać orkiestracji; brak mierzalnego zysku lub niezgodność = NO-GO. |
+| AP-112 | Profiler CPU i Hardware Capability Matrix | P1 | PARTIAL | AP-097, AP-106 | Wykryć rzeczywiste cechy CPU, instrukcje, architekturę, dostępne API i koszty; oddzielić deklarowaną sprzętową obsługę od wykonanej instrukcji; baseline scalar. |
+| AP-113 | SIMD AVX2/NEON i bezpieczne wykrywanie w runtime | P1 | PARTIAL | AP-112, AP-108 | Porównać autowektoryzację, intrinsics i istniejące biblioteki; feature dispatch, scalar fallback, testy wyrównania pamięci, granic i równoważności. |
+| AP-114 | ASM x86-64/AArch64 — mikrojądra warunkowe | P2 | PARTIAL | AP-113, AP-099 | Najpierw udokumentować przewagę nad zoptymalizowanym kompilatorem i SIMD; oddzielne ABI, rejestry, alignment, testy różnicowe i fuzz. Nie przepisywać orkiestracji; brak mierzalnego zysku lub niezgodność = NO-GO. |
 
 ### 0.43.1 — Dane binarne, dokumenty i audio
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-115 | Przyspieszone parsowanie i kompresja | P1 | PROPOSED | AP-109, AP-113 | Benchmark dużych dokumentów, repozytoriów i danych binarnych; limity rozpakowania, walidacja ścieżek, brak utraty danych, pomiar całego pipeline wraz z I/O. |
-| AP-116 | Natywne przetwarzanie audio i SIMD | P2 | PROPOSED | AP-110, AP-113 | Porównać istniejące FFmpeg/SoXR i opcjonalne mikrojądra; zachować parametry audio i jakość, testy widmowe i odsłuch; nie obiecywać odzyskania utraconych częstotliwości. Rozwija AP-020–022. |
-| AP-117 | WASM / WASM SIMD — przenośny rdzeń | P2 | PROPOSED | AP-107, AP-108 | Weryfikacja wspieranego runtime, CSP, threads/SIMD, sandbox, limity pamięci i wyniki porównawcze; brak runtime = NOT_RUN, nie przypisywać wykonania aplikacji ChatGPT. |
+| AP-115 | Przyspieszone parsowanie i kompresja | P1 | PARTIAL | AP-109, AP-113 | Benchmark dużych dokumentów, repozytoriów i danych binarnych; limity rozpakowania, walidacja ścieżek, brak utraty danych, pomiar całego pipeline wraz z I/O. |
+| AP-116 | Natywne przetwarzanie audio i SIMD | P2 | PARTIAL | AP-110, AP-113 | Porównać istniejące FFmpeg/SoXR i opcjonalne mikrojądra; zachować parametry audio i jakość, testy widmowe i odsłuch; nie obiecywać odzyskania utraconych częstotliwości. Rozwija AP-020–022. |
+| AP-117 | WASM / WASM SIMD — przenośny rdzeń | P2 | PARTIAL | AP-107, AP-108 | Weryfikacja wspieranego runtime, CSP, threads/SIMD, sandbox, limity pamięci i wyniki porównawcze; brak runtime = NOT_RUN, nie przypisywać wykonania aplikacji ChatGPT. |
 
 ### 0.44.0 — GPU, NPU i lokalna inferencja
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-118 | ONNX Runtime i profile CPU/GPU/NPU | P1 | PROPOSED | AP-112, AP-106 | Rozszerzyć AP-051–056/093 bez duplikacji modeli; rzeczywisty provider, obsługa operatorów, licencje, SHA, kwantyzacja, RAM, jakość i pomiary. CPU fallback; niedostępny provider = NOT_RUN. |
+| AP-118 | ONNX Runtime i profile CPU/GPU/NPU | P1 | PARTIAL | AP-112, AP-106 | Rozszerzyć AP-051–056/093 bez duplikacji modeli; rzeczywisty provider, obsługa operatorów, licencje, SHA, kwantyzacja, RAM, jakość i pomiary. CPU fallback; niedostępny provider = NOT_RUN. |
 | AP-119 | GPU compute — Vulkan/CUDA/WebGPU warunkowo | P2 | PROPOSED | AP-118 | Porównać dostępne backendy na legalnym modelu/testowym jądrze; uwzględnić transfer, inicjalizację, energię i pamięć; brak obsługi sprzętu lub hosta = NO-GO dla danej ścieżki. |
 | AP-120 | NPU / Android ARM — QNN/NNAPI lub obsługiwany backend | P2 | PROPOSED | AP-118 | Odczytać rzeczywistą dostępność API urządzenia, test autoryzowanego środowiska; wykazać wykonanie i poprawność, nie samą instalację providera. Osobna zgoda dla APK/relay; rozwija EDGE-40/AP-053. |
 
@@ -338,7 +338,7 @@ Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja te
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
 | AP-121 | Adaptive Runtime Selector | P1 | PROPOSED | AP-109, AP-112, AP-118 | Dobór Python/Rust/scalar/SIMD/WASM/CPU/GPU/NPU na podstawie realnych możliwości, benchmarków i typu zadania; odtwarzalne decyzje, bezpieczny fallback i jawne powody. |
-| AP-122 | Mobile Benchmark i Thermal/Energy Manager | P1 | PROPOSED | AP-121 | Porównanie Chat/Work i dostępnych autoryzowanych urządzeń Android, mediany/p95, RAM, bateria/temperatura tylko przy pomiarze, limity i przerwanie. Zachować wcześniejszy zakres mobilny 0.44. |
+| AP-122 | Mobile Benchmark i Thermal/Energy Manager | P1 | PARTIAL | AP-121 | Porównanie Chat/Work i dostępnych autoryzowanych urządzeń Android, mediany/p95, RAM, bateria/temperatura tylko przy pomiarze, limity i przerwanie. Zachować wcześniejszy zakres mobilny 0.44. |
 | AP-123 | Hybrid Engine — integracyjna bramka wydajności | P0 | PROPOSED | AP-099, AP-104, AP-121, AP-122 | Porównywalne testy end-to-end, stabilność, licencje, bezpieczeństwo, rollback, dokładne CI i przyrost zweryfikowanych jednostek/czas. Włączać wyłącznie zmierzone korzystne backendy; ASM/GPU/NPU mogą pozostać wyłączone. |
 
 ### 0.45.0 — Kontrolowane uczenie się procedur — dawny zakres 0.41
@@ -367,3 +367,6 @@ Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja te
 
 ### Evidence update 2026-12-04 — AP-097–105
 AP-097–105 are PARTIAL: published main 31265147bad8c0773a5736fa80a9b2d6c3fa5582 contains local reference implementations, and PR #90 exact head e97e0482dc69798c52332e3e74293b8ec5287649 passed both required jobs in CI 47384559023. Verified artifact 15865476850 contains a synthetic benchmark, not an actual host workload. Further regression/measurement work is in the candidate branch; see PERFORMANCE_BASELINE_041.md. No acceptance or status change for AP-106–132 or AP-025; no new release implied. IDs, dependencies, and acceptance criteria unchanged.
+
+## Uzgodnienie zaległości — 2026-12-04
+Status PARTIAL dla AP-106–118 i AP-122 oznacza wyłącznie dowody częściowe w istniejących gałęziach i PR, nie wdrożenie do main. Szczegóły, brakujące kryteria i kolejność odzyskania: [BACKLOG_RECONCILIATION_20261204.md](BACKLOG_RECONCILIATION_20261204.md). Zachować pierwotne przypisania wersji, zależności, identyfikatory oraz bramki wydania.

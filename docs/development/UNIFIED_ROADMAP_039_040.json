@@ -1459,7 +1459,7 @@
           "id": "AP-106",
           "title": "ADR architektury hybrydowej Python/Rust/C/C++",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Zidentyfikować gorące ścieżki i rzeczywisty transport uruchomienia; porównać Python, Rust, C/C++, Go dla usługi, WASM. Zachować Markdown/YAML i Python fallback; wybór GO/PARTIAL/NO-GO oparty na pomiarach.",
           "depends": [
@@ -1471,7 +1471,7 @@
           "id": "AP-107",
           "title": "Wersjonowany kontrakt Native Core",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Zdefiniować wejścia/wyjścia, limity, błędy, anulowanie, SHA i deterministyczne wyniki; kompatybilność Python/Rust przez CLI/FFI/IPC tylko w obsługiwanym środowisku, brak dowolnego wykonania z hosta.",
           "depends": [
@@ -1482,7 +1482,7 @@
           "id": "AP-108",
           "title": "Rust — prototyp rdzenia obliczeniowego",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Przenieść wyłącznie zmierzoną ścieżkę (np. parsowanie, haszowanie, graf) do bezpiecznego Rust; testy różnicowe i fuzz, release builds, pomiary całego wywołania z kosztami transferu.",
           "depends": [
@@ -1499,7 +1499,7 @@
           "id": "AP-109",
           "title": "Adapter Python i automatyczny fallback",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Bezpieczne wywołania rdzenia, kontrola wersji i dostępności, timeout, limity RAM, równoważne wyniki i brak niejawnego ponawiania skutków; niedostępny rdzeń wraca do Pythona.",
           "depends": [
@@ -1510,7 +1510,7 @@
           "id": "AP-110",
           "title": "C/C++ i Go — ocena wyspecjalizowanych komponentów",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P2",
           "acceptance": "Porównać do istniejących zoptymalizowanych bibliotek C/C++ (SQLite, audio, ONNX) i Go jako opcję usługi; używać tylko legalnych, audytowanych zależności; brak uzasadnionego zysku = NO-GO.",
           "depends": [
@@ -1522,7 +1522,7 @@
           "id": "AP-111",
           "title": "Reprodukowalna kompilacja, pakiety i bezpieczeństwo ABI",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Macierz Linux x86-64/AArch64, opcjonalny Android/Windows według dostępności; SBOM, licencje, SHA, zależności przypięte, sanitizery i testy zgodności. Nie pakować binariów do hosta bez potwierdzonego wsparcia.",
           "depends": [
@@ -1539,7 +1539,7 @@
           "id": "AP-112",
           "title": "Profiler CPU i Hardware Capability Matrix",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Wykryć rzeczywiste cechy CPU, instrukcje, architekturę, dostępne API i koszty; oddzielić deklarowaną sprzętową obsługę od wykonanej instrukcji; baseline scalar.",
           "depends": [
@@ -1551,7 +1551,7 @@
           "id": "AP-113",
           "title": "SIMD AVX2/NEON i bezpieczne wykrywanie w runtime",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Porównać autowektoryzację, intrinsics i istniejące biblioteki; feature dispatch, scalar fallback, testy wyrównania pamięci, granic i równoważności.",
           "depends": [
@@ -1563,7 +1563,7 @@
           "id": "AP-114",
           "title": "ASM x86-64/AArch64 — mikrojądra warunkowe",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P2",
           "acceptance": "Najpierw udokumentować przewagę nad zoptymalizowanym kompilatorem i SIMD; oddzielne ABI, rejestry, alignment, testy różnicowe i fuzz. Nie przepisywać orkiestracji; brak mierzalnego zysku lub niezgodność = NO-GO.",
           "depends": [
@@ -1581,7 +1581,7 @@
           "id": "AP-115",
           "title": "Przyspieszone parsowanie i kompresja",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Benchmark dużych dokumentów, repozytoriów i danych binarnych; limity rozpakowania, walidacja ścieżek, brak utraty danych, pomiar całego pipeline wraz z I/O.",
           "depends": [
@@ -1593,7 +1593,7 @@
           "id": "AP-116",
           "title": "Natywne przetwarzanie audio i SIMD",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P2",
           "acceptance": "Porównać istniejące FFmpeg/SoXR i opcjonalne mikrojądra; zachować parametry audio i jakość, testy widmowe i odsłuch; nie obiecywać odzyskania utraconych częstotliwości. Rozwija AP-020–022.",
           "depends": [
@@ -1605,7 +1605,7 @@
           "id": "AP-117",
           "title": "WASM / WASM SIMD — przenośny rdzeń",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P2",
           "acceptance": "Weryfikacja wspieranego runtime, CSP, threads/SIMD, sandbox, limity pamięci i wyniki porównawcze; brak runtime = NOT_RUN, nie przypisywać wykonania aplikacji ChatGPT.",
           "depends": [
@@ -1623,7 +1623,7 @@
           "id": "AP-118",
           "title": "ONNX Runtime i profile CPU/GPU/NPU",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Rozszerzyć AP-051–056/093 bez duplikacji modeli; rzeczywisty provider, obsługa operatorów, licencje, SHA, kwantyzacja, RAM, jakość i pomiary. CPU fallback; niedostępny provider = NOT_RUN.",
           "depends": [
@@ -1676,7 +1676,7 @@
           "id": "AP-122",
           "title": "Mobile Benchmark i Thermal/Energy Manager",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Porównanie Chat/Work i dostępnych autoryzowanych urządzeń Android, mediany/p95, RAM, bateria/temperatura tylko przy pomiarze, limity i przerwanie. Zachować wcześniejszy zakres mobilny 0.44.",
           "depends": [
