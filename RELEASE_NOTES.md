@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.39.9-3 — kandydat rozwojowy
+
+- Zintegrowano historię PR #52 i dodano profile AP-077–080; łącznie osiem dodatkowych profili.
+- Rozszerzono walidację generatora: niejawne wartości YAML, kolizje ścieżek, nieprawidłowy inwentarz; testy statyczne zgodności wszystkich profili.
+- Zapisano zweryfikowane dowody prywatnej publikacji 0.39.9-2.
+- Brak deklaracji stabilności lub pełnej ewaluacji hosta. AP-025 pozostaje BLOCKED.
+
 # GitHub AutoPilot 0.39.9-2 — kandydat rozwojowy
 
 - Zintegrowano PR #41, #49 i #50: 96 pakietów AP, zachowane wcześniejsze statusy i dowody publikacji, audyt biblioteki skills.
