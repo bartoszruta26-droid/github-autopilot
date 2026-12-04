@@ -2,14 +2,15 @@
 import re
 
 _SHA = re.compile(r"[a-f0-9]{40}")
+_NULL_SHA = "0" * 40
 _VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
                       r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
                       r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
 
 
 def _sha(value):
-    if not isinstance(value, str) or not _SHA.fullmatch(value):
-        raise ValueError("Expected full Git SHA")
+    if not isinstance(value, str) or not _SHA.fullmatch(value) or value == _NULL_SHA:
+        raise ValueError("Expected full, non-null Git SHA")
 
 
 def _flag(*values):
@@ -18,9 +19,9 @@ def _flag(*values):
 
 
 def _label(*values):
-    if any(not isinstance(x, str) or not x.strip()
-           or any(ord(ch) < 32 or ord(ch) == 127 for ch in x) for x in values):
-        raise ValueError("Expected nonempty identity")
+    if any(not isinstance(x, str) or not x or x != x.strip()
+           or not x.isprintable() for x in values):
+        raise ValueError("Expected nonempty, printable identity without surrounding whitespace")
 
 
 def _version(value):
@@ -59,6 +60,8 @@ def merge_gate(*, expected_head, observed_head, reviewed_base, observed_base,
         reasons.append("HEAD_CHANGED")
     if observed_base != reviewed_base:
         reasons.append("BASE_CHANGED")
+    if observed_head == observed_base:
+        reasons.append("NO_DISTINCT_HEAD")
     if draft or not mergeable:
         reasons.append("PR_NOT_MERGEABLE")
     seen_runs, seen_jobs = set(), set()
