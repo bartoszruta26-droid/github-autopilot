@@ -3,6 +3,7 @@ import re
 import json
 import math
 import posixpath
+import unicodedata
 from collections import deque
 
 _ROOT = re.compile(r"skills/([a-z0-9][a-z0-9-]*)/SKILL\.md\Z")
@@ -96,6 +97,18 @@ def audit_skill_library(files):
             row["target"] = target
         if row not in findings:
             findings.append(row)
+
+    # Compare every path prefix: distinct files in case-equivalent
+    # directories can collide even when their full filenames differ.
+    portable = {}
+    for path in sorted(docs):
+        parts = path.split("/")
+        for n in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:n])
+            key = unicodedata.normalize("NFC", prefix).casefold()
+            prior = portable.setdefault(key, prefix)
+            if prior != prefix:
+                issue("PORTABLE_PATH_COLLISION", prefix, prior)
 
     for p, content in docs.items():
         if not content.strip():
