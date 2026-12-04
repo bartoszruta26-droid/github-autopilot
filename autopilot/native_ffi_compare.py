@@ -7,9 +7,9 @@ import platform
 import time
 from pathlib import Path
 from autopilot.native_compare import fixtures, WORKLOADS, summarize
-from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized, MAGIC
+from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized, MAGIC, MAX_INPUT
 from autopilot.native_identity_check import record
-from autopilot.native_ffi import NativeIdentity
+from autopilot.native_ffi import NativeIdentity, FfiWorkspace
 
 def differential(backends):
     count=0
@@ -46,10 +46,21 @@ def boundary(lib):
         raise RuntimeError("Null input failure")
     return 5
 
-def benchmark(backends, n, unique, width, repeats):
+def legacy_copy(native,frame):
+    """Prior adapter's full-capacity raw copy; same checks and ABI."""
+    if type(frame) is not bytes or len(frame)>MAX_INPUT:
+        raise ValueError("Invalid APNC1 frame")
+    output=ctypes.create_string_buffer(max(1,len(frame)))
+    return native._invoke(frame,output,reuse=True,exact_copy=False)
+
+def benchmark(backends, n, unique, width, repeats, *, asm):
+
     frame=MAGIC+b"".join(record(i%unique,path=f"src/{i%unique:05}-".encode()+b"x"*width) for i in range(n))
     expected=canonicalize_frame(frame)
     loops=max(2,min(200,1000//n))
+    workspace=FfiWorkspace(asm,capacity=len(frame))
+    backends={**backends,"cppAsmLegacyCopy":lambda x:legacy_copy(asm,x),
+              "cppAsmWorkspace":workspace.canonicalize}
     samples={name:[] for name in backends}
     names=list(backends)
     for i in range(repeats):
@@ -63,6 +74,7 @@ def benchmark(backends, n, unique, width, repeats):
             ns=time.perf_counter_ns()-start
             if ns<=0: raise RuntimeError("Invalid timing")
             samples[name].append(ns/loops)
+    workspace.close()
     return {"requests":n,"unique":unique,"pathPayloadBytes":width,"inputBytes":len(frame),
             "iterationsPerSample":loops,"equivalent":True,
             "timings":{name:summarize(s) for name,s in samples.items()}}
@@ -87,14 +99,21 @@ def main():
               "rustFfi":lambda x:libs["rust"].canonicalize(x,reuse=False),
               "rustMemoizedFfi":libs["rust"].canonicalize,
               "cppFfi":libs["cpp"].canonicalize,"cppAsmFfi":libs["asm"].canonicalize}
-    count=differential(backends)
+    check_workspace=FfiWorkspace(libs["asm"],capacity=MAX_INPUT)
+    try:
+        count=differential({**backends,
+            "cppAsmLegacyCopy":lambda x:legacy_copy(libs["asm"],x),
+            "cppAsmWorkspace":check_workspace.canonicalize})
+    finally:
+        check_workspace.close()
     checks={name:boundary(lib) for name,lib in libs.items()}
-    reports=[benchmark(backends,*w,args.repeats) for w in WORKLOADS]
-    print(json.dumps({"schema":"APNC1-FFI-1","observation":"SYNTHETIC",
+    reports=[benchmark(backends,*w,args.repeats,asm=libs['asm']) for w in WORKLOADS]
+    print(json.dumps({"schema":"APNC1-FFI-2","observation":"SYNTHETIC",
         "sourceSha":args.source_sha,"environment":platform.platform(),"pythonVersion":platform.python_version(),
         "librarySha256":{k:getattr(args,k+"_sha256") for k in libs},
         "initialLoadIncludingDigestNs":load_ns,"differentialCasesPerBackend":count,
-        "boundaryChecks":checks,"reports":reports,"hostSpeedup":None,"productionEnabled":False},
+        "boundaryChecks":checks,"reports":reports,"hostSpeedup":None,"productionEnabled":False,
+        "bufferVariants":"same library; fresh full-capacity raw copy, fresh exact copy, or fixed-capacity workspace wiped per call"},
         sort_keys=True,allow_nan=False))
 
 if __name__=="__main__":
