@@ -13,6 +13,7 @@ from autopilot.work_evidence import _digest, work_report, failure_reconciled
 
 _FIELDS = {"identity", "recordDigest", "progressDigest", "version", "attempts",
            "lastObservedAt", "lastProgressAt"}
+_BINDING_FIELDS = {"boundDigest", "resultDigest"}
 _DEFAULT = {"DISPATCH_PENDING": 120, "RUNNING": 600, "VERIFY_PENDING": 300}
 
 
@@ -21,12 +22,18 @@ def _hex(value):
 
 
 def _snapshot(previous):
-    if (not isinstance(previous, dict) or set(previous) != _FIELDS
+    if (not isinstance(previous, dict) or set(previous) not in (_FIELDS, _FIELDS | _BINDING_FIELDS)
             or not all(_hex(previous[k]) for k in ("identity", "recordDigest", "progressDigest"))
             or type(previous["version"]) is not int or previous["version"] < 0
             or type(previous["attempts"]) is not int or not 0 <= previous["attempts"] <= 3
             or _instant(previous["lastProgressAt"]) > _instant(previous["lastObservedAt"])):
         raise ValueError("Invalid watchdog snapshot")
+    if _BINDING_FIELDS <= set(previous):
+        if (any(previous[k] is not None and not _hex(previous[k])
+                for k in _BINDING_FIELDS)
+                or (previous["resultDigest"] is not None
+                    and previous["boundDigest"] is None)):
+            raise ValueError("Invalid watchdog binding evidence")
 
 
 def inspect_work(record, *, observed_at, authorized, previous=None, thresholds=None,
@@ -48,6 +55,10 @@ def inspect_work(record, *, observed_at, authorized, previous=None, thresholds=N
     p = _packet(record["packet"])
     identity = _digest({k: p.get(k) for k in (*IDENTITY, "scope", "criteria", "verificationPolicy")})
     digest = _digest(record)
+    bound = (_digest([p["workId"], p["route"], p["attempts"]])
+             if p.get("workId") is not None else None)
+    result_digest = (_digest(p["resultHead"])
+                     if p.get("resultHead") is not None else None)
     marker = _digest({k: p.get(k) for k in ("state", "attempts", "route", "workId",
                                            "resultHead", "verification", "failureReconciliation")})
     limits = dict(_DEFAULT if thresholds is None else thresholds)
@@ -64,6 +75,12 @@ def inspect_work(record, *, observed_at, authorized, previous=None, thresholds=N
             raise ValueError("Checkpoint or attempts regressed")
         if record["version"] == previous["version"] and digest != previous["recordDigest"]:
             raise ValueError("Same checkpoint version changed")
+        if (previous.get("boundDigest") is not None
+                and previous["boundDigest"] != bound):
+            raise ValueError("Bound Work identity changed or disappeared")
+        if (previous.get("resultDigest") is not None
+                and previous["resultDigest"] != result_digest):
+            raise ValueError("Bound result changed or disappeared")
     current = None if observed_at is None else _instant(observed_at)
     clock = (observe_budget(time_budget, observed_at, reserve_seconds=reserve_seconds)
              if time_budget is not None else None)
@@ -82,7 +99,8 @@ def inspect_work(record, *, observed_at, authorized, previous=None, thresholds=N
             else _instant(previous["lastProgressAt"]))
     snapshot = dict(identity=identity, recordDigest=digest, progressDigest=marker,
                     version=record["version"], attempts=p["attempts"],
-                    lastObservedAt=current.isoformat(), lastProgressAt=last.isoformat())
+                    lastObservedAt=current.isoformat(), lastProgressAt=last.isoformat(),
+                    boundDigest=bound, resultDigest=result_digest)
     idle = math.floor((current-last).total_seconds())
     state = p["state"]
     stalled = state in limits and idle >= limits[state]
