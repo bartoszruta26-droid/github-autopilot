@@ -59,3 +59,14 @@ class BoundedDocumentsTests(unittest.TestCase):
                                      for name in names]))
         result=inspect_zip(archive([("a/x",b"x"),("a/y",b"y"),("a/",b"")]))
         self.assertEqual(list(result),["a/x","a/y"])
+
+    def test_file_directory_conflict_is_independent_of_entry_order(self):
+        for names in (("a","a/b"),("a/b","a"),("a/","a"),("a","a/")):
+            with self.subTest(names=names),self.assertRaises(ValueError):
+                inspect_zip(archive([(name,b"" if name.endswith("/") else b"x")
+                                     for name in names]))
+
+    def test_deep_valid_directory_is_supported(self):
+        prefix="/".join(["a"]*400)
+        names=[prefix+"/x",prefix+"/y"]
+        self.assertEqual(list(inspect_zip(archive([(n,b"x") for n in names]))),names)

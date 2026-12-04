@@ -44,25 +44,30 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
             infos=z.infolist()
             if len(infos)>limits.entries:
                 raise ValueError("Too many entries")
-            seen={}
-            spellings={}
-            files=set()
+            # Component trie avoids quadratic storage of complete prefixes.
+            # Node = [original spelling, child mapping, explicit entry kind].
+            root={}
             declared=0
             validated=[]
             for info in infos:
                 name,key=_path(info)
-                if key in seen:
-                    raise ValueError("Duplicate or ambiguous path")
-                seen[key]=info.is_dir()
-                # Include implicit directory prefixes, not just complete names.
-                # A/x and a/y are distinct entries but ambiguous directories.
-                raw_prefix=normalized_prefix=""
-                for component in name.split("/"):
-                    raw_prefix+=("/" if raw_prefix else "")+component
-                    normalized_prefix+=("/" if normalized_prefix else "")+unicodedata.normalize("NFC",component).casefold()
-                    previous=spellings.setdefault(normalized_prefix,raw_prefix)
-                    if previous!=raw_prefix:
+                children=root
+                parts=name.split("/")
+                for index,component in enumerate(parts):
+                    normalized=unicodedata.normalize("NFC",component).casefold()
+                    node=children.setdefault(normalized,[component,{},None])
+                    if node[0]!=component:
                         raise ValueError("Ambiguous directory spelling")
+                    final=index==len(parts)-1
+                    if final:
+                        if node[2] is not None:
+                            raise ValueError("Duplicate or ambiguous path")
+                        if not info.is_dir() and node[1]:
+                            raise ValueError("File-directory collision")
+                        node[2]="directory" if info.is_dir() else "file"
+                    elif node[2]=="file":
+                        raise ValueError("File-directory collision")
+                    children=node[1]
                 mode=stat.S_IFMT(info.external_attr>>16) if info.create_system==3 else 0
                 expected=stat.S_IFDIR if info.is_dir() else stat.S_IFREG
                 if mode not in (0,expected) or info.flag_bits&1 or info.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):
@@ -72,12 +77,7 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
                 declared+=info.file_size
                 if declared>limits.total_bytes:
                     raise ValueError("Total expanded size exceeds limit")
-                if not info.is_dir(): files.add(key)
                 validated.append((info,name,key))
-            for _,_,key in validated:
-                parts=key.split("/")
-                if any("/".join(parts[:i]) in files for i in range(1,len(parts))):
-                    raise ValueError("File-directory collision")
             actual=0
             for info,name,_ in validated:
                 digest=hashlib.sha256()
