@@ -11,7 +11,8 @@ NAMES = ("autopilot-orchestrator", "plugin-discovery-engine", "skill-optimizer",
          "skill-generator", "autonomous-task-loop", "persistent-memory-manager",
          "context-budget-manager", "adaptive-reasoning",
          "self-healing-engine", "scheduler-recovery", "live-telemetry-engine",
-         "automatic-test-engine")
+         "automatic-test-engine", "repository-intelligence", "deep-code-auditor",
+         "release-manager", "performance-optimizer")
 
 
 class ModularSkillTests(unittest.TestCase):
@@ -79,3 +80,21 @@ class ModularSkillTests(unittest.TestCase):
         self.assertIn("do not renew a deadline", scheduler)
         telemetry = (SKILLS / "live-telemetry-engine" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("UNKNOWN", telemetry)
+
+    def test_repository_profiles_do_not_infer_missing_paths_or_defects(self):
+        repo = (SKILLS / "repository-intelligence" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("A truncated recursive tree is incomplete", repo)
+        self.assertIn("Do not follow symlinks or submodules", repo)
+        audit = (SKILLS / "deep-code-auditor" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Distinguish confirmed defects from hypotheses", audit)
+        self.assertIn("Reconcile against current integration branches", audit)
+
+    def test_release_and_performance_preserve_safety_gates(self):
+        release = (SKILLS / "release-manager" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("separate operations", release)
+        self.assertIn("explicit authorization", release)
+        self.assertIn("complete source correspondence", release)
+        performance = (SKILLS / "performance-optimizer" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Refresh HEAD, permissions, PR state, CI and release IDs", performance)
+        self.assertIn("UNKNOWN is not zero", performance)
+        self.assertIn("do not add background polling", performance)

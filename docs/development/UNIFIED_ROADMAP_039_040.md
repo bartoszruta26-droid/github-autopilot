@@ -203,10 +203,10 @@ SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatte
 | AP-082 | 0.40.2 | `scheduler-recovery` | P0 | PARTIAL | AP-033, AP-078, AP-081 | Odzyskuj przerwany przebieg na podstawie realnych obserwacji i checkpointu; bez obietnicy monitorowania w tle lub tworzenia harmonogramu bez zgody. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-083 | 0.40.2 | `live-telemetry-engine` | P0 | PARTIAL | AP-073, AP-077 | ROBOT-ALWAYS, VERBOSE/DEBUG 0–4, bezpieczne dowody, czas obserwowany i liczniki; UNKNOWN zamiast fikcyjnych pomiarów; test wszystkich poziomów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-084 | 0.40.2 | `automatic-test-engine` | P0 | PARTIAL | AP-075, AP-081 | Dobór testów jednostkowych/integracyjnych/regresyjnych, dokładny SHA, red-green gdzie możliwe, odczyt CI i brak fikcyjnego PASS. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-085 | 0.40.3 | `repository-intelligence` | P1 | PROPOSED | AP-079, AP-084 | Mapa drzewa, symboli i zależności na przypiętym SHA; odróżniaj metadane od treści; ogranicz zbędne odczyty. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-086 | 0.40.3 | `deep-code-auditor` | P1 | PROPOSED | AP-084, AP-085 | Wieloprzebiegowy audyt poprawności, bezpieczeństwa, wydajności i architektury; dowody plik/linia/SHA, deduplikacja usterek. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-087 | 0.40.3 | `release-manager` | P0 | PROPOSED | AP-084, AP-086 | Kontrolowane wersjonowanie, PR, CI, merge, deterministyczny ZIP, expected_release_id i niezależny readback; zgoda i bramki per operacja. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-088 | 0.40.3 | `performance-optimizer` | P1 | PROPOSED | AP-083, AP-085 | Mierz odczyty, czas i koszty przed/po; cache tylko niezmienne dane; nie obchodź limitów dostawców ani nie wymyślaj benchmarków. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-085 | 0.40.3 | `repository-intelligence` | P1 | PARTIAL | AP-079, AP-084 | Mapa drzewa, symboli i zależności na przypiętym SHA; odróżniaj metadane od treści; ogranicz zbędne odczyty. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-086 | 0.40.3 | `deep-code-auditor` | P1 | PARTIAL | AP-084, AP-085 | Wieloprzebiegowy audyt poprawności, bezpieczeństwa, wydajności i architektury; dowody plik/linia/SHA, deduplikacja usterek. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-087 | 0.40.3 | `release-manager` | P0 | PARTIAL | AP-084, AP-086 | Kontrolowane wersjonowanie, PR, CI, merge, deterministyczny ZIP, expected_release_id i niezależny readback; zgoda i bramki per operacja. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-088 | 0.40.3 | `performance-optimizer` | P1 | PARTIAL | AP-083, AP-085 | Mierz odczyty, czas i koszty przed/po; cache tylko niezmienne dane; nie obchodź limitów dostawców ani nie wymyślaj benchmarków. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-089 | 0.40.4 | `application-bridge` | P1 | PROPOSED | AP-036, AP-046, AP-069, AP-074 | Typowane capabilities/command/receipt, autoryzowany relay, scope i idempotencja; test odmowy i realnego połączenia, brak transportu = HANDOFF_READY. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-090 | 0.40.4 | `browser-operator` | P1 | PROPOSED | AP-039, AP-070, AP-071, AP-089 | Rozpoznanie read-only vs sterowanie, dozwolone strony i operacje, niezależny wynik oraz transfer; bez obchodzenia uwierzytelnienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-091 | 0.40.4 | `plugin-composer` | P1 | PROPOSED | AP-074, AP-089 | Łańcuchy integracji na podstawie schematów i rzeczywistych capabilities; sprawdzaj scope, koszt, kontrakty wejścia/wyjścia i fallback. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
@@ -231,3 +231,6 @@ AP-076–080: pierwsze profile instruktażowe, AP-076 także pomocnik planowania
 
 ### Gałąź profili niezawodności
 AP-081–084: instrukcje i testy statyczne zgodności; pełne dowody hosta pozostają wymagane. Nie zmieniono AP-025.
+
+### Gałąź profili repozytorium i wydań
+AP-085–088: zapisane profile instruktażowe i statyczne kontrakty; PARTIAL do spełnienia całych pakietów, zależności i dowodów hosta. Brak deklaracji pomiarów wydajności lub nowej publikacji. AP-025 pozostaje BLOCKED.
