@@ -109,3 +109,15 @@ class SkillAuditTests(unittest.TestCase):
         files = {ROOT: BASE + "Read references/config.json",
                  "skills/example/references/config.json": '{"n":1e308}'}
         self.assertEqual(audit_skill_library(files)["findings"], [])
+
+    def test_malformed_duplicate_name_cannot_hide_behind_valid_name(self):
+        for extra in ("name: Upper", 'name: "other"', "name:", "name: example # comment",
+                      "name: [other]"):
+            with self.subTest(extra=extra):
+                content = BASE.replace("name: example\n", "name: example\n" + extra + "\n")
+                findings = audit_skill_library({ROOT: content})["findings"]
+                self.assertIn("SKILL_IDENTITY_MISMATCH", {f["code"] for f in findings})
+
+    def test_name_trailing_horizontal_whitespace_is_accepted(self):
+        self.assertEqual(audit_skill_library({ROOT: BASE.replace(
+            "name: example\n", "name: example \t\n")})["findings"], [])

@@ -116,8 +116,10 @@ def audit_skill_library(files):
             issue("MISSING_FRONTMATTER", root)
         else:
             fields = header.group(1).replace("\r\n", "\n")
-            names = re.findall(r"^name:[ \t]*([a-z0-9-]+)[ \t]*$", fields, re.M)
-            if names != [expected]:
+            # Count every top-level declaration, including malformed values.
+            # This is intentionally a plain-key scan, not a YAML parser.
+            names = re.findall(r"^name:[ \t]*(.*)$", fields, re.M)
+            if [name.strip() for name in names] != [expected]:
                 issue("SKILL_IDENTITY_MISMATCH", root)
             descriptions = re.findall(r"^description:[ \t]*(.*)$", fields, re.M)
             if len(descriptions) > 1:
