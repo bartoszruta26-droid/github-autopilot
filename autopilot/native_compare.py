@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import math
 import platform
 import random
 import statistics
@@ -91,15 +90,26 @@ def differential(commands):
 
 def summarize(samples):
     values=list(samples)
-    if not values or any(type(v) not in (int,float) or not math.isfinite(v) or v<=0 for v in values):
+    if not values or any(type(v) not in (int,float) or not 0<v<=2**64-1 for v in values):
         raise ValueError("Positive finite timing observations required")
     return {"samples":len(values),"medianNs":statistics.median(values),
             "p95Ns":sorted(values)[(95*len(values)+99)//100-1],"rawNs":values}
 
-def benchmark(commands, n, unique, width, repeats):
-    frame=MAGIC+b"".join(record(i%unique,path=(f"src/{i%unique:05}-".encode()+b"x"*width)) for i in range(n))
-    if len(frame)>MAX_INPUT:
+def benchmark_frame(n, unique, width, repeats):
+    """Bound allocation before constructing any synthetic workload."""
+    if any(type(v) is not int for v in (n,unique,width,repeats)):
+        raise ValueError("Integer benchmark parameters required")
+    if not (1<=unique<=n<=MAX_ROWS and 0<=width<=MAX_INPUT and 1<=repeats<=100):
+        raise ValueError("Invalid benchmark workload")
+    fixed=len(record(0,path=b"src/00000-"))
+    if len(MAGIC)+n*(fixed+width)>MAX_INPUT:
         raise ValueError("Benchmark frame too large")
+    return MAGIC+b"".join(record(i%unique,path=f"src/{i%unique:05}-".encode()+b"x"*width)
+                          for i in range(n))
+
+
+def benchmark(commands, n, unique, width, repeats):
+    frame=benchmark_frame(n,unique,width,repeats)
     expected=canonicalize_frame(frame)
     python={"python":canonicalize_frame,"pythonMemoized":canonicalize_frame_memoized}
     names=list(python)+list(commands)

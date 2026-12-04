@@ -55,8 +55,49 @@ class NativeIdentityReferenceTests(unittest.TestCase):
                 "pythonMemoized":{"medianNs":100,"p95Ns":120,"samples":7},
                 "rustProcess":{"medianNs":median,"p95Ns":p95,"samples":samples}}}
         self.assertEqual(local_review(report(),115),"REPEAT_LOCAL_EXPERIMENT")
-        self.assertEqual(local_review(report(median=90),115),"KEEP_PYTHON")
+        self.assertEqual(local_review(report(median=90,p95=100),115),"KEEP_PYTHON")
         self.assertEqual(local_review(report(p95=121),115),"KEEP_PYTHON")
         self.assertEqual(local_review(report(samples=6),115),"PARTIAL")
         self.assertEqual(local_review(report(equivalent=False),115),"PARTIAL")
         self.assertEqual(local_review(report(),114),"PARTIAL")
+
+    def test_native_review_rejects_malformed_evidence_without_false_go(self):
+        from autopilot.native_identity_check import local_review
+        def report():
+            return {"equivalent":True,"timings":{
+                "pythonMemoized":{"samples":7,"medianNs":100,"p95Ns":120},
+                "rustProcess":{"samples":7,"medianNs":50,"p95Ns":70}}}
+        for key,value in (("samples",True),("samples",7.0),("medianNs",0),
+                          ("medianNs",float("nan")),("p95Ns",float("inf")),
+                          ("p95Ns",49),("medianNs",10**1000)):
+            r=report()
+            r["timings"]["rustProcess"][key]=value
+            with self.subTest(key=key):
+                self.assertEqual(local_review(r,115),"PARTIAL")
+        for bad in (None,{},{"equivalent":True}, {"equivalent":True,"timings":{}}):
+            self.assertEqual(local_review(bad,115),"PARTIAL")
+        self.assertEqual(local_review(report(),115.0),"PARTIAL")
+
+    def test_typed_codec_preserves_order_and_checks_canonical_response(self):
+        from autopilot.native_identity import encode_identities, decode_canonical_identities
+        a=("Owner/Repo","a"*40,"Łódź.py")
+        b=("owner/repo","b"*40,"Łódź.py")
+        frame=encode_identities(iter([a,b,a]))
+        self.assertIn(b"Owner/Repo",frame)
+        with self.assertRaises(ValueError):
+            decode_canonical_identities(frame)
+        self.assertEqual(decode_canonical_identities(canonicalize_frame(frame)),
+                         (("owner/repo","a"*40,"Łódź.py"),b))
+        self.assertEqual(decode_canonical_identities(encode_identities([])),())
+
+    def test_typed_codec_rejects_bad_triples_and_bounds(self):
+        from autopilot.native_identity import encode_identities, MAX_INPUT, MAX_ROWS
+        good=("owner/repo","a"*40,"x")
+        for row in (("owner/repo","a"*40),("owner/repo","a"*40,False),
+                    ("owner/repo","a"*40,"a\nb"),("owner/repo","a"*40,"../x"),
+                    ("owner/repo","a"*40,"\ud800"),
+                    ("owner/repo","a"*40,"ą"*MAX_INPUT)):
+            with self.subTest(row_type=type(row)),self.assertRaises(ValueError):
+                encode_identities([row])
+        with self.assertRaises(ValueError):
+            encode_identities(good for _ in range(MAX_ROWS+1))

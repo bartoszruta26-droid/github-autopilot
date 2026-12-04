@@ -6,7 +6,7 @@ import json
 import platform
 import time
 from pathlib import Path
-from autopilot.native_compare import fixtures, WORKLOADS, summarize
+from autopilot.native_compare import fixtures, WORKLOADS, summarize, benchmark_frame
 from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized, MAGIC, MAX_INPUT
 from autopilot.native_identity_check import record
 from autopilot.native_ffi import NativeIdentity, FfiWorkspace
@@ -44,7 +44,28 @@ def boundary(lib):
     status=lib.call(None,len(frame),out,len(frame),ctypes.byref(length),1)
     if status!=3 or length.value or out.raw!=b"Z"*len(frame):
         raise RuntimeError("Null input failure")
-    return 5
+    for args in (
+        (frame,len(frame),None,len(frame),ctypes.byref(length),1),
+        (frame,MAX_INPUT+1,out,len(frame),ctypes.byref(length),1),
+        (frame,len(frame),out,MAX_INPUT+1,ctypes.byref(length),1),
+    ):
+        length.value=999
+        if lib.call(*args)!=3 or length.value or out.raw!=b"Z"*len(frame):
+            raise RuntimeError("Invalid pointer/size argument changed output")
+    if lib.call(frame,len(frame),out,len(frame),None,1)!=3 or out.raw!=b"Z"*len(frame):
+        raise RuntimeError("Null length pointer changed output")
+    # Successful calls must write exactly their canonical output; unused capacity
+    # remains unchanged. Exercise both supported modes with a duplicate record.
+    duplicate=frame+record(0)
+    expected=canonicalize_frame(duplicate)
+    for mode in (0,1):
+        output=ctypes.create_string_buffer(b"Z"*len(duplicate),len(duplicate))
+        length.value=999
+        status=lib.call(duplicate,len(duplicate),output,len(duplicate),ctypes.byref(length),mode)
+        if (status!=0 or length.value!=len(expected)
+                or output.raw!=expected+b"Z"*(len(duplicate)-len(expected))):
+            raise RuntimeError("Successful ABI output boundary failure")
+    return 11
 
 def legacy_copy(native,frame):
     """Prior adapter's full-capacity raw copy; same checks and ABI."""
@@ -55,7 +76,7 @@ def legacy_copy(native,frame):
 
 def benchmark(backends, n, unique, width, repeats, *, asm):
 
-    frame=MAGIC+b"".join(record(i%unique,path=f"src/{i%unique:05}-".encode()+b"x"*width) for i in range(n))
+    frame=benchmark_frame(n,unique,width,repeats)
     expected=canonicalize_frame(frame)
     loops=max(2,min(200,1000//n))
     workspace=FfiWorkspace(asm,capacity=len(frame))

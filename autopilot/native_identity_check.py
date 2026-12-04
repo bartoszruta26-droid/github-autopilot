@@ -95,12 +95,30 @@ EXPERIMENT_POLICY={"minimumSamples":7,"minimumMedianRatio":1.2,"maxP95Ratio":1.0
                    "minimumDifferentialCases":115}
 
 def local_review(report, differential_cases):
-    """Recommend repeat experiments, never production activation."""
+    """Recommend repeat experiments, never production activation.
+
+    Missing, malformed or nonfinite evidence is PARTIAL, not a performance win.
+    """
     policy=EXPERIMENT_POLICY
-    timings=report["timings"]
-    a,b=timings["pythonMemoized"],timings["rustProcess"]
-    if (report["equivalent"] is not True or differential_cases<policy["minimumDifferentialCases"]
-            or min(a["samples"],b["samples"])<policy["minimumSamples"]):
+    if (type(differential_cases) is not int
+            or differential_cases<policy["minimumDifferentialCases"]
+            or not isinstance(report,dict) or report.get("equivalent") is not True):
+        return "PARTIAL"
+    timings=report.get("timings")
+    if not isinstance(timings,dict):
+        return "PARTIAL"
+    def valid(item):
+        if not isinstance(item,dict) or type(item.get("samples")) is not int:
+            return False
+        if item["samples"]<policy["minimumSamples"]:
+            return False
+        for key in ("medianNs","p95Ns"):
+            value=item.get(key)
+            if type(value) not in (int,float) or not 0<value<=2**64-1:
+                return False
+        return item["p95Ns"]>=item["medianNs"]
+    a,b=timings.get("pythonMemoized"),timings.get("rustProcess")
+    if not valid(a) or not valid(b):
         return "PARTIAL"
     if (a["medianNs"]/b["medianNs"]<policy["minimumMedianRatio"]
             or b["p95Ns"]/a["p95Ns"]>policy["maxP95Ratio"]):
