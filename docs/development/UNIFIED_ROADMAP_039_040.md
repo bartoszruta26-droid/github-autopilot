@@ -191,9 +191,9 @@ SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatte
 
 | ID | Wydanie | Skill | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|---|
-| AP-073 | 0.40.0 | `autopilot-orchestrator` | P0 | PROPOSED | AP-026, AP-028 | Wydziel koordynację z github-batch-operator; jeden właściciel kolejki, routing intencji, brak rekurencyjnego uruchamiania; test zgodności dotychczasowych poleceń. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-074 | 0.40.0 | `plugin-discovery-engine` | P0 | PROPOSED | AP-029, AP-073 | Ponownie odkrywaj rzeczywiste narzędzia i skills przy zmianie zadania; rozróżniaj dostępność, autoryzację i użycie; test brakującego narzędzia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-075 | 0.40.0 | `skill-optimizer` | P0 | PROPOSED | AP-027, AP-073 | Audyt frontmatter, grafu referencji, sprzeczności, duplikacji, rozmiaru kontekstu i fałszywych alarmów; test regresji pakietu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-073 | 0.40.0 | `autopilot-orchestrator` | P0 | PARTIAL | AP-026, AP-028 | Wydziel koordynację z github-batch-operator; jeden właściciel kolejki, routing intencji, brak rekurencyjnego uruchamiania; test zgodności dotychczasowych poleceń. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-074 | 0.40.0 | `plugin-discovery-engine` | P0 | PARTIAL | AP-029, AP-073 | Ponownie odkrywaj rzeczywiste narzędzia i skills przy zmianie zadania; rozróżniaj dostępność, autoryzację i użycie; test brakującego narzędzia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-075 | 0.40.0 | `skill-optimizer` | P0 | PARTIAL | AP-027, AP-073 | Audyt frontmatter, grafu referencji, sprzeczności, duplikacji, rozmiaru kontekstu i fałszywych alarmów; test regresji pakietu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-076 | 0.40.0 | `skill-generator` | P1 | PROPOSED | AP-075 | Twórz SKILL.md, referencje, schematy, przykłady i testy na izolowanej gałęzi; waliduj format, nazwy, zakres i zgodność przed zapisaniem. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-077 | 0.40.1 | `autonomous-task-loop` | P0 | PROPOSED | AP-030, AP-031, AP-073 | Jedna sesja, sekwencja wybierz–wykonaj–zapisz–zweryfikuj–kontynuuj; respektuj budżet, blokady i rzeczywiste limity hosta; test wznowienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-078 | 0.40.1 | `persistent-memory-manager` | P0 | PROPOSED | AP-030, AP-032, AP-077 | Trwały autoryzowany magazyn stanu, SHA, revision/CAS, deduplikacja, minimalizacja danych i odzyskanie po restarcie. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
@@ -220,3 +220,6 @@ SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatte
 
 ## Zasady aktualizacji
 Nowe zadania otrzymują kolejne nieużyte AP-ID, istniejących nie renumerować. Przeniesienie do innego wydania zmienia pole wydania, nie identyfikator. Dowody i oryginalne identyfikatory zachować. Status DONE wymaga dowodu spełnienia całego pakietu. Nie licz pakietów lub samych commitów jako celów atomowych. Rejestr JSON odpowiada tej tabeli.
+
+### Stan profili 0.39.9-2
+AP-073–075: zapisano pierwsze instrukcje; PARTIAL do pełnego spełnienia kryteriów i rzeczywistej ewaluacji hosta. Pozostałe profile nie są implementowane przez sam wpis w roadmapie.
