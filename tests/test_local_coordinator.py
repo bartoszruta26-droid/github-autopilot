@@ -764,3 +764,26 @@ class EventSemanticsTests(unittest.TestCase):
         self.assertTrue(_event_step_valid(claim, dict(claim, revision=2, kind="REVISION")))
         self.assertFalse(_event_step_valid(claim, dict(claim, revision=2, state="VERIFY",
                                                        kind="TRANSITION", attempts=2)))
+
+class ReceiptIntegrityTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+    absence = ClaimLifecycleTests.absence
+
+    def test_verification_receipt_cannot_certify_second_task(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        self.verify(a["taskKey"])
+        b = self.task_record(task_id="next", operation_key="next", head="b"*40)
+        self.claim(b["taskKey"], observed_head="b"*40)
+        self.submit(b["taskKey"], generation=2, result_head="c"*40)
+        kw = dict(observed_commit="c"*40, observed_head="c"*40, ci_head="c"*40)
+        with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
+            self.verify(b["taskKey"], **kw)
+        self.assertEqual(self.verify(b["taskKey"], evidence_id="new-proof", **kw)["state"], "DONE")

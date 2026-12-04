@@ -469,8 +469,11 @@ class LocalCoordinator:
                 tests_required=True, ci_head=ci_head, ci_status=ci_status)
             if not verdict["verified"] or observed_head != sha:
                 raise CoordinatorConflict("Result or required CI not independently verified")
+            receipt = _digest("verification-v1", evidence_id)
+            if db.execute("SELECT 1 FROM task_results WHERE evidence=?", (receipt,)).fetchone():
+                raise CoordinatorConflict("Verification evidence already consumed")
             db.execute("UPDATE task_results SET evidence=?, verifier=? WHERE task=?",
-                       (_digest("verification-v1", evidence_id), session["key"], row["key"]))
+                       (receipt, session["key"], row["key"]))
             db.execute("UPDATE tasks SET state='DONE', revision=revision+1 WHERE key=?",
                        (row["key"],))
             return self._view(self._task(db, task_key, session))
