@@ -1,0 +1,60 @@
+name: AP-109 bounded native process adapter
+on:
+  pull_request:
+    paths:
+      - 'autopilot/native_process*.py'
+      - 'tests/test_native_process_adapter.py'
+      - 'native/identity/**'
+      - '.github/workflows/native-process-adapter.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record source and test adapter contract
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -x /usr/bin/python3
+          mkdir -p .process-evidence
+          git rev-parse HEAD > .process-evidence/source-sha.txt
+          rustc --version --verbose > .process-evidence/rustc.txt
+          python -m unittest discover -s tests -p test_native_process_adapter.py -v
+      - name: Build trusted Rust and exercise actual process adapter
+        run: |
+          set -euo pipefail
+          cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
+          binary=native/identity/target/release/autopilot-native-identity
+          python -m autopilot.native_process_check --binary "$binary" --sha256 "$(sha256sum "$binary" | cut -d ' ' -f1)" --source-sha "$(git rev-parse HEAD)" > .process-evidence/report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path(".process-evidence")
+          r=json.loads((root/"report.json").read_text())
+          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
+          assert r["validNativeCases"]>0 and r["invalidRejectedBeforeLaunch"]>0
+          assert r["validNativeCases"]+r["invalidRejectedBeforeLaunch"]==379
+          assert r["resourceCeilingsVerified"] is True and r["failureFixturesRejected"]==3
+          assert r["productionEnabled"] is False and r["hostSpeedup"] is None
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap109-process-${{ github.run_id }}
+          path: .process-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
