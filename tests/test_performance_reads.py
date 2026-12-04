@@ -49,3 +49,13 @@ class ReadOptimizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             deduplicate_context([rows[0],dict(rows[1],commit="b"*40)],
                                 authorized=True,scope_id="s",budget_bytes=8)
+
+
+    def test_cache_optional_repository_and_prefix_boundary(self):
+        from autopilot.performance_reads import ImmutableReadCache,git_blob_sha
+        cache=ImmutableReadCache("scope",repository="owner/repo",prefixes=["src"])
+        args=dict(authorized=True,scope_id="scope",blob_sha=git_blob_sha(b"a"))
+        cache.put("OWNER/REPO","a"*40,"src/a",b"a",complete=True,**args)
+        for repo,path in (("other/repo","src/a"),("owner/repo","src2/a")):
+            with self.subTest(repo=repo,path=path),self.assertRaises(PermissionError):
+                cache.get(repo,"a"*40,path,**args)
