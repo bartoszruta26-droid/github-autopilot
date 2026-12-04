@@ -30,7 +30,7 @@ def decode_message(raw):
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         raise ValueError("Invalid wire length or type")
     try:
-        value = json.loads(raw.decode("utf-8", errors="strict"), object_pairs_hook=_unique_object,
+        value = json.loads(raw.decode("ascii", errors="strict"), object_pairs_hook=_unique_object,
                            parse_float=_reject_number, parse_constant=_reject_number)
     except (ValueError, RecursionError):
         raise ValueError("Invalid Bridge JSON") from None
@@ -39,10 +39,18 @@ def decode_message(raw):
     pending = [(value, 1)]
     while pending:
         item, depth = pending.pop()
-        if type(item) is list or depth > 3:
-            raise ValueError("Invalid Bridge JSON nesting")
         if type(item) is dict:
+            if depth > 2 or any(any(ord(c) >= 127 for c in key) for key in item):
+                raise ValueError("Invalid Bridge JSON object")
             pending.extend((child, depth + 1) for child in item.values())
+        elif type(item) is str:
+            if any(ord(c) >= 127 for c in item):
+                raise ValueError("Invalid Bridge JSON string")
+        elif type(item) is int:
+            if not -(2**63) <= item < 2**63:
+                raise ValueError("Invalid Bridge JSON integer")
+        else:
+            raise ValueError("Invalid Bridge JSON type")
     return value
 
 
