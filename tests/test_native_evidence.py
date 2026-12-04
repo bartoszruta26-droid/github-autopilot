@@ -73,3 +73,26 @@ class NativeEvidenceTests(unittest.TestCase):
             _unique_pairs([("sourceSha",SHA),("sourceSha","c"*40)])
         with self.assertRaises(ValueError):
             _invalid_constant("NaN")
+
+
+class ProvenanceTests(unittest.TestCase):
+    def test_explicit_report_schema_cannot_be_substituted(self):
+        for ffi in (False, True):
+            report=fixture(ffi)
+            wrong="APNC1-COMPARE-1" if ffi else "APNC1-FFI-2"
+            with self.assertRaises(ValueError):
+                validate_report(report,source_sha=SHA,digests=DIGESTS,repeats=REPEATS,expected_schema=wrong)
+
+    def test_exact_provenance_receipt(self):
+        from autopilot.native_evidence import validate_provenance
+        receipt=dict(headSha=SHA,treeSha="d"*40,runId=42,runAttempt=1,job="compare")
+        expected=dict(source_sha=SHA,tree_sha="d"*40,run_id=42,run_attempt=1,job="compare")
+        validate_provenance(receipt,**expected)
+        for key,value in (("headSha","e"*40),("treeSha","e"*40),("runId",43),("runAttempt",True),("job","other")):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_provenance(dict(receipt,**{key:value}),**expected)
+        with self.assertRaises(ValueError):
+            validate_provenance(dict(receipt,extra=True),**expected)
+        for key,value in (("run_id",True),("run_attempt",0),("tree_sha","bad"),("job","")):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_provenance(receipt,**dict(expected,**{key:value}))
