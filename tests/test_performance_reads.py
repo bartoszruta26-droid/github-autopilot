@@ -17,3 +17,22 @@ class ReadOptimizationTests(unittest.TestCase):
                 plan_reads([row],authorized=True,scope_id="scope")
         with self.assertRaises(PermissionError):
             plan_reads([req()],authorized=False,scope_id="scope")
+
+
+    def test_cache_integrity_scope_and_eviction(self):
+        from autopilot.performance_reads import ImmutableReadCache,git_blob_sha
+        cache=ImmutableReadCache("scope",max_bytes=3,max_entries=2)
+        args=dict(authorized=True,scope_id="scope")
+        a=("owner/repo","a"*40,"a.py")
+        b=("owner/repo","a"*40,"b.py")
+        sha=git_blob_sha(b"aa")
+        self.assertTrue(cache.put(*a,b"aa",blob_sha=sha,complete=True,**args))
+        self.assertEqual(cache.get(*a,blob_sha=sha,**args),b"aa")
+        with self.assertRaises(PermissionError):
+            cache.get(*a,blob_sha=sha,authorized=True,scope_id="other")
+        with self.assertRaises(ValueError):
+            cache.put(*a,b"ab",blob_sha=sha,complete=True,**args)
+        cache.put(*b,b"aa",blob_sha=sha,complete=True,**args)
+        self.assertIsNone(cache.get(*a,blob_sha=sha,**args))
+        cache.clear()
+        self.assertIsNone(cache.get(*b,blob_sha=sha,**args))
