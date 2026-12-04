@@ -81,8 +81,18 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
         valid = version_valid and sha_valid and reason == "PINNED_SOURCE_OBSERVED"
     elif mode == "DIRECT_GITHUB":
         valid = version is None and sha is None and reason == "INDEPENDENT_SCOPE_AUTHORIZED"
-    elif mode in ("PENDING", "BLOCKED"):
-        valid = version is None and sha is None
+    elif mode == "PENDING":
+        valid = version is None and sha is None and (
+            (action == "CHECK_TARGET_ACCESS" and reason == "ACCESS_NOT_OBSERVED")
+            or (action == "READ_FALLBACK_SOURCE"
+                and reason == "NO_VERIFIED_INSTRUCTION_SOURCE"
+                and plan.get("sourceRepository") == _SOURCE
+                and plan.get("manifestPath") == _MANIFEST
+                and plan.get("skillPath") == _SKILL))
+    elif mode == "BLOCKED":
+        valid = version is None and sha is None and reason in (
+            "GITHUB_UNAVAILABLE", "REPOSITORY_ACCESS_UNCONFIRMED",
+            "NO_VERIFIED_INSTRUCTION_SOURCE")
     else:
         valid = False
     expected_modes = (("NATIVE", "FALLBACK", "DIRECT_GITHUB")
