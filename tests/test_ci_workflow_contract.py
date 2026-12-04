@@ -29,6 +29,7 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_local_coordinator.py",
                       "test_multi_repo.py", "test_time_budget.py", "test_portfolio_budget.py",
                       "test_benchmark.py", "test_performance_trace.py", "test_performance_gate.py",
+                      "test_performance_evidence.py", "test_performance_benchmark.py",
                       "test_immutable_cache.py", "test_read_batch.py", "test_context_bundle.py",
                       "test_incremental_analysis.py", "test_test_selection.py", "test_parallel_wave.py",
                       "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py",
@@ -171,3 +172,15 @@ class CoordinatorPreflightContractTests(unittest.TestCase):
         self.assertIn("run: python -m compileall -q autopilot tests publication",
                       verify[start:end])
         self.assertNotIn("continue-on-error", verify[start:end])
+
+class MeasuredPerformanceContractTests(unittest.TestCase):
+    def test_synthetic_benchmark_is_required_and_retains_exact_checkout_report(self):
+        verify=WORKFLOW.read_text(encoding="utf-8").split("\n  bwe-cpu:",1)[0]
+        start=verify.index("- name: Measure synthetic immutable read planner")
+        end=verify.index("- name: Install audio test dependencies")
+        self.assertLess(start,end)
+        segment=verify[start:end]
+        self.assertIn('--source-sha "$(git rev-parse HEAD)"',segment)
+        self.assertIn(".autopilot-state/performance-benchmark.json",segment)
+        self.assertIn('d["observation"]=="SYNTHETIC"',segment)
+        self.assertNotIn("continue-on-error",segment)
