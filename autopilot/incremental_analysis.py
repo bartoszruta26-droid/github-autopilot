@@ -72,14 +72,17 @@ def select_fast_tests(changed, mapping, *, inventory, complete, authorized):
             "fullCIRequired":True}
 
 
-def independent_wave(tasks, *, authorized, max_workers):
+def independent_wave(tasks, *, authorized, max_workers, conflict_policy="branch"):
     """Plan a wave across distinct branches; no dispatch or host concurrency claim."""
     from autopilot.bootstrap import validate_branch_name
     if authorized is not True:
         raise PermissionError("Wave planning not authorized")
     if type(max_workers) is not int or not 1<=max_workers<=24 or not isinstance(tasks,(list,tuple)):
         raise ValueError("Invalid local worker bound or tasks")
+    if conflict_policy not in ("branch","repository"):
+        raise ValueError("Invalid resource policy")
     seen,operations,resources=set(),set(),set()
+    heads={}
     selected,excluded=[],[]
     for t in tasks:
         if not isinstance(t,dict) or set(t)!={"id","operation","repository","branch","head","ready"}:
@@ -88,7 +91,10 @@ def independent_wave(tasks, *, authorized, max_workers):
             raise ValueError("Invalid task identity or readiness")
         repo,head,_=immutable_read_key(t["repository"],t["head"],"README.md")
         branch=validate_branch_name(t["branch"])
-        resource=(repo,branch)
+        resource=(repo,branch) if conflict_policy=="branch" else (repo,)
+        if (repo,branch) in heads and heads[(repo,branch)]!=head:
+            raise ValueError("Conflicting observed branch HEAD")
+        heads[(repo,branch)]=head
         if t["id"] in seen or t["operation"] in operations:
             raise ValueError("Duplicate candidate identity")
         seen.add(t["id"]); operations.add(t["operation"])

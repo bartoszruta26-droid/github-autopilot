@@ -57,3 +57,13 @@ class IncrementalAnalysisTests(unittest.TestCase):
         self.assertIn("BUILD_OR_CI_CHANGE",result["reasons"])
         with self.assertRaises(ValueError):
             select_fast_tests([],**dict(args,inventory=[]))
+
+
+    def test_wave_rejects_conflicting_heads_and_supports_repository_exclusion(self):
+        from autopilot.incremental_analysis import independent_wave
+        a=dict(id="a",operation="a",repository="o/r",branch="dev",head="a"*40,ready=True)
+        b=dict(a,id="b",operation="b",branch="other")
+        self.assertEqual(len(independent_wave([a,b],authorized=True,max_workers=3,
+                           conflict_policy="repository")["selected"]),1)
+        with self.assertRaises(ValueError):
+            independent_wave([a,dict(b,branch="dev",head="b"*40)],authorized=True,max_workers=3)
