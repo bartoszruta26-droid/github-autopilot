@@ -119,3 +119,19 @@ class BoundedDocumentsTests(unittest.TestCase):
             z.writestr("żółć/plik 1.txt",b"x")
         self.assertIn("żółć/plik 1.txt",inspect_zip(out.getvalue()))
         self.assertEqual(inspect_zip(archive([])),{})
+
+
+    def test_hidden_expansion_behind_forged_size_and_crc_is_rejected(self):
+        import struct,zlib
+        for method in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):
+            raw=bytearray(archive([("a",b"abc"+b"x"*1000)],method))
+            central=raw.index(bytes.fromhex("504b0102"))
+            prefix_crc=zlib.crc32(b"abc")
+            # Both local and central metadata describe only the first 3 bytes.
+            # ZipExtFile may return that valid-CRC prefix and hide the suffix.
+            struct.pack_into("<I",raw,14,prefix_crc)
+            struct.pack_into("<I",raw,22,3)
+            struct.pack_into("<I",raw,central+16,prefix_crc)
+            struct.pack_into("<I",raw,central+24,3)
+            with self.subTest(method=method),self.assertRaises(ValueError):
+                inspect_zip(bytes(raw))
