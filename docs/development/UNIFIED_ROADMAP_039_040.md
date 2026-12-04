@@ -21,15 +21,15 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 | 0.39.7 | Neuronowe audio | AP-021–AP-022 | 2 |
 | 0.39.8 | Stabilność i transport | AP-023–AP-024 | 2 |
 | 0.39.9 | Zamknięcie linii 0.39 | AP-025–AP-025 | 1 |
-| 0.40.0 | Uzgodnienie kodu, audyt i wspólny kontrakt | AP-026–AP-029 | 4 |
-| 0.40.1 | Rdzeń koordynatora i izolacja | AP-030–AP-032 | 3 |
-| 0.40.2 | Niezawodność rozproszonego wykonania | AP-033–AP-035 | 3 |
-| 0.40.3 | Application Control Gateway — Linux i interfejsy | AP-036–AP-041 | 6 |
-| 0.40.4 | Super Apka — Android Bridge i przeglądarka | AP-042–AP-047, AP-069–AP-072 | 10 |
+| 0.40.0 | Uzgodnienie kodu, audyt i wspólny kontrakt | AP-026–AP-029, AP-073–AP-076 | 8 |
+| 0.40.1 | Rdzeń koordynatora i izolacja | AP-030–AP-032, AP-077–AP-080 | 7 |
+| 0.40.2 | Niezawodność rozproszonego wykonania | AP-033–AP-035, AP-081–AP-084 | 7 |
+| 0.40.3 | Application Control Gateway — Linux i interfejsy | AP-036–AP-041, AP-085–AP-088 | 10 |
+| 0.40.4 | Super Apka — Android Bridge i przeglądarka | AP-042–AP-047, AP-069–AP-072, AP-089–AP-092 | 14 |
 | 0.40.5 | Julia, Work, Codex i zdarzenia | AP-048–AP-050 | 3 |
-| 0.40.6 | EDGE-40 i lokalna AI | AP-051–AP-056 | 6 |
+| 0.40.6 | EDGE-40 i lokalna AI | AP-051–AP-056, AP-093–AP-093 | 7 |
 | 0.40.7 | Planowanie globalne i panel | AP-057–AP-059 | 3 |
-| 0.40.8 | Moodle i współpraca aplikacji | AP-060–AP-065 | 6 |
+| 0.40.8 | Moodle i współpraca aplikacji | AP-060–AP-065, AP-094–AP-096 | 9 |
 | 0.40.9 | Integracja, migracja i wydanie | AP-066–AP-068 | 3 |
 
 ## 0.39.5-6 — Domknięcie aktualnego kandydata
@@ -184,6 +184,39 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 | AP-066 | Testy rozproszonego Control Center | C40-25 | READY | AP-047, AP-033, AP-035, AP-041, AP-049, AP-050, AP-056, AP-059 | Awarie, restart, stale lease, duplicate receipt, niedostępny koordynator, test bezpieczeństwa i benchmark; scenariusze aplikacji. |
 | AP-067 | Pilotaż rzeczywistych sesji 3, następnie 6+ | C40-26 | READY | AP-066 | Autoryzowane sesje, rzeczywiste claim/receipt, brak duplikacji; niedostępność hosta = jawna blokada. |
 | AP-068 | Migracja, rollback i wydanie 0.40 | C40-27 | READY | AP-066, AP-067 | Zachować dane i wszystkie wcześniejsze funkcje, zgodność, CI, review, dokładny pakiet i odczyt po autoryzowanej publikacji. |
+
+## Modularizacja skills — AP-073–AP-096
+
+SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatter, warunkami aktywacji, zakresem i zależnościami; potrzebne referencje, schematy, przykłady oraz testy; poziomy VERBOSE/DEBUG 0–4 i 🤖; kontrolę uprawnień, fallback i kryteria dowodu. Wydzielaj istniejący kod i instrukcje zamiast duplikować. Zachowaj github-batch-operator jako kompatybilny punkt wejścia, jeden właściciel koordynacji i źródło prawdy dla checkpointów. Testy statyczne/lokalne nie dowodzą wykonania przez hosta. DONE wymaga sprawdzonego zapisu, zgodności pakietu, CI i adekwatnych dowodów hosta. Brak rzeczywistego narzędzia = BLOCKED/HANDOFF_READY zgodnie z kontraktem. Status PROPOSED oznacza zaplanowanie, nie implementację. Priorytety P0 rdzeń, P1 podstawowy, P2 specjalistyczny; zależności mają pierwszeństwo przed numerem planowanego wydania.
+
+| ID | Wydanie | Skill | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|---|
+| AP-073 | 0.40.0 | `autopilot-orchestrator` | P0 | PROPOSED | AP-026, AP-028 | Wydziel koordynację z github-batch-operator; jeden właściciel kolejki, routing intencji, brak rekurencyjnego uruchamiania; test zgodności dotychczasowych poleceń. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-074 | 0.40.0 | `plugin-discovery-engine` | P0 | PROPOSED | AP-029, AP-073 | Ponownie odkrywaj rzeczywiste narzędzia i skills przy zmianie zadania; rozróżniaj dostępność, autoryzację i użycie; test brakującego narzędzia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-075 | 0.40.0 | `skill-optimizer` | P0 | PROPOSED | AP-027, AP-073 | Audyt frontmatter, grafu referencji, sprzeczności, duplikacji, rozmiaru kontekstu i fałszywych alarmów; test regresji pakietu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-076 | 0.40.0 | `skill-generator` | P1 | PROPOSED | AP-075 | Twórz SKILL.md, referencje, schematy, przykłady i testy na izolowanej gałęzi; waliduj format, nazwy, zakres i zgodność przed zapisaniem. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-077 | 0.40.1 | `autonomous-task-loop` | P0 | PROPOSED | AP-030, AP-031, AP-073 | Jedna sesja, sekwencja wybierz–wykonaj–zapisz–zweryfikuj–kontynuuj; respektuj budżet, blokady i rzeczywiste limity hosta; test wznowienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-078 | 0.40.1 | `persistent-memory-manager` | P0 | PROPOSED | AP-030, AP-032, AP-077 | Trwały autoryzowany magazyn stanu, SHA, revision/CAS, deduplikacja, minimalizacja danych i odzyskanie po restarcie. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-079 | 0.40.1 | `context-budget-manager` | P0 | PROPOSED | AP-073, AP-078 | Dobór kontekstu, kompresja historii bez utraty SHA/ID, warunków zgody i nieuzgodnionych skutków; nie wnioskuj o ukrytych limitach. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-080 | 0.40.1 | `adaptive-reasoning` | P1 | PROPOSED | AP-073, AP-079 | Profile 1–4 etapów analizy, krytyki i weryfikacji według ryzyka; nie deklaruj sterowania wewnętrznymi ustawieniami modelu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-081 | 0.40.2 | `self-healing-engine` | P0 | PROPOSED | AP-034, AP-035, AP-077 | Klasyfikacja awarii, do trzech kontrolowanych prób, uzgodnienie nieznanego zapisu, Retry-After, alternatywny wykonawca i BLOCKED. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-082 | 0.40.2 | `scheduler-recovery` | P0 | PROPOSED | AP-033, AP-078, AP-081 | Odzyskuj przerwany przebieg na podstawie realnych obserwacji i checkpointu; bez obietnicy monitorowania w tle lub tworzenia harmonogramu bez zgody. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-083 | 0.40.2 | `live-telemetry-engine` | P0 | PROPOSED | AP-073, AP-077 | ROBOT-ALWAYS, VERBOSE/DEBUG 0–4, bezpieczne dowody, czas obserwowany i liczniki; UNKNOWN zamiast fikcyjnych pomiarów; test wszystkich poziomów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-084 | 0.40.2 | `automatic-test-engine` | P0 | PROPOSED | AP-075, AP-081 | Dobór testów jednostkowych/integracyjnych/regresyjnych, dokładny SHA, red-green gdzie możliwe, odczyt CI i brak fikcyjnego PASS. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-085 | 0.40.3 | `repository-intelligence` | P1 | PROPOSED | AP-079, AP-084 | Mapa drzewa, symboli i zależności na przypiętym SHA; odróżniaj metadane od treści; ogranicz zbędne odczyty. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-086 | 0.40.3 | `deep-code-auditor` | P1 | PROPOSED | AP-084, AP-085 | Wieloprzebiegowy audyt poprawności, bezpieczeństwa, wydajności i architektury; dowody plik/linia/SHA, deduplikacja usterek. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-087 | 0.40.3 | `release-manager` | P0 | PROPOSED | AP-084, AP-086 | Kontrolowane wersjonowanie, PR, CI, merge, deterministyczny ZIP, expected_release_id i niezależny readback; zgoda i bramki per operacja. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-088 | 0.40.3 | `performance-optimizer` | P1 | PROPOSED | AP-083, AP-085 | Mierz odczyty, czas i koszty przed/po; cache tylko niezmienne dane; nie obchodź limitów dostawców ani nie wymyślaj benchmarków. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-089 | 0.40.4 | `application-bridge` | P1 | PROPOSED | AP-036, AP-046, AP-069, AP-074 | Typowane capabilities/command/receipt, autoryzowany relay, scope i idempotencja; test odmowy i realnego połączenia, brak transportu = HANDOFF_READY. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-090 | 0.40.4 | `browser-operator` | P1 | PROPOSED | AP-039, AP-070, AP-071, AP-089 | Rozpoznanie read-only vs sterowanie, dozwolone strony i operacje, niezależny wynik oraz transfer; bez obchodzenia uwierzytelnienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-091 | 0.40.4 | `plugin-composer` | P1 | PROPOSED | AP-074, AP-089 | Łańcuchy integracji na podstawie schematów i rzeczywistych capabilities; sprawdzaj scope, koszt, kontrakty wejścia/wyjścia i fallback. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-092 | 0.40.4 | `parallel-task-manager` | P1 | PROPOSED | AP-031, AP-033, AP-035, AP-077 | Równoległość wyłącznie dla dostępnych wykonawców i niezależnych zasobów; claim, lease, fencing, izolacja, deduplikacja i test konfliktu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-093 | 0.40.6 | `onnx-runtime-manager` | P2 | PROPOSED | AP-051, AP-052, AP-053, AP-056, AP-089 | Licencja i SHA modeli, opset, RAM, CPU/GPU/NPU według rzeczywistego providera, benchmark, bezpieczny fallback i brak fikcyjnej akceleracji. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-094 | 0.40.8 | `multimedia-production` | P2 | PROPOSED | AP-002, AP-063, AP-091 | Dobór dostępnych generatorów, prawa i zgody, kontrola audio/wideo/grafiki, pełny odczyt bajtów i hash, rejestr artefaktów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-095 | 0.40.8 | `course-production-engine` | P1 | PROPOSED | AP-060, AP-061, AP-064, AP-065, AP-078 | Program, rozdziały, bibliografia, GIFT/Moodle, multimedia, checkpointy i bramki jakości; używaj istniejących profili kursowych zamiast duplikować. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-096 | 0.40.8 | `knowledge-research-engine` | P1 | PROPOSED | AP-061, AP-074, AP-079 | Dobór źródeł, daty i cytowania, rozróżnianie źródła od twierdzenia, weryfikacja dokumentacji; brak zmyślonych bibliografii. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+
+Łącznie: 96 pakietów AP (72 dotychczasowe + 24 nowe). Nowe moduły są warstwą modularizacji nad powiązanymi pakietami, nie podwójnym liczeniem wykonania. Plan końcowej integracji AP-068 obejmuje regresję zgodności 24 modułów. W razie zależności niewykonanych w danej wersji przenieś wykonanie na późniejszy etap, bez zmiany ID.
 
 ## Zasady aktualizacji
 Nowe zadania otrzymują kolejne nieużyte AP-ID, istniejących nie renumerować. Przeniesienie do innego wydania zmienia pole wydania, nie identyfikator. Dowody i oryginalne identyfikatory zachować. Status DONE wymaga dowodu spełnienia całego pakietu. Nie licz pakietów lub samych commitów jako celów atomowych. Rejestr JSON odpowiada tej tabeli.

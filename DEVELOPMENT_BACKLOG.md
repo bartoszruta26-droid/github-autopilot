@@ -89,8 +89,22 @@ L-01..L-07 przeniesiono do zakresu 0.39.5 na wyraźne polecenie użytkownika. Sz
 0.41 kontrolowane uczenie się procedur i portfel; 0.42 profile programistyczne/edukacyjne; 0.43 przenośność i opcjonalny GitLab; 0.44 wydajność i pomiary Chat/Work/mobile; 1.0 RC testy integracyjne, licencje i A/B; 1.0 audyt końcowy.
 
 
-## Ujednolicona numeracja AP-001–AP-072 (projekt reorganizacji)
+## Ujednolicona numeracja AP-001–AP-096 (projekt reorganizacji)
 Zobacz [jednolitą kolejkę 0.39–0.40](docs/development/UNIFIED_ROADMAP_039_040.md) i [rejestr JSON](docs/development/UNIFIED_ROADMAP_039_040.json). Po zatwierdzeniu stosować AP-ID jako nadrzędne identyfikatory pakietów roboczych. Wszystkie stare ID, szczegółowe kryteria, historia i bramki wydawnicze pozostają zachowane; reorganizacja nie jest dowodem ukończenia ani zgodą na publikację, scalenie lub nowe harmonogramy.
 
 ## Integracja mObywatel i przeglądarka
 AP-046 pozostaje kontraktem bazowym AB-22. Nowe AP-069–072 w etapie 0.40.4 rozwijają autoryzowanego klienta, osadzoną przeglądarkę Via-style, ograniczone publiczne capabilities oraz pilotaż. [Backlog AB-01–36](https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/70857205dd1aa48f95033ad74ce7135ae8131a73/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md). Nie zmieniać statusów starszych zadań, nie zakładać bezpośredniego dostępu hosta do Androida ani licencji na pełny kod Via.
+
+## Modularizacja 24 skills AutoPilot
+
+Dopisano AP-073–AP-096 do [jednolitej roadmapy](docs/development/UNIFIED_ROADMAP_039_040.md) i jej rejestru JSON. Zachowano wszystkie AP-001–AP-072 oraz stare aliasy. Nowe pakiety mają priorytety P0–P2, kryteria akceptacji, zależności i stan PROPOSED. Wspólna bramka SKILL-ACCEPTANCE wymaga zachowania kompatybilności github-batch-operator, bezpieczeństwa, dowodów, testów i rzeczywistej dostępności hosta. Nie oznacza wdrożenia ani zgody na publikację.
+
+| Wydanie | Nowe pakiety | Skills |
+|---|---|---|
+| 0.40.0 | AP-073–AP-076 | autopilot-orchestrator, plugin-discovery-engine, skill-optimizer, skill-generator |
+| 0.40.1 | AP-077–AP-080 | autonomous-task-loop, persistent-memory-manager, context-budget-manager, adaptive-reasoning |
+| 0.40.2 | AP-081–AP-084 | self-healing-engine, scheduler-recovery, live-telemetry-engine, automatic-test-engine |
+| 0.40.3 | AP-085–AP-088 | repository-intelligence, deep-code-auditor, release-manager, performance-optimizer |
+| 0.40.4 | AP-089–AP-092 | application-bridge, browser-operator, plugin-composer, parallel-task-manager |
+| 0.40.6 | AP-093–AP-093 | onnx-runtime-manager |
+| 0.40.8 | AP-094–AP-096 | multimedia-production, course-production-engine, knowledge-research-engine |
