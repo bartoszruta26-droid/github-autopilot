@@ -81,8 +81,18 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
         valid = version_valid and sha_valid and reason == "PINNED_SOURCE_OBSERVED"
     elif mode == "DIRECT_GITHUB":
         valid = version is None and sha is None and reason == "INDEPENDENT_SCOPE_AUTHORIZED"
-    elif mode in ("PENDING", "BLOCKED"):
-        valid = version is None and sha is None
+    elif mode == "PENDING":
+        valid = version is None and sha is None and (
+            (action == "CHECK_TARGET_ACCESS" and reason == "ACCESS_NOT_OBSERVED")
+            or (action == "READ_FALLBACK_SOURCE"
+                and reason == "NO_VERIFIED_INSTRUCTION_SOURCE"
+                and plan.get("sourceRepository") == _SOURCE
+                and plan.get("manifestPath") == _MANIFEST
+                and plan.get("skillPath") == _SKILL))
+    elif mode == "BLOCKED":
+        valid = version is None and sha is None and reason in (
+            "GITHUB_UNAVAILABLE", "REPOSITORY_ACCESS_UNCONFIRMED",
+            "NO_VERIFIED_INSTRUCTION_SOURCE")
     else:
         valid = False
     expected_modes = (("NATIVE", "FALLBACK", "DIRECT_GITHUB")
@@ -200,11 +210,11 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
         return result("RECONCILE_WRITE")
     if failure == "INVALID_INPUT":
         return result("REVIEW_INPUT")
+    if attempts >= MAX_OPERATION_ATTEMPTS:
+        return result("CHANGE_STRATEGY")
     if stage == "WRITE":
         if failure == "CONFLICT" or not head_fresh:
             return result("REPLAN_WRITE")
-    if attempts >= MAX_OPERATION_ATTEMPTS:
-        return result("CHANGE_STRATEGY")
     if failure in ("UNKNOWN", "CONFLICT"):
         return result("INSPECT")
     return result("RETRY", next_attempt=attempts + 1)

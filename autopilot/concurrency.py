@@ -75,6 +75,15 @@ def exclusive_file_lock(path):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise ResourceBusy("Local resource already locked") from exc
+        # Recheck the pathname after acquisition: an unlinked/replaced
+        # sidecar would otherwise leave cooperating writers on different inodes.
+        held = os.fstat(fd)
+        named = lock.lstat()
+        if (held.st_dev, held.st_ino) != (named.st_dev, named.st_ino):
+            raise ValueError("Lock pathname changed during acquisition")
+        if (not stat.S_ISREG(held.st_mode) or held.st_nlink != 1
+                or held.st_uid != os.geteuid() or held.st_mode & 0o077):
+            raise ValueError("Lock metadata changed during acquisition")
         yield
     finally:
         os.close(fd)

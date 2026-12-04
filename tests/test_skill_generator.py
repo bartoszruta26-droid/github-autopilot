@@ -50,3 +50,34 @@ class SkillGeneratorTests(unittest.TestCase):
         for path in ("skills/../other", "skills//x", "skills/x.", "skills/x\\y"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 plan_skill("new-profile", "Focused profile", "Evidence.", {path: "old"})
+
+    def test_inventory_rejects_nonportable_components(self):
+        for part in ("NUL.md", "con.txt", "COM¹", "lpt².json", "bad?name",
+                     "bad*name", 'bad"name', "bad|name", "bad<name", "bad>name",
+                     "\ud800", "name "):
+            with self.subTest(part=part), self.assertRaises(ValueError):
+                plan_skill("new-profile", "Focused profile", "Evidence.",
+                           {"skills/old/" + part: "old"})
+
+    def test_existing_inventory_case_and_unicode_collisions_are_rejected(self):
+        for first, second in (
+                ("skills/Old/a.md", "skills/old/b.md"),
+                ("skills/old/Café.md", "skills/old/Cafe\u0301.md"),
+                ("skills/old/A.md", "skills/old/a.md")):
+            with self.subTest(first=first, second=second), self.assertRaises(ValueError):
+                plan_skill("new-profile", "Focused profile", "Evidence.",
+                           {first: "old", second: "old"})
+
+    def test_existing_inventory_file_directory_collision_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "conflicts with a directory"):
+            plan_skill("new-profile", "Focused profile", "Evidence.",
+                       {"skills/old/reference": "file",
+                        "skills/old/reference/guide.md": "document"})
+
+    def test_portable_unrelated_inventory_allows_new_skill(self):
+        existing = {"skills/old/SKILL.md": "old",
+                    "skills/old/references/żółć.md": "guide",
+                    "assets/logo.svg": "logo"}
+        result = plan_skill("new-profile", "Focused profile", "Evidence.", existing)
+        self.assertEqual(list(result), ["skills/new-profile/SKILL.md"])
+        self.assertEqual(len(existing), 3)

@@ -78,6 +78,7 @@ def _validate(state, projects):
     if _integer(state["revision"], 0, maximum) != len(rows):
         raise ValueError("Reservation revision mismatch")
     seen, counts, last = set(), dict.fromkeys(scope, 0), {}
+    last_attempt = {}
     for i, row in enumerate(rows):
         if not isinstance(row, dict) or set(row) != {"taskKey", "attempt", "estimatedSeconds"}:
             raise ValueError("Invalid reservation")
@@ -88,6 +89,9 @@ def _validate(state, projects):
         _integer(row["estimatedSeconds"], 1, MAX_SECONDS)
         if (key, attempt) in seen:
             raise ValueError("Duplicate reservation")
+        if key in last_attempt and attempt != last_attempt[key] + 1:
+            raise ValueError("Nonconsecutive reservation attempts")
+        last_attempt[key] = attempt
         seen.add((key, attempt))
         repo = key.split("#", 1)[0]
         counts[repo] += 1
@@ -129,6 +133,15 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
         if (task.get("attempts", 0) < attempt or
                 (task["state"] in {"READY", "BLOCKED"} and (key, attempt) not in absences)):
             unresolved.add(key.split("#", 1)[0])
+    # A checkpoint may predate this portfolio's first reservation, but
+    # once charged, subsequent attempts must not silently skip a charge.
+    latest_reserved = {}
+    for key, attempt in seen:
+        latest_reserved[key] = max(attempt, latest_reserved.get(key, 0))
+    gaps = {key for key, attempt in latest_reserved.items()
+            if tasks[key]["state"] in {"READY", "BLOCKED"}
+            and tasks[key].get("attempts", 0) > attempt}
+    unresolved.update(key.split("#", 1)[0] for key in gaps)
     clock = observe_budget(state["clock"], observed_at,
                            reserve_seconds=state["reserveSeconds"])
     updated = deepcopy(state)
@@ -146,7 +159,9 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
             continue
         attempt = task.get("attempts", 0) + 1
         reason = None
-        if (key, attempt) in seen:
+        if key in gaps:
+            reason = "RESERVATION_ATTEMPT_GAP"
+        elif (key, attempt) in seen:
             reason = "RESERVATION_UNRECONCILED"
         elif repo in unresolved:
             reason = "BRANCH_RESERVATION_UNRECONCILED"

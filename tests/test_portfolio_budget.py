@@ -121,3 +121,38 @@ class PortfolioBudgetTests(unittest.TestCase):
     def test_complete_even_with_no_estimates(self):
         self.projects=[project("o/a",100,task("a","DONE"))]
         self.assertEqual(self.plan(self.start(),estimates={},observed_heads={"o/a":SHA})["action"],"COMPLETE")
+
+    def test_out_of_order_or_skipped_saved_reservations_rejected(self):
+        for attempts in ((2, 1), (1, 3)):
+            with self.subTest(attempts=attempts):
+                s = self.start()
+                s["reservations"] = [{"taskKey": "o/a#a", "attempt": n,
+                                      "estimatedSeconds": 60} for n in attempts]
+                s["revision"] = 2
+                with self.assertRaisesRegex(ValueError, "Nonconsecutive"):
+                    self.plan(s)
+
+    def test_first_reservation_can_follow_preportfolio_attempt(self):
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"] = 1
+        s = self.reserve(self.start())
+        self.assertEqual(s["reservations"][0]["attempt"], 2)
+
+    def test_unrecorded_attempt_gap_blocks_entire_branch(self):
+        self.projects[0]["checkpoint"]["tasks"].append(task("second"))
+        self.estimates["o/a#second"] = 10
+        s = self.reserve(self.start())
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"] = 2
+        r = self.plan(s, confirmed_absences=[("o/a#a", 1)])
+        self.assertEqual(r["repository"], "o/b")
+        self.assertEqual(r["excluded"]["o/a#a"], "RESERVATION_ATTEMPT_GAP")
+        self.assertEqual(r["excluded"]["o/a#second"], "BRANCH_RESERVATION_UNRECONCILED")
+        with self.assertRaises(ValueError):
+            self.reserve(s, confirmed_absences=[("o/a#a", 1)])
+
+    def test_interleaved_task_reservations_preserve_per_task_order(self):
+        s = self.reserve(self.start())
+        s = self.reserve(s, repo="o/b", task_id="b")
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"] = 1
+        q = self.reserve(s, confirmed_absences=[("o/a#a", 1)])
+        self.assertEqual([(x["taskKey"], x["attempt"]) for x in q["reservations"]],
+                         [("o/a#a", 1), ("o/b#b", 1), ("o/a#a", 2)])
