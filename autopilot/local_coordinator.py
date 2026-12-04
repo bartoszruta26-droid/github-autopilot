@@ -964,3 +964,28 @@ class LocalCoordinator:
             db.execute("INSERT INTO admission_windows VALUES (?,?,?,?,?,?,0,?)",
                        (key,*scope,now,now+duration_seconds*10**9,start_limit,reserve_seconds))
             return key
+
+    @staticmethod
+    def _active_admission(db, row):
+        return db.execute("SELECT * FROM admission_windows WHERE repository=? AND branch=? "
+                          "ORDER BY opened_ns DESC,key DESC LIMIT 1",
+                          (row["repository"],row["branch"])).fetchone()
+
+    @staticmethod
+    def _admission_view(row, now):
+        if row is None:
+            return None
+        if not (0 <= row["starts"] <= row["start_limit"] <= 1000
+                and 0 <= row["reserve_seconds"]*10**9 < row["deadline_ns"]-row["opened_ns"]):
+            raise CoordinatorConflict("Invalid persisted admission window")
+        remaining = max(0,(row["deadline_ns"]-now)//10**9)
+        return {"windowKey":row["key"],"remainingSeconds":remaining,
+                "remainingStarts":row["start_limit"]-row["starts"],
+                "reserveSeconds":row["reserve_seconds"],"deadlineNs":row["deadline_ns"]}
+
+    def admission(self, session_key, *, worker_id, authorized):
+        """Read the latest durable local window; never expose another scope."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            return self._admission_view(self._active_admission(db, session), self._now(db))

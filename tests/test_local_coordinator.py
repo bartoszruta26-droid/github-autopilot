@@ -976,3 +976,19 @@ class AdmissionWindowTests(unittest.TestCase):
         self.claim(a["taskKey"])
         with self.assertRaisesRegex(CoordinatorConflict, "unresolved"):
             self.open()
+
+    def test_admission_snapshot_is_scoped_and_survives_restart(self):
+        self.fake_clock()
+        key = self.open()
+        self.now += 15*10**9
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+        state = self.store.admission(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual((state["windowKey"],state["remainingSeconds"],
+                          state["remainingStarts"],state["reserveSeconds"]),(key,45,3,5))
+        other = self.register(branch="other")
+        self.assertIsNone(self.store.admission(other, worker_id="worker-a", authorized=True))
+
+    def test_admission_snapshot_denies_unauthorized_access(self):
+        self.open()
+        with self.assertRaises(PermissionError):
+            self.store.admission(self.register(), worker_id="worker-a", authorized=False)
