@@ -247,3 +247,67 @@ class ClaimLifecycleTests(unittest.TestCase):
         self.assertEqual(result["state"], "BLOCKED")
         with self.assertRaises(CoordinatorConflict):
             self.claim(key, expected_revision=result["revision"])
+
+class LeaseTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def fake_clock(self):
+        self.now = 1_000_000_000
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+
+    def test_claim_persists_lease_and_generation(self):
+        self.fake_clock()
+        a = self.task_record()
+        lease = self.claim(a["taskKey"], lease_seconds=10)["lease"]
+        self.assertEqual(lease, {"generation": 1, "attempt": 1,
+            "issuedNs": self.now, "heartbeatNs": self.now,
+            "expiresNs": self.now+10*10**9})
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute("SELECT generation,expires_ns FROM task_leases").fetchone(),
+                             (1, lease["expiresNs"]))
+
+    def test_generation_monotonic_across_tasks_and_restarts(self):
+        self.fake_clock()
+        a = self.task_record()
+        first = self.claim(a["taskKey"])["lease"]["generation"]
+        self.absence(a["taskKey"])
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+        second = self.claim(a["taskKey"], expected_revision=2)["lease"]["generation"]
+        self.absence(a["taskKey"], expected_revision=3)
+        b = self.task_record(task_id="next", operation_key="next")
+        third = self.claim(b["taskKey"])["lease"]["generation"]
+        self.assertEqual((first, second, third), (1, 2, 3))
+
+    def test_bad_lease_duration_does_not_consume_attempt(self):
+        a = self.task_record()
+        for seconds in (0, 3601, True, 2.5):
+            with self.subTest(seconds=seconds), self.assertRaises(ValueError):
+                self.claim(a["taskKey"], lease_seconds=seconds)
+        self.assertEqual(self.claim(a["taskKey"])["attempts"], 1)
+
+    def test_clock_rollback_rejects_claim_without_consuming_attempt(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        self.now -= 1
+        with self.assertRaisesRegex(CoordinatorConflict, "clock regressed"):
+            self.claim(a["taskKey"], expected_revision=2)
+        self.now += 1
+        self.assertEqual(self.claim(a["taskKey"], expected_revision=2)["attempts"], 2)
+
+    def test_independent_branch_has_independent_generation(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        other = self.register(branch="other")
+        b = self.store.register_task(other, worker_id="worker-a", task_id="other",
+            operation_key="other", head="a"*40, authorized=True)
+        self.assertEqual(self.store.claim(other, b["taskKey"], worker_id="worker-a",
+            expected_revision=0, observed_head="a"*40, authorized=True)["lease"]["generation"], 1)

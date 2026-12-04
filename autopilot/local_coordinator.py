@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import sqlite3
 import stat
+import time
 
 from autopilot.concurrency import session_state_key, validate_session_id
 from autopilot.operation_guard import verify_write
@@ -58,10 +59,25 @@ def _revision(value):
     return value
 
 
+def _lease_seconds(value):
+    if type(value) is not int or not 1 <= value <= 3600:
+        raise ValueError("Expected lease duration of 1–3600 seconds")
+    return value
+
+
+def _fence(value):
+    if type(value) is not int or not 1 <= value < 2**63:
+        raise ValueError("Expected positive fencing generation")
+    return value
+
+
 class LocalCoordinator:
     """Dedicated, durable SQLite registry with explicit local scope."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, clock_ns=None):
+        if clock_ns is not None and not callable(clock_ns):
+            raise TypeError("Clock must be callable")
+        self._clock_ns = time.time_ns if clock_ns is None else clock_ns
         path = Path(path)
         if path.is_symlink() or not path.parent.is_dir():
             raise ValueError("Expected a dedicated database in a private directory")
@@ -104,6 +120,17 @@ class LocalCoordinator:
                        "(task TEXT REFERENCES tasks(key), attempt INTEGER NOT NULL, "
                        "evidence TEXT NOT NULL, verifier TEXT NOT NULL REFERENCES sessions(key), "
                        "PRIMARY KEY(task,attempt))")
+            db.execute("CREATE TABLE IF NOT EXISTS coordinator_clock "
+                       "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_ns INTEGER NOT NULL)")
+            db.execute("INSERT OR IGNORE INTO coordinator_clock VALUES (1,0)")
+            db.execute("CREATE TABLE IF NOT EXISTS branch_fences "
+                       "(repository TEXT NOT NULL, branch TEXT NOT NULL, "
+                       "generation INTEGER NOT NULL, PRIMARY KEY(repository,branch))")
+            db.execute("CREATE TABLE IF NOT EXISTS task_leases "
+                       "(task TEXT PRIMARY KEY REFERENCES tasks(key), "
+                       "attempt INTEGER NOT NULL, generation INTEGER NOT NULL, "
+                       "issued_ns INTEGER NOT NULL, heartbeat_ns INTEGER NOT NULL, "
+                       "expires_ns INTEGER NOT NULL)")
 
     def _check_file(self):
         info = self.path.lstat()
@@ -126,6 +153,42 @@ class LocalCoordinator:
             raise
         finally:
             db.close()
+
+    def _now(self, db):
+        """Read the coordinator clock inside the transaction; reject rollback."""
+        now = self._clock_ns()
+        if type(now) is not int or not 0 < now < 2**63 - 3600*10**9:
+            raise ValueError("Invalid coordinator clock")
+        last = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()[0]
+        if now < last:
+            raise CoordinatorConflict("Coordinator clock regressed")
+        db.execute("UPDATE coordinator_clock SET last_ns=? WHERE singleton=1", (now,))
+        return now
+
+    @staticmethod
+    def _lease(db, task_key):
+        row = db.execute("SELECT * FROM task_leases WHERE task=?", (task_key,)).fetchone()
+        if row is None:
+            return None
+        return {"generation": row["generation"], "attempt": row["attempt"],
+                "issuedNs": row["issued_ns"], "heartbeatNs": row["heartbeat_ns"],
+                "expiresNs": row["expires_ns"]}
+
+    def _issue_lease(self, db, row, seconds):
+        now = self._now(db)
+        resource = (row["repository"], row["branch"])
+        old = db.execute("SELECT generation FROM branch_fences WHERE repository=? AND branch=?",
+                         resource).fetchone()
+        generation = 1 if old is None else _fence(old[0]+1)
+        db.execute("INSERT INTO branch_fences VALUES (?,?,?) "
+                   "ON CONFLICT(repository,branch) DO UPDATE SET generation=excluded.generation",
+                   (*resource, generation))
+        db.execute("INSERT INTO task_leases VALUES (?,?,?,?,?,?) "
+                   "ON CONFLICT(task) DO UPDATE SET attempt=excluded.attempt, "
+                   "generation=excluded.generation, issued_ns=excluded.issued_ns, "
+                   "heartbeat_ns=excluded.heartbeat_ns, expires_ns=excluded.expires_ns",
+                   (row["key"], row["attempts"]+1, generation, now, now, now+seconds*10**9))
+        return self._lease(db, row["key"])
 
     @staticmethod
     def _session(db, session_key, worker_id):
@@ -218,11 +281,12 @@ class LocalCoordinator:
             return self._view(self._task(db, task_key, session))
 
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
-              observed_head, authorized):
+              observed_head, authorized, lease_seconds=300):
         """Atomically reserve one task and branch; no external effect is invoked."""
         _authorized(authorized)
         _revision(expected_revision)
         _sha(observed_head)
+        _lease_seconds(lease_seconds)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
@@ -242,7 +306,8 @@ class LocalCoordinator:
                 (session["key"], row["key"], expected_revision))
             if changed.rowcount != 1:
                 raise CoordinatorConflict("Task revision changed")
-            return self._view(self._task(db, task_key, session))
+            lease = self._issue_lease(db, row, lease_seconds)
+            return {**self._view(self._task(db, task_key, session)), "lease": lease}
 
     @staticmethod
     def _require_owner(row, session, revision, states):
