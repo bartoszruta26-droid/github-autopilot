@@ -1,0 +1,94 @@
+name: AP-111 native build reproducibility and dependency inventory
+on:
+  pull_request:
+    paths:
+      - 'native/identity/**'
+      - 'autopilot/native_build_evidence.py'
+      - 'tests/test_native_build_evidence.py'
+      - '.github/workflows/native-build-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record source, toolchains and contract tests
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          mkdir -p .build-evidence
+          git rev-parse HEAD > .build-evidence/source-sha.txt
+          rustc --version --verbose > .build-evidence/rustc.txt
+          g++ --version > .build-evidence/compiler.txt
+          readelf --version > .build-evidence/readelf.txt
+          lscpu > .build-evidence/cpu.txt
+          cargo metadata --offline --locked --format-version 1 --manifest-path native/identity/Cargo.toml > .build-evidence/cargo-metadata.json
+          python -m unittest discover -s tests -p test_native_build_evidence.py -v
+      - name: Build twice with clean output trees
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          CARGO_INCREMENTAL: '0'
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export RUSTFLAGS="-C debuginfo=0 --remap-path-prefix=$(pwd)=/src"
+          for variant in a b; do
+            dest=".build-evidence/$variant"
+            mkdir "$dest"
+            target="$(mktemp -d)"
+            cargo build --offline --locked --release --target-dir "$target" --manifest-path native/identity/Cargo.toml
+            cp "$target/release/autopilot-native-identity" "$dest/rust-cli"
+            cp "$target/release/libautopilot_native_identity.so" "$dest/rust.so"
+            common=(-std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY "-ffile-prefix-map=$(pwd)=/src")
+            g++ "${common[@]}" native/identity/cpp/main.cpp -o "$dest/cpp.so"
+            if [[ "$EXPECTED_ARCH" == aarch64 ]]; then
+              g++ "${common[@]}" -DAP_USE_NEON native/identity/cpp/main.cpp native/identity/cpp/path_scan_neon.cpp -o "$dest/optimized.so"
+            else
+              g++ "${common[@]}" -DAP_USE_ADAPTIVE -DAP_SCAN_CEILING=512 native/identity/cpp/main.cpp native/identity/cpp/path_scan_adaptive.cpp native/identity/cpp/path_scan_x86_64.S -o "$dest/optimized.so"
+            fi
+            rm -rf "$target"
+          done
+      - name: Compare bytes and record partial SPDX inventory
+        run: |
+          set -euo pipefail
+          python -m autopilot.native_build_evidence --source-sha "$(git rev-parse HEAD)" --a .build-evidence/a --b .build-evidence/b --cargo-metadata .build-evidence/cargo-metadata.json --license LICENSE --spdx .build-evidence/inventory.spdx.json > .build-evidence/report.json
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path(".build-evidence")
+          r=json.loads((root/"report.json").read_text())
+          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
+          assert len(r["reports"])==4 and r["completeSbom"] is False
+          assert r["spdxInventorySha256"]==hashlib.sha256((root/"inventory.spdx.json").read_bytes()).hexdigest()
+          print(json.dumps(r,allow_nan=False))
+          assert r["sameRunnerByteIdentical"] is True, "Non-reproducible same-runner artifacts"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap111-build-${{ matrix.arch }}-${{ github.run_id }}
+          path: .build-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
