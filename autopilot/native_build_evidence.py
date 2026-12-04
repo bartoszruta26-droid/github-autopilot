@@ -1,0 +1,94 @@
+"""AP-111 local build receipts and partial SPDX inventory, not release authorization."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+
+MAX_BINARY=64*1024*1024
+ARTIFACTS=("rust-cli","rust.so","cpp.so","optimized.so")
+
+def needed_sonames(text):
+    names=set()
+    for line in text.splitlines():
+        if "(NEEDED)" not in line: continue
+        m=re.search(r"\(NEEDED\)\s+Shared library:\s+\[([A-Za-z0-9_.+-]+)\]\s*$",line)
+        if not m: raise ValueError("Unrecognized ELF NEEDED entry")
+        names.add(m.group(1))
+    return sorted(names)
+
+def _digest(path):
+    p=Path(path)
+    if p.is_symlink() or not p.is_file() or not 1<=p.stat().st_size<=MAX_BINARY:
+        raise ValueError("Expected bounded regular build artifact")
+    with p.open("rb") as f: sha=hashlib.file_digest(f,"sha256").hexdigest()
+    return {"sha256":sha,"bytes":p.stat().st_size}
+
+def compare_pair(a,b):
+    x,y=_digest(a),_digest(b)
+    return {"buildA":x,"buildB":y,"identical":x==y}
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-sha",required=True)
+    parser.add_argument("--a",required=True,type=Path)
+    parser.add_argument("--b",required=True,type=Path)
+    parser.add_argument("--cargo-metadata",required=True,type=Path)
+    parser.add_argument("--license",required=True,type=Path)
+    parser.add_argument("--spdx",required=True,type=Path)
+    a=parser.parse_args()
+    if not re.fullmatch(r"[a-f0-9]{40}",a.source_sha):
+        raise ValueError("Pinned SHA required")
+    metadata=json.loads(a.cargo_metadata.read_text())
+    packages=metadata["packages"]
+    if len(packages)!=1 or packages[0]["name"]!="autopilot-native-identity" or packages[0]["dependencies"]:
+        raise ValueError("Unexpected Cargo dependency graph")
+    license_sha=hashlib.sha256(a.license.read_bytes()).hexdigest()
+    reports=[]
+    spdx_packages=[]
+    relationships=[]
+    dependencies=set()
+    for index,name in enumerate(ARTIFACTS):
+        path=a.a/name
+        pair=compare_pair(path,a.b/name)
+        result=subprocess.run(["readelf","-d",str(path)],capture_output=True,check=True,text=True,timeout=10,
+                              env={"LC_ALL":"C","PATH":"/usr/bin:/bin"})
+        needed=needed_sonames(result.stdout)
+        dependencies.update(needed)
+        ref=f"SPDXRef-Artifact-{index}"
+        spdx_packages.append({"SPDXID":ref,"name":name,"downloadLocation":"NOASSERTION","filesAnalyzed":False,
+            "licenseConcluded":"NOASSERTION","licenseDeclared":"NOASSERTION","copyrightText":"NOASSERTION",
+            "checksums":[{"algorithm":"SHA256","checksumValue":pair["buildA"]["sha256"]}],
+            "comment":"Local experimental binary; source repo LICENSE is Apache-2.0; linked component licenses not fully audited."})
+        relationships.append({"spdxElementId":"SPDXRef-DOCUMENT","relationshipType":"DESCRIBES","relatedSpdxElement":ref})
+        for dep in needed:
+            dep_id="SPDXRef-SONAME-"+hashlib.sha256(dep.encode()).hexdigest()[:20]
+            relationships.append({"spdxElementId":ref,"relationshipType":"DEPENDS_ON","relatedSpdxElement":dep_id})
+        reports.append({"name":name,**pair,"directElfNeeded":needed})
+    for dep in sorted(dependencies):
+        spdx_packages.append({"SPDXID":"SPDXRef-SONAME-"+hashlib.sha256(dep.encode()).hexdigest()[:20],
+            "name":dep,"downloadLocation":"NOASSERTION","filesAnalyzed":False,
+            "licenseConcluded":"NOASSERTION","licenseDeclared":"NOASSERTION","copyrightText":"NOASSERTION",
+            "comment":"Direct ELF SONAME only; version and transitive dependencies not resolved."})
+    import datetime
+    stamp=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    spdx={"spdxVersion":"SPDX-2.3","dataLicense":"CC0-1.0","SPDXID":"SPDXRef-DOCUMENT",
+        "name":"AutoPilot experimental native binary inventory",
+        "documentNamespace":f"https://github.com/bartoszruta26-droid/github-autopilot/spdx/{a.source_sha}/{platform.machine()}/{hashlib.sha256(stamp.encode()).hexdigest()[:12]}",
+        "creationInfo":{"created":stamp,"creators":["Tool: autopilot-native-build-evidence"]},
+        "documentDescribes":[f"SPDXRef-Artifact-{i}" for i in range(len(ARTIFACTS))],
+        "packages":spdx_packages,"relationships":relationships,
+        "comment":"PARTIAL inventory: direct dynamic SONAMEs and binary digests; not a complete SBOM or license clearance."}
+    a.spdx.write_text(json.dumps(spdx,indent=2,sort_keys=True)+"\n")
+    print(json.dumps({"schema":"AP111-BUILD-1","sourceSha":a.source_sha,"architecture":platform.machine(),
+        "environment":platform.platform(),"sourceLicenseSha256":license_sha,
+        "cargoPackage":packages[0]["name"],"cargoVersion":packages[0]["version"],"cargoExternalDependencies":0,
+        "reports":reports,"sameRunnerByteIdentical":all(x["identical"] for x in reports),
+        "spdxInventorySha256":hashlib.sha256(a.spdx.read_bytes()).hexdigest(),
+        "completeSbom":False,"licenseClearance":False,"crossRunnerReproducibilityVerified":False,
+        "productionEnabled":False},sort_keys=True,allow_nan=False))
+
+if __name__=="__main__":
+    main()

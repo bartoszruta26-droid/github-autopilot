@@ -13,12 +13,19 @@ def git_blob_sha(data):
 
 class ImmutableReadCache:
     """One trusted caller scope; never a cache of mutable refs or permissions."""
-    def __init__(self, *, scope_id, max_bytes=1024*1024, max_entries=128):
+    def __init__(self, *, scope_id, max_bytes=1024*1024, max_entries=128,
+                 repository=None, prefixes=()):
         if not isinstance(scope_id,str) or not scope_id.strip() or len(scope_id)>1024:
             raise ValueError("Explicit caller scope required")
         if type(max_bytes) is not int or max_bytes<0 or type(max_entries) is not int or max_entries<1:
             raise ValueError("Invalid cache capacity")
         self._scope=scope_id
+        self._repository=None if repository is None else immutable_read_key(repository,"a"*40,"README.md")[0]
+        if not isinstance(prefixes,(tuple,list)):
+            raise ValueError("Invalid cache path scope")
+        self._prefixes=tuple(immutable_read_key("local/repo","a"*40,p)[2] for p in prefixes)
+        if len(set(self._prefixes))!=len(self._prefixes) or any(_excluded(p) for p in self._prefixes):
+            raise ValueError("Duplicate or excluded cache path scope")
         self._max_bytes=max_bytes
         self._max_entries=max_entries
         self._entries=OrderedDict()
@@ -30,8 +37,9 @@ class ImmutableReadCache:
         if not authorized or scope_id!=self._scope:
             raise PermissionError("Cache access outside current scope")
         key=immutable_read_key(repository,commit_sha,path)
-        if _excluded(path):
-            raise PermissionError("Excluded source path")
+        if (_excluded(key[2]) or self._repository is not None and key[0]!=self._repository
+                or self._prefixes and not any(key[2]==p or key[2].startswith(p+"/") for p in self._prefixes)):
+            raise PermissionError("Excluded or out-of-scope source path")
         return key
 
     def put(self, repository, commit_sha, path, *, data, blob_sha, observed_size,

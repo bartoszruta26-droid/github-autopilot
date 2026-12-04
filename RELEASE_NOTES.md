@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.42.0-1 — prywatny kandydat rozwojowy
+
+- Uzgodniono linię AP-097–117 z aktualnym main; PR #137 na dokładnym SHA a0ea1ba207d452aae32059a1f9ea181eb91d8105: 13 workflow i 16 jobów SUCCESS.
+- Repozytorium zawiera eksperymenty Rust/C++/ASM/Go/WASM, FFI, adapter procesu, SIMD, NEON, ZIP, SoXR i pomiary zasobów. Pakiet aktualizuje instrukcje optymalizacji, nie zawiera binariów ani nowego transportu MCP.
+- Zachowano tożsamość wtyczki i domyślne prompty; pełna ewaluacja hosta, PGO, dalsze integracje i bramki stabilnej wersji pozostają otwarte.
+- Wymagane CI dokładnego drzewa wydania i weryfikacja prywatnego pakietu przed aktualizacją.
+
 # GitHub AutoPilot 0.41.2-1 — kandydat rozwojowy
 
 - Domyślna hierarchia trzech kolejnych wersji roadmapy, 27 zadań, do 81 merytorycznych commitów; jawne nadpisania.

@@ -41,3 +41,15 @@ class ParallelWaveTests(unittest.TestCase):
         self.assertEqual(r["assignments"][0]["taskId"],"c")
         with self.assertRaises(ValueError):
             self.plan(tasks,[],remaining_starts=True)
+
+    def test_scoped_worker_assignment_never_uses_foreign_branch(self):
+        rows=[task("a",branch="a"),task("b",branch="b"),task("c",branch="c")]
+        scopes={"w1":[("owner/repo","b")],"w2":[("owner/repo","a")]}
+        r=self.plan(rows,[worker("w1"),worker("w2")],worker_scopes=scopes)
+        self.assertEqual([(x["taskId"],x["workerId"]) for x in r["assignments"]],
+                         [("a","w2"),("b","w1")])
+        self.assertEqual(r["deferred"]["c"],"NO_OBSERVED_SLOT")
+        r=self.plan([task("c",branch="c")],[worker("w1"),worker("w2")],worker_scopes=scopes)
+        self.assertEqual(r["deferred"]["c"],"NO_AUTHORIZED_RESOURCE_SLOT")
+        with self.assertRaises(ValueError):
+            self.plan(rows,[worker("w1"),worker("w2")],worker_scopes={"w1":[]})
