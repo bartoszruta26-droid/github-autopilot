@@ -136,3 +136,71 @@ class ReviewIdentityTests(unittest.TestCase):
 
     def test_review_matching_head_base_and_coverage_can_pass(self):
         self.assertTrue(merge_gate(**merge(review=review(baseSha=BASE,coverageComplete=True)))["ready"])
+
+class ReleaseObservationIdentityTests(unittest.TestCase):
+    def test_merge_rejects_all_zero_object_ids(self):
+        for field in ("expected_head", "observed_head", "reviewed_base", "observed_base"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                merge_gate(**merge(**{field: "0" * 40}))
+
+    def test_publication_rejects_all_zero_object_ids(self):
+        for field in ("tested_tree", "merged_tree", "merge_sha", "observed_main"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                publication_gate(**publish(**{field: "0" * 40}))
+
+    def test_same_commit_is_not_a_distinct_merge_candidate(self):
+        same = merge(reviewed_base=HEAD, observed_base=HEAD, review=review(baseSha=HEAD))
+        out = merge_gate(**same)
+        self.assertFalse(out["ready"])
+        self.assertIn("NO_DISTINCT_HEAD", out["reasons"])
+
+
+class ReleaseLabelTests(unittest.TestCase):
+    def test_merge_requires_printable_exact_workflow_names(self):
+        for name in (" verify", "verify ", "ver\u200bify", "ver\u0085ify", "ver\u202eify"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                merge_gate(**merge(required_workflows=[name], checks=[ci(name)]))
+
+    def test_publication_rejects_nonprinting_release_id(self):
+        label = "rel\u200b2"
+        with self.assertRaises(ValueError):
+            publication_gate(**publish(expected_release=label, observed_release=label))
+
+    def test_readback_rejects_padded_matching_ids(self):
+        with self.assertRaises(ValueError):
+            ReadbackTests().check(returned_release="rel2 ", observed_release="rel2 ")
+
+    def test_visible_international_workflow_names_are_supported(self):
+        name = "Kontrola wydania / jakość"
+        self.assertTrue(merge_gate(**merge(required_workflows=[name], checks=[ci(name)]))["ready"])
+
+
+class ReleaseEvidenceBoundaryTests(unittest.TestCase):
+    def test_merge_requires_positive_integer_attempt_and_run(self):
+        for field in ("runId", "runAttempt"):
+            for value in (None, True, 0, -1, "1"):
+                with self.subTest(field=field, value=value):
+                    result = merge_gate(**merge(checks=[ci(**{field: value})]))
+                    self.assertFalse(result["ready"])
+                    self.assertIn("CI_UNVERIFIED:verify", result["reasons"])
+
+    def test_duplicate_or_boolean_required_job_id_is_not_verified(self):
+        for ids in ([34, 34], [True], [34, "35"], [34, 0]):
+            with self.subTest(ids=ids):
+                result = merge_gate(**merge(checks=[ci(requiredJobIds=ids)]))
+                self.assertFalse(result["ready"])
+                self.assertIn("CI_UNVERIFIED:verify", result["reasons"])
+
+    def test_review_flags_require_explicit_bool_not_coerced_json_values(self):
+        for field, value in (("coverageComplete", 1), ("reviewComplete", "true"),
+                             ("hasBlockingFindings", 0), ("hasUnresolvedHigh", None)):
+            with self.subTest(field=field, value=value):
+                result = merge_gate(**merge(review=review(**{field: value})))
+                self.assertFalse(result["ready"])
+                self.assertIn("REVIEW_UNVERIFIED", result["reasons"])
+
+    def test_readback_requires_exact_build_version_even_with_equal_precedence(self):
+        result = ReadbackTests().check(expected_version="0.37.0+build.2",
+                                       observed_version="0.37.0+build.1")
+        self.assertFalse(result["verified"])
+        self.assertIn("VERSION_MISMATCH", result["reasons"])
