@@ -153,3 +153,23 @@ class ReleaseObservationIdentityTests(unittest.TestCase):
         out = merge_gate(**same)
         self.assertFalse(out["ready"])
         self.assertIn("NO_DISTINCT_HEAD", out["reasons"])
+
+
+class ReleaseLabelTests(unittest.TestCase):
+    def test_merge_requires_printable_exact_workflow_names(self):
+        for name in (" verify", "verify ", "ver\u200bify", "ver\u0085ify", "ver\u202eify"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                merge_gate(**merge(required_workflows=[name], checks=[ci(name)]))
+
+    def test_publication_rejects_nonprinting_release_id(self):
+        label = "rel\u200b2"
+        with self.assertRaises(ValueError):
+            publication_gate(**publish(expected_release=label, observed_release=label))
+
+    def test_readback_rejects_padded_matching_ids(self):
+        with self.assertRaises(ValueError):
+            ReadbackTests().check(returned_release="rel2 ", observed_release="rel2 ")
+
+    def test_visible_international_workflow_names_are_supported(self):
+        name = "Kontrola wydania / jakość"
+        self.assertTrue(merge_gate(**merge(required_workflows=[name], checks=[ci(name)]))["ready"])

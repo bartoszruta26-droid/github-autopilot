@@ -19,9 +19,9 @@ def _flag(*values):
 
 
 def _label(*values):
-    if any(not isinstance(x, str) or not x.strip()
-           or any(ord(ch) < 32 or ord(ch) == 127 for ch in x) for x in values):
-        raise ValueError("Expected nonempty identity")
+    if any(not isinstance(x, str) or not x or x != x.strip()
+           or not x.isprintable() for x in values):
+        raise ValueError("Expected nonempty, printable identity without surrounding whitespace")
 
 
 def _version(value):
