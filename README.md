@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.42.0-1 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.42.0-2 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -216,3 +216,8 @@ PR #74–75 uzupełniają kandydata o kontrolę znacznika czasu CI, limit trzech
 ## Eksperymentalne jądra lokalne (0.42.0-1)
 
 Repozytorium zawiera referencyjny APNC1 w Pythonie, Rust, C++, ASM/SIMD, Go i WASM, testy procesowe i FFI, pomiary na x86-64/ARM64 oraz eksperymenty ZIP i SoXR. Pakiet ChatGPT nadal zawiera instrukcje i zasoby, nie uruchamialne binaria. Wyniki CI są lokalne/syntetyczne; aktywacja w hoście, pełna ewaluacja i dalsze etapy roadmapy pozostają otwarte. Zob. `docs/development/HYBRID_ENGINE_EXECUTION_PLAN.md`.
+
+
+## Budżet i telemetria 0.42.0-2
+DEFAULT-TIME-32-V1: w nowym autoryzowanym przebiegu wykonawczym domyślnie ustal 32 minuty (1920 s) od rzeczywistego czasu otrzymania polecenia przez hosta, jeśli dostępny; w przeciwnym razie użyj pierwszej wiarygodnej obserwacji zegara przed inicjalizacją i jawnie oznacz FIRST_OBSERVATION. Nie wymyślaj czasu rozpoczęcia. Zapisz startedAt/deadlineAt/lastObservedAt i nie przesuwaj terminu przy wznowieniu, nowym celu ani zmianie wersji. Jawny inny czas lub jawny COUNT ma pierwszeństwo; istniejący zapisany budżet pozostaje niezmienny. Liczby wersji/prac/zadań/commitów są celami planowania, nie twardym limitem, chyba że użytkownik jawnie ustala limit. Dopóki jest czas i bezpieczna autoryzowana praca, wybieraj następny gotowy cel z roadmapy; nie kończ po osiągnięciu samej liczby. Każdy nowy commit ma do 180 s, ograniczone również przez pozostały czas i rezerwę. Nie rozpoczynaj operacji po TIME_END; brak świeżego zegara wymaga OBSERVE_CLOCK. Zakończenie wcześniej jest dopuszczalne przy udowodnionym wyczerpaniu zakresu, blokadzie, poleceniu stop lub ograniczeniu hosta. Nie obiecuj 32 minut działania ani pracy w tle.
+CLOCK-PREFIX-V2: przed KAŻDYM widocznym komunikatem (także inicjalizacją, wynikiem operacji, błędem, heartbeat i odpowiedzią końcową; VERBOSE/DEBUG 0–4) pobierz rzeczywistą obserwację zegara hosta, jeśli dostępny. Format: 🤖 [AP] [ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS] treść. W ASCII: [AP] [ISO 8601 lub TIME_UNKNOWN] [STATUS] treść. Nie pomijaj pola czasu i nie wstawiaj przykładowej godziny, czasu Git commitu ani czasu starej obserwacji jako aktualnej. Nie przechodź na niższy poziom, aby ukryć brak czasu. Nie obiecuj emisji w trakcie blokującego wywołania. Gdy host nie daje zegara, podaj TIME_UNKNOWN, nie generuj fałszywego czasu. Zegar nie jest dowodem postępu. Ta reguła ma pierwszeństwo przed historycznymi przykładami samych ikon.

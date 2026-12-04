@@ -16,3 +16,6 @@ The github-batch-operator owns reporting policy and evidence. This profile prese
 Acceptance scenarios: unknown clock; skipped CI; lost response; duplicated receipt; different verbosity levels; sensitive log redaction; ASCII fallback. Actual host emission and mobile latency require independent evidence.
 
 DEFAULT-PROFILE-V1: report the effective default or override at startup; use 🤖 [AP] with an observed ISO 8601 timestamp (or TIME_UNKNOWN) and ASCII operation marker. At the next available observation after 60 seconds without visible output, emit one truthful heartbeat; do not infer progress, replay missed ticks, or claim delivery during a blocking call. Explicit cadence/disable overrides remain effective. No background timer or cross-session monitoring is implied.
+
+
+CLOCK-PREFIX-V2: use an observed ISO 8601 Europe/Warsaw timestamp with offset (or TIME_UNKNOWN) in every visible message, including startup, failure, heartbeat and final output, at all verbosity/debug levels. Header: 🤖 [AP] [timestamp] [STATUS]; explicit ASCII mode omits only the emoji. Obtain a fresh observation where available, never invent a value or substitute a Git commit timestamp. The default 32-minute command budget is owned by the canonical coordinator, never reset it or claim background delivery.

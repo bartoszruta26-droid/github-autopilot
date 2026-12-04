@@ -600,3 +600,21 @@ class PatchReliabilityPackageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClockBudgetPackageTests(unittest.TestCase):
+    def test_default_clock_and_budget_policy_packaged(self):
+        skill=(ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        for path in ("default-profile.md", "reporting.md", "initialization.md", "scheduled-bootstrap.md"):
+            with self.subTest(path=path):
+                text=(REFS / path).read_text(encoding="utf-8")
+                self.assertIn("CLOCK-PREFIX-V2",text)
+                self.assertIn("TIME_UNKNOWN",text)
+        for path in ("default-profile.md", "time-budget.md", "continuity.md", "scheduled-bootstrap.md"):
+            with self.subTest(path=path):
+                text=(REFS / path).read_text(encoding="utf-8")
+                self.assertIn("DEFAULT-TIME-32-V1",text)
+                self.assertIn("1920 s",text)
+                self.assertIn("180 s",text)
+        self.assertIn("CLOCK-PREFIX-V2",skill)
+        self.assertIn("DEFAULT-TIME-32-V1",skill)

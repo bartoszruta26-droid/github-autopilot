@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.42.0-2 — prywatny kandydat rozwojowy
+
+- Naprawa brakującego znacznika czasu w renderowaniu diagnostyki dla DEBUG 0–4; test RED na ff8b60741d654f63fac812ebc12ca0eb8ccef677, GREEN na f59bb920d0ca9ebcaafda39f5067b911c43b8c9a (CI 47437882048).
+- Domyślny budżet 32 minuty od obserwowanego odbioru polecenia (pierwsza obserwacja jawnie jako zastępstwo), 180 s na commit ograniczone pozostałym czasem; testy CI 47438230088 SUCCESS.
+- Ujednolicono instrukcje hosta, zegar również przy VERBOSE/DEBUG 0–4, zachowano istniejące prompty, zakres i uprawnienia. Nie zapewnia natywnego zegara ani wykonywania w tle; pełna ewaluacja hosta otwarta.
+- Kandydat wymaga pełnego CI i kontroli pakietu przed aktualizacją.
+
 # GitHub AutoPilot 0.42.0-1 — prywatny kandydat rozwojowy
 
 - Uzgodniono linię AP-097–117 z aktualnym main; PR #137 na dokładnym SHA a0ea1ba207d452aae32059a1f9ea181eb91d8105: 13 workflow i 16 jobów SUCCESS.

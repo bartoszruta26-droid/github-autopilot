@@ -79,16 +79,16 @@ Wpis diagnostyczny: etap | integracja | taskId | próba (jeśli rzeczywiście wy
 Przy VERBOSE 3 i VERBOSE 4 komunikaty na żywo są odrębne od końcowego raportu. Przy VERBOSE 2 stosuj punkty istotnych operacji, VERBOSE 1 — punkty kontrolne, VERBOSE 0 — raport i krytyczne błędy. Przy VERBOSE 3 dąż do aktualizacji co 15–20 sekund, przy VERBOSE 4 co 5–10 sekund podczas dłuższej pracy, jeśli host daje możliwość i istnieje nowa użyteczna obserwacja. Nie wymyślaj upływu czasu ani zdarzeń; nie oczekuj bezczynnie w celu emisji. Wysyłaj komunikaty przed istotną operacją, po faktycznym wyniku i przy zmianie etapu; po komunikacie kontynuuj pracę. Nie używaj odpowiedzi końcowej jako kanału postępu. Gdy host nie udostępnia komentarzy na żywo, grupuj rzeczywiste zdarzenia w rejestrze końcowym. Nie ma gwarancji odświeżenia podczas pojedynczego blokującego wywołania ani dostarczenia osobnych powiadomień harmonogramu.
 
 Paleta: 🤖 AutoPilot (koordynacja), 🔎 odczyt, 📚 dokumentacja, 🧠 analiza i metodyka, 📝 opracowanie treści, 🛠️ implementacja, 🧪 test, 🐙 GitHub, 💾 zapis, ✅ potwierdzony wynik, ⚠️ ograniczenie, 🔄 ponowienie, ⏳ trwające CI, 🎧 audio, 🌐 BrowserAct, 📦 pakiet, 🏁 koniec przebiegu. Używaj 🤖 jako obowiązkowej pierwszej ikony, opcjonalnie 1 dodatkowej ikony i 1–2 krótkich wierszy, bez rozbudowanych tabel. Podawaj rzeczywiste G/T, skrót SHA lub licznik tylko po odpowiednim potwierdzeniu. Odczyt lub commit nie oznacza sam w sobie ukończenia zadania. Poniższe komunikaty są wyłącznie wzorcami, nie rzeczywistymi zdarzeniami:
-- 🤖 G1/T1 — wybieram następne gotowe zadanie.
-- 🤖 🔎 G1/T1 — odczytuję właściwy plik z bieżącego HEAD.
-- 🤖 📝 G1/T1 — opracowuję konkretny fragment lekcji.
-- 🤖 🛠️ G1/T1 — wprowadzam poprawkę wykonawcy audio.
-- 🤖 💾 G1/T1 — zapis commitu potwierdzony: <SHA>.
-- 🤖 🧪 G1/T1 — sprawdzam CI dla zapisanego SHA.
-- 🤖 ⏳ G1/T1 — CI w toku; wykonuję niezależne zadanie.
-- 🤖 ✅ G1/T1 — wymagane kontrole zaliczone; <licznik>.
-- 🤖 ⚠️ G1/T2 — rzeczywista blokada: <bezpieczny kod>; <następny krok>.
-- 🤖 🔄 G1/T2 — ponawiam konkretną nieudaną operację, próba <n>.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] G1/T1 — wybieram następne gotowe zadanie.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] 🔎 G1/T1 — odczytuję właściwy plik z bieżącego HEAD.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] 📝 G1/T1 — opracowuję konkretny fragment lekcji.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] 🛠️ G1/T1 — wprowadzam poprawkę wykonawcy audio.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] 💾 G1/T1 — zapis commitu potwierdzony: <SHA>.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] 🧪 G1/T1 — sprawdzam CI dla zapisanego SHA.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] ⏳ G1/T1 — CI w toku; wykonuję niezależne zadanie.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] ✅ G1/T1 — wymagane kontrole zaliczone; <licznik>.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] ⚠️ G1/T2 — rzeczywista blokada: <bezpieczny kod>; <następny krok>.
+- 🤖 [AP] [ISO 8601 lub TIME_UNKNOWN] 🔄 G1/T2 — ponawiam konkretną nieudaną operację, próba <n>.
 Komunikaty nie zastępują dowodów, zapisu, kontroli jakości ani rzeczywistych wywołań. Nie ujawniaj danych poufnych ani prywatnego rozumowania. Nie wymuszaj wywołań narzędzi tylko w celu wygenerowania statusu.
 
 ## LIVE-ASCII — tekstowa alternatywa ikon
@@ -96,18 +96,18 @@ Komunikaty nie zastępują dowodów, zapisu, kontroli jakości ani rzeczywistych
 Profil ASCII dotyczy znaczników, nie wymaga usuwania polskich znaków z treści. Jawny wybór tekstu lub brak obsługi ikon oznacza użycie znaczników `[AP]`, `[READ]`, `[DOC]`, `[PLAN]`, `[EDIT]`, `[WRITE]`, `[TEST]`, `[CI]`, `[AUDIO]`, `[BROWSER]`, `[PACKAGE]`, `[NEXT]`, `[END]` według faktycznej czynności. Status jest osobny: STARTED=[START], SUCCESS=[OK], FAILURE=[ERR], WAITING=[WAIT], SKIPPED=[SKIP], BLOCKED=[BLOCKED], RETRY=[RETRY], CACHE_HIT=[CACHE], UNKNOWN=[UNKNOWN]. [WARN] oznacza rzeczywiste ograniczenie bez deklaracji wyniku; [TIME] zastępuje ikonę zegara. Pomocnik autopilot.verbose.status_marker renderuje wyłącznie status; nie obserwuje hosta ani nie potwierdza zdarzeń.
 
 Przykłady wzorców, nie dowody wykonania:
-- [AP][READ][START] G1/T1 | odczyt docelowego pliku.
-- [AP][WRITE][OK] G1/T1 | zapis potwierdzony | SHA: <rzeczywisty SHA>.
-- [AP][CI][WAIT] G1/T1 | CI oczekuje | [NEXT] niezależne zadanie.
-- [AP][TEST][ERR] G1/T2 | kod: <obserwowany bezpieczny kod> | próba: <rzeczywisty numer>.
-- [AP][WARN] G1/T2 | [NEXT] uzgodnienie stanu.
-- [AP][TIME] <zaobserwowany czas lub UNKNOWN>.
+- [AP] [ISO 8601 lub TIME_UNKNOWN] [READ][START] G1/T1 | odczyt docelowego pliku.
+- [AP] [ISO 8601 lub TIME_UNKNOWN] [WRITE][OK] G1/T1 | zapis potwierdzony | SHA: <rzeczywisty SHA>.
+- [AP] [ISO 8601 lub TIME_UNKNOWN] [CI][WAIT] G1/T1 | CI oczekuje | [NEXT] niezależne zadanie.
+- [AP] [ISO 8601 lub TIME_UNKNOWN] [TEST][ERR] G1/T2 | kod: <obserwowany bezpieczny kod> | próba: <rzeczywisty numer>.
+- [AP] [ISO 8601 lub TIME_UNKNOWN] [WARN] G1/T2 | [NEXT] uzgodnienie stanu.
+- [AP] [ISO 8601 lub TIME_UNKNOWN] [TIME] <zaobserwowany czas lub UNKNOWN>.
 
 VERBOSE 4 / DEBUG 4 pozostają domyślne. Poziomy i forma prezentacji są niezależne. Podawaj czas, dowód, numer próby, licznik i następny krok tylko zgodnie z rzeczywistymi obserwacjami. Nie zmieniaj statusu UNKNOWN w ERROR lub SUCCESS i nie licz komunikatów jako zadań.
 
 **LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 1 minutę (jawny wybór 1–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
-Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 i 4 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.
+Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy każdym poziomie VERBOSE/DEBUG podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.
 
 ## 0.39.5 — zegar tekstowy
 Pomocnik time_marker przy jawnej preferencji ascii_only=True emituje [AP] [TIME] i ten sam obserwowany lokalny czas. Nie zmienia terminów, częstotliwości, kolejki ani dowodów. Brak obserwacji zegara nadal nie pozwala emitować fikcyjnego znacznika.
@@ -127,3 +127,8 @@ Raportuj generowanie, pozyskanie bajtów, zapis i odczyt GitHub, odsyłacz i imp
 
 ## DEFAULT-PROFILE-V1 — przerywnik 60 s
 Stosuj default-profile.md także w przebiegach bez timeBudget. Po 60 s od ostatniej rzeczywiście wysłanej wiadomości, przy najbliższej możliwej obserwacji emituj jeden 🤖 [AP] [TIME] ze znacznikiem czasu i ostatnim potwierdzonym stanem; jawne wyłączenie lub odstęp nadpisuje profil. Nie nadrabiaj brakujących komunikatów ani nie deklaruj ciągłej emisji. Jeśli zegar nieznany, TIME_UNKNOWN. Szybsze komunikaty VERBOSE pozostają dopuszczalne.
+
+
+## CLOCK-PREFIX-V2
+CLOCK-PREFIX-V2: przed KAŻDYM widocznym komunikatem (także inicjalizacją, wynikiem operacji, błędem, heartbeat i odpowiedzią końcową; VERBOSE/DEBUG 0–4) pobierz rzeczywistą obserwację zegara hosta, jeśli dostępny. Format: 🤖 [AP] [ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS] treść. W ASCII: [AP] [ISO 8601 lub TIME_UNKNOWN] [STATUS] treść. Nie pomijaj pola czasu i nie wstawiaj przykładowej godziny, czasu Git commitu ani czasu starej obserwacji jako aktualnej. Nie przechodź na niższy poziom, aby ukryć brak czasu. Nie obiecuj emisji w trakcie blokującego wywołania. Gdy host nie daje zegara, podaj TIME_UNKNOWN, nie generuj fałszywego czasu. Zegar nie jest dowodem postępu. Ta reguła ma pierwszeństwo przed historycznymi przykładami samych ikon.
+`diagnostic_message` zawsze renderuje obserwowany localTime lub TIME_UNKNOWN w nagłówku, niezależnie od poziomu DEBUG; `message_marker` pozostaje historycznym pomocnikiem samej ikony, nie pełnym komunikatem. W hostach bez Pythona stosuj regułę tekstowo.
