@@ -9,6 +9,8 @@ on:
       - 'native/identity/**'
       - 'autopilot/native_ffi*.py'
       - 'autopilot/native_compare.py'
+      - 'autopilot/native_evidence.py'
+      - 'tests/test_native_evidence.py'
       - 'autopilot/native_identity*.py'
       - 'tests/test_native_ffi.py'
       - 'tests/test_native_compare_evidence.py'
@@ -58,6 +60,7 @@ jobs:
           cpp=.ffi-evidence/cpp.so
           asm=.ffi-evidence/cpp-asm.so
           python -m autopilot.native_ffi_compare --rust "$rust" --rust-sha256 "$(sha256sum "$rust" | cut -d ' ' -f1)" --cpp "$cpp" --cpp-sha256 "$(sha256sum "$cpp" | cut -d ' ' -f1)" --asm "$asm" --asm-sha256 "$(sha256sum "$asm" | cut -d ' ' -f1)" --source-sha "$(git rev-parse HEAD)" --repeats 11 > .ffi-evidence/report.json
+          python -m autopilot.native_evidence --report .ffi-evidence/report.json --source-sha "$(git rev-parse HEAD)" --repeats 11 --rust "$rust" --cpp "$cpp" --asm "$asm"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
