@@ -16,3 +16,6 @@ The github-batch-operator owns the canonical queue and deadline. This profile do
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: shared ref, stale lease, duplicate claim, expired deadline, conflicting patch, lost response, unavailable executor and safe sequential fallback.
+
+## Local reference boundary (0.40 development)
+The repository prototype LocalCoordinator uses a dedicated private SQLite database for scoped session registration, immutable task/operation keys, dependency gates and atomic whole-branch claims. It keeps CLAIMED, VERIFY and QUARANTINED exclusive; independent evidence is required for DONE or authoritative absence. The verifier must independently establish all required CI workflows; a local flag is not host authentication. Claims have no lease expiry or remote fencing. Never use the prototype alongside an independent WorkStore writer for the same scope or assume it is installed in ChatGPT. Keep GitHub guarded writes and independent verification; no transport means no distributed dispatch.

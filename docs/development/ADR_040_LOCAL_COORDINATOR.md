@@ -38,3 +38,6 @@ NO-GO for remote distributed execution until authenticated transport, shared
 durable state, server-time leases, target-enforced fencing, recovery and real
 multi-session tests are observed. No merge, installation or schedule changes are
 implied by this ADR.
+
+## Implemented local lifecycle
+Session registration is idempotent and binds one logical session to one worker digest. Tasks use unique operation digests, immutable dependency lists restricted to the same repository/ref, and pinned source HEAD. A transaction claims the task and conservatively reserves the entire branch. CLAIMED can report a result to VERIFY or enter QUARANTINED. DONE requires independently supplied exact commit, current HEAD, diff/content checks and aggregate required CI; receipt identity is retained as a digest. Absence recovery requires a different worker, authenticated evidence of all effects absent and the original HEAD; attempt counters survive restart and the third absence becomes BLOCKED. No automatic replan, lease expiration, target fencing, cross-store exclusion or remote authentication exists. Dependency tasks pinned to a now-stale HEAD need a separately designed replan protocol; register subsequent work on the fresh observed HEAD. Distinct local worker labels are not proof of distinct real people or hosts.

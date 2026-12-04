@@ -144,3 +144,106 @@ class TaskRegistryTests(unittest.TestCase):
                     results = list(pool.map(contend, range(n)))
                 self.assertEqual(results.count("won"), 1)
                 self.assertEqual(results.count("conflict"), n-1)
+
+class ClaimLifecycleTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+
+    def verifier(self):
+        return self.register(session_id="verify", worker_id="worker-v")
+
+    def submit(self, task_key, **kw):
+        return self.store.submit_result(self.register(), task_key, **{
+            "worker_id": "worker-a", "expected_revision": 1,
+            "result_head": "b"*40, "authorized": True, **kw})
+
+    def verify(self, task_key, **kw):
+        return self.store.verify_result(self.verifier(), task_key, **{
+            "worker_id": "worker-v", "expected_revision": 2,
+            "observed_commit": "b"*40, "observed_head": "b"*40,
+            "content_match": True, "diff_in_scope": True, "ci_head": "b"*40,
+            "ci_status": "success", "evidence_id": "proof", "authorized": True,
+            "authenticated": True, **kw})
+
+    def absence(self, task_key, **kw):
+        return self.store.reconcile_absence(self.verifier(), task_key, **{
+            "worker_id": "worker-v", "expected_revision": 1,
+            "observed_head": "a"*40, "effect_absent": True,
+            "evidence_id": "absence-proof", "authorized": True,
+            "authenticated": True, **kw})
+
+    def test_submit_does_not_complete_and_verify_releases_branch(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.assertEqual(self.submit(a["taskKey"])["state"], "VERIFY")
+        b = self.task_record(task_id="next", operation_key="next",
+                             head="b"*40, dependencies=[a["taskKey"]])
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(b["taskKey"], observed_head="b"*40)
+        self.assertEqual(self.verify(a["taskKey"])["state"], "DONE")
+        self.assertEqual(self.claim(b["taskKey"], observed_head="b"*40)["state"], "CLAIMED")
+
+    def test_result_rejects_stale_revision_noop_and_other_owner(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        for kw in ({"result_head": "a"*40}, {"expected_revision": 0}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.submit(a["taskKey"], **kw)
+        with self.assertRaises(PermissionError):
+            self.store.submit_result(self.verifier(), a["taskKey"], worker_id="worker-v",
+                expected_revision=1, result_head="b"*40, authorized=True)
+
+    def test_incomplete_or_stale_verification_retains_claim(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        for kw in ({"ci_status": "pending"}, {"ci_head": "a"*40},
+                   {"observed_head": "c"*40}, {"diff_in_scope": False},
+                   {"content_match": False}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.verify(a["taskKey"], **kw)
+        with self.assertRaises(PermissionError):
+            self.verify(a["taskKey"], authenticated=False)
+        self.assertEqual(self.store.task(self.register(), a["taskKey"],
+            worker_id="worker-a", authorized=True)["state"], "VERIFY")
+
+    def test_same_worker_other_session_is_not_independent(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        alias = self.register(session_id="alias")
+        with self.assertRaises(PermissionError):
+            self.store.verify_result(alias, a["taskKey"], worker_id="worker-a",
+                expected_revision=2, observed_commit="b"*40, observed_head="b"*40,
+                content_match=True, diff_in_scope=True, ci_head="b"*40,
+                ci_status="success", evidence_id="proof", authorized=True, authenticated=True)
+
+    def test_quarantine_survives_restart_and_requires_absence(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.store.quarantine(self.register(), a["taskKey"], worker_id="worker-a",
+                              expected_revision=1, authorized=True)
+        self.store = LocalCoordinator(self.path)
+        b = self.task_record(task_id="next", operation_key="next")
+        with self.assertRaisesRegex(CoordinatorConflict, "Branch"):
+            self.claim(b["taskKey"])
+        for kw in ({"effect_absent": False}, {"observed_head": "b"*40}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.absence(a["taskKey"], expected_revision=2, **kw)
+        result = self.absence(a["taskKey"], expected_revision=2)
+        self.assertEqual((result["state"], result["attempts"]), ("READY", 1))
+
+    def test_attempt_ceiling_and_stale_recovery(self):
+        a = self.task_record()
+        key = a["taskKey"]
+        for n in range(3):
+            claim = self.claim(key, expected_revision=n*2)
+            result = self.absence(key, expected_revision=claim["revision"])
+            self.assertEqual(result["attempts"], n+1)
+            with self.assertRaises(CoordinatorConflict):
+                self.absence(key, expected_revision=claim["revision"])
+        self.assertEqual(result["state"], "BLOCKED")
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(key, expected_revision=result["revision"])

@@ -14,6 +14,7 @@ import sqlite3
 import stat
 
 from autopilot.concurrency import session_state_key, validate_session_id
+from autopilot.operation_guard import verify_write
 
 
 class CoordinatorConflict(RuntimeError):
@@ -96,6 +97,13 @@ class LocalCoordinator:
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_branch_claim "
                        "ON tasks(repository,branch) "
                        "WHERE state IN ('CLAIMED','VERIFY','QUARANTINED')")
+            db.execute("CREATE TABLE IF NOT EXISTS task_results "
+                       "(task TEXT PRIMARY KEY REFERENCES tasks(key), "
+                       "result_head TEXT NOT NULL, evidence TEXT, verifier TEXT REFERENCES sessions(key))")
+            db.execute("CREATE TABLE IF NOT EXISTS recovery_receipts "
+                       "(task TEXT REFERENCES tasks(key), attempt INTEGER NOT NULL, "
+                       "evidence TEXT NOT NULL, verifier TEXT NOT NULL REFERENCES sessions(key), "
+                       "PRIMARY KEY(task,attempt))")
 
     def _check_file(self):
         info = self.path.lstat()
@@ -234,4 +242,115 @@ class LocalCoordinator:
                 (session["key"], row["key"], expected_revision))
             if changed.rowcount != 1:
                 raise CoordinatorConflict("Task revision changed")
+            return self._view(self._task(db, task_key, session))
+
+    @staticmethod
+    def _require_owner(row, session, revision, states):
+        if row["revision"] != revision or row["state"] not in states:
+            raise CoordinatorConflict("Task state or revision changed")
+        if row["owner"] != session["key"]:
+            raise PermissionError("Claim belongs to another session")
+
+    @staticmethod
+    def _require_verifier(db, row, session, revision, states):
+        if row["revision"] != revision or row["state"] not in states:
+            raise CoordinatorConflict("Task state or revision changed")
+        owner = db.execute("SELECT worker FROM sessions WHERE key=?",
+                           (row["owner"],)).fetchone()
+        if owner is None or owner["worker"] == session["worker"]:
+            raise PermissionError("Independent verifier required")
+
+    def submit_result(self, session_key, task_key, *, worker_id,
+                      expected_revision, result_head, authorized):
+        """Record a reported commit; keep the branch reserved for verification."""
+        _authorized(authorized)
+        _revision(expected_revision)
+        _sha(result_head)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_owner(row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
+            if result_head == row["head"]:
+                raise CoordinatorConflict("No new commit; reconcile rather than report success")
+            db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
+                       (row["key"], result_head))
+            db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
+                       (row["key"],))
+            return self._view(self._task(db, task_key, session))
+
+    def verify_result(self, session_key, task_key, *, worker_id,
+                      expected_revision, observed_commit, observed_head,
+                      content_match, diff_in_scope, ci_head, ci_status,
+                      evidence_id, authorized, authenticated):
+        """Record independent evidence; aggregate CI status is supplied by caller.
+
+        The trusted verifier must establish all required workflows and job
+        provenance before supplying success. The local store cannot authenticate
+        host evidence or enforce a remote mutation target.
+        """
+        _authorized(authorized)
+        _authorized(authenticated)
+        _revision(expected_revision)
+        _sha(observed_head)
+        validate_session_id(evidence_id)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_verifier(db, row, session, expected_revision, ("VERIFY",))
+            result = db.execute("SELECT result_head FROM task_results WHERE task=?",
+                                (row["key"],)).fetchone()
+            if result is None:
+                raise CoordinatorConflict("Result not recorded")
+            sha = result["result_head"]
+            verdict = verify_write(commit_sha=sha, observed_commit=observed_commit,
+                content_match=content_match, diff_in_scope=diff_in_scope,
+                tests_required=True, ci_head=ci_head, ci_status=ci_status)
+            if not verdict["verified"] or observed_head != sha:
+                raise CoordinatorConflict("Result or required CI not independently verified")
+            db.execute("UPDATE task_results SET evidence=?, verifier=? WHERE task=?",
+                       (_digest("verification-v1", evidence_id), session["key"], row["key"]))
+            db.execute("UPDATE tasks SET state='DONE', revision=revision+1 WHERE key=?",
+                       (row["key"],))
+            return self._view(self._task(db, task_key, session))
+
+    def quarantine(self, session_key, task_key, *, worker_id,
+                   expected_revision, authorized):
+        """Preserve ownership and branch exclusion when an effect is unknown."""
+        _authorized(authorized)
+        _revision(expected_revision)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            db.execute("UPDATE tasks SET state='QUARANTINED', revision=revision+1 WHERE key=?",
+                       (row["key"],))
+            return self._view(self._task(db, task_key, session))
+
+    def reconcile_absence(self, session_key, task_key, *, worker_id,
+                          expected_revision, observed_head, effect_absent,
+                          evidence_id, authorized, authenticated):
+        """Release only after independent, authoritative absence of all effects.
+
+        A matching HEAD alone cannot prove absence. A trusted verifier must
+        establish that the previous executor cannot still mutate the target.
+        """
+        _authorized(authorized)
+        _authorized(authenticated)
+        _revision(expected_revision)
+        _sha(observed_head)
+        validate_session_id(evidence_id)
+        if type(effect_absent) is not bool:
+            raise ValueError("Explicit absence observation required")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_verifier(db, row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
+            if not effect_absent or observed_head != row["head"]:
+                raise CoordinatorConflict("Effect absence or original HEAD unconfirmed")
+            db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
+                       (row["key"], row["attempts"], _digest("absence-v1", evidence_id),
+                        session["key"]))
+            state = "BLOCKED" if row["attempts"] >= 3 else "READY"
+            db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
+                       (state, row["key"]))
             return self._view(self._task(db, task_key, session))
