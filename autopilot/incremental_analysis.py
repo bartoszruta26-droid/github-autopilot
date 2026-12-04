@@ -65,3 +65,33 @@ def select_fast_tests(changed, mapping, *, inventory, complete, authorized):
     return {"fastTests":sorted(all_tests if reasons else selected),
             "fallback":bool(reasons),"reasons":sorted(set(reasons)),
             "fullCIRequired":True}
+
+
+def independent_wave(tasks, *, authorized, max_workers):
+    """Plan a wave across distinct branches; no dispatch or host concurrency claim."""
+    from autopilot.bootstrap import validate_branch_name
+    if authorized is not True:
+        raise PermissionError("Wave planning not authorized")
+    if type(max_workers) is not int or not 1<=max_workers<=24 or not isinstance(tasks,(list,tuple)):
+        raise ValueError("Invalid local worker bound or tasks")
+    seen,operations,resources=set(),set(),set()
+    selected,excluded=[],[]
+    for t in tasks:
+        if not isinstance(t,dict) or set(t)!={"id","operation","repository","branch","head","ready"}:
+            raise ValueError("Invalid candidate")
+        if not all(isinstance(t[k],str) and t[k].strip() for k in ("id","operation")) or type(t["ready"]) is not bool:
+            raise ValueError("Invalid task identity or readiness")
+        repo,head,_=immutable_read_key(t["repository"],t["head"],"README.md")
+        branch=validate_branch_name(t["branch"])
+        resource=(repo,branch)
+        if t["id"] in seen or t["operation"] in operations:
+            raise ValueError("Duplicate candidate identity")
+        seen.add(t["id"]); operations.add(t["operation"])
+        reason=("NOT_READY" if not t["ready"] else "RESOURCE_CONFLICT" if resource in resources
+                else "WORKER_BOUND" if len(selected)>=max_workers else None)
+        if reason:
+            excluded.append({"id":t["id"],"reason":reason})
+        else:
+            selected.append(dict(t))
+            resources.add(resource)
+    return {"selected":selected,"excluded":excluded,"dispatchAuthorized":False}

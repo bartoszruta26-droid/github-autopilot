@@ -24,3 +24,16 @@ class IncrementalAnalysisTests(unittest.TestCase):
         self.assertTrue(p["fullCIRequired"])
         self.assertEqual(len(select_fast_tests(["unknown.py"],**args)["fastTests"]),2)
         self.assertTrue(select_fast_tests([],**args)["fallback"])
+
+
+    def test_independent_wave_uses_distinct_branch_and_operation(self):
+        from autopilot.incremental_analysis import independent_wave
+        a=dict(id="a",operation="op-a",repository="o/r",branch="dev",head="a"*40,ready=True)
+        b=dict(a,id="b",operation="op-b")
+        c=dict(a,id="c",operation="op-c",branch="other")
+        p=independent_wave([a,b,c],authorized=True,max_workers=3)
+        self.assertEqual([x["id"] for x in p["selected"]],["a","c"])
+        self.assertEqual(p["excluded"],[{"id":"b","reason":"RESOURCE_CONFLICT"}])
+        self.assertFalse(p["dispatchAuthorized"])
+        with self.assertRaises(ValueError):
+            independent_wave([a,dict(b,operation="op-a")],authorized=True,max_workers=3)
