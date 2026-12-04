@@ -15,3 +15,6 @@ Canonical fixture names and expectations must remain synchronized in github-auto
 `bridge-v1.local-manifest.json` declares only the fixed LOCAL_MODEL profile, transport NONE and two MODEL_ONLY operations. It is not a discovery result, authorization, remote capability or proof of execution. A device, endpoint, live transport, unknown operation or additional field is rejected. `bridge-v1.manifest-fixtures.json` preserves 12 shared cases; wire decoder and application validator are both required. Active response verification uses the separate live receipt helper; historical correlation remains available for audit.
 
 Manifest origin: Android commit `72aea6666c9d3f9fef688fd8cbcb646d2b04f71b`; both fixture and manifest must remain byte-identical.
+
+## Local evidence classification
+`autopilot/android_bridge_local_evidence.py` accepts only raw static manifest/request/receipt messages and an observed local clock. The closed result enum distinguishes invalid manifest, invalid request, absent receipt, invalid receipt, local error and local correlation. It deliberately contains no DONE or live transport state, no arbitrary payload or raw data. It does not dispatch, authenticate or grant access. AP-069/AP-089 remain HANDOFF_READY for a real connection.
