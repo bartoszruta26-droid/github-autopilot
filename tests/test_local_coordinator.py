@@ -536,3 +536,19 @@ class ConflictPlanningTests(unittest.TestCase):
             self.replan(a["taskKey"])
         with self.assertRaises(PermissionError):
             self.replan(a["taskKey"], authenticated=False)
+
+    def test_wait_graph_reports_dependency_and_branch_blocker(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next", dependencies=[a["taskKey"]])
+        self.claim(a["taskKey"])
+        graph = self.store.wait_graph(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual(graph["edges"], {b["taskKey"]: [a["taskKey"]]})
+        self.assertEqual(graph["cycles"], [])
+        self.assertEqual(graph["occupiedBy"], a["taskKey"])
+
+    def test_cycle_diagnostics_are_deterministic_and_nonrecursive(self):
+        from autopilot.local_coordinator import _wait_cycles
+        self.assertEqual(_wait_cycles({"b":["a"], "a":["b"], "c":["c"], "d":["a"]}),
+                         [["a","b"],["c"]])
+        chain = {str(i): [str(i+1)] for i in range(2500)}
+        self.assertEqual(_wait_cycles(chain), [])

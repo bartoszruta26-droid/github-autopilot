@@ -71,6 +71,48 @@ def _fence(value):
     return value
 
 
+def _wait_cycles(edges):
+    """Return strongly connected cyclic components, using iterative DFS."""
+    nodes = set(edges)
+    nodes.update(dep for deps in edges.values() for dep in deps)
+    graph = {node: sorted(set(edges.get(node, ()))) for node in nodes}
+    reverse = {node: [] for node in nodes}
+    for node, deps in graph.items():
+        for dep in deps:
+            reverse[dep].append(node)
+    seen, order = set(), []
+    for root in sorted(nodes):
+        if root in seen:
+            continue
+        seen.add(root)
+        stack = [(root, iter(graph[root]))]
+        while stack:
+            node, children = stack[-1]
+            child = next(children, None)
+            if child is None:
+                order.append(node)
+                stack.pop()
+            elif child not in seen:
+                seen.add(child)
+                stack.append((child, iter(graph[child])))
+    seen, cycles = set(), []
+    for root in reversed(order):
+        if root in seen:
+            continue
+        component, stack = [], [root]
+        seen.add(root)
+        while stack:
+            node = stack.pop()
+            component.append(node)
+            for child in reverse[node]:
+                if child not in seen:
+                    seen.add(child)
+                    stack.append(child)
+        if len(component) > 1 or root in graph[root]:
+            cycles.append(sorted(component))
+    return sorted(cycles)
+
+
 class LocalCoordinator:
     """Dedicated, durable SQLite registry with explicit local scope."""
 
@@ -583,3 +625,27 @@ class LocalCoordinator:
             db.execute("UPDATE tasks SET head=?, revision=revision+1 WHERE key=?",
                        (observed_head, row["key"]))
             return self._view(self._task(db, task_key, session))
+
+    def wait_graph(self, session_key, *, worker_id, authorized):
+        """Scoped wait graph of existing tasks; diagnostic only, never cancels."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY key",
+                              (session["repository"], session["branch"])).fetchall()
+            by_key = {row["key"]: row for row in rows}
+            occupied = next((row["key"] for row in rows
+                             if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
+            edges = {}
+            for row in rows:
+                if row["state"] != "READY":
+                    continue
+                deps = json.loads(row["dependencies"])
+                if any(dep not in by_key for dep in deps):
+                    raise CoordinatorConflict("Missing dependency in stored graph")
+                waits = {dep for dep in deps if by_key[dep]["state"] != "DONE"}
+                if occupied is not None:
+                    waits.add(occupied)
+                edges[row["key"]] = sorted(waits)
+            return {"edges": edges, "occupiedBy": occupied,
+                    "cycles": _wait_cycles(edges)}
