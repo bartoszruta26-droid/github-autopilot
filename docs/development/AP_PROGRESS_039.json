@@ -8,20 +8,21 @@
     "candidateCI": 47216040504,
     "main": "0.39.4"
   },
-  "observedCandidate": "9c07478113a723c19dd8c74e9a2e5f52a51107d3",
+  "observedCandidate": "840b0f39beca8487bfe83570afe54c9f301c33e3",
   "published": {
-    "version": "0.39.9-1",
-    "sourceSha": "9c07478113a723c19dd8c74e9a2e5f52a51107d3",
-    "mergeSha": "84de69c2c919610fc2b2471dcedeabed8a37db34",
-    "treeSha": "fc14351851a99f202b40995cd54686694214bf60",
+    "version": "0.39.9-2",
+    "sourceSha": "840b0f39beca8487bfe83570afe54c9f301c33e3",
+    "mergeSha": "8372fdd7e8197c481e413e7f6274503a44c6e7f5",
+    "treeSha": "e1f879b3718964941696f20e164b25bb0069ebfc",
     "scope": "USER",
     "discoverability": "PRIVATE",
-    "packageFiles": 49,
-    "packageSha256": "dd5f5e172ccca92533570f66b81fba782de80de0fa43c9b91f637bb8311fbf8a",
-    "artifactId": 15786133724,
-    "ciRun": 47231872974,
-    "packageMemberDigestsVerified": 49,
-    "installedKeyPathsVerified": 8,
+    "packageFiles": 52,
+    "packageSha256": "21a1da837589815eeeb95f83fe43652a687395c882e5d027bf9c3101dd2a7722",
+    "artifactId": 15812170944,
+    "ciRun": 47271678943,
+    "packageMemberDigestsVerified": 52,
+    "sourceBlobMatches": 52,
+    "installedKeyPathsVerified": 6,
     "publicationReadback": "VERIFIED",
     "stableHostGates": "OPEN"
   },
@@ -111,10 +112,10 @@
     }
   ],
   "next": [
-    "Confirm main CI after merge",
-    "Reconcile 0.40 PR #36 and roadmap PR #41 on isolated branch without replacing recent reporting/security changes",
-    "Obtain independent real-host and large transport evidence before stable release",
-    "Resolve licensed trained audio models and A/B evidence"
+    "Validate 0.39.9-3 exact candidate and review before any newly authorized publication",
+    "Complete AP-073–080 host and dependency gates",
+    "Continue AP-081–096 on isolated branches",
+    "Obtain independent real-host, large transport and trained audio evidence before stable release"
   ],
   "previousPublished": {
     "version": "0.39.5-6",
@@ -159,6 +160,23 @@
       "ciRun": 47231872974,
       "packageMemberDigestsVerified": 49,
       "installedKeyPathsVerified": 8,
+      "publicationReadback": "VERIFIED",
+      "stableHostGates": "OPEN"
+    },
+    {
+      "version": "0.39.9-2",
+      "sourceSha": "840b0f39beca8487bfe83570afe54c9f301c33e3",
+      "mergeSha": "8372fdd7e8197c481e413e7f6274503a44c6e7f5",
+      "treeSha": "e1f879b3718964941696f20e164b25bb0069ebfc",
+      "scope": "USER",
+      "discoverability": "PRIVATE",
+      "packageFiles": 52,
+      "packageSha256": "21a1da837589815eeeb95f83fe43652a687395c882e5d027bf9c3101dd2a7722",
+      "artifactId": 15812170944,
+      "ciRun": 47271678943,
+      "packageMemberDigestsVerified": 52,
+      "sourceBlobMatches": 52,
+      "installedKeyPathsVerified": 6,
       "publicationReadback": "VERIFIED",
       "stableHostGates": "OPEN"
     }

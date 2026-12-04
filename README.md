@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-2 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-4 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -187,3 +187,9 @@ Autoryzowana publikacja na GitHub przez `publication.github_release` i `.github/
 
 ### Modularizacja (0.39.9-2)
 Pierwsze trzy profile: `autopilot-orchestrator`, `plugin-discovery-engine`, `skill-optimizer`. Kanoniczny `github-batch-operator` pozostaje kompatybilnym punktem wejścia i jedynym właścicielem kolejki. Roadmapa AP-001–AP-096 obejmuje 24 planowane profile; obecnie trzy mają źródła, nie pełne dowody hosta. Zobacz [jednolitą roadmapę](docs/development/UNIFIED_ROADMAP_039_040.md).
+
+### Modularizacja (0.39.9-3)
+Osiem dodatkowych profili AP-073–080, w tym generator z czystym pomocnikiem planowania, pętla wykonawcza, pamięć projektowa, kontekst i adaptacyjna analiza. Pakiet pozostaje instruktażowy; Python jest narzędziem deweloperskim. Każdy profil pozostaje PARTIAL do pełnych dowodów, a AP-025 BLOCKED.
+
+### Niezawodność wykonania (0.39.9-4)
+AP-081–084 dodają cztery profile instruktażowe. V5.1 rozróżnia NO_VERIFIED_WORK od zakończenia, wymaga dowodów wyczerpania zakresu i czasu oraz zachowuje nieuzgodnione zapisy. Migrator V3 → V5 proponuje wyłącznie kontrolowaną zmianę promptu; nie zapisuje harmonogramu. Zrealizowana modularizacja źródłowa AP-073–084 pozostaje PARTIAL; AP-025 BLOCKED. Wtyczka instruktażowa nie wymusza działania hosta.

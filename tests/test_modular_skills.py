@@ -7,7 +7,11 @@ from autopilot.skill_audit import audit_skill_library
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "chatgpt-plugin" / "skills"
-NAMES = ("autopilot-orchestrator", "plugin-discovery-engine", "skill-optimizer")
+NAMES = ("autopilot-orchestrator", "plugin-discovery-engine", "skill-optimizer",
+         "skill-generator", "autonomous-task-loop", "persistent-memory-manager",
+         "context-budget-manager", "adaptive-reasoning",
+         "self-healing-engine", "scheduler-recovery", "live-telemetry-engine",
+         "automatic-test-engine")
 
 
 class ModularSkillTests(unittest.TestCase):
@@ -55,3 +59,23 @@ class ModularSkillTests(unittest.TestCase):
         for n, name in enumerate(NAMES, 73):
             self.assertEqual(indexed[f"AP-{n:03}"]["skill"], name)
             self.assertIn(indexed[f"AP-{n:03}"]["status"], {"PARTIAL", "DONE"})
+
+    def test_new_profiles_preserve_observable_limits_and_authority(self):
+        for name in NAMES[3:]:
+            with self.subTest(name=name):
+                content = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn("Acceptance", content)
+                self.assertIn("4/4", content)
+                self.assertIn("github-batch-operator", content)
+
+    def test_reliability_profiles_retain_write_reconciliation_and_exact_ci(self):
+        recovery = (SKILLS / "self-healing-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Never repeat an unconfirmed mutation blindly", recovery)
+        self.assertIn("three actual attempts", recovery)
+        ci = (SKILLS / "automatic-test-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("exact head SHA", ci)
+        self.assertIn("incomplete evidence is not PASS", ci)
+        scheduler = (SKILLS / "scheduler-recovery" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("do not renew a deadline", scheduler)
+        telemetry = (SKILLS / "live-telemetry-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("UNKNOWN", telemetry)

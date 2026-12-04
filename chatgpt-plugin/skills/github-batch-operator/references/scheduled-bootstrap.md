@@ -46,3 +46,38 @@ Stosuj concurrency.md. Każdy nowy przebieg otrzymuje odrębny stan, a wznowieni
 
 ## Dowody trybu 0.39.5
 Raport NATIVE wymaga rzeczywiście odczytanej wersji skilla, bez przypisywania SHA źródła zastępczego. FALLBACK wymaga odczytanej wersji i pełnego niezmiennego SHA. DIRECT_GITHUB nie ma wersji skilla ani SHA źródła zastępczego. Powód i następna czynność muszą odpowiadać trybowi; PENDING nie oznacza EXECUTE_NEXT_TASK, BLOCKED oznacza STOP_DEPENDENT_WORK. Jeżeli plan wskazuje gotowość wykonania po odczycie celu, a obserwacja odczytu jest przecząca, uzgodnij stan. Lokalny startup_completion kontroluje spójność przekazanych danych, nie potwierdza samodzielnie autentyczności odczytu ani uprawnień. Zachowaj faktycznie zweryfikowane wcześniejsze jednostki przy częściowym zablokowaniu dalszej kolejki.
+
+
+## EXECUTION-GATE-V5 — bramka raportu końcowego (regresja 0.39.x)
+
+**NO_VERIFIED_WORK to wynik obserwacji, a nie przyczyna zakończenia.** Nie wysyłaj raportu końcowego tylko dlatego, że odczytano HEAD, audyt, indeks lub PR i licznik wynosi zero. Nie kończ też po pierwszej zweryfikowanej jednostce, jeżeli pozostaje autoryzowana praca.
+
+Przed każdym raportem końcowym rozstrzygnij: czy ostatni etap został rzeczywiście wykonany, jaki jest następny krok, czy pozostał autoryzowany zakres, czy faktycznie wyczerpano budżet, czy istnieje udokumentowana blokada lub polecenie zatrzymania. Jeżeli budżet jest nieznany, odśwież obserwację zegara; brak pomiaru nie dowodzi limitu. Brak dowodu blokady wymaga jej sprawdzenia. Jeżeli blokada dotyczy tylko jednego zadania, wybierz niezależne, autoryzowane zadanie.
+
+| Ostatni faktyczny etap | Następna czynność |
+|---|---|
+| Odczyt HEAD, metadanych i PR | Odczytaj wymagany standard lub audyt, jeżeli jeszcze nie odczytano |
+| Standard lub audyt odczytany; brak konkretnego pliku | Wybierz niewykonane zadanie i odczytaj jego plik, testy oraz aktualną gałąź |
+| Konkretny plik i potrzebny kontekst odczytane | Opracuj minimalną merytoryczną poprawkę |
+| Poprawka opracowana | Sprawdź treść, zakres i wymagania testowe |
+| Poprawka sprawdzona, zapis autoryzowany | Wykonaj rzeczywistą próbę zapisu |
+| Próba zapisu wykonana | Uzgodnij wynik, odczytaj commit i plik, sprawdź wymagane CI |
+| Jednostka zweryfikowana; pozostały zadania | Wybierz kolejną jednostkę |
+
+Przy audycie wyłącznie odczytowym nie wymuszaj zapisu; zweryfikuj konkretne ustalenia. Nie twórz pustych commitów. Każdy krok ma dotyczyć aktualnej, właściwej gałęzi, nie zakładaj że historyczny błąd nadal istnieje. Nie zmieniaj kryteriów bezpieczeństwa projektu, wymaganych zgód ani limitu czasu.
+
+Pomocnik `autopilot.scheduled_start.scheduled_run_decision` łączy klasyfikację startup_completion z execution_gate. Gdy reportAllowed=false, nextAction jest kolejnym zadaniem wykonawczym, nie raportem końcowym. Wynik observedOutcome pozostaje informacją historyczną. reportAllowed=true wymaga kompletnego zakresu, obserwowanego końca budżetu, udokumentowanego zatrzymania lub blokady; brak autoryzacji blokuje mutację. Wykonawca musi niezależnie potwierdzić obserwacje. Pomocnik nie steruje cyklem życia hosta.
+
+### Samowystarczalny blok do polecenia harmonogramu
+
+AUTOPILOT-START-V3 + EXECUTION-GATE-V5. Obowiązuje także w DIRECT_GITHUB bez odczytu skilla i bez Pythona: po udanym odczycie HEAD, audytu i PR przejdź do odczytu konkretnego pliku oraz testu pierwszego nieukończonego zadania. Uzgodnij stan gałęzi, przygotuj poprawkę, sprawdź ją, wykonaj autoryzowany zapis, odczytaj nowy SHA i wynik testów. Następnie wybierz kolejne zadanie. Brak natywnego AutoPilota lub opcjonalnej integracji nie zatrzymuje niezależnej, autoryzowanej pracy. NO_VERIFIED_WORK jest obserwacją; nie kończ przebiegu, jeśli istnieje bezpieczna następna operacja i host nadal ją umożliwia. Gdy zakończenie jest faktycznie konieczne, podaj ostatni wykonany etap, pierwszy niewykonany krok, konkretną przyczynę i dowód; jeżeli przyczyna nieznana, oznacz UNKNOWN. Zachowaj istniejący zakres, zgody, harmonogram, cel i budżet. Nie obiecuj nowego przebiegu ani ponowienia poza dostępną sesją.
+
+Ten blok jest propozycją aktualizacji instrukcji istniejącego harmonogramu, nie jego zmianą przez sam commit. Faktyczne uruchomienie na docelowym hoście wymaga odrębnej obserwacji.
+
+
+## V5.1 — dowody zakończenia i bezpieczna migracja V3
+
+- `within_budget=False` bez `budget_evidence` nie uprawnia do TIME_END: odśwież rzeczywistą obserwację zegara i stałego terminu. Nie odnawiaj terminu po restarcie i nie przypisuj braku wykonania do niezmierzonego limitu.
+- Wyczerpanie zakresu wymaga `scope_evidence` po rzeczywistej weryfikacji audytu i wszystkich objętych nim kandydatów na aktualnym SHA. Sam HEAD lub PR nie wystarczy. Gdy nie ma nowych zmian, ponieważ wszystkie autoryzowane zadania są już sprawdzone, raportuj SCOPE_EXHAUSTED z licznikiem 0; nie generuj pustych commitów. Brak dowodu = REVIEW_SCOPE. Nie deklaruj COMPLETE przy nieuzgodnionym zapisie.
+- `pendingWrite` i `resumeAction` zachowują pierwszą niewykonaną czynność po zatrzymaniu. Są wskazówką do późniejszego, niezależnie autoryzowanego wznowienia, nie poleceniem automatycznego uruchomienia. Zapis o nieznanym skutku zawsze wymaga uzgodnienia zdalnego stanu przed ponowieniem. Niezależne zadanie musi dotyczyć rzeczywiście niezależnego zasobu i nie omijać globalnej odmowy dostępu.
+- `autopilot.schedule_prompt.propose_v5_addendum` przygotowuje dokładną propozycję dopisania V5 do rozpoznanego nagłówka i znacznika AUTOPILOT-START-V3. Oryginalny tekst zakresu, poziomy raportowania, LF/CRLF, cele, zgody i terminy pozostają bajtowo identyczne. Niejednoznaczne, uszkodzone lub nieznane bloki wymagają ręcznego przeglądu. Ponowne zastosowanie identycznego dodatku jest idempotentne. Wymaga SHA-256 wcześniej odczytanego promptu i zwraca requiresAuthorization=true. To nie jest CAS ani zapis platformy; dopiero osobno autoryzowany odczyt, porównanie i zapis przez hosta może zmienić harmonogram.
