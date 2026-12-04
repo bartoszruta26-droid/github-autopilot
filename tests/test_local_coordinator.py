@@ -558,9 +558,9 @@ class ConflictPlanningTests(unittest.TestCase):
         self.replan(a["taskKey"])
         self.store = LocalCoordinator(self.path)
         with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
-            self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+            self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40,
                         observed_head="c"*40)
-        self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+        self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40,
                     observed_head="c"*40, evidence_id="second-proof")
         history = self.store.replan_history(self.register(), a["taskKey"],
                                            worker_id="worker-a", authorized=True)
