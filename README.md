@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-7 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-8 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -202,3 +202,6 @@ AP-081–084 dodają cztery profile instruktażowe. V5.1 rozróżnia NO_VERIFIED
 
 ### Weryfikacja naprawy (0.39.9-7)
 Zawiera prace PR #62–63, kontrolę zakresów ścieżek, testy rzeczywistych lokalnych diffów Git i klasyfikację potwierdzonych commitów. Oczekujące CI pozostaje VERIFY, nie zwiększa licznika. Pakiet instruktażowy nie gwarantuje zachowania hosta. AP-025 BLOCKED.
+
+### Kompletne dowody CI (0.39.9-8)
+Scalono PR #64, #66 i #67 z potwierdzoną zgodnością drzew. Wszystkie wymagane workflow, dokładny SHA, run ID i próba, pełne strony jobów oraz rozłączne job ID są podstawą kwalifikacji do zaliczenia naprawy. Opcjonalny kontrolny odczyt runAfter wykrywa zmianę przebiegu podczas stronicowania. Brak lub niespójność dowodów pozostaje VERIFY; pomocniki nie uwierzytelniają hosta. AP-025 BLOCKED.

@@ -171,6 +171,7 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
 
     results = []
     run_ids = set()
+    passed_job_ids = set()
     for identity in sorted(requirements):
         observation = observations.get(identity)
         if observation is None:
@@ -179,7 +180,9 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
         else:
             if not isinstance(observation, dict):
                 raise ValueError("Expected workflow observation")
-            keys = set(observation) - {"failureCause"}
+            has_after = "runAfter" in observation
+            after = observation.get("runAfter")
+            keys = set(observation) - {"failureCause", "runAfter"}
             if keys == {"run", "jobPages", "pageSize"}:
                 listing = assemble_job_pages(observation["jobPages"],
                                              page_size=observation["pageSize"])
@@ -193,6 +196,23 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                 raise ValueError("Expected workflow run observation")
             if type(observation["jobsComplete"]) is not bool:
                 raise ValueError("Expected explicit pagination flag")
+            if has_after:
+                if not isinstance(run, dict) or not isinstance(after, dict):
+                    raise ValueError("Expected paired run observations")
+                for snapshot in (run, after):
+                    _positive(snapshot.get("id"))
+                    _positive(snapshot.get("workflow_id"))
+                    _positive(snapshot.get("run_attempt"))
+                    _sha(snapshot.get("head_sha"))
+                    _status(snapshot)
+                fields = ("id", "workflow_id", "head_sha", "run_attempt",
+                          "status", "conclusion", "updated_at")
+                if any(run.get(key) != after.get(key) for key in fields):
+                    results.append({"workflowId": identity, "headSha": expected_head,
+                        "state": "INCOMPLETE", "reason": "RUN_CHANGED_DURING_OBSERVATION",
+                        "runId": run["id"], "runAttempt": run["run_attempt"],
+                        "requiredJobIds": []})
+                    continue
             if run is not None and (type(run.get("workflow_id")) is not int
                                    or run["workflow_id"] != identity):
                 diagnosis = {"headSha": expected_head, "state": "INCOMPLETE",
@@ -208,6 +228,14 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                     if rid in run_ids:
                         raise ValueError("Duplicate run across workflow requirements")
                     run_ids.add(rid)
+                # PASS implies every supplied job has been validated for
+                # provenance and identity. Reject reuse even for optional
+                # jobs; a job ID cannot belong to two distinct runs.
+                if diagnosis["state"] == "PASS":
+                    ids = {job["id"] for job in observation["jobs"]}
+                    if ids & passed_job_ids:
+                        raise ValueError("Duplicate job across workflow requirements")
+                    passed_job_ids.update(ids)
         results.append({"workflowId": identity, **diagnosis})
     return {"headSha": expected_head, "allRequiredPassed":
             all(row["state"] == "PASS" for row in results), "workflows": results}

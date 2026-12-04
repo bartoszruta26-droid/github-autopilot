@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.39.9-8 — kandydat rozwojowy
+
+- Scalono #64, #66 i #67 po sprawdzeniu dokładnego CI i drzew.
+- Wieloworkflow i kompletne stronicowanie jobów, odrzucenie ponownie użytych job ID, kontrola stabilności run przed i po odczycie.
+- 11 dodatkowych metod regresji po #67; w tym kontrola licznika napraw przy wyścigu prób CI i powtórzonym job ID.
+- Pełne CI tego kandydata oraz rzeczywista ewaluacja hosta pozostają wymagane; AP-025 BLOCKED. Bez zmiany harmonogramów i bez deklaracji publikacji.
+
 # GitHub AutoPilot 0.39.9-7 — kandydat rozwojowy
 
 - Integruje historie PR #62–63 z zaliczonym CI, bez deklaracji ich scalenia.

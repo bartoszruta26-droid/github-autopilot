@@ -329,3 +329,26 @@ class StrictCommittedRepairTests(unittest.TestCase):
                                                12: second})
             self.assertFalse(result["eligibleForVerifiedCount"])
             self.assertEqual(result["nextAction"], "OBSERVE_EXACT_CI")
+
+
+    def test_run_change_during_paged_read_cannot_complete_repair(self):
+        first = self.observation(11, 101)
+        second = self.observation(12, 102)
+        second["runAfter"] = dict(second["run"], run_attempt=2)
+        second["jobPages"] = [{"page": 1, "total_count": 1,
+                               "jobs": second.pop("jobs")}]
+        second["pageSize"] = 100
+        del second["jobsComplete"]
+        result = self.decide(observations={11: first, 12: second})
+        self.assertEqual((result["state"], result["nextAction"]),
+                         ("VERIFY", "OBSERVE_EXACT_CI"))
+        self.assertFalse(result["eligibleForVerifiedCount"])
+        self.assertEqual(result["ciEvidence"]["workflows"][1]["reason"],
+                         "RUN_CHANGED_DURING_OBSERVATION")
+
+    def test_reused_job_id_cannot_be_counted_as_another_workflow(self):
+        first = self.observation(11, 101)
+        second = self.observation(12, 102)
+        second["jobs"][0]["id"] = first["jobs"][0]["id"]
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.decide(observations={11: first, 12: second})
