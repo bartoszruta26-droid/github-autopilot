@@ -1,0 +1,220 @@
+{
+  "cases": [
+    {
+      "name": "empty",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "LOCAL_OPEN"
+    },
+    {
+      "name": "one_active",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 1,
+        "occupiedSlots": 1,
+        "inactiveSlots": 0
+      },
+      "expected": "LOCAL_OPEN"
+    },
+    {
+      "name": "mixed",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 1,
+        "occupiedSlots": 3,
+        "inactiveSlots": 2
+      },
+      "expected": "LOCAL_OPEN"
+    },
+    {
+      "name": "all_inactive",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 3,
+        "inactiveSlots": 3
+      },
+      "expected": "LOCAL_OPEN"
+    },
+    {
+      "name": "bounded_capacity",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 256,
+        "occupiedSlots": 256,
+        "inactiveSlots": 0
+      },
+      "expected": "LOCAL_OPEN"
+    },
+    {
+      "name": "closed",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "CLOSED",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "LOCAL_CLOSED"
+    },
+    {
+      "name": "closed_nonempty",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "CLOSED",
+        "activeConfirmations": 0,
+        "occupiedSlots": 1,
+        "inactiveSlots": 1
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "live_transport",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "HTTPS",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "wrong_profile",
+      "value": {
+        "profile": "DEVICE",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "negative",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": -1,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "active_exceeds_slots",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 2,
+        "occupiedSlots": 1,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "wrong_inactive",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 1,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "extra_field",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0,
+        "device": "fixture"
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "boolean_count",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": true,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "string_count",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": "0",
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "unknown_phase",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "CONNECTED",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "missing_field",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 0,
+        "inactiveSlots": 0
+      },
+      "expected": "UNVERIFIED"
+    },
+    {
+      "name": "over_capacity",
+      "value": {
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "phase": "OPEN",
+        "activeConfirmations": 0,
+        "occupiedSlots": 257,
+        "inactiveSlots": 257
+      },
+      "expected": "UNVERIFIED"
+    }
+  ]
+}
