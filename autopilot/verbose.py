@@ -169,7 +169,9 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    parts = [message_marker(row["status"], ascii_only=ascii_only),
+    prefix = "[AP]" if ascii_only else "🤖 [AP]"
+    stamp = row["localTime"] or "TIME_UNKNOWN"
+    parts = [f"{prefix} [{stamp}] {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
         parts.append(row["stage"])
