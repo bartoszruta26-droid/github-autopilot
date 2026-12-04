@@ -65,3 +65,6 @@ Schematy checkpoint i portfela odrzucają nieprawidłowe dosłowne nazwy repozyt
 
 ## 0.39.5 — wspólna ochrona historii
 Zapis lokalny i rozliczenie adaptacji wywołują tę samą funkcję validate_task_history po semantycznej walidacji obu snapshotów. Zachowuje ona tożsamość operationKey, commitSha, liczniki prób, kryteria akceptacji i zależności rozpoczętych zadań oraz wcześniejsze dowody, także dla BLOCKED i VERIFY. Nie jest wystarczającym dowodem zdalnego wykonania.
+
+## Watermark Retry-After (AP-007)
+Opcjonalne retryAfter zawiera observedAt, notBefore (chwile ISO 8601 ze strefą) oraz niepoufny evidenceId rzeczywistej obserwacji. Brak pola zachowuje zgodność ze starszymi checkpointami v1. Nie usuwaj istniejącego watermarku, nie cofaj czasu obserwacji ani terminu. Identyczny evidenceId zachowuje identyczny przedział. Lokalny record_retry_after przygotowuje następną rewizję; save_checkpoint_file weryfikuje zachowanie historii. Przed kontaktem z GitHub sprawdź watermark i świeży zegar, w tym podczas wznawiania i uzgadniania zapisu. Nie próbuj zapisu zdalnego podczas obowiązującego ograniczenia. Szczegóły: recovery.md. Po jego wygaśnięciu nie pomijaj uzgodnienia HEAD i wcześniejszych skutków.
