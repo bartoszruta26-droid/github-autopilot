@@ -15,7 +15,8 @@
     "host": "docs/verification/HOST_EVALUATION.md",
     "edge": "https://github.com/bartoszruta26-droid/github-autopilot/blob/4170b6d10e7b4e539693bbee8c29921e123e1df4/ROADMAP.md",
     "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/70857205dd1aa48f95033ad74ce7135ae8131a73/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
-    "skillPlan": "AP-073–AP-096, decyzja użytkownika 2026-12-04"
+    "skillPlan": "AP-073–AP-096, decyzja użytkownika 2026-12-04",
+    "hybridPlan": "Decyzja użytkownika 2026-12-04; rozszerzenie AP-097–132, pomiary przed optymalizacją i zachowane wcześniejsze zakresy."
   },
   "groups": [
     {
@@ -1328,6 +1329,494 @@
           "depends": [
             "AP-066",
             "AP-067"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.41.0",
+      "title": "Pomiary i profilowanie end-to-end",
+      "tasks": [
+        {
+          "id": "AP-097",
+          "title": "Audyt wąskich gardeł i pomiar bazowy",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Rejestrować obserwowalne czasy ścienne, wywołania, bajty, CI, błędy i zweryfikowane jednostki dla porównywalnych obciążeń. Czas rozumowania niedostępny w hoście oznaczać UNKNOWN, nie szacować jako fakt; nawiązać do AP-010/083/088.",
+          "depends": []
+        },
+        {
+          "id": "AP-098",
+          "title": "Benchmark przepustowości i model Amdahla",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Zestawy małych, średnich i dużych zadań, cykle 3/9/27; raport mediany, p95, liczebności prób, kosztu i liczby ukończeń z dowodami. Rozdzielić lokalne obliczenia od I/O; 54/81 commitów wyłącznie jako hipotezy do pomiaru, nie gwarancja.",
+          "depends": [
+            "AP-097"
+          ]
+        },
+        {
+          "id": "AP-099",
+          "title": "Bramka regresji wydajności i jakości",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Ustalić mierzalne kryteria przed zmianą; porównywalny SHA/host/obciążenie i powtórzenia, zero utraty wymaganych testów, autoryzacji lub dowodów. Zysk niepotwierdzony = NOT_RUN lub PARTIAL.",
+          "depends": [
+            "AP-098"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.41.1",
+      "title": "Optymalizacja komunikacji i kontekstu",
+      "tasks": [
+        {
+          "id": "AP-100",
+          "title": "Batch Tool Executor",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Grupować dozwolone odczyty i operacje GitHub przy zachowaniu niezależnych logicznych zadań, CAS, weryfikacji każdej jednostki i limitów dostawcy. Mierzyć round-trips; bez wymyślonych wywołań lub obchodzenia limitów.",
+          "depends": [
+            "AP-097"
+          ]
+        },
+        {
+          "id": "AP-101",
+          "title": "Smart Repository Cache",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Cache kompletnych niezmiennych treści repo/SHA/path w autoryzowanym zakresie; kontrola hash, pojemność i invalidacja; HEAD, CI, PR, uprawnienia i releaseId zawsze świeże. Rozwija AP-012/085/088.",
+          "depends": [
+            "AP-097"
+          ]
+        },
+        {
+          "id": "AP-102",
+          "title": "Adaptive Context Compressor",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Selekcja kontekstu, streszczenia z referencjami do SHA/ścieżek, deduplikacja oraz zachowanie wymagań i dowodów. Test wierności, bezpieczeństwa i tokenów tylko gdy dostępne obserwacje; rozwija AP-079.",
+          "depends": [
+            "AP-097"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.41.2",
+      "title": "Przyrostowa analiza i bezpieczna równoległość",
+      "tasks": [
+        {
+          "id": "AP-103",
+          "title": "Incremental Code Analyzer",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Analiza zmienionych symboli i grafu zależności na przypiętym SHA, walidacja kompletności i pełny fallback przy nieznanym wpływie; porównanie wyniku z pełną analizą.",
+          "depends": [
+            "AP-101",
+            "AP-102"
+          ]
+        },
+        {
+          "id": "AP-104",
+          "title": "Intelligent CI Selector",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Dobierać szybkie lokalne testy według zmiany, zachować obowiązkowe pełne CI i bramki wydania, przy niepewności uruchamiać pełen zestaw. Mierzyć false negatives na historycznych regresjach.",
+          "depends": [
+            "AP-099",
+            "AP-103"
+          ]
+        },
+        {
+          "id": "AP-105",
+          "title": "Parallel Task Executor i Load Balancer — optymalizacja",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Profilować i grupować niezależne zadania; prawdziwe wykonanie równoległe dopiero po AP-031/033/036/057/067/092 i autoryzacji hosta. Testy 3/6/12/24 lokalnych wykonawców oraz oddzielne realne pomiary, zachować retry i fencing.",
+          "depends": [
+            "AP-100",
+            "AP-099"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.42.0",
+      "title": "Rust Native Execution Core — projekt i prototyp",
+      "tasks": [
+        {
+          "id": "AP-106",
+          "title": "ADR architektury hybrydowej Python/Rust/C/C++",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Zidentyfikować gorące ścieżki i rzeczywisty transport uruchomienia; porównać Python, Rust, C/C++, Go dla usługi, WASM. Zachować Markdown/YAML i Python fallback; wybór GO/PARTIAL/NO-GO oparty na pomiarach.",
+          "depends": [
+            "AP-097",
+            "AP-099"
+          ]
+        },
+        {
+          "id": "AP-107",
+          "title": "Wersjonowany kontrakt Native Core",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Zdefiniować wejścia/wyjścia, limity, błędy, anulowanie, SHA i deterministyczne wyniki; kompatybilność Python/Rust przez CLI/FFI/IPC tylko w obsługiwanym środowisku, brak dowolnego wykonania z hosta.",
+          "depends": [
+            "AP-106"
+          ]
+        },
+        {
+          "id": "AP-108",
+          "title": "Rust — prototyp rdzenia obliczeniowego",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Przenieść wyłącznie zmierzoną ścieżkę (np. parsowanie, haszowanie, graf) do bezpiecznego Rust; testy różnicowe i fuzz, release builds, pomiary całego wywołania z kosztami transferu.",
+          "depends": [
+            "AP-107"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.42.1",
+      "title": "Integracja natywna i wydania wieloplatformowe",
+      "tasks": [
+        {
+          "id": "AP-109",
+          "title": "Adapter Python i automatyczny fallback",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Bezpieczne wywołania rdzenia, kontrola wersji i dostępności, timeout, limity RAM, równoważne wyniki i brak niejawnego ponawiania skutków; niedostępny rdzeń wraca do Pythona.",
+          "depends": [
+            "AP-108"
+          ]
+        },
+        {
+          "id": "AP-110",
+          "title": "C/C++ i Go — ocena wyspecjalizowanych komponentów",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Porównać do istniejących zoptymalizowanych bibliotek C/C++ (SQLite, audio, ONNX) i Go jako opcję usługi; używać tylko legalnych, audytowanych zależności; brak uzasadnionego zysku = NO-GO.",
+          "depends": [
+            "AP-106",
+            "AP-107"
+          ]
+        },
+        {
+          "id": "AP-111",
+          "title": "Reprodukowalna kompilacja, pakiety i bezpieczeństwo ABI",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Macierz Linux x86-64/AArch64, opcjonalny Android/Windows według dostępności; SBOM, licencje, SHA, zależności przypięte, sanitizery i testy zgodności. Nie pakować binariów do hosta bez potwierdzonego wsparcia.",
+          "depends": [
+            "AP-109"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.43.0",
+      "title": "CPU, SIMD i selektywny ASM",
+      "tasks": [
+        {
+          "id": "AP-112",
+          "title": "Profiler CPU i Hardware Capability Matrix",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Wykryć rzeczywiste cechy CPU, instrukcje, architekturę, dostępne API i koszty; oddzielić deklarowaną sprzętową obsługę od wykonanej instrukcji; baseline scalar.",
+          "depends": [
+            "AP-097",
+            "AP-106"
+          ]
+        },
+        {
+          "id": "AP-113",
+          "title": "SIMD AVX2/NEON i bezpieczne wykrywanie w runtime",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Porównać autowektoryzację, intrinsics i istniejące biblioteki; feature dispatch, scalar fallback, testy wyrównania pamięci, granic i równoważności.",
+          "depends": [
+            "AP-112",
+            "AP-108"
+          ]
+        },
+        {
+          "id": "AP-114",
+          "title": "ASM x86-64/AArch64 — mikrojądra warunkowe",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Najpierw udokumentować przewagę nad zoptymalizowanym kompilatorem i SIMD; oddzielne ABI, rejestry, alignment, testy różnicowe i fuzz. Nie przepisywać orkiestracji; brak mierzalnego zysku lub niezgodność = NO-GO.",
+          "depends": [
+            "AP-113",
+            "AP-099"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.43.1",
+      "title": "Dane binarne, dokumenty i audio",
+      "tasks": [
+        {
+          "id": "AP-115",
+          "title": "Przyspieszone parsowanie i kompresja",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Benchmark dużych dokumentów, repozytoriów i danych binarnych; limity rozpakowania, walidacja ścieżek, brak utraty danych, pomiar całego pipeline wraz z I/O.",
+          "depends": [
+            "AP-109",
+            "AP-113"
+          ]
+        },
+        {
+          "id": "AP-116",
+          "title": "Natywne przetwarzanie audio i SIMD",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Porównać istniejące FFmpeg/SoXR i opcjonalne mikrojądra; zachować parametry audio i jakość, testy widmowe i odsłuch; nie obiecywać odzyskania utraconych częstotliwości. Rozwija AP-020–022.",
+          "depends": [
+            "AP-110",
+            "AP-113"
+          ]
+        },
+        {
+          "id": "AP-117",
+          "title": "WASM / WASM SIMD — przenośny rdzeń",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Weryfikacja wspieranego runtime, CSP, threads/SIMD, sandbox, limity pamięci i wyniki porównawcze; brak runtime = NOT_RUN, nie przypisywać wykonania aplikacji ChatGPT.",
+          "depends": [
+            "AP-107",
+            "AP-108"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.44.0",
+      "title": "GPU, NPU i lokalna inferencja",
+      "tasks": [
+        {
+          "id": "AP-118",
+          "title": "ONNX Runtime i profile CPU/GPU/NPU",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Rozszerzyć AP-051–056/093 bez duplikacji modeli; rzeczywisty provider, obsługa operatorów, licencje, SHA, kwantyzacja, RAM, jakość i pomiary. CPU fallback; niedostępny provider = NOT_RUN.",
+          "depends": [
+            "AP-112",
+            "AP-106"
+          ]
+        },
+        {
+          "id": "AP-119",
+          "title": "GPU compute — Vulkan/CUDA/WebGPU warunkowo",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Porównać dostępne backendy na legalnym modelu/testowym jądrze; uwzględnić transfer, inicjalizację, energię i pamięć; brak obsługi sprzętu lub hosta = NO-GO dla danej ścieżki.",
+          "depends": [
+            "AP-118"
+          ]
+        },
+        {
+          "id": "AP-120",
+          "title": "NPU / Android ARM — QNN/NNAPI lub obsługiwany backend",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Odczytać rzeczywistą dostępność API urządzenia, test autoryzowanego środowiska; wykazać wykonanie i poprawność, nie samą instalację providera. Osobna zgoda dla APK/relay; rozwija EDGE-40/AP-053.",
+          "depends": [
+            "AP-118"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.44.1",
+      "title": "Adaptacyjny wybór runtime i pomiar mobilny",
+      "tasks": [
+        {
+          "id": "AP-121",
+          "title": "Adaptive Runtime Selector",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Dobór Python/Rust/scalar/SIMD/WASM/CPU/GPU/NPU na podstawie realnych możliwości, benchmarków i typu zadania; odtwarzalne decyzje, bezpieczny fallback i jawne powody.",
+          "depends": [
+            "AP-109",
+            "AP-112",
+            "AP-118"
+          ]
+        },
+        {
+          "id": "AP-122",
+          "title": "Mobile Benchmark i Thermal/Energy Manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Porównanie Chat/Work i dostępnych autoryzowanych urządzeń Android, mediany/p95, RAM, bateria/temperatura tylko przy pomiarze, limity i przerwanie. Zachować wcześniejszy zakres mobilny 0.44.",
+          "depends": [
+            "AP-121"
+          ]
+        },
+        {
+          "id": "AP-123",
+          "title": "Hybrid Engine — integracyjna bramka wydajności",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Porównywalne testy end-to-end, stabilność, licencje, bezpieczeństwo, rollback, dokładne CI i przyrost zweryfikowanych jednostek/czas. Włączać wyłącznie zmierzone korzystne backendy; ASM/GPU/NPU mogą pozostać wyłączone.",
+          "depends": [
+            "AP-099",
+            "AP-104",
+            "AP-121",
+            "AP-122"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.45.0",
+      "title": "Kontrolowane uczenie się procedur — dawny zakres 0.41",
+      "tasks": [
+        {
+          "id": "AP-124",
+          "title": "Rejestr propozycji usprawnień procedur",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Wersjonowane obserwacje, przyczyna, źródło, dowód i zakres; brak automatycznego podnoszenia uprawnień lub modyfikacji instrukcji bez autoryzacji.",
+          "depends": [
+            "AP-097"
+          ]
+        },
+        {
+          "id": "AP-125",
+          "title": "Eksperymenty A/B procedur i selekcja strategii",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Porównanie równoważnych zadań i błędów; odporność na nadmierne dopasowanie i regresje, proponowanie kontrolowanych zmian.",
+          "depends": [
+            "AP-124",
+            "AP-099"
+          ]
+        },
+        {
+          "id": "AP-126",
+          "title": "Kontrolowana promocja i rollback procedur",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Review, zgodność z regułami, wersjonowanie, testy i oddzielna zgoda na wydanie; możliwość powrotu do poprzedniego profilu.",
+          "depends": [
+            "AP-125"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.46.0",
+      "title": "Profile programistyczne i edukacyjne — dawny zakres 0.42",
+      "tasks": [
+        {
+          "id": "AP-127",
+          "title": "Profile programowania i naprawy kodu",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Uzgodnić AP-073–092, nie dublować skills; testować planowanie, TDD, audyt i weryfikację w faktycznie dostępnych integracjach.",
+          "depends": [
+            "AP-104"
+          ]
+        },
+        {
+          "id": "AP-128",
+          "title": "Profile edukacji i produkcji kursów",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Uzgodnić AP-060–065/094–096, kontrakty jakości treści, cytowania, GIFT/Moodle, multimedia i checkpointy; testy oddzielne dla domen.",
+          "depends": [
+            "AP-127"
+          ]
+        },
+        {
+          "id": "AP-129",
+          "title": "Macierz jakości i regresji profili",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Wspólne bramki SKILL-ACCEPTANCE, testy autoryzacji, dowodów i zgodności z hostem; nie liczyć modularizacji jako ponownej realizacji tego samego celu.",
+          "depends": [
+            "AP-128",
+            "AP-126"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.47.0",
+      "title": "Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43",
+      "tasks": [
+        {
+          "id": "AP-130",
+          "title": "Kontrakt przenośnych adapterów repozytoriów",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "acceptance": "Zachować GitHub jako domyślny transport; jawne capabilities, identyczność zakresu, readback i CAS, mapowanie błędów oraz test kontraktowy.",
+          "depends": [
+            "AP-107"
+          ]
+        },
+        {
+          "id": "AP-131",
+          "title": "Opcjonalny adapter GitLab i inne dostępne transporty",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "acceptance": "Integracja tylko przy rzeczywistych narzędziach, autoryzacji i testowym repo; brak dostępu = BLOCKED/HANDOFF_READY, bez fikcyjnych commitów.",
+          "depends": [
+            "AP-130"
+          ]
+        },
+        {
+          "id": "AP-132",
+          "title": "Macierz E2E i przygotowanie 1.0.0-rc.1",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "acceptance": "Rozliczyć AP-025/066–068 oraz AP-131 według zakresu (opcjonalny GitLab nie blokuje GitHub), testy hosta, migracja, bezpieczeństwo, licencje, A/B i rollback; osobna zgoda na wydanie. Brak bramek = BLOCKED.",
+          "depends": [
+            "AP-123",
+            "AP-126",
+            "AP-129",
+            "AP-130"
           ]
         }
       ]

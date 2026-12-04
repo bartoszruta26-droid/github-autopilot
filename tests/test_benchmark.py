@@ -81,3 +81,32 @@ class BenchmarkTests(unittest.TestCase):
             analyze_benchmark([sample(0,"B",pluginVersion=None)])
     def test_input_order_independent(self):
         self.assertEqual(analyze_benchmark(rows()),analyze_benchmark(list(reversed(rows()))))
+
+    def test_evidence_cannot_be_reused_across_distinct_pairs(self):
+        data=rows()
+        data[3]["evidenceRef"]=data[0]["evidenceRef"]
+        with self.assertRaisesRegex(ValueError,"Duplicate benchmark evidence"):
+            analyze_benchmark(data)
+
+    def test_different_termination_excludes_pair(self):
+        data=rows()
+        data[1]["termination"]="HOST_LIMIT"
+        self.assertEqual(analyze_benchmark(data)["excluded"],
+                         [{"pair":"0","reason":"TERMINATION_MISMATCH"}])
+
+    def test_blocked_pairs_and_zero_duration_are_not_host_ready(self):
+        data=[{**x,"observation":"HOST","termination":"BLOCKED"} for x in rows()]
+        self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+        data=[{**x,"observation":"HOST"} for x in rows()]
+        data[0]["seconds"]=0
+        self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+
+    def test_throughput_and_nearest_rank_p95_use_observed_values(self):
+        data=rows()
+        data[1]["seconds"]=120
+        result=analyze_benchmark(data)["metrics"]
+        self.assertEqual(result["seconds"]["p95B"],120)
+        self.assertEqual(result["verifiedUnitsPerHour"]["medianA"],120)
+        self.assertEqual(result["verifiedUnitsPerHour"]["medianB"],240)
+        data[1]["seconds"]=0
+        self.assertEqual(analyze_benchmark(data)["metrics"]["verifiedUnitsPerHour"]["pairs"],2)

@@ -31,6 +31,18 @@ Stan odniesienia: 2026-12-03, 326651a104fb4e7b3b2ca0e63f51cb0316bf4e5d; prywatna
 | 0.40.7 | Planowanie globalne i panel | AP-057–AP-059 | 3 |
 | 0.40.8 | Moodle i współpraca aplikacji | AP-060–AP-065, AP-094–AP-096 | 9 |
 | 0.40.9 | Integracja, migracja i wydanie | AP-066–AP-068 | 3 |
+| 0.41.0 | Pomiary i profilowanie end-to-end | AP-097–AP-099 | 3 |
+| 0.41.1 | Optymalizacja komunikacji i kontekstu | AP-100–AP-102 | 3 |
+| 0.41.2 | Przyrostowa analiza i bezpieczna równoległość | AP-103–AP-105 | 3 |
+| 0.42.0 | Rust Native Execution Core — projekt i prototyp | AP-106–AP-108 | 3 |
+| 0.42.1 | Integracja natywna i wydania wieloplatformowe | AP-109–AP-111 | 3 |
+| 0.43.0 | CPU, SIMD i selektywny ASM | AP-112–AP-114 | 3 |
+| 0.43.1 | Dane binarne, dokumenty i audio | AP-115–AP-117 | 3 |
+| 0.44.0 | GPU, NPU i lokalna inferencja | AP-118–AP-120 | 3 |
+| 0.44.1 | Adaptacyjny wybór runtime i pomiar mobilny | AP-121–AP-123 | 3 |
+| 0.45.0 | Kontrolowane uczenie się procedur — dawny zakres 0.41 | AP-124–AP-126 | 3 |
+| 0.46.0 | Profile programistyczne i edukacyjne — dawny zakres 0.42 | AP-127–AP-129 | 3 |
+| 0.47.0 | Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43 | AP-130–AP-132 | 3 |
 
 ## 0.39.5-6 — Domknięcie aktualnego kandydata
 
@@ -240,3 +252,115 @@ AP-089–092: źródła instruktażowe i statyczne kontrakty. Brak dowodów rzec
 
 ### Profile specjalistyczne
 AP-093–096: zapisane instrukcje ONNX, multimediów, kursów i badań źródłowych oraz testy statyczne kontraktów. Wszystkie 24 dodatkowe profile AP-073–096 mają źródła, ale pozostają PARTIAL do potwierdzenia pełnych zależności i rzeczywistych dowodów. AP-025 BLOCKED.
+
+## Rozszerzenie zatwierdzone 2026-12-04 — AP-097–AP-132
+
+Podstawa aktualizacji: prywatne wydanie **0.39.9-9**, main `649beba72560b15c786ff0b6e25b1b2c114edebf`; kandydat 0.40 z PR #82 `d35cd557b9552afc5fe6081bf60220a4cb0df59f`, CI [47367042512](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47367042512) SUCCESS (verify i bwe-cpu), 42 commity przed main i 82 metody testowe koordynatora. Jest to stan kodu lokalnego, nie dowód rozproszonego wykonania hosta. AP-025 pozostaje BLOCKED. Dotychczasowe 96 pakietów, ich statusy, aliasy, kryteria i wersje 0.39–0.40 pozostają niezmienione. Nowy zakres to 36 pakietów PROPOSED; 132 pakiety ogółem. Nie powtarzać wcześniejszych prac tylko ze względu na nową numerację.
+
+### Kolejność i bramka wydajności
+Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja testów, następnie skompilowany rdzeń i akceleracja. Zachować Python i instrukcje Markdown/YAML. Nie zakładać, że kod repo jest wykonywany na urządzeniu lub przez hosta ChatGPT; natywny rdzeń wymaga potwierdzonego runtime/transportu. Budżet lokalny nie zmienia limitów dostawcy. Wersje są etapami planu, nie opublikowanymi wydaniami. Zależności i zgody mają pierwszeństwo; dopuszcza się wcześniejszy izolowany pomiar bez scalenia. Cele 54/81 commitów i mnożniki ASM nie są obietnicą wydajności. 
+
+### Przenumerowanie przyszłych etapów
+| Dawny zakres | Nowe miejsce |
+|---|---|
+| 0.41 — kontrolowane uczenie | 0.45.0 (AP-124–126) |
+| 0.42 — profile programistyczne i edukacyjne | 0.46.0 (AP-127–129) |
+| 0.43 — przenośność i opcjonalny GitLab | 0.47.0 (AP-130–132) |
+| 0.44 — wydajność Chat/Work/mobile | 0.41.0–0.44.1 (AP-097–123) |
+| 1.0.0-rc.1 / 1.0.0 | Bez zmiany; po bramkach |
+
+### 0.41.0 — Pomiary i profilowanie end-to-end
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-097 | Audyt wąskich gardeł i pomiar bazowy | P0 | PROPOSED | — | Rejestrować obserwowalne czasy ścienne, wywołania, bajty, CI, błędy i zweryfikowane jednostki dla porównywalnych obciążeń. Czas rozumowania niedostępny w hoście oznaczać UNKNOWN, nie szacować jako fakt; nawiązać do AP-010/083/088. |
+| AP-098 | Benchmark przepustowości i model Amdahla | P0 | PROPOSED | AP-097 | Zestawy małych, średnich i dużych zadań, cykle 3/9/27; raport mediany, p95, liczebności prób, kosztu i liczby ukończeń z dowodami. Rozdzielić lokalne obliczenia od I/O; 54/81 commitów wyłącznie jako hipotezy do pomiaru, nie gwarancja. |
+| AP-099 | Bramka regresji wydajności i jakości | P0 | PROPOSED | AP-098 | Ustalić mierzalne kryteria przed zmianą; porównywalny SHA/host/obciążenie i powtórzenia, zero utraty wymaganych testów, autoryzacji lub dowodów. Zysk niepotwierdzony = NOT_RUN lub PARTIAL. |
+
+### 0.41.1 — Optymalizacja komunikacji i kontekstu
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-100 | Batch Tool Executor | P0 | PROPOSED | AP-097 | Grupować dozwolone odczyty i operacje GitHub przy zachowaniu niezależnych logicznych zadań, CAS, weryfikacji każdej jednostki i limitów dostawcy. Mierzyć round-trips; bez wymyślonych wywołań lub obchodzenia limitów. |
+| AP-101 | Smart Repository Cache | P0 | PROPOSED | AP-097 | Cache kompletnych niezmiennych treści repo/SHA/path w autoryzowanym zakresie; kontrola hash, pojemność i invalidacja; HEAD, CI, PR, uprawnienia i releaseId zawsze świeże. Rozwija AP-012/085/088. |
+| AP-102 | Adaptive Context Compressor | P0 | PROPOSED | AP-097 | Selekcja kontekstu, streszczenia z referencjami do SHA/ścieżek, deduplikacja oraz zachowanie wymagań i dowodów. Test wierności, bezpieczeństwa i tokenów tylko gdy dostępne obserwacje; rozwija AP-079. |
+
+### 0.41.2 — Przyrostowa analiza i bezpieczna równoległość
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-103 | Incremental Code Analyzer | P1 | PROPOSED | AP-101, AP-102 | Analiza zmienionych symboli i grafu zależności na przypiętym SHA, walidacja kompletności i pełny fallback przy nieznanym wpływie; porównanie wyniku z pełną analizą. |
+| AP-104 | Intelligent CI Selector | P1 | PROPOSED | AP-099, AP-103 | Dobierać szybkie lokalne testy według zmiany, zachować obowiązkowe pełne CI i bramki wydania, przy niepewności uruchamiać pełen zestaw. Mierzyć false negatives na historycznych regresjach. |
+| AP-105 | Parallel Task Executor i Load Balancer — optymalizacja | P1 | PROPOSED | AP-100, AP-099 | Profilować i grupować niezależne zadania; prawdziwe wykonanie równoległe dopiero po AP-031/033/036/057/067/092 i autoryzacji hosta. Testy 3/6/12/24 lokalnych wykonawców oraz oddzielne realne pomiary, zachować retry i fencing. |
+
+### 0.42.0 — Rust Native Execution Core — projekt i prototyp
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-106 | ADR architektury hybrydowej Python/Rust/C/C++ | P0 | PROPOSED | AP-097, AP-099 | Zidentyfikować gorące ścieżki i rzeczywisty transport uruchomienia; porównać Python, Rust, C/C++, Go dla usługi, WASM. Zachować Markdown/YAML i Python fallback; wybór GO/PARTIAL/NO-GO oparty na pomiarach. |
+| AP-107 | Wersjonowany kontrakt Native Core | P1 | PROPOSED | AP-106 | Zdefiniować wejścia/wyjścia, limity, błędy, anulowanie, SHA i deterministyczne wyniki; kompatybilność Python/Rust przez CLI/FFI/IPC tylko w obsługiwanym środowisku, brak dowolnego wykonania z hosta. |
+| AP-108 | Rust — prototyp rdzenia obliczeniowego | P1 | PROPOSED | AP-107 | Przenieść wyłącznie zmierzoną ścieżkę (np. parsowanie, haszowanie, graf) do bezpiecznego Rust; testy różnicowe i fuzz, release builds, pomiary całego wywołania z kosztami transferu. |
+
+### 0.42.1 — Integracja natywna i wydania wieloplatformowe
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-109 | Adapter Python i automatyczny fallback | P1 | PROPOSED | AP-108 | Bezpieczne wywołania rdzenia, kontrola wersji i dostępności, timeout, limity RAM, równoważne wyniki i brak niejawnego ponawiania skutków; niedostępny rdzeń wraca do Pythona. |
+| AP-110 | C/C++ i Go — ocena wyspecjalizowanych komponentów | P2 | PROPOSED | AP-106, AP-107 | Porównać do istniejących zoptymalizowanych bibliotek C/C++ (SQLite, audio, ONNX) i Go jako opcję usługi; używać tylko legalnych, audytowanych zależności; brak uzasadnionego zysku = NO-GO. |
+| AP-111 | Reprodukowalna kompilacja, pakiety i bezpieczeństwo ABI | P1 | PROPOSED | AP-109 | Macierz Linux x86-64/AArch64, opcjonalny Android/Windows według dostępności; SBOM, licencje, SHA, zależności przypięte, sanitizery i testy zgodności. Nie pakować binariów do hosta bez potwierdzonego wsparcia. |
+
+### 0.43.0 — CPU, SIMD i selektywny ASM
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-112 | Profiler CPU i Hardware Capability Matrix | P1 | PROPOSED | AP-097, AP-106 | Wykryć rzeczywiste cechy CPU, instrukcje, architekturę, dostępne API i koszty; oddzielić deklarowaną sprzętową obsługę od wykonanej instrukcji; baseline scalar. |
+| AP-113 | SIMD AVX2/NEON i bezpieczne wykrywanie w runtime | P1 | PROPOSED | AP-112, AP-108 | Porównać autowektoryzację, intrinsics i istniejące biblioteki; feature dispatch, scalar fallback, testy wyrównania pamięci, granic i równoważności. |
+| AP-114 | ASM x86-64/AArch64 — mikrojądra warunkowe | P2 | PROPOSED | AP-113, AP-099 | Najpierw udokumentować przewagę nad zoptymalizowanym kompilatorem i SIMD; oddzielne ABI, rejestry, alignment, testy różnicowe i fuzz. Nie przepisywać orkiestracji; brak mierzalnego zysku lub niezgodność = NO-GO. |
+
+### 0.43.1 — Dane binarne, dokumenty i audio
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-115 | Przyspieszone parsowanie i kompresja | P1 | PROPOSED | AP-109, AP-113 | Benchmark dużych dokumentów, repozytoriów i danych binarnych; limity rozpakowania, walidacja ścieżek, brak utraty danych, pomiar całego pipeline wraz z I/O. |
+| AP-116 | Natywne przetwarzanie audio i SIMD | P2 | PROPOSED | AP-110, AP-113 | Porównać istniejące FFmpeg/SoXR i opcjonalne mikrojądra; zachować parametry audio i jakość, testy widmowe i odsłuch; nie obiecywać odzyskania utraconych częstotliwości. Rozwija AP-020–022. |
+| AP-117 | WASM / WASM SIMD — przenośny rdzeń | P2 | PROPOSED | AP-107, AP-108 | Weryfikacja wspieranego runtime, CSP, threads/SIMD, sandbox, limity pamięci i wyniki porównawcze; brak runtime = NOT_RUN, nie przypisywać wykonania aplikacji ChatGPT. |
+
+### 0.44.0 — GPU, NPU i lokalna inferencja
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-118 | ONNX Runtime i profile CPU/GPU/NPU | P1 | PROPOSED | AP-112, AP-106 | Rozszerzyć AP-051–056/093 bez duplikacji modeli; rzeczywisty provider, obsługa operatorów, licencje, SHA, kwantyzacja, RAM, jakość i pomiary. CPU fallback; niedostępny provider = NOT_RUN. |
+| AP-119 | GPU compute — Vulkan/CUDA/WebGPU warunkowo | P2 | PROPOSED | AP-118 | Porównać dostępne backendy na legalnym modelu/testowym jądrze; uwzględnić transfer, inicjalizację, energię i pamięć; brak obsługi sprzętu lub hosta = NO-GO dla danej ścieżki. |
+| AP-120 | NPU / Android ARM — QNN/NNAPI lub obsługiwany backend | P2 | PROPOSED | AP-118 | Odczytać rzeczywistą dostępność API urządzenia, test autoryzowanego środowiska; wykazać wykonanie i poprawność, nie samą instalację providera. Osobna zgoda dla APK/relay; rozwija EDGE-40/AP-053. |
+
+### 0.44.1 — Adaptacyjny wybór runtime i pomiar mobilny
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-121 | Adaptive Runtime Selector | P1 | PROPOSED | AP-109, AP-112, AP-118 | Dobór Python/Rust/scalar/SIMD/WASM/CPU/GPU/NPU na podstawie realnych możliwości, benchmarków i typu zadania; odtwarzalne decyzje, bezpieczny fallback i jawne powody. |
+| AP-122 | Mobile Benchmark i Thermal/Energy Manager | P1 | PROPOSED | AP-121 | Porównanie Chat/Work i dostępnych autoryzowanych urządzeń Android, mediany/p95, RAM, bateria/temperatura tylko przy pomiarze, limity i przerwanie. Zachować wcześniejszy zakres mobilny 0.44. |
+| AP-123 | Hybrid Engine — integracyjna bramka wydajności | P0 | PROPOSED | AP-099, AP-104, AP-121, AP-122 | Porównywalne testy end-to-end, stabilność, licencje, bezpieczeństwo, rollback, dokładne CI i przyrost zweryfikowanych jednostek/czas. Włączać wyłącznie zmierzone korzystne backendy; ASM/GPU/NPU mogą pozostać wyłączone. |
+
+### 0.45.0 — Kontrolowane uczenie się procedur — dawny zakres 0.41
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-124 | Rejestr propozycji usprawnień procedur | P1 | PROPOSED | AP-097 | Wersjonowane obserwacje, przyczyna, źródło, dowód i zakres; brak automatycznego podnoszenia uprawnień lub modyfikacji instrukcji bez autoryzacji. |
+| AP-125 | Eksperymenty A/B procedur i selekcja strategii | P1 | PROPOSED | AP-124, AP-099 | Porównanie równoważnych zadań i błędów; odporność na nadmierne dopasowanie i regresje, proponowanie kontrolowanych zmian. |
+| AP-126 | Kontrolowana promocja i rollback procedur | P1 | PROPOSED | AP-125 | Review, zgodność z regułami, wersjonowanie, testy i oddzielna zgoda na wydanie; możliwość powrotu do poprzedniego profilu. |
+
+### 0.46.0 — Profile programistyczne i edukacyjne — dawny zakres 0.42
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-127 | Profile programowania i naprawy kodu | P1 | PROPOSED | AP-104 | Uzgodnić AP-073–092, nie dublować skills; testować planowanie, TDD, audyt i weryfikację w faktycznie dostępnych integracjach. |
+| AP-128 | Profile edukacji i produkcji kursów | P1 | PROPOSED | AP-127 | Uzgodnić AP-060–065/094–096, kontrakty jakości treści, cytowania, GIFT/Moodle, multimedia i checkpointy; testy oddzielne dla domen. |
+| AP-129 | Macierz jakości i regresji profili | P1 | PROPOSED | AP-128, AP-126 | Wspólne bramki SKILL-ACCEPTANCE, testy autoryzacji, dowodów i zgodności z hostem; nie liczyć modularizacji jako ponownej realizacji tego samego celu. |
+
+### 0.47.0 — Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43
+
+| ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
+|---|---|---|---|---|---|
+| AP-130 | Kontrakt przenośnych adapterów repozytoriów | P1 | PROPOSED | AP-107 | Zachować GitHub jako domyślny transport; jawne capabilities, identyczność zakresu, readback i CAS, mapowanie błędów oraz test kontraktowy. |
+| AP-131 | Opcjonalny adapter GitLab i inne dostępne transporty | P2 | PROPOSED | AP-130 | Integracja tylko przy rzeczywistych narzędziach, autoryzacji i testowym repo; brak dostępu = BLOCKED/HANDOFF_READY, bez fikcyjnych commitów. |
+| AP-132 | Macierz E2E i przygotowanie 1.0.0-rc.1 | P0 | PROPOSED | AP-123, AP-126, AP-129, AP-130 | Rozliczyć AP-025/066–068 oraz AP-131 według zakresu (opcjonalny GitLab nie blokuje GitHub), testy hosta, migracja, bezpieczeństwo, licencje, A/B i rollback; osobna zgoda na wydanie. Brak bramek = BLOCKED. |

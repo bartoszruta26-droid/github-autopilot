@@ -13,7 +13,7 @@
 
 Przykład: „@GitHub AutoPilot pracuj przez 8 minut, zapisuj wyniki na bieżąco, VERBOSE 4, DEBUG 4”. Odczytaj rzeczywistą godzinę startu i oblicz termin, nie używaj przykładowej godziny jako obserwacji.
 
-**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
+**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 1 minutę (jawny wybór 1–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
 `autopilot.live_clock.time_marker` ocenia upływ od ostatniego znacznika (lub startu), używa observe_budget, zwraca najwyżej jeden znacznik i aktualizowany lastMarkerAt. Zachowuj zwrócony budżet oraz lastMarkerAt w prywatnym stanie wykonawcy. Nie zapisuj do trójpolowego timeBudget dodatkowego pola. Zegar cofający się, brak obserwacji lub TIME_END nie emitują znacznika. To funkcja kooperacyjna, nie timer hosta.
 
@@ -22,3 +22,5 @@ Odrzuć nieprawidłowe przesunięcia strefy, np. +00:60. Godziny przesunięcia 0
 
 ## 0.39.5-3 — budżet portfela
 W trybie z jawnym limitem rozpoczęć stosuj references/portfolio-budget.md. Odróżniaj rozpoczęcia od ukończonych jednostek. Dopuszczaj nowe zadanie, tylko jeśli szacowany czas mieści się w pozostałym czasie po odjęciu rezerwy i limit nie został wyczerpany. Nie uzupełniaj limitu po awarii. Zegar hosta i rzeczywiste pomiary pozostają zewnętrznymi obserwacjami.
+
+DEFAULT-PROFILE-V1: w każdym trybie stosuj także kooperacyjny przerywnik 60 s od ostatniego komunikatu zgodnie z default-profile.md. Nie zmieniaj całkowitego deadlineAt.

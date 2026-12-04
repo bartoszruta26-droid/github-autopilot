@@ -14,3 +14,5 @@ The github-batch-operator owns reporting policy and evidence. This profile prese
 6. If live emission is unavailable, preserve chronological evidence in the authorized checkpoint. Do not claim a real-time update or repaired Android UI without measurement.
 
 Acceptance scenarios: unknown clock; skipped CI; lost response; duplicated receipt; different verbosity levels; sensitive log redaction; ASCII fallback. Actual host emission and mobile latency require independent evidence.
+
+DEFAULT-PROFILE-V1: report the effective default or override at startup; use 🤖 [AP] with an observed ISO 8601 timestamp (or TIME_UNKNOWN) and ASCII operation marker. At the next available observation after 60 seconds without visible output, emit one truthful heartbeat; do not infer progress, replay missed ticks, or claim delivery during a blocking call. Explicit cadence/disable overrides remain effective. No background timer or cross-session monitoring is implied.

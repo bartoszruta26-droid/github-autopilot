@@ -1,0 +1,65 @@
+import unittest
+from autopilot.incremental_analysis import index_python
+from autopilot.immutable_cache import git_blob_sha
+
+SHA="a"*40
+
+def index(data,path="pkg/a.py",**kw):
+    return index_python("Owner/Repo",SHA,path,**{"data":data,
+                        "blob_sha":git_blob_sha(data),"authorized":True,**kw})
+
+class IncrementalIndexTests(unittest.TestCase):
+    def test_imports_and_symbols_from_verified_source(self):
+        r=index(b"import os\nfrom . import sibling\nasync def work():\n    pass\n")
+        self.assertTrue(r["complete"])
+        self.assertEqual(r["imports"][1],{"module":"","level":1,"names":["sibling"]})
+        self.assertEqual(r["symbols"],[{"name":"work","line":3,"kind":"AsyncFunctionDef"}])
+
+    def test_dynamic_import_wildcard_and_parse_failure_are_incomplete(self):
+        for data in (b"from x import *",b"__import__('x')",b"importlib.import_module('x')",b"def broken("):
+            with self.subTest(data=data):
+                self.assertFalse(index(data)["complete"])
+
+    def test_digest_scope_and_excluded_path_are_hard_gates(self):
+        with self.assertRaises(ValueError):
+            index(b"pass",blob_sha="b"*40)
+        with self.assertRaises(ValueError):
+            index(b"pass",path=".venv/a.py")
+        with self.assertRaises(PermissionError):
+            index(b"pass",authorized=False)
+
+class DependencyGraphTests(unittest.TestCase):
+    def graph(self,files,**kw):
+        from autopilot.incremental_analysis import dependency_graph
+        indices=[index(data,path=path) for path,data in files.items()]
+        return dependency_graph("Owner/Repo",SHA,indices,**{
+            "expected_paths":list(files),"inventory_complete":True,**kw})
+
+    def test_relative_import_and_package_initializer_edges(self):
+        r=self.graph({"pkg/__init__.py":b"pass","pkg/a.py":b"from . import sibling",
+                      "pkg/sibling.py":b"pass"})
+        self.assertTrue(r["complete"])
+        self.assertEqual(r["edges"]["pkg/a.py"],["pkg/__init__.py","pkg/sibling.py"])
+
+    def test_incomplete_inventory_or_unresolved_import_falls_back(self):
+        r=self.graph({"a.py":b"import missing"})
+        self.assertIn("UNRESOLVED_IMPORT",r["issues"])
+        r=self.graph({"a.py":b"import os"},external_roots=["os"],inventory_complete=False)
+        self.assertIn("INCOMPLETE_INVENTORY",r["issues"])
+        self.assertTrue(self.graph({"a.py":b"import os"},external_roots=["os"])["complete"])
+
+    def test_reverse_impact_handles_cycles_and_unknown_change(self):
+        from autopilot.incremental_analysis import impacted_paths
+        graph=self.graph({"a.py":b"import b","b.py":b"import a","c.py":b"import a",
+                          "unrelated.py":b"pass"})
+        self.assertEqual(impacted_paths(graph,["b.py"])["paths"],["a.py","b.py","c.py"])
+        self.assertEqual(impacted_paths(graph,["deleted.py"])["action"],"FULL_FALLBACK")
+        self.assertEqual(impacted_paths({**graph,"complete":False},["a.py"])["action"],"FULL_FALLBACK")
+
+    def test_old_and_new_graph_union_retains_removed_dependency_impact(self):
+        from autopilot.incremental_analysis import compare_impact
+        a=self.graph({"a.py":b"pass","b.py":b"import a","c.py":b"pass"})
+        b={**self.graph({"a.py":b"pass","b.py":b"pass","c.py":b"import a"}),"head":"b"*40}
+        self.assertEqual(compare_impact(a,b,["a.py"],change_complete=True)["paths"],["a.py","b.py","c.py"])
+        self.assertEqual(compare_impact(a,b,["a.py"],change_complete=False)["action"],"FULL_FALLBACK")
+        self.assertEqual(compare_impact(a,a,["a.py"],change_complete=True)["action"],"FULL_FALLBACK")
