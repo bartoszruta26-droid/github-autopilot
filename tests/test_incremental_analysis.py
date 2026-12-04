@@ -27,3 +27,23 @@ class IncrementalIndexTests(unittest.TestCase):
             index(b"pass",path=".venv/a.py")
         with self.assertRaises(PermissionError):
             index(b"pass",authorized=False)
+
+class DependencyGraphTests(unittest.TestCase):
+    def graph(self,files,**kw):
+        from autopilot.incremental_analysis import dependency_graph
+        indices=[index(data,path=path) for path,data in files.items()]
+        return dependency_graph("Owner/Repo",SHA,indices,**{
+            "expected_paths":list(files),"inventory_complete":True,**kw})
+
+    def test_relative_import_and_package_initializer_edges(self):
+        r=self.graph({"pkg/__init__.py":b"pass","pkg/a.py":b"from . import sibling",
+                      "pkg/sibling.py":b"pass"})
+        self.assertTrue(r["complete"])
+        self.assertEqual(r["edges"]["pkg/a.py"],["pkg/__init__.py","pkg/sibling.py"])
+
+    def test_incomplete_inventory_or_unresolved_import_falls_back(self):
+        r=self.graph({"a.py":b"import missing"})
+        self.assertIn("UNRESOLVED_IMPORT",r["issues"])
+        r=self.graph({"a.py":b"import os"},external_roots=["os"],inventory_complete=False)
+        self.assertIn("INCOMPLETE_INVENTORY",r["issues"])
+        self.assertTrue(self.graph({"a.py":b"import os"},external_roots=["os"])["complete"])

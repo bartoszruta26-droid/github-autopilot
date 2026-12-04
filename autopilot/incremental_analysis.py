@@ -38,3 +38,77 @@ def index_python(repository, head, path, *, data, blob_sha, authorized):
     return {"repository":repo,"head":head,"path":path,"blobSha":blob_sha,
             "complete":not uncertain,"reason":"DYNAMIC_OR_WILDCARD" if uncertain else None,
             "imports":imports,"symbols":symbols}
+
+def dependency_graph(repository, head, indices, *, expected_paths, inventory_complete, external_roots=()):
+    """Build conservative root-layout import edges from caller-verified indices.
+
+    Namespace/package layout, unresolved imports and dynamic imports may
+    require a full fallback. This cannot prove runtime dependency completeness.
+    """
+    repo,_,_=immutable_read_key(repository,head,"README.md")
+    if type(inventory_complete) is not bool:
+        raise ValueError("Explicit inventory completeness required")
+    if not isinstance(indices,(tuple,list)) or not isinstance(expected_paths,(tuple,list)):
+        raise ValueError("Expected index and inventory lists")
+    if not isinstance(external_roots,(tuple,list)) or any(not isinstance(x,str) or not x.isidentifier() for x in external_roots):
+        raise ValueError("Expected reviewed external module roots")
+    expected=set(expected_paths)
+    if len(expected)!=len(expected_paths):
+        raise ValueError("Duplicate expected path")
+    for path in expected:
+        immutable_read_key(repo,head,path)
+        if not path.endswith(".py") or _excluded(path):
+            raise ValueError("Invalid expected Python path")
+    modules,by_path,issues={}, {}, set()
+    for row in indices:
+        if not isinstance(row,dict) or row.get("repository")!=repo or row.get("head")!=head:
+            raise ValueError("Foreign or stale index")
+        path=row["path"]
+        if path not in expected or path in by_path:
+            raise ValueError("Unexpected or duplicate index")
+        immutable_read_key(repo,row["blobSha"],path)
+        parts=path[:-3].split("/")
+        if parts[-1]=="__init__":
+            parts.pop()
+        if not parts or any(not part.isidentifier() for part in parts):
+            issues.add("UNSUPPORTED_LAYOUT")
+        module=".".join(parts)
+        if module in modules:
+            issues.add("AMBIGUOUS_MODULE")
+        modules[module]=path
+        by_path[path]=(module,row)
+        if row.get("complete") is not True:
+            issues.add("INCOMPLETE_INDEX")
+    if not inventory_complete or set(by_path)!=expected:
+        issues.add("INCOMPLETE_INVENTORY")
+    edges={path:set() for path in by_path}
+    local_roots={name.split(".")[0] for name in modules}
+    if local_roots & set(external_roots):
+        issues.add("AMBIGUOUS_EXTERNAL_ROOT")
+    for path,(module,row) in by_path.items():
+        def attach(name):
+            parts=name.split(".")
+            for i in range(1,len(parts)+1):
+                target=modules.get(".".join(parts[:i]))
+                if target is not None and target!=path:
+                    edges[path].add(target)
+        attach(module)
+        for item in row["imports"]:
+            name=item["module"]
+            level=item["level"]
+            if level:
+                package=module.split(".") if path.endswith("/__init__.py") else module.split(".")[:-1]
+                if not package or level>len(package):
+                    issues.add("UNRESOLVED_RELATIVE_IMPORT")
+                    continue
+                name=".".join(package[:len(package)-level+1]+([name] if name else []))
+            if name in modules:
+                attach(name)
+            elif name.split(".")[0] not in external_roots:
+                issues.add("UNRESOLVED_IMPORT")
+            for imported in item["names"]:
+                child=name+"."+imported
+                if child in modules:
+                    attach(child)
+    return {"repository":repo,"head":head,"complete":not issues,
+            "issues":sorted(issues),"edges":{k:sorted(v) for k,v in sorted(edges.items())}}
