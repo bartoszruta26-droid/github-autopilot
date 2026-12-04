@@ -27,6 +27,17 @@ jobs:
           git rev-parse HEAD > .simd-evidence/source-sha.txt
           g++ --version > .simd-evidence/compiler.txt
           lscpu > .simd-evidence/cpu.txt
+      - name: Verify isolated PGO training entry point
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-train-check
+          /tmp/apnc-train-check --train > .simd-evidence/training-contract.txt
+          grep -Fx 'training,APNC1-SIMD-PGO-1,19:37:79:191:333:777:1537' .simd-evidence/training-contract.txt
+          test "$(wc -l < .simd-evidence/training-contract.txt)" -eq 1
+          if /tmp/apnc-train-check --unknown > /tmp/unknown.txt 2>&1; then
+            echo "Unrecognized training argument accepted" >&2
+            exit 1
+          fi
       - name: Compile and run equivalent scanners
         run: |
           set -euo pipefail
