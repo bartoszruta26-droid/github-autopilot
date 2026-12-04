@@ -851,3 +851,21 @@ class StoreBoundaryTests(unittest.TestCase):
             db.execute("DELETE FROM coordinator_meta WHERE name='local-v1'")
         with self.assertRaisesRegex(CoordinatorConflict, "identity marker"):
             LocalCoordinator(self.path)
+
+class LeaseIntegrityTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def test_invalid_persisted_lease_cannot_be_used(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_leases SET heartbeat_ns=expires_ns")
+        with self.assertRaisesRegex(CoordinatorConflict, "Invalid persisted lease"):
+            self.store.inspect_claim(self.register(), a["taskKey"], worker_id="worker-a",
+                                     expected_revision=1, authorized=True)

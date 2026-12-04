@@ -278,6 +278,12 @@ class LocalCoordinator:
         row = db.execute("SELECT * FROM task_leases WHERE task=?", (task_key,)).fetchone()
         if row is None:
             return None
+        _fence(row["generation"])
+        if (type(row["attempt"]) is not int or not 1 <= row["attempt"] <= 3
+                or any(type(row[k]) is not int for k in ("issued_ns","heartbeat_ns","expires_ns"))
+                or not 0 < row["issued_ns"] <= row["heartbeat_ns"] < row["expires_ns"]
+                or row["expires_ns"] > row["issued_ns"]+3600*10**9):
+            raise CoordinatorConflict("Invalid persisted lease")
         return {"generation": row["generation"], "attempt": row["attempt"],
                 "issuedNs": row["issued_ns"], "heartbeatNs": row["heartbeat_ns"],
                 "expiresNs": row["expires_ns"]}
