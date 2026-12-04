@@ -30,3 +30,14 @@ class PerformanceTraceTests(unittest.TestCase):
         r=summarize_trace(trace(wallNs=0,spans=[]))
         self.assertIsNone(r["coverage"])
         self.assertTrue(all(v is None for v in r["phaseNs"].values()))
+
+    def test_amdahl_range_is_hypothetical_and_unknown_not_zero(self):
+        from autopilot.performance_trace import amdahl_bounds
+        r=amdahl_bounds(trace(),"local_compute",10)
+        self.assertEqual(r["status"],"HYPOTHETICAL")
+        self.assertAlmostEqual(r["lower"],1/0.91)
+        self.assertAlmostEqual(r["upper"],1/0.28)
+        self.assertIsNone(amdahl_bounds(trace(),"model_observed",10)["lower"])
+        for speed in (0,True,float("inf")):
+            with self.assertRaises(ValueError):
+                amdahl_bounds(trace(),"local_compute",speed)
