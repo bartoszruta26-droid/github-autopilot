@@ -1,0 +1,73 @@
+name: AP-118 ONNX provider placement and latency
+on:
+  pull_request:
+    paths:
+      - 'autopilot/onnx_provider*.py'
+      - 'tests/test_onnx_provider_evidence.py'
+      - '.github/workflows/onnx-provider-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and test classification
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p .ort-evidence
+          git rev-parse HEAD > .ort-evidence/source-sha.txt
+          lscpu > .ort-evidence/cpu.txt
+          python -m unittest discover -s tests -p test_onnx_provider_evidence.py -v
+      - name: Install same pinned CPU runtime as existing BWE CI
+        run: |
+          python -m pip install --timeout 30 --retries 2 --only-binary=:all: numpy==2.2.6 onnx==1.18.0 onnxruntime==1.22.1
+      - name: Profile actual placement and compare host-array latency
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o .ort-evidence/process-resources.txt python -m autopilot.onnx_provider_compare --source-sha "$(git rev-parse HEAD)" --repeats 11 > .ort-evidence/report.json
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          root=Path(".ort-evidence")
+          r=json.loads((root/"report.json").read_text())
+          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
+          assert r["schema"]=="AP-ONNX-PROVIDER-1" and r["runtimeVersion"]=="1.22.1"
+          threads={t for t in (1,2,4) if t<=r["affinityCpuCount"]}
+          providers={"CPUExecutionProvider","CUDAExecutionProvider","QNNExecutionProvider","NnapiExecutionProvider"}
+          expected={(p,n,t) for p in providers for n in (32,128,512) for t in threads}
+          assert len(r["reports"])==len(expected)
+          assert {(x["provider"],x["size"],x["threads"]) for x in r["reports"]}==expected
+          for x in r["reports"]:
+              assert x["productionEnabled"] is False and x["physicalDeviceUtilizationVerified"] is False
+              assert x["energyJoules"] is None and x["temperatureC"] is None and x["deviceTransferNs"] is None
+              if x["provider"]=="CPUExecutionProvider":
+                  assert x["status"]=="EXECUTED_REQUESTED" and x["profileNumericalParity"] and x["timedNumericalParity"]
+                  assert set(x["kernelEventsByProvider"])=={"CPUExecutionProvider"}
+                  assert x["timings"]["samples"]==11 and len(x["timings"]["rawNs"])==11
+                  assert all(math.isfinite(v) and v>0 for v in x["timings"]["rawNs"])
+              elif x["provider"] not in r["availableProviders"]:
+                  assert x["status"]=="NOT_RUN" and "timings" not in x
+          for n in (32,128,512):
+              assert len({x["modelSha256"] for x in r["reports"] if x["size"]==n})==1
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap-onnx-provider-${{ github.run_id }}
+          path: .ort-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
