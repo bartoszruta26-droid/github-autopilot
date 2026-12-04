@@ -287,6 +287,10 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
         return decision("REPORT_TIME_END", "TIME_END", True)
     if within_budget is None:
         return decision("OBSERVE_CLOCK")
+    # A possible mutation must not be hidden by choosing independent work.
+    # Keep one canonical ACTIVE operation until the result is reconciled.
+    if pending and executable:
+        return decision("RECONCILE_WRITE")
     if dependent_blocked:
         if blocker_evidence is None:
             return decision("REVIEW_BLOCKER")

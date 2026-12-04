@@ -84,3 +84,6 @@ Ten blok jest propozycją aktualizacji instrukcji istniejącego harmonogramu, ni
 
 ## Rozróżnienie naprawy kodu od pisania treści
 Stosuj code-repair-dispatch.md (CODE-REPAIR-DISPATCH-V1) przy audytach z autoryzowaną naprawą. Odczyt listy błędów i PR nie jest odczytem konkretnej funkcji. Po tych operacjach wybierz gotowy identyfikator i przejdź do właściwego źródła, następnie testu i poprawki; nie wymagaj opcjonalnego wykonawcy lokalnego, jeżeli bezpieczny zapis i wymagane CI są dostępne. W trybie DIRECT_GITHUB stosuj samowystarczalną procedurę tekstowo i nie deklaruj aktywacji skilla.
+
+### V5.1 — nieuzgodniony zapis ma pierwszeństwo
+Jeżeli istnieje nieuzgodniona próba zapisu w bieżącym ACTIVE, nie wybieraj innego zadania tylko dlatego, że oznaczono wcześniejsze zadanie jako zablokowane. Najpierw uzgodnij wynik zdalny w nadal autoryzowanym zakresie odczytu. Cofnięcie uprawnienia do zapisu nie nadaje prawa do kolejnej mutacji; odczyt uzgadniający wymaga osobnego rzeczywistego dostępu. Przy faktycznym zatrzymaniu, wyczerpaniu budżetu lub utracie dostępu zachowaj pendingWrite i resumeAction bez obietnicy wznowienia.

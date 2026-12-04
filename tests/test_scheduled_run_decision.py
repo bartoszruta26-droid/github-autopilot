@@ -121,7 +121,8 @@ class ScheduledRunDecisionTests(unittest.TestCase):
                          "budget_evidence": "Observed deadline"},
                         {"stop_reason": "HOST_LIMIT",
                          "stop_evidence": "Observed host stop"},
-                        {"write_authorized": False}):
+                        {"write_authorized": False, "stop_reason": "USER_STOP",
+                         "stop_evidence": "Observed user stop"}):
             with self.subTest(options=options):
                 result = self.decide(stage="write_attempted", **options)
                 self.assertTrue(result["reportAllowed"])
@@ -158,3 +159,18 @@ class ScheduledRunDecisionTests(unittest.TestCase):
         self.assertEqual(result["status"], "SCOPE_EXHAUSTED")
         self.assertTrue(result["reportAllowed"])
         self.assertIsNone(result["resumeAction"])
+
+
+    def test_pending_write_has_priority_over_independent_work(self):
+        result = self.decide(stage="write_attempted", dependent_blocked=True,
+                             blocker_evidence="Observed ambiguous write",
+                             independent_tasks_available=True)
+        self.assertFalse(result["reportAllowed"])
+        self.assertTrue(result["pendingWrite"])
+        self.assertEqual(result["nextAction"], "RECONCILE_WRITE")
+
+    def test_revoked_write_permission_does_not_authorize_another_mutation(self):
+        result = self.decide(stage="write_attempted", write_authorized=False)
+        self.assertEqual(result["nextAction"], "RECONCILE_WRITE")
+        self.assertTrue(result["pendingWrite"])
+        self.assertFalse(result["reportAllowed"])
