@@ -1,0 +1,71 @@
+"""Advisory allocation of independent branch work; no dispatch or worker creation."""
+from autopilot.bootstrap import immutable_read_key,validate_branch_name
+from autopilot.concurrency import validate_session_id
+
+_TASK={"taskId","repository","branch","head","observedHead","dependenciesVerified","priority"}
+_WORKER={"workerId","available","authorized"}
+
+def _resource(repository,branch):
+    repo,_,_=immutable_read_key(repository,"a"*40,"README.md")
+    return repo,validate_branch_name(branch)
+
+
+def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized):
+    """Match distinct observed available workers to nonconflicting branches.
+
+    Caller must independently authorize all scoped resources and worker
+    observations; the resulting assignments are not claims or executions.
+    """
+    if type(authorized) is not bool:
+        raise ValueError("Explicit authorization observation required")
+    if not authorized:
+        raise PermissionError("Wave not authorized")
+    if type(max_parallel) is not int or not 1<=max_parallel<=24:
+        raise ValueError("Invalid parallel ceiling")
+    if not isinstance(tasks,(tuple,list)) or not isinstance(workers,(tuple,list)) or not isinstance(occupied,(tuple,list)):
+        raise ValueError("Expected observed inventories")
+    used={_resource(*item) for item in occupied}
+    eligible,worker_ids=[],set()
+    for worker in workers:
+        if not isinstance(worker,dict) or set(worker)!=_WORKER:
+            raise ValueError("Invalid worker observation")
+        wid=worker["workerId"]
+        validate_session_id(wid)
+        if wid in worker_ids or type(worker["available"]) is not bool or type(worker["authorized"]) is not bool:
+            raise ValueError("Duplicate worker or invalid availability")
+        worker_ids.add(wid)
+        if worker["available"] and worker["authorized"]:
+            eligible.append(wid)
+    rows,task_ids=[],set()
+    for item in tasks:
+        if not isinstance(item,dict) or set(item)!=_TASK:
+            raise ValueError("Invalid task observation")
+        tid=item["taskId"]
+        validate_session_id(tid)
+        if tid in task_ids:
+            raise ValueError("Duplicate task identity")
+        task_ids.add(tid)
+        resource=_resource(item["repository"],item["branch"])
+        for field in ("head","observedHead"):
+            immutable_read_key(resource[0],item[field],"README.md")
+        if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
+            raise ValueError("Invalid dependency or priority observation")
+        rows.append((item,resource))
+    assignments,deferred=[],{}
+    limit=min(max_parallel,len(eligible))
+    for item,resource in sorted(rows,key=lambda pair:-pair[0]["priority"]):
+        tid=item["taskId"]
+        if item["head"]!=item["observedHead"]:
+            deferred[tid]="HEAD_CHANGED"
+        elif not item["dependenciesVerified"]:
+            deferred[tid]="DEPENDENCY_UNVERIFIED"
+        elif resource in used:
+            deferred[tid]="BRANCH_OCCUPIED"
+        elif len(assignments)>=limit:
+            deferred[tid]="NO_OBSERVED_SLOT"
+        else:
+            assignments.append({"taskId":tid,"workerId":eligible[len(assignments)],
+                                "repository":resource[0],"branch":resource[1],"head":item["head"]})
+            used.add(resource)
+    return {"assignments":assignments,"deferred":deferred,
+            "observedAvailableWorkers":len(eligible),"execution":"ADVISORY_ONLY"}
