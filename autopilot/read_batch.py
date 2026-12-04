@@ -58,7 +58,7 @@ def plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None, scope_
             deferred.append(item)
     return {"ready":True,"reads":chosen,"deferred":deferred,"plannedBytes":used,"cacheHits":hits}
 
-def reconcile_reads(plan, observations):
+def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized=False):
     """Match complete remote read observations exactly to the selected plan.
 
     Data is validated by Git blob identity; evidence and transport authenticity
@@ -89,5 +89,16 @@ def reconcile_reads(plan, observations):
                 or git_blob_sha(item["data"])!=planned["blobSha"]):
             raise ValueError("Read result differs from immutable plan")
         verified.extend(planned["requestIds"])
-    return {"complete":seen==set(expected),"verifiedRequestIds":sorted(verified),
-            "missingPaths":[expected[k]["path"] for k in sorted(set(expected)-seen)]}
+    missing=[expected[k]["path"] for k in sorted(set(expected)-seen)]
+    for item in plan.get("cacheHits",[]):
+        hit=None
+        if cache is not None:
+            hit=cache.get_verified(item["repository"],item["head"],item["path"],
+                                   expected_blob_sha=item["blobSha"],expected_size=item["size"],
+                                   scope_id=scope_id,authorized=authorized)
+        if hit is None:
+            missing.append(item["path"])
+        else:
+            verified.extend(item["requestIds"])
+    return {"complete":not missing,"verifiedRequestIds":sorted(verified),
+            "missingPaths":missing}

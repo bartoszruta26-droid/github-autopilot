@@ -57,3 +57,20 @@ class ReadBatchTests(unittest.TestCase):
         for bad in ([{**item,"data":b"4321"}],[item,item],[{**item,"complete":False}]):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 reconcile_reads(p,bad)
+
+    def test_planned_cache_hit_is_rechecked_before_credit(self):
+        from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
+        from autopilot.read_batch import reconcile_reads
+        cache=ImmutableReadCache(scope_id="session",max_entries=1)
+        data=b"1234"
+        digest=git_blob_sha(data)
+        def put(path):
+            cache.put("Owner/Repo","a"*40,path,data=data,blob_sha=digest,
+                      observed_size=4,complete=True,regular=True,scope_id="session",authorized=True)
+        put("src/a.py")
+        plan=self.plan([request("a",required=True,blobSha=digest)],cache=cache,scope_id="session")
+        kw=dict(cache=cache,scope_id="session",authorized=True)
+        self.assertEqual(reconcile_reads(plan,[],**kw)["verifiedRequestIds"],["a"])
+        self.assertFalse(reconcile_reads(plan,[])["complete"])
+        put("other")
+        self.assertFalse(reconcile_reads(plan,[],**kw)["complete"])
