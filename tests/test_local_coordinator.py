@@ -749,3 +749,18 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(result["scope"],"LOCAL_DATABASE_ONLY")
         with self.assertRaises(PermissionError):
             self.store.dashboard(self.register(), worker_id="worker-a", authorized=False)
+
+class EventSemanticsTests(unittest.TestCase):
+    def test_illegal_transition_or_attempt_change_not_a_valid_history(self):
+        from autopilot.local_coordinator import _event_step_valid
+        ready = dict(revision=0, state="READY", attempts=0, head="a"*40)
+        claim = dict(revision=1, state="CLAIMED", attempts=1, head="a"*40,
+                     kind="TRANSITION")
+        self.assertTrue(_event_step_valid(ready, claim))
+        for changes in (dict(attempts=0), dict(state="DONE"), dict(kind="REVISION"),
+                        dict(head="b"*40), dict(revision=2)):
+            with self.subTest(changes=changes):
+                self.assertFalse(_event_step_valid(ready, {**claim, **changes}))
+        self.assertTrue(_event_step_valid(claim, dict(claim, revision=2, kind="REVISION")))
+        self.assertFalse(_event_step_valid(claim, dict(claim, revision=2, state="VERIFY",
+                                                       kind="TRANSITION", attempts=2)))

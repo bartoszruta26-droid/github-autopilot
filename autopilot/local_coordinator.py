@@ -71,6 +71,26 @@ def _fence(value):
     return value
 
 
+def _event_step_valid(previous, current):
+    """Validate a retained state change, not only consecutive revisions."""
+    if current["revision"] != previous["revision"] + 1:
+        return False
+    old, new = previous["state"], current["state"]
+    kind = current["kind"]
+    delta = current["attempts"] - previous["attempts"]
+    if current["head"] != previous["head"]:
+        return kind == "REPLAN" and old == new == "READY" and delta == 0
+    if old == new:
+        return kind == "REVISION" and old == "CLAIMED" and delta == 0
+    allowed = {("READY","CLAIMED"), ("CLAIMED","VERIFY"),
+               ("CLAIMED","QUARANTINED"), ("CLAIMED","READY"),
+               ("CLAIMED","BLOCKED"), ("QUARANTINED","READY"),
+               ("QUARANTINED","BLOCKED"), ("QUARANTINED","VERIFY"),
+               ("VERIFY","DONE")}
+    return (kind == "TRANSITION" and (old,new) in allowed
+            and delta == (1 if old == "READY" else 0))
+
+
 def _wait_cycles(edges):
     """Return strongly connected cyclic components, using iterative DFS."""
     nodes = set(edges)
@@ -728,9 +748,7 @@ class LocalCoordinator:
                             (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
                     reasons.append("INVALID_ORIGIN")
                 for previous, current in zip(rows, rows[1:]):
-                    if (current["revision"] != previous["revision"]+1
-                            or current["attempts"] not in (previous["attempts"], previous["attempts"]+1)
-                            or current["kind"] not in ("REPLAN","TRANSITION","REVISION")):
+                    if not _event_step_valid(previous, current):
                         reasons.append("DISCONTINUOUS_HISTORY")
                         break
                 if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
