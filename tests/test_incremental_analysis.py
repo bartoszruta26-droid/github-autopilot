@@ -60,7 +60,7 @@ class DependencyGraphTests(unittest.TestCase):
         from autopilot.incremental_analysis import compare_impact
         a=self.graph({"a.py":b"pass","b.py":b"import a","c.py":b"pass"})
         b={**self.graph({"a.py":b"pass","b.py":b"pass","c.py":b"import a"}),"head":"b"*40}
-        self.assertEqual(compare_impact(a,b,["a.py"],change_complete=True)["paths"],["a.py","b.py","c.py"])
+        self.assertEqual(compare_impact(a,b,["a.py","b.py","c.py"],change_complete=True)["paths"],["a.py","b.py","c.py"])
         self.assertEqual(compare_impact(a,b,["a.py"],change_complete=False)["action"],"FULL_FALLBACK")
         self.assertEqual(compare_impact(a,a,["a.py"],change_complete=True)["action"],"FULL_FALLBACK")
 
@@ -75,3 +75,14 @@ class CompilerBoundaryTests(unittest.TestCase):
     def test_exact_bytes_preserve_python_encoding_declaration(self):
         data="# coding: latin-1\ns = 'é'\n".encode("latin-1")
         self.assertTrue(index(data)["complete"])
+
+class ChangeInventoryTests(DependencyGraphTests):
+    def test_omitted_changed_blob_is_detected_even_if_caller_claims_complete(self):
+        from autopilot.incremental_analysis import compare_impact
+        a=self.graph({"a.py":b"pass","b.py":b"pass"})
+        b={**self.graph({"a.py":b"pass","b.py":b"x=1"}),"head":"b"*40}
+        self.assertEqual(compare_impact(a,b,["a.py"],change_complete=True)["reason"],
+                         "CHANGE_INVENTORY_INCOMPLETE")
+        self.assertEqual(compare_impact(a,b,["b.py"],change_complete=True)["paths"],["b.py"])
+        self.assertEqual(compare_impact({**a,"blobs":{}},b,["b.py"],change_complete=True)["reason"],
+                         "GRAPH_BLOB_INVENTORY_MISSING")

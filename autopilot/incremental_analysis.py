@@ -113,7 +113,8 @@ def dependency_graph(repository, head, indices, *, expected_paths, inventory_com
                 if child in modules:
                     attach(child)
     return {"repository":repo,"head":head,"complete":not issues,
-            "issues":sorted(issues),"edges":{k:sorted(v) for k,v in sorted(edges.items())}}
+            "issues":sorted(issues),"edges":{k:sorted(v) for k,v in sorted(edges.items())},
+            "blobs":{p:row["blobSha"] for p,(_,row) in sorted(by_path.items())}}
 
 def impacted_paths(graph, changed_paths):
     """Return reverse transitive impact; unknown/deleted paths require full analysis."""
@@ -146,6 +147,16 @@ def compare_impact(before, after, changed_paths, *, change_complete):
     if (not change_complete or before.get("repository")!=after.get("repository")
             or before.get("head")==after.get("head")):
         return {"action":"FULL_FALLBACK","paths":[],"reason":"CHANGE_SCOPE_UNCONFIRMED"}
+    if not isinstance(changed_paths,(list,tuple)) or len(set(changed_paths))!=len(changed_paths):
+        raise ValueError("Expected distinct changed paths")
+    old_blobs,new_blobs=before.get("blobs"),after.get("blobs")
+    if (not isinstance(old_blobs,dict) or not isinstance(new_blobs,dict)
+            or set(old_blobs)!=set(before.get("edges",{}))
+            or set(new_blobs)!=set(after.get("edges",{}))):
+        return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_BLOB_INVENTORY_MISSING"}
+    actual={p for p in set(old_blobs)|set(new_blobs) if old_blobs.get(p)!=new_blobs.get(p)}
+    if not actual<=set(changed_paths):
+        return {"action":"FULL_FALLBACK","paths":[],"reason":"CHANGE_INVENTORY_INCOMPLETE"}
     a,b=impacted_paths(before,changed_paths),impacted_paths(after,changed_paths)
     if a["action"]!="ADVISORY_IMPACT" or b["action"]!="ADVISORY_IMPACT":
         return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_COMPARISON_INCOMPLETE"}
