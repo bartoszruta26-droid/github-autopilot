@@ -253,7 +253,7 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
     executable = plan["nextAction"] in ("READ_TARGET", "EXECUTE_NEXT_TASK")
     if scope_evidence is not None and (
             remaining_tasks or dependent_blocked or not target_read or not executable
-            or stage not in ("metadata", "standard", "verified")):
+            or stage not in ("standard", "verified")):
         raise ValueError("Scope exhaustion conflicts with unfinished or blocked work")
 
     pending = stage == "write_attempted"
@@ -264,10 +264,10 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
         resume = plan["nextAction"]
     elif not target_read:
         resume = "READ_TARGET"
-    elif step["nextAction"] == "REPORT_BLOCKED":
-        resume = "REVIEW_AUTHORIZATION"
     elif scope_evidence is not None:
         resume = None
+    elif step["nextAction"] == "REPORT_BLOCKED":
+        resume = "REVIEW_AUTHORIZATION"
     elif step["nextAction"] == "REPORT_COMPLETE" or (
             not remaining_tasks and stage in ("metadata", "standard")):
         resume = "REVIEW_SCOPE"

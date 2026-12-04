@@ -145,3 +145,16 @@ class ScheduledRunDecisionTests(unittest.TestCase):
             independent_tasks_available=True)
         self.assertEqual(result["nextAction"], "REPORT_BLOCKED")
         self.assertTrue(result["reportAllowed"])
+
+
+    def test_metadata_only_does_not_establish_exhausted_scope(self):
+        with self.assertRaises(ValueError):
+            self.decide(stage="metadata", remaining_tasks=False,
+                        scope_evidence="Only HEAD and PR metadata observed")
+
+    def test_verified_noop_does_not_require_new_write_permission(self):
+        result = self.decide(remaining_tasks=False, write_authorized=False,
+                             scope_evidence="All target candidates verified already fixed")
+        self.assertEqual(result["status"], "SCOPE_EXHAUSTED")
+        self.assertTrue(result["reportAllowed"])
+        self.assertIsNone(result["resumeAction"])

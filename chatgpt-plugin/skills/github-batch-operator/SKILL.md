@@ -139,3 +139,5 @@ Zachowaj ten skill jako jedyny właściciel kolejki, checkpointu, terminu, zgód
 
 ## Bramka końcowa V5
 Stosuj EXECUTION-GATE-V5 z references/scheduled-bootstrap.md również po nieudanym starcie natywnym. NO_VERIFIED_WORK nie jest decyzją stop; po udanych odczytach wybierz konkretny plik i kontynuuj autoryzowane etapy. Przed finalem rozstrzygnij nextAction i reportAllowed zgodnie z nową bramką; jeżeli Python niedostępny, zastosuj regułę tekstowo. Brak autoryzacji, rzeczywiste ograniczenia hosta i udokumentowane blokady pozostają nadrzędne.
+
+V5.1: brak dowodu wyczerpania budżetu lub zakresu wymaga OBSERVE_CLOCK albo REVIEW_SCOPE. Udowodnione wyczerpanie zakresu bez nowych zmian raportuj jako SCOPE_EXHAUSTED, nie jako błąd lub fikcyjny commit. Zachowuj pendingWrite i resumeAction przy przerwaniu; ponowna operacja wymaga autoryzacji i uzgodnienia.
