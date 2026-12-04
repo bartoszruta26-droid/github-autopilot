@@ -20,6 +20,8 @@ constexpr size_t max_input=1024*1024, max_rows=10000;
 #endif
 static_assert(AP_SCAN_CEILING==128 || AP_SCAN_CEILING==256 || AP_SCAN_CEILING==512);
 extern "C" int apnc_adaptive_scan(const unsigned char*,size_t,unsigned) noexcept;
+#elif defined(AP_USE_NEON)
+extern "C" int apnc_neon_scan(const unsigned char*,size_t,bool) noexcept;
 #elif defined(AP_USE_ASM)
 extern "C" int apnc_path_bytes_ok(const unsigned char*,size_t);
 #endif
@@ -27,6 +29,8 @@ extern "C" int apnc_path_bytes_ok(const unsigned char*,size_t);
 static bool path_bytes_ok(string_view s) {
 #if defined(AP_USE_ADAPTIVE)
     return apnc_adaptive_scan(reinterpret_cast<const unsigned char*>(s.data()),s.size(),AP_SCAN_CEILING)==1;
+#elif defined(AP_USE_NEON)
+    return apnc_neon_scan(reinterpret_cast<const unsigned char*>(s.data()),s.size(),true)==1;
 #elif defined(AP_USE_ASM)
     return apnc_path_bytes_ok(reinterpret_cast<const unsigned char*>(s.data()),s.size())==1;
 #else
