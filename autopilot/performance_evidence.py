@@ -10,13 +10,13 @@ DIGEST = re.compile(r"[a-f0-9]{64}")
 
 
 def _count(v):
-    if type(v) is not int or v < 0:
+    if type(v) is not int or not 0 <= v < 2**63:
         raise ValueError("Expected nonnegative integer")
     return v
 
 
 def _label(v):
-    if not isinstance(v, str) or not v or len(v)>256 or not v.isprintable():
+    if not isinstance(v, str) or not v.strip() or len(v)>256 or not v.isprintable():
         raise ValueError("Invalid evidence label")
     return v
 
@@ -94,12 +94,14 @@ def amdahl(local_fraction, local_speedup):
 
 
 def compare_cohorts(before, after, *, authorized, minimum_samples=3,
-                    min_speedup=1.0, required_gates):
+                    min_speedup=1.0, required_gates, max_p95_ratio=1.0):
     """Advisory comparison; caller must independently verify gate receipts."""
     if type(minimum_samples) is not int or minimum_samples < 2:
         raise ValueError("Minimum sample count must be at least two")
     if type(min_speedup) not in (float,int) or not math.isfinite(min_speedup) or min_speedup < 1:
         raise ValueError("Invalid target speedup")
+    if type(max_p95_ratio) not in (int,float) or not math.isfinite(max_p95_ratio) or max_p95_ratio < 1:
+        raise ValueError("Invalid tail latency tolerance")
     if not isinstance(required_gates,dict) or set(required_gates)!={"authorization","verification","fullCI"}:
         raise ValueError("Explicit required gates")
     if any(type(x) is not bool for x in required_gates.values()):
@@ -118,11 +120,43 @@ def compare_cohorts(before, after, *, authorized, minimum_samples=3,
         if any(s["wallNs"] is None or any(s["metrics"][k] is None
                  for k in ("verifiedUnits","regressions")) for s in rows):
             return {"decision":"PARTIAL","reason":"MEASUREMENT_MISSING","speedup":None}
-    counts = {s["metrics"]["verifiedUnits"] for s in before+after}
+    counts = {s["metrics"]["verifiedUnits"] for s in (*before,*after)}
     if len(counts)!=1 or 0 in counts:
         return {"decision":"BLOCKED","reason":"WORK_NOT_EQUIVALENT","speedup":None}
-    if any(s["metrics"]["regressions"] for s in after):
+    if any(s["metrics"]["regressions"] for s in (*before,*after)):
         return {"decision":"BLOCKED","reason":"REGRESSION","speedup":None}
+    if b["wallNs"]["p95"] > a["wallNs"]["p95"]*max_p95_ratio:
+        return {"decision":"BLOCKED","reason":"TAIL_LATENCY_REGRESSION","speedup":None}
     gain = a["wallNs"]["median"]/b["wallNs"]["median"]
     return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",
             "speedup":gain,"observation":a["observation"]}
+
+
+def record_local_sample(work, *, run, receipt, source_sha, workload, environment,
+                        expected, authorized, clock=None):
+    """Time one explicitly supplied local callable; never labels it HOST.
+
+    The expected result is a trusted caller fixture; this is not CI proof or
+    an external mutation receipt. Exceptions propagate and are not successes.
+    """
+    import time
+    if authorized is not True:
+        raise PermissionError("Local benchmark not authorized")
+    if not callable(work) or (clock is not None and not callable(clock)):
+        raise ValueError("Invalid local benchmark callable")
+    timer = time.perf_counter_ns if clock is None else clock
+    shell = {"run":run,"receipt":receipt,"sourceSha":source_sha,"workload":workload,
+             "environment":environment,"observation":"SYNTHETIC","wallNs":None,
+             "phaseNs":dict.fromkeys(PHASES,None),"metrics":dict.fromkeys(METRICS,None)}
+    validate_sample(shell)
+    start = _count(timer())
+    value = work()
+    end = _count(timer())
+    if end <= start:
+        raise ValueError("Local timer did not advance")
+    shell["wallNs"]=end-start
+    shell["phaseNs"]["local"]=end-start
+    shell["metrics"]["verifiedUnits"]=int(value==expected)
+    shell["metrics"]["regressions"]=int(value!=expected)
+    validate_sample(shell)
+    return shell

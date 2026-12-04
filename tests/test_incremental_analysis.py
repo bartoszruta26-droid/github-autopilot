@@ -37,3 +37,33 @@ class IncrementalAnalysisTests(unittest.TestCase):
         self.assertFalse(p["dispatchAuthorized"])
         with self.assertRaises(ValueError):
             independent_wave([a,dict(b,operation="op-a")],authorized=True,max_workers=3)
+
+
+    def test_reverse_impact_traverses_transitive_cycles_and_falls_back(self):
+        from autopilot.incremental_analysis import affected_paths
+        graph={"a.py":["b.py"],"b.py":["a.py"],"c.py":["b.py"],"d.py":[]}
+        args=dict(complete=True,authorized=True)
+        self.assertEqual(affected_paths(["a.py"],graph,**args)["paths"],["a.py","b.py","c.py"])
+        self.assertTrue(affected_paths(["deleted.py"],graph,**args)["fallback"])
+        self.assertTrue(affected_paths(["a.py"],dict(graph,**{"d.py":["missing.py"]}),**args)["fallback"])
+
+
+    def test_ci_or_build_change_requires_full_early_test_inventory(self):
+        from autopilot.incremental_analysis import select_fast_tests
+        args=dict(mapping={".github/workflows/ci.yml":["tests/test_a.py"]},
+                  inventory=["tests/test_a.py","tests/test_b.py"],complete=True,authorized=True)
+        result=select_fast_tests([".github/workflows/ci.yml"],**args)
+        self.assertEqual(len(result["fastTests"]),2)
+        self.assertIn("BUILD_OR_CI_CHANGE",result["reasons"])
+        with self.assertRaises(ValueError):
+            select_fast_tests([],**dict(args,inventory=[]))
+
+
+    def test_wave_rejects_conflicting_heads_and_supports_repository_exclusion(self):
+        from autopilot.incremental_analysis import independent_wave
+        a=dict(id="a",operation="a",repository="o/r",branch="dev",head="a"*40,ready=True)
+        b=dict(a,id="b",operation="b",branch="other")
+        self.assertEqual(len(independent_wave([a,b],authorized=True,max_workers=3,
+                           conflict_policy="repository")["selected"]),1)
+        with self.assertRaises(ValueError):
+            independent_wave([a,dict(b,branch="dev",head="b"*40)],authorized=True,max_workers=3)

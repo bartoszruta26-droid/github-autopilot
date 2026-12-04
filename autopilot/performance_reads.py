@@ -1,6 +1,7 @@
 """Pure immutable read planning. No connector calls or authorization grants."""
 from collections import OrderedDict
 import hashlib
+import re
 from autopilot.bootstrap import immutable_read_key
 from autopilot.repo_map import _excluded
 
@@ -35,6 +36,12 @@ def plan_reads(requests, *, authorized, scope_id, max_batch=20):
             "deduplicated":len(requests)-len(unique)}
 
 
+def _blob_identity(value):
+    if not isinstance(value,str) or not re.fullmatch(r"[a-f0-9]{40}",value):
+        raise ValueError("Expected complete Git blob SHA")
+    return value
+
+
 def git_blob_sha(data):
     if not isinstance(data,bytes):
         raise ValueError("Expected complete bytes")
@@ -44,8 +51,14 @@ def git_blob_sha(data):
 class ImmutableReadCache:
     """Bounded in-memory cache for a single authorized scope, not persistent."""
 
-    def __init__(self, scope_id, *, max_bytes=8*1024*1024, max_entries=256):
+    def __init__(self, scope_id, *, max_bytes=8*1024*1024, max_entries=256,
+                 repository=None, prefixes=()):
         self.scope_id = _scope(scope_id)
+        self.repository = (None if repository is None else
+                           immutable_read_key(repository,"a"*40,"README.md")[0])
+        if not isinstance(prefixes,(tuple,list)):
+            raise ValueError("Invalid cache path scope")
+        self.prefixes = tuple(immutable_read_key("local/repo","a"*40,p)[2] for p in prefixes)
         if type(max_bytes) is not int or max_bytes<1 or type(max_entries) is not int or max_entries<1:
             raise ValueError("Invalid cache bounds")
         self.max_bytes, self.max_entries = max_bytes,max_entries
@@ -56,12 +69,14 @@ class ImmutableReadCache:
         if authorized is not True or _scope(scope_id)!=self.scope_id:
             raise PermissionError("Cache access outside authorization scope")
         key = immutable_read_key(repository,commit,path)
-        if _excluded(path):
-            raise PermissionError("Excluded source")
+        if (_excluded(path) or self.repository is not None and key[0]!=self.repository
+                or self.prefixes and not any(path==p or path.startswith(p+"/") for p in self.prefixes)):
+            raise PermissionError("Excluded or out-of-scope source")
         return key
 
     def put(self, repository, commit, path, data, *, blob_sha, complete, authorized, scope_id):
         key = self._key(repository,commit,path,authorized=authorized,scope_id=scope_id)
+        _blob_identity(blob_sha)
         if complete is not True or git_blob_sha(data)!=blob_sha:
             raise ValueError("Incomplete or mismatched immutable source")
         prior = self._data.get(key)
@@ -81,6 +96,7 @@ class ImmutableReadCache:
 
     def get(self, repository, commit, path, *, blob_sha, authorized, scope_id):
         key = self._key(repository,commit,path,authorized=authorized,scope_id=scope_id)
+        _blob_identity(blob_sha)
         result = self._data.get(key)
         if result is None:
             return None
@@ -94,7 +110,8 @@ class ImmutableReadCache:
         self._used=0
 
 
-def deduplicate_context(sources, *, authorized, scope_id, budget_bytes):
+def deduplicate_context(sources, *, authorized, scope_id, budget_bytes,
+                        required_paths=(), max_paths=1000):
     """Deduplicate verified identical bytes while retaining every path reference.
 
     This is lossless content grouping, not semantic summarization or token counts.
@@ -105,6 +122,12 @@ def deduplicate_context(sources, *, authorized, scope_id, budget_bytes):
     _scope(scope_id)
     if type(budget_bytes) is not int or budget_bytes<0 or not isinstance(sources,(list,tuple)):
         raise ValueError("Invalid context budget or sources")
+    if (type(max_paths) is not int or not 1<=max_paths<=10000 or len(sources)>max_paths
+            or not isinstance(required_paths,(list,tuple))):
+        raise ValueError("Invalid context path budget")
+    required={immutable_read_key("local/repo","a"*40,p)[2] for p in required_paths}
+    if len(required)!=len(required_paths):
+        raise ValueError("Duplicate required context path")
     groups, paths, scope = OrderedDict(),set(),None
     for s in sources:
         if not isinstance(s,dict) or set(s)!={"repository","commit","path","blobSha","data","complete"}:
@@ -122,6 +145,8 @@ def deduplicate_context(sources, *, authorized, scope_id, budget_bytes):
         if group["data"]!=s["data"]:
             raise ValueError("Conflicting content identity")
         group["paths"].append(key[2])
+    if required-{key[2] for key in paths}:
+        return {"ready":False,"usedBytes":0,"sources":[],"reason":"MISSING_REQUIRED"}
     used=sum(len(g["data"]) for g in groups.values())
     if used>budget_bytes:
         return {"ready":False,"usedBytes":0,"sources":[],"reason":"REQUIRED_BUDGET"}

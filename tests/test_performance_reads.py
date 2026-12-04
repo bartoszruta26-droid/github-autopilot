@@ -49,3 +49,31 @@ class ReadOptimizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             deduplicate_context([rows[0],dict(rows[1],commit="b"*40)],
                                 authorized=True,scope_id="s",budget_bytes=8)
+
+
+    def test_cache_optional_repository_and_prefix_boundary(self):
+        from autopilot.performance_reads import ImmutableReadCache,git_blob_sha
+        cache=ImmutableReadCache("scope",repository="owner/repo",prefixes=["src"])
+        args=dict(authorized=True,scope_id="scope",blob_sha=git_blob_sha(b"a"))
+        cache.put("OWNER/REPO","a"*40,"src/a",b"a",complete=True,**args)
+        for repo,path in (("other/repo","src/a"),("owner/repo","src2/a")):
+            with self.subTest(repo=repo,path=path),self.assertRaises(PermissionError):
+                cache.get(repo,"a"*40,path,**args)
+
+
+    def test_cache_miss_does_not_accept_unverified_blob_identity(self):
+        from autopilot.performance_reads import ImmutableReadCache
+        cache=ImmutableReadCache("scope")
+        with self.assertRaises(ValueError):
+            cache.get("owner/repo","a"*40,"a",blob_sha="HEAD",authorized=True,scope_id="scope")
+
+
+    def test_context_required_paths_and_path_budget(self):
+        from autopilot.performance_reads import deduplicate_context,git_blob_sha
+        row={**req(),"blobSha":git_blob_sha(b"x"),"data":b"x","complete":True}
+        args=dict(authorized=True,scope_id="s",budget_bytes=10)
+        self.assertEqual(deduplicate_context([row],required_paths=["missing"],**args)["reason"],
+                         "MISSING_REQUIRED")
+        self.assertTrue(deduplicate_context([row],required_paths=["a.py"],**args)["ready"])
+        with self.assertRaises(ValueError):
+            deduplicate_context([row],max_paths=0,**args)
