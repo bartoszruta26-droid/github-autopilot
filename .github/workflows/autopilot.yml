@@ -40,6 +40,8 @@ jobs:
           actual_tree="$(git rev-parse 'HEAD^{tree}')"
           mkdir -p .autopilot-state
           python -c 'import json, os, sys; print(json.dumps({"headSha": sys.argv[1], "treeSha": sys.argv[2], "runId": int(os.environ["GITHUB_RUN_ID"]), "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "job": os.environ["GITHUB_JOB"]}, sort_keys=True))' "$actual_sha" "$actual_tree" | tee .autopilot-state/source-provenance.json
+      - name: Compile Python sources and tests
+        run: python -m compileall -q autopilot tests publication
       - name: Core preflight (no audio dependencies)
         run: |
           set -euo pipefail
