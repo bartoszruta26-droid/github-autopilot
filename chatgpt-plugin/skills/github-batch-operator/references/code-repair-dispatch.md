@@ -21,3 +21,17 @@ Wyniki LOCATE_SOURCE, READ_TARGET_SOURCE, ASSESS_FINDING, READ_REGRESSION_TEST, 
 ## Samowystarczalne polecenie dla napraw kodu w DIRECT_GITHUB
 
 Po udanym odczycie audytu, HEAD i PR wybierz konkretne niezakończone zadanie z uzgodnionej kolejki. Pierwszą następną operacją ma być odczyt jego pliku źródłowego na aktualnym SHA gałęzi roboczej (albo ukierunkowane ustalenie ścieżki, jeśli jej brak). Sprawdź aktualność usterki, odczytaj test, przygotuj minimalną poprawkę i regresję, sprawdź diff, wykonaj autoryzowany zapis oraz odczytaj SHA i CI. Jeśli naprawa już istnieje, zweryfikuj ją zamiast dublować. Brak lokalnej kompilacji nie blokuje przygotowania bezpiecznej zmiany, jeżeli właściwe CI jest dostępne i wymagane bramki zostaną zachowane. Oczekujące testy pozostają VERIFY. Nie kończ na samym audycie ani po pierwszej zmianie, jeśli istnieje następna autoryzowana operacja. Nie zmieniaj zakresu, harmonogramu, progów bezpieczeństwa ani zgód. Nie obiecuj nowej sesji, nie wymyślaj blokady i nie deklaruj nieprzeprowadzonych testów.
+
+
+## Zakres ścieżek (0.39.9-7)
+
+Przed odczytem i przygotowaniem poprawki potwierdź dokładny zakres ścieżek odczytu i zapisu. Pomocnik przyjmuje allowed_read_paths, allowed_write_paths i planned_changed_paths; jawna pusta lista niczego nie autoryzuje, a prefiks katalogu musi kończyć się na granicy segmentu. Zależność tylko do odczytu nie musi być zapisywalna. W trybie zgodności starszy wywołujący może pominąć zakresy, ale rzeczywisty wykonawca ma obowiązek ustalić je przed operacją; pomocnik nie rozszerza uprawnień. PLAN_CHANGED_PATHS wymaga konkretnej listy zmian. Przed zapisem ponownie zastosuj operation_guard.preflight z rzeczywistym diffem, świeżym HEAD i regułami projektu. Nie utożsamiaj planu z autoryzacją lub wykonanym zapisem.
+
+## Potwierdzony commit a zakończona naprawa
+Użyj committed_repair_decision lub równoważnej procedury tekstowej. Nieuzgodniony zapis pozostaje ACTIVE, potwierdzony zapis bez pełnego wymaganego CI pozostaje VERIFY, a dopiero poprawny odczyt, diff w zakresie i wynik wymaganych testów dla dokładnego SHA pozwalają na DONE. Nie zwiększaj licznika w stanie VERIFY. Przy WAIT_VERIFY wybierz wyłącznie rzeczywiście niezależną pracę bez zmiany testowanego kandydata, zgodnie z kanonicznym checkpointem. Nie licz ponownie tego samego identyfikatora; nie utożsamiaj klasyfikatora z wykonaniem hosta.
+
+## Wymagane workflow a licznik napraw
+Gdy projekt wymaga CI, stosuj committed_repair_with_ci (lub równoważne sprawdzenie tekstowe): ustal wszystkie obowiązkowe workflow i joby z reguł projektu, potwierdź dokładny SHA, identyfikator workflow, run ID i próbę oraz kompletność listy jobów. Jeden zielony job, niepełna lista albo wynik z wcześniejszej próby nie wystarcza do DONE. Brak dowodów = VERIFY. Starszy committed_repair_decision przyjmuje już zagregowany, niezależnie zweryfikowany status, nie zastępuje kontroli workflow. Nadal sprawdź odczyt commitu, treść, zakres i unikalny identyfikator zadania przed zwiększeniem licznika.
+
+## Jawny pusty zakres i niezakończona inicjalizacja
+Jawne allowed_read_paths=[] blokuje również LOCATE_SOURCE, nawet jeżeli nie ustalono jeszcze żadnej ścieżki źródłowej ani testowej. Nie uruchamiaj wyszukiwania bez autoryzowanego zakresu. PENDING podczas bootstrap oznacza INITIALIZATION_NOT_ADVANCED również przy wcześniejszym odczycie celu: taki odczyt nie potwierdza aktualnej dostępności ani gotowości do wykonania. Nie raportuj tego jako ukończonej inicjalizacji.

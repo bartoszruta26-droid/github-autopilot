@@ -18,7 +18,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 28
+    timeout-minutes: 32
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -50,13 +50,18 @@ jobs:
                        test_evidence_ledger.py test_discovery.py test_work_orchestration.py \
                        test_work_store.py test_work_evidence.py test_work_transport.py test_work_watchdog.py \
                        test_multi_repo.py test_time_budget.py test_portfolio_budget.py \
-                       test_run_reporting.py test_android_benchmark.py test_course_progress.py test_artifact_transfer.py test_artifact_stream.py test_runner.py test_github_release.py test_github_release_workflow.py test_ci_workflow_contract.py; do
+                       test_run_reporting.py test_android_benchmark.py test_course_progress.py test_artifact_transfer.py test_artifact_stream.py test_runner.py test_github_release.py test_github_release_workflow.py test_ci_workflow_contract.py \
+                       test_scheduled_start.py test_scheduled_run_decision.py test_schedule_prompt.py \
+                       test_code_repair.py test_scheduled_code_repair_flow.py test_skill_audit.py test_skill_generator.py test_modular_skills.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
       - name: Install audio test dependencies (ephemeral CI runner)
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: |
           set -euo pipefail
+          # Dependency installation remains mandatory; log elapsed time even on failure.
+          install_started=$SECONDS
+          trap 'printf "audio dependency step elapsed=%ss\n" "$((SECONDS-install_started))"' EXIT
           if ! (command -v espeak && command -v ffmpeg && command -v ffprobe && ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr); then
             sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
             sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends espeak ffmpeg
@@ -64,7 +69,11 @@ jobs:
           command -v espeak
           command -v ffmpeg
           command -v ffprobe
+          ffmpeg -version
+          ffprobe -version
           ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr
+          # Exercise the actual converter, not just its advertised filter list.
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=mono -t 0.1 -af aresample=96000:resampler=soxr -f null -
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Run legacy dry-run smoke test
@@ -94,7 +103,7 @@ jobs:
 
   bwe-cpu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -122,15 +131,22 @@ jobs:
           python -m pip install --timeout 30 --retries 2 --only-binary=:all: numpy==2.2.6 onnx==1.18.0 onnxruntime==1.22.1
           python -c "import numpy, onnx, onnxruntime; assert 'CPUExecutionProvider' in onnxruntime.get_available_providers(); print(numpy.__version__, onnx.__version__, onnxruntime.__version__)"
       - name: Install audio conversion test dependency
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           set -euo pipefail
+          # Dependency installation remains mandatory; log elapsed time even on failure.
+          install_started=$SECONDS
+          trap 'printf "audio dependency step elapsed=%ss\n" "$((SECONDS-install_started))"' EXIT
           if ! (command -v ffmpeg && command -v ffprobe && ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr); then
             sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
             sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends ffmpeg
           fi
           command -v ffmpeg
           command -v ffprobe
+          ffmpeg -version
+          ffprobe -version
           ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr
+          # Exercise the actual converter, not just its advertised filter list.
+          ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=mono -t 0.1 -af aresample=96000:resampler=soxr -f null -
       - name: Test BWE with actual CPU inference on synthetic graph
         run: python -m unittest discover -s tests -p 'test_audio_bwe*.py' -v

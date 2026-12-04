@@ -27,7 +27,10 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_evidence_ledger.py", "test_discovery.py", "test_work_orchestration.py",
                       "test_work_store.py", "test_work_evidence.py", "test_work_transport.py", "test_work_watchdog.py",
                       "test_multi_repo.py", "test_time_budget.py", "test_portfolio_budget.py",
-                      "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py"):
+                      "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py",
+                      "test_scheduled_start.py", "test_scheduled_run_decision.py",
+                      "test_schedule_prompt.py", "test_code_repair.py", "test_skill_audit.py",
+                      "test_skill_generator.py", "test_modular_skills.py"):
             with self.subTest(suite=suite):
                 self.assertIn(suite, step)
         self.assertIn("python -m unittest discover -s tests -p", step)
@@ -55,9 +58,9 @@ class DependencyInstallBudgetTests(unittest.TestCase):
         return self.workflow[start:] if end==-1 else self.workflow[start:end]
 
     def test_dependency_steps_have_bounded_execution(self):
-        for name, minutes in (("Install audio test dependencies (ephemeral CI runner)",10),
+        for name, minutes in (("Install audio test dependencies (ephemeral CI runner)",14),
                               ("Install isolated BWE fixture dependencies",4),
-                              ("Install audio conversion test dependency",8)):
+                              ("Install audio conversion test dependency",14)):
             with self.subTest(name=name):
                 self.assertIn(f"        timeout-minutes: {minutes}\n",self.step(name))
 
@@ -130,3 +133,27 @@ class ExactCheckoutContractTests(unittest.TestCase):
         self.assertIn("cat .autopilot-state/public-draft.json",verify)
         self.assertIn("> .autopilot-state/private-package.json",verify)
         self.assertIn("path: .autopilot-state/",verify)
+
+
+class AudioDependencyResilienceTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.verify, self.bwe = self.workflow.split("\n  bwe-cpu:", 1)
+
+    def test_job_budgets_leave_room_for_tests_after_installs(self):
+        self.assertIn("    timeout-minutes: 32\n", self.verify)
+        self.assertIn("    timeout-minutes: 26\n", self.bwe)
+        self.assertNotIn("continue-on-error", self.workflow)
+
+    def test_both_jobs_exercise_soxr_not_just_help_output(self):
+        for section in (self.verify, self.bwe):
+            with self.subTest(section=section[:40]):
+                self.assertIn("ffmpeg -version", section)
+                self.assertIn("ffprobe -version", section)
+                self.assertIn("anullsrc=r=44100:cl=mono", section)
+                self.assertIn("aresample=96000:resampler=soxr", section)
+                self.assertIn("-f null -", section)
+
+    def test_both_install_steps_record_elapsed_observation(self):
+        self.assertEqual(self.workflow.count("install_started=$SECONDS"), 2)
+        self.assertEqual(self.workflow.count("SECONDS-install_started"), 2)

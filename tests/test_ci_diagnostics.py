@@ -115,3 +115,167 @@ class LegacyDiagnosticsRegressionTests(unittest.TestCase):
                     diagnose_ci(SHA, run(), [], required_jobs=["unit"], failure_cause=value)
                 with self.assertRaises(ValueError):
                     plan_repair({"state": value})
+
+
+class RequiredWorkflowsTests(unittest.TestCase):
+    def observation(self, identity=11, run_id=101, **kw):
+        return {"run": run(id=run_id, workflow_id=identity),
+                "jobs": [job(run_id=run_id)], "jobsComplete": True, **kw}
+
+    def aggregate(self, observations, requirements=None):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        return diagnose_required_workflows(SHA,
+            requirements={11: ["unit"], 12: ["unit"]} if requirements is None else requirements,
+            observations=observations)
+
+    def test_all_required_workflows_must_pass(self):
+        result = self.aggregate({11: self.observation()})
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual([x["state"] for x in result["workflows"]], ["PASS", "MISSING"])
+        self.assertTrue(self.aggregate({11: self.observation(),
+            12: self.observation(12, 102)})["allRequiredPassed"])
+
+    def test_wrong_workflow_identity_is_not_success(self):
+        result = self.aggregate({11: self.observation(12)}, {11: ["unit"]})
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["reason"], "WORKFLOW_IDENTITY_UNCONFIRMED")
+
+    def test_required_jobs_and_pagination_are_not_optional(self):
+        for obs in (self.observation(jobs=[]), self.observation(jobsComplete=False),
+                    self.observation(jobs=[job(conclusion="skipped")])):
+            self.assertFalse(self.aggregate({11: obs}, {11: ["unit"]})["allRequiredPassed"])
+        obs = self.observation()
+        del obs["jobsComplete"]
+        with self.assertRaises(ValueError):
+            self.aggregate({11: obs}, {11: ["unit"]})
+
+    def test_stale_run_or_attempt_is_not_success(self):
+        for obs in (self.observation(run=run(workflow_id=11, head_sha=OLD)),
+                    self.observation(run=run(workflow_id=11, run_attempt=2))):
+            self.assertFalse(self.aggregate({11: obs}, {11: ["unit"]})["allRequiredPassed"])
+
+    def test_invalid_or_duplicate_workflow_requirements_rejected(self):
+        for req in ({}, {True: ["unit"]}, {11: []}, {11: ["unit", "unit"]}):
+            with self.subTest(req=req), self.assertRaises(ValueError):
+                self.aggregate({}, req)
+        with self.assertRaises(ValueError):
+            self.aggregate({13: self.observation(13)}, {11: ["unit"]})
+        with self.assertRaises(ValueError):
+            self.aggregate({11: self.observation(), 12: self.observation(12, 101)})
+
+    def test_result_preserves_exact_run_attempt_and_job_ids(self):
+        result = self.aggregate({11: self.observation()}, {11: ["unit"]})
+        self.assertEqual(result["workflows"][0], {
+            "workflowId": 11, "headSha": SHA, "runId": 101, "runAttempt": 1,
+            "requiredJobIds": [201], "state": "PASS", "reason": "REQUIRED_JOBS_PASSED"})
+
+
+class JobPageCompletenessTests(unittest.TestCase):
+    def page(self, n, total, ids):
+        return {"page": n, "total_count": total,
+                "jobs": [job(id=i) for i in ids]}
+
+    def assemble(self, pages, size=2):
+        from autopilot.ci_diagnostics import assemble_job_pages
+        return assemble_job_pages(pages, page_size=size)
+
+    def test_complete_pages_reassemble_in_numeric_order(self):
+        result = self.assemble([self.page(2, 3, [203]), self.page(1, 3, [201, 202])])
+        self.assertTrue(result["jobsComplete"])
+        self.assertEqual([x["id"] for x in result["jobs"]], [201, 202, 203])
+
+    def test_missing_extra_and_empty_pages(self):
+        for pages in ([], [self.page(1, 3, [201, 202])],
+                      [self.page(2, 1, [201])],
+                      [self.page(1, 1, [201]), self.page(2, 1, [])]):
+            with self.subTest(pages=pages):
+                self.assertFalse(self.assemble(pages)["jobsComplete"])
+        self.assertTrue(self.assemble([self.page(1, 0, [])])["jobsComplete"])
+
+    def test_changing_total_and_wrong_length_are_incomplete(self):
+        for pages in ([self.page(1, 3, [201, 202]), self.page(2, 4, [203, 204])],
+                      [self.page(1, 3, [201]), self.page(2, 3, [202])]):
+            self.assertFalse(self.assemble(pages)["jobsComplete"])
+
+    def test_duplicate_job_on_multiple_pages_is_not_complete(self):
+        result = self.assemble([self.page(1, 3, [201, 202]), self.page(2, 3, [202])])
+        self.assertEqual(result["reason"], "DUPLICATE_JOB_ACROSS_PAGES")
+        self.assertFalse(result["jobsComplete"])
+
+    def test_malformed_page_and_size_are_rejected(self):
+        for pages, size in (([self.page(1, 1, [201])], 0),
+                            ([self.page(1, 1, [201])], True),
+                            ([self.page(1, 1, [201]), self.page(1, 1, [201])], 2),
+                            ([self.page(1, -1, [])], 2),
+                            ([self.page(1, 3, [201, 202, 203])], 2)):
+            with self.subTest(size=size, pages=pages), self.assertRaises(ValueError):
+                self.assemble(pages, size)
+
+    def test_paged_workflow_evidence_cannot_hide_missing_pages(self):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        def aggregate(pages):
+            return diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+                observations={11: {"run": run(workflow_id=11), "jobPages": pages,
+                                   "pageSize": 1}})
+        self.assertFalse(aggregate([self.page(1, 2, [201])])["allRequiredPassed"])
+        second = {"page": 2, "total_count": 2,
+                  "jobs": [job(name="optional", id=202, conclusion="skipped")]}
+        self.assertTrue(aggregate([self.page(1, 2, [201]), second])["allRequiredPassed"])
+
+    def test_mixed_pagination_contract_rejected(self):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        with self.assertRaises(ValueError):
+            diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+                observations={11: {"run": run(workflow_id=11), "jobPages": [],
+                                   "pageSize": 1, "jobsComplete": True}})
+
+
+class IncompleteInventoryRegressionTests(unittest.TestCase):
+    def aggregate(self, pages, **run_fields):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        return diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+            observations={11: {"run": run(workflow_id=11, **run_fields),
+                               "jobPages": pages, "pageSize": 1}})
+
+    def test_duplicate_across_pages_stays_incomplete_not_exception(self):
+        pages = [{"page": n, "total_count": 2, "jobs": [job()]}
+                 for n in (1, 2)]
+        result = self.aggregate(pages)
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["state"], "INCOMPLETE")
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "DUPLICATE_JOB_ACROSS_PAGES")
+
+    def test_missing_page_reason_preserved(self):
+        result = self.aggregate([{"page": 1, "total_count": 2, "jobs": [job()]}])
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "JOB_PAGES_MISSING_OR_EXTRA")
+        self.assertFalse(result["allRequiredPassed"])
+
+    def test_changed_total_reason_preserved(self):
+        result = self.aggregate([
+            {"page": 1, "total_count": 2, "jobs": [job()]},
+            {"page": 2, "total_count": 3, "jobs": [job(id=202)]}])
+        self.assertEqual(result["workflows"][0]["reason"], "JOB_TOTAL_CHANGED")
+
+    def test_no_pages_reason_preserved(self):
+        result = self.aggregate([])
+        self.assertEqual(result["workflows"][0]["reason"], "NO_JOB_PAGES")
+
+    def test_stale_head_not_overwritten_by_pagination_reason(self):
+        result = self.aggregate([], head_sha=OLD)
+        self.assertEqual(result["workflows"][0]["reason"], "HEAD_MISMATCH")
+
+    def test_complete_duplicate_inventory_still_rejected(self):
+        with self.assertRaises(ValueError):
+            diagnose_ci(SHA, run(), [job(), job()], required_jobs=["unit"])
+
+    def test_direct_incomplete_duplicate_inventory_stays_incomplete(self):
+        result = diagnose_ci(SHA, run(), [job(), job()], required_jobs=["unit"],
+                             jobs_complete=False)
+        self.assertEqual(result["state"], "INCOMPLETE")
+        self.assertEqual(plan_repair(result)["action"], "INSPECT")
+
+    def test_pending_run_not_overwritten_by_pagination_reason(self):
+        result = self.aggregate([], status="queued", conclusion=None)
+        self.assertEqual(result["workflows"][0]["reason"], "RUN_PENDING")
