@@ -45,3 +45,13 @@ class HandoffRecoveryTests(unittest.TestCase):
         self.assertEqual(make(payload={"n":0},contract={"id":"health-v1","fields":{"n":"integer"}})["status"],"HANDOFF_READY")
         with self.assertRaises(ValueError):
             make(payload={"label":"x"*1025},contract={"id":"health-v1","fields":{"label":"string"}})
+
+    def test_digest_separate_from_stable_command_id(self):
+        old=make();new=make(observed_at="2026-12-04T20:01:02Z")
+        self.assertEqual(old["commandId"],new["commandId"])
+        self.assertNotEqual(old["handoffSha256"],new["handoffSha256"])
+        self.assertEqual(self.decision(new,old,effect="ABSENT",executor_stopped=True),"BLOCKED")
+    def test_explicit_boolean_observation_and_known_effect_required(self):
+        c=make()
+        for kwargs in ({"effect":"MAYBE"},{"authenticated":1},{"executor_stopped":1}):
+            with self.assertRaises(ValueError):self.decision(c,c,**kwargs)
