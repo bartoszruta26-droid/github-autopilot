@@ -19,3 +19,6 @@ Utrwal początkowy snapshot tej sesji i zachowaj go przez wznowienia. Na końcu 
 
 ## 0.39.5 — rozliczenie adaptacji nie omija historii
 Przed zaliczeniem nowych DONE sprawdź względem startowego snapshotu również rozpoczęte i zablokowane zadania oraz zaplanowane operationKey, stosując wspólną bramkę historii checkpointu. Nie licz jednostki po podmianie kryteriów, zależności, commitu lub licznika prób; nie pozwalaj na utratę wcześniejszych dowodów. Zadania rzeczywiście nierozpoczęte nadal mogą zmienić plan w autoryzowanym zakresie.
+
+## Regresja raportu bez pracy — V5
+NO_VERIFIED_WORK opisuje licznik, nie warunek terminalny. W przebiegach zaplanowanych stosuj scheduled_run_decision oraz EXECUTION-GATE-V5. Nie kończ po samym odczycie audytu i PR. Gdy istnieje dalszy niezależny autoryzowany zakres, wykonaj nextAction, a dopiero po udokumentowanym warunku końcowym raportuj wynik.

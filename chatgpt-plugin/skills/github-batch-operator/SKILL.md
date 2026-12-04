@@ -136,3 +136,6 @@ Zachowaj oddzielne macierze rzeczywistych hostów dla dokładnej wersji pakietu 
 
 ## Modularizacja 0.40 — etap przygotowawczy
 Zachowaj ten skill jako jedyny właściciel kolejki, checkpointu, terminu, zgód i dowodów. Profile autopilot-orchestrator, plugin-discovery-engine, skill-optimizer, skill-generator, autonomous-task-loop, persistent-memory-manager, context-budget-manager, adaptive-reasoning, self-healing-engine, scheduler-recovery, live-telemetry-engine i automatic-test-engine mogą być dobrane tylko po rzeczywistym odczycie ich dostępności i zgodności z zadaniem. Nie twórz drugiej kolejki i nie licz aktywacji profilu jako zadania. Gdy profil niedostępny, stosuj kanoniczne instrukcje. Dalsza kolejka: AP-073–AP-096 w autoryzowanym repozytorium AutoPilot; plan nie jest dowodem implementacji ani autoryzacją dodatkowych operacji.
+
+## Bramka końcowa V5
+Stosuj EXECUTION-GATE-V5 z references/scheduled-bootstrap.md również po nieudanym starcie natywnym. NO_VERIFIED_WORK nie jest decyzją stop; po udanych odczytach wybierz konkretny plik i kontynuuj autoryzowane etapy. Przed finalem rozstrzygnij nextAction i reportAllowed zgodnie z nową bramką; jeżeli Python niedostępny, zastosuj regułę tekstowo. Brak autoryzacji, rzeczywiste ograniczenia hosta i udokumentowane blokady pozostają nadrzędne.

@@ -16,3 +16,5 @@ Use when an observed scheduled or delegated run starts, stalls, or resumes. The 
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: unavailable native skill, no observed run, lost checkpoint, pending write, stale lease, and exhausted retry budget. Verify real scheduled-host behavior separately.
+
+Before a final report apply EXECUTION-GATE-V5: zero verified units is an observation, not a stop reason. Successful audit and PR reads require selection and reading of the first concrete target file when authorized work remains. Use scheduled_run_decision when available or apply the equivalent textual procedure. A missing native skill does not block independent authorized work. Do not invent a stop reason or duplicate writes.
