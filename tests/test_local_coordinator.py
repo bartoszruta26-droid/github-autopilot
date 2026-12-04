@@ -1021,3 +1021,19 @@ class AdmissionWindowTests(unittest.TestCase):
         with self.assertRaises((ValueError, CoordinatorConflict)):
             self.store.claim(other, a["taskKey"], worker_id="other", expected_revision=0,
                 observed_head="a"*40, authorized=True)
+
+    def test_admission_charge_ledger_is_transactional_and_detects_missing_charge(self):
+        self.fake_clock()
+        key = self.open()
+        a = self.task_record()
+        self.claim(a["taskKey"], window_key=key, estimated_seconds=20)
+        self.absence(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute("SELECT attempt,estimate_seconds FROM admission_charges").fetchall(),
+                             [(1,20)])
+            db.execute("DELETE FROM admission_charges")
+        with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
+            self.store.admission(self.register(), worker_id="worker-a", authorized=True)
+        with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
+            self.claim(a["taskKey"], expected_revision=2, window_key=key, estimated_seconds=20)

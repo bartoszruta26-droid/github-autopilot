@@ -217,6 +217,11 @@ class LocalCoordinator:
                        "opened_ns INTEGER NOT NULL, deadline_ns INTEGER NOT NULL, "
                        "start_limit INTEGER NOT NULL, starts INTEGER NOT NULL, reserve_seconds INTEGER NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS admission_scope ON admission_windows(repository,branch,opened_ns)")
+            db.execute("CREATE TABLE IF NOT EXISTS admission_charges "
+                       "(window TEXT NOT NULL REFERENCES admission_windows(key), "
+                       "task TEXT NOT NULL REFERENCES tasks(key), attempt INTEGER NOT NULL, "
+                       "estimate_seconds INTEGER NOT NULL, charged_ns INTEGER NOT NULL, "
+                       "PRIMARY KEY(task,attempt))")
             db.execute("CREATE TABLE IF NOT EXISTS task_replans "
                        "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
@@ -990,7 +995,10 @@ class LocalCoordinator:
         _authorized(authorized)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
-            return self._admission_view(self._active_admission(db, session), self._now(db))
+            window = self._active_admission(db, session)
+            if window is not None:
+                self._check_admission_charges(db, window)
+            return self._admission_view(window, self._now(db))
 
     def _charge_admission(self, db, row, window_key, estimated_seconds):
         """Apply configured branch policy in the same transaction as claim."""
@@ -1003,10 +1011,21 @@ class LocalCoordinator:
             raise CoordinatorConflict("Admission window identity changed")
         if type(estimated_seconds) is not int or not 1 <= estimated_seconds <= 3600:
             raise ValueError("Expected bounded positive estimate")
-        state = self._admission_view(window, self._now(db))
+        now = self._now(db)
+        state = self._admission_view(window, now)
+        self._check_admission_charges(db, window)
         if state["remainingStarts"] == 0:
             raise CoordinatorConflict("Admission start limit exhausted")
         if estimated_seconds+state["reserveSeconds"] > state["remainingSeconds"]:
             raise CoordinatorConflict("Task does not fit admission deadline")
+        db.execute("INSERT INTO admission_charges VALUES (?,?,?,?,?)",
+                   (window["key"], row["key"], row["attempts"]+1, estimated_seconds, now))
         db.execute("UPDATE admission_windows SET starts=starts+1 WHERE key=?",
                    (window["key"],))
+
+    @staticmethod
+    def _check_admission_charges(db, window):
+        count = db.execute("SELECT COUNT(*) FROM admission_charges WHERE window=?",
+                           (window["key"],)).fetchone()[0]
+        if count != window["starts"]:
+            raise CoordinatorConflict("Admission charge ledger mismatch")
