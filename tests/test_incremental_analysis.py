@@ -97,3 +97,23 @@ class ChangeInventoryTests(DependencyGraphTests):
         bad={**b,"blobs":{**b["blobs"],"a.py":"HEAD"}}
         self.assertEqual(compare_impact(a,bad,["a.py","b.py"],change_complete=True)["reason"],
                          "GRAPH_BLOB_IDENTITY_INVALID")
+
+class GraphDifferentialTests(unittest.TestCase):
+    def test_incremental_closure_matches_independent_full_scan_on_generated_graphs(self):
+        import random
+        from autopilot.incremental_analysis import impacted_paths
+        rng=random.Random(105)
+        for size in (3,9,27,81):
+            nodes=[f"m{i}.py" for i in range(size)]
+            for trial in range(12):
+                edges={p:sorted(q for q in nodes if rng.random()<0.08) for p in nodes}
+                changed=rng.sample(nodes,min(3,size))
+                expected=set(changed)
+                while True:
+                    updated=expected|{p for p,deps in edges.items() if expected.intersection(deps)}
+                    if updated==expected:
+                        break
+                    expected=updated
+                result=impacted_paths({"complete":True,"edges":edges},changed)
+                self.assertEqual(result["action"],"ADVISORY_IMPACT")
+                self.assertEqual(result["paths"],sorted(expected))
