@@ -698,3 +698,36 @@ class LocalCoordinator:
                     for x in rows[:limit]]
             return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
                     "hasMore": len(rows)>limit}
+
+    def audit_event_history(self, session_key, task_key, *, worker_id, authorized):
+        """Check retained event continuity and agreement with current state.
+
+        This is a local consistency check, not a cryptographic audit signature.
+        A BASELINE can describe only the retained suffix of an older database.
+        """
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            task = self._task(db, task_key, session)
+            rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
+                              (task["key"],)).fetchall()
+            reasons = []
+            if not rows:
+                reasons.append("MISSING_HISTORY")
+            else:
+                first, last = rows[0], rows[-1]
+                if (first["kind"] not in ("REGISTER", "BASELINE")
+                        or (first["kind"] == "REGISTER" and
+                            (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
+                    reasons.append("INVALID_ORIGIN")
+                for previous, current in zip(rows, rows[1:]):
+                    if (current["revision"] != previous["revision"]+1
+                            or current["attempts"] not in (previous["attempts"], previous["attempts"]+1)
+                            or current["kind"] not in ("REPLAN","TRANSITION","REVISION")):
+                        reasons.append("DISCONTINUOUS_HISTORY")
+                        break
+                if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
+                        task[k] for k in ("revision","state","attempts","head")):
+                    reasons.append("CURRENT_STATE_MISMATCH")
+            return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
+                    "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}

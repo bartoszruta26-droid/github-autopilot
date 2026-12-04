@@ -630,3 +630,31 @@ class EventLedgerTests(unittest.TestCase):
                 self.store.events(self.register(), worker_id="worker-a", authorized=True, **kw)
         with self.assertRaises(PermissionError):
             self.store.events(self.register(), worker_id="worker-a", authorized=False)
+
+    def test_event_history_detects_gap_and_current_state_mismatch(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        def audit():
+            return self.store.audit_event_history(self.register(), a["taskKey"],
+                                                worker_id="worker-a", authorized=True)
+        self.assertTrue(audit()["historyComplete"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM task_events WHERE revision=1")
+        self.assertIn("DISCONTINUOUS_HISTORY", audit()["reasons"])
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_events SET head=? WHERE revision=2", ("b"*40,))
+        self.assertIn("CURRENT_STATE_MISMATCH", audit()["reasons"])
+
+    def test_legacy_baseline_not_misreported_as_complete_history(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM task_events")
+        self.store = LocalCoordinator(self.path)
+        result = self.store.audit_event_history(self.register(), a["taskKey"],
+                                               worker_id="worker-a", authorized=True)
+        self.assertTrue(result["consistent"])
+        self.assertFalse(result["historyComplete"])
