@@ -234,3 +234,10 @@ class MandatoryTimestampTests(unittest.TestCase):
                         prefix="[AP]" if ascii_only else "🤖 [AP]"
                         self.assertTrue(diagnostic_message(event,debug=level,ascii_only=ascii_only)
                                         .startswith(prefix+" ["+expected+"]"))
+
+    def test_invalid_ascii_preference_still_rejected(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        event=debug_event(sequence=1,stage="READ",status="SUCCESS",code="OBSERVED",attempted=True,attempt=1)
+        for value in (1,"yes",None):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                diagnostic_message(event,ascii_only=value)
