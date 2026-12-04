@@ -38,7 +38,8 @@ class ScheduledRunDecisionTests(unittest.TestCase):
         self.assertFalse(result["reportAllowed"])
 
     def test_complete_only_when_scope_exhausted(self):
-        result = self.decide(stage="verified", verified_units=1, remaining_tasks=False)
+        result = self.decide(stage="verified", verified_units=1, remaining_tasks=False,
+                             scope_evidence="All authorized task IDs independently reconciled")
         self.assertTrue(result["reportAllowed"])
         self.assertEqual(result["nextAction"], "REPORT_COMPLETE")
 
@@ -59,7 +60,8 @@ class ScheduledRunDecisionTests(unittest.TestCase):
         self.assertTrue(result["reportAllowed"])
 
     def test_observed_deadline_and_unknown_clock_are_distinct(self):
-        self.assertTrue(self.decide(within_budget=False)["reportAllowed"])
+        self.assertTrue(self.decide(within_budget=False,
+                                    budget_evidence="Observed fixed deadline reached")["reportAllowed"])
         result = self.decide(within_budget=None)
         self.assertEqual(result["nextAction"], "OBSERVE_CLOCK")
         self.assertFalse(result["reportAllowed"])
@@ -90,3 +92,56 @@ class ScheduledRunDecisionTests(unittest.TestCase):
                    {"independent_tasks_available": True}, {"blocker_evidence": "orphan"}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 self.decide(**kw)
+
+
+    def test_false_budget_without_evidence_cannot_stop(self):
+        result = self.decide(within_budget=False)
+        self.assertEqual(result["nextAction"], "OBSERVE_CLOCK")
+        self.assertFalse(result["reportAllowed"])
+
+    def test_completion_without_scope_evidence_requires_review(self):
+        for stage, count in (("standard", 0), ("verified", 1)):
+            with self.subTest(stage=stage):
+                result = self.decide(stage=stage, verified_units=count,
+                                     remaining_tasks=False)
+                self.assertEqual(result["nextAction"], "REVIEW_SCOPE")
+                self.assertFalse(result["reportAllowed"])
+
+    def test_verified_noop_is_distinct_from_aborted_zero_work(self):
+        result = self.decide(remaining_tasks=False,
+                             scope_evidence="All scoped candidates already fixed")
+        self.assertEqual(result["status"], "SCOPE_EXHAUSTED")
+        self.assertEqual(result["observedOutcome"], "NO_VERIFIED_WORK")
+        self.assertEqual(result["verifiedUnits"], 0)
+        self.assertTrue(result["reportAllowed"])
+        self.assertIsNone(result["resumeAction"])
+
+    def test_stop_preserves_pending_write_for_reconciliation(self):
+        for options in ({"within_budget": False,
+                         "budget_evidence": "Observed deadline"},
+                        {"stop_reason": "HOST_LIMIT",
+                         "stop_evidence": "Observed host stop"},
+                        {"write_authorized": False}):
+            with self.subTest(options=options):
+                result = self.decide(stage="write_attempted", **options)
+                self.assertTrue(result["reportAllowed"])
+                self.assertTrue(result["pendingWrite"])
+                self.assertEqual(result["resumeAction"], "RECONCILE_WRITE")
+
+    def test_scope_and_budget_evidence_conflicts_rejected(self):
+        for options in ({"scope_evidence": "Not exhausted"},
+                        {"stage": "write_attempted", "remaining_tasks": False,
+                         "scope_evidence": "Unresolved write"},
+                        {"budget_evidence": "Not exhausted"}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.decide(**options)
+
+    def test_global_access_denial_cannot_be_bypassed_by_independent_flag(self):
+        plan = self.plan(repo_access=False, target_read=False)
+        result = scheduled_run_decision(
+            plan, target_read=False, stage="metadata", write_authorized=False,
+            read_only=False, dependent_blocked=True,
+            blocker_evidence="Observed repository access denial",
+            independent_tasks_available=True)
+        self.assertEqual(result["nextAction"], "REPORT_BLOCKED")
+        self.assertTrue(result["reportAllowed"])
