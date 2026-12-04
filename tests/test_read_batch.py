@@ -31,3 +31,17 @@ class ReadBatchTests(unittest.TestCase):
             self.plan([request("a")],authorized=False)
         with self.assertRaises(PermissionError):
             self.plan([request("a",path=".env")])
+
+    def test_verified_cache_hits_do_not_consume_remote_read_budget(self):
+        from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
+        cache=ImmutableReadCache(scope_id="session")
+        digest=git_blob_sha(b"1234")
+        cache.put("Owner/Repo","a"*40,"src/a.py",data=b"1234",blob_sha=digest,
+                  observed_size=4,complete=True,regular=True,scope_id="session",authorized=True)
+        a=request("a",required=True,blobSha=digest)
+        p=self.plan([a],max_reads=0,max_bytes=0,cache=cache,scope_id="session")
+        self.assertTrue(p["ready"])
+        self.assertEqual(p["reads"],[])
+        self.assertEqual(p["cacheHits"][0]["requestIds"],["a"])
+        with self.assertRaises(PermissionError):
+            self.plan([a],cache=cache,scope_id="foreign")
