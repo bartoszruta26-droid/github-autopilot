@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'autopilot/application_registry.py'
+      - 'autopilot/application_ledger.py'
+      - 'autopilot/time_budget.py'
       - 'tests/test_application_*.py'
       - '.github/workflows/application-contract.yml'
   workflow_dispatch:
