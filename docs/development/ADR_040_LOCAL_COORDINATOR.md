@@ -1,0 +1,40 @@
+# ADR-040-01 — Local coordinator reference and remote trust boundary
+
+Status: PARTIAL / local prototype, not production distributed coordination.
+Scope: AP-028, AP-030–032 (C40-03–08), based on released 0.39.9-9.
+AP-025 real-host acceptance is still blocked; this prototype does not mark its dependencies DONE.
+
+## Decision
+Use a separate, owner-only SQLite database on a trusted local filesystem to test
+durable registry, transactional claims and conservative branch-level exclusion.
+Use one canonical logical task identity and one explicit worker binding. Hash
+opaque session/worker identifiers; do not put credentials or raw host receipts in
+logs. Caller authentication and authorization are mandatory and external to this
+reference. SQLite BEGIN IMMEDIATE serializes cooperating local writers; no remote
+adapter or background worker is provided.
+
+## Alternatives and limits
+- GitHub CAS protects a single authorized ref, not a transaction over sessions,
+  tasks, PRs and releases. Keep fresh HEAD and guarded update_ref independently.
+- PostgreSQL with an authenticated service/API could provide shared transactional
+  state, server time and leases; select only after actual infrastructure and
+  permission review. No service is provisioned here.
+- MCP or a supported app transport may expose scoped capabilities, not implicit
+  authority. Host session discovery, real delegation and fencing at the mutation
+  target must be proved separately. No supported host-wide registry is assumed.
+
+## Threats and exclusions
+Stale writers, duplicate claims, lost responses and cross-project data exposure
+must fail closed. A trusted private directory and cooperating local processes are
+assumptions, not a defense against a malicious local administrator. The new
+database does not coordinate with the existing WorkStore or other clients;
+do not enable both as writers for the same scope. Initially lock whole
+repository/ref, not overlapping file, PR or release namespaces. Expiry alone
+must never authorize replay of uncertain external effects.
+
+## Gates
+GO for isolated local regression tests; PARTIAL for source implementation;
+NO-GO for remote distributed execution until authenticated transport, shared
+durable state, server-time leases, target-enforced fencing, recovery and real
+multi-session tests are observed. No merge, installation or schedule changes are
+implied by this ADR.
