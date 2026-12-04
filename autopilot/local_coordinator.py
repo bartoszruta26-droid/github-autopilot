@@ -327,15 +327,20 @@ class LocalCoordinator:
             raise PermissionError("Independent verifier required")
 
     def submit_result(self, session_key, task_key, *, worker_id,
-                      expected_revision, result_head, authorized):
-        """Record a reported commit; keep the branch reserved for verification."""
+                      expected_revision, generation, result_head, authorized):
+        """Record a live owner result, or quarantine if its lease has expired."""
         _authorized(authorized)
         _revision(expected_revision)
         _sha(result_head)
+        _fence(generation)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
-            self._require_owner(row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            lease = self._assert_fence(db, row, generation)
+            if self._now(db) >= lease["expiresNs"]:
+                self._expire(db, row)
+                return self._view(self._task(db, task_key, session))
             if result_head == row["head"]:
                 raise CoordinatorConflict("No new commit; reconcile rather than report success")
             db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
@@ -394,7 +399,7 @@ class LocalCoordinator:
 
     def reconcile_absence(self, session_key, task_key, *, worker_id,
                           expected_revision, observed_head, effect_absent,
-                          evidence_id, authorized, authenticated):
+                          executor_stopped, evidence_id, authorized, authenticated):
         """Release only after independent, authoritative absence of all effects.
 
         A matching HEAD alone cannot prove absence. A trusted verifier must
@@ -405,13 +410,13 @@ class LocalCoordinator:
         _revision(expected_revision)
         _sha(observed_head)
         validate_session_id(evidence_id)
-        if type(effect_absent) is not bool:
-            raise ValueError("Explicit absence observation required")
+        if type(effect_absent) is not bool or type(executor_stopped) is not bool:
+            raise ValueError("Explicit absence and executor-stop observations required")
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             self._require_verifier(db, row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
-            if not effect_absent or observed_head != row["head"]:
+            if not effect_absent or not executor_stopped or observed_head != row["head"]:
                 raise CoordinatorConflict("Effect absence or original HEAD unconfirmed")
             db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
                        (row["key"], row["attempts"], _digest("absence-v1", evidence_id),
@@ -488,3 +493,56 @@ class LocalCoordinator:
                     self._assert_fence(db, row, lease["generation"])
             return {**self._view(self._task(db, task_key, session)),
                     "lease": lease, "observedNs": now}
+
+    def check_fence(self, session_key, task_key, *, worker_id, expected_revision,
+                    generation, observed_head, authorized):
+        """Check local authority now; never grant or perform a remote write.
+
+        The target must still enforce fencing/CAS atomically with its mutation.
+        A successful check alone cannot eliminate a check-to-write race.
+        """
+        _authorized(authorized)
+        _revision(expected_revision)
+        _fence(generation)
+        _sha(observed_head)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            lease = self._assert_fence(db, row, generation)
+            now = self._now(db)
+            if now >= lease["expiresNs"]:
+                self._expire(db, row)
+                return {"allowedLocally": False, "reason": "LEASE_EXPIRED",
+                        "revision": expected_revision+1}
+            return {"allowedLocally": observed_head == row["head"],
+                    "reason": "LOCAL_CHECK_ONLY" if observed_head == row["head"] else "HEAD_CHANGED",
+                    "revision": expected_revision}
+
+    def reconcile_present(self, session_key, task_key, *, worker_id,
+                          expected_revision, observed_commit, observed_head,
+                          executor_stopped, evidence_id, authorized, authenticated):
+        """Independently adopt a late commit into VERIFY, never directly DONE."""
+        _authorized(authorized)
+        _authorized(authenticated)
+        _revision(expected_revision)
+        _sha(observed_commit)
+        _sha(observed_head)
+        validate_session_id(evidence_id)
+        if type(executor_stopped) is not bool:
+            raise ValueError("Explicit executor-stop observation required")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_verifier(db, row, session, expected_revision, ("QUARANTINED",))
+            if (not executor_stopped or observed_commit != observed_head
+                    or observed_commit == row["head"]):
+                raise CoordinatorConflict("Late effect or stopped executor not established")
+            db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
+                       (row["key"], observed_commit))
+            db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
+                       (row["key"], row["attempts"], _digest("present-v1", evidence_id),
+                        session["key"]))
+            db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
+                       (row["key"],))
+            return self._view(self._task(db, task_key, session))

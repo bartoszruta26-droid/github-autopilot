@@ -157,7 +157,7 @@ class ClaimLifecycleTests(unittest.TestCase):
     def submit(self, task_key, **kw):
         return self.store.submit_result(self.register(), task_key, **{
             "worker_id": "worker-a", "expected_revision": 1,
-            "result_head": "b"*40, "authorized": True, **kw})
+            "result_head": "b"*40, "generation": 1, "authorized": True, **kw})
 
     def verify(self, task_key, **kw):
         return self.store.verify_result(self.verifier(), task_key, **{
@@ -170,7 +170,7 @@ class ClaimLifecycleTests(unittest.TestCase):
     def absence(self, task_key, **kw):
         return self.store.reconcile_absence(self.verifier(), task_key, **{
             "worker_id": "worker-v", "expected_revision": 1,
-            "observed_head": "a"*40, "effect_absent": True,
+            "observed_head": "a"*40, "effect_absent": True, "executor_stopped": True,
             "evidence_id": "absence-proof", "authorized": True,
             "authenticated": True, **kw})
 
@@ -193,7 +193,7 @@ class ClaimLifecycleTests(unittest.TestCase):
                 self.submit(a["taskKey"], **kw)
         with self.assertRaises(PermissionError):
             self.store.submit_result(self.verifier(), a["taskKey"], worker_id="worker-v",
-                expected_revision=1, result_head="b"*40, authorized=True)
+                expected_revision=1, generation=1, result_head="b"*40, authorized=True)
 
     def test_incomplete_or_stale_verification_retains_claim(self):
         a = self.task_record()
@@ -402,3 +402,96 @@ class LeaseTests(unittest.TestCase):
         q = self.inspect(a["taskKey"])
         self.assertEqual(q["state"], "QUARANTINED")
         self.assertIsNone(q["lease"])
+
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def guard(self, key, **kw):
+        return self.store.check_fence(self.register(), key, **{
+            "worker_id": "worker-a", "expected_revision": 1, "generation": 1,
+            "observed_head": "a"*40, "authorized": True, **kw})
+
+    def present(self, key, **kw):
+        return self.store.reconcile_present(self.verifier(), key, **{
+            "worker_id": "worker-v", "expected_revision": 2,
+            "observed_commit": "b"*40, "observed_head": "b"*40,
+            "executor_stopped": True, "evidence_id": "late-receipt",
+            "authorized": True, "authenticated": True, **kw})
+
+    def test_guard_rejects_stale_generation_and_changed_head(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.assertTrue(self.guard(a["taskKey"])["allowedLocally"])
+        self.assertFalse(self.guard(a["taskKey"], observed_head="b"*40)["allowedLocally"])
+        with self.assertRaises(CoordinatorConflict):
+            self.guard(a["taskKey"], generation=2)
+
+    def test_guard_expiry_persists_quarantine_even_after_clock_rollback(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"], lease_seconds=1)
+        self.now += 10**9
+        self.assertEqual(self.guard(a["taskKey"])["reason"], "LEASE_EXPIRED")
+        self.now -= 1
+        self.assertEqual(self.store.task(self.register(), a["taskKey"],
+            worker_id="worker-a", authorized=True)["state"], "QUARANTINED")
+        with self.assertRaises(CoordinatorConflict):
+            self.guard(a["taskKey"], expected_revision=2)
+
+    def test_owner_submit_cannot_bypass_fence_or_expiry(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"], lease_seconds=1)
+        with self.assertRaises(CoordinatorConflict):
+            self.submit(a["taskKey"], generation=2)
+        self.now += 10**9
+        q = self.submit(a["taskKey"])
+        self.assertEqual(q["state"], "QUARANTINED")
+        with self.assertRaises(CoordinatorConflict):
+            self.submit(a["taskKey"], expected_revision=2)
+
+    def test_stale_generation_rejected_after_new_claim_even_with_fresh_revision(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        self.claim(a["taskKey"], expected_revision=2)
+        with self.assertRaises(CoordinatorConflict):
+            self.submit(a["taskKey"], expected_revision=3, generation=1)
+        self.assertEqual(self.submit(a["taskKey"], expected_revision=3,
+                                    generation=2)["state"], "VERIFY")
+
+    def test_late_commit_requires_independent_adoption_then_ci(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"], lease_seconds=1)
+        self.now += 10**9
+        self.inspect(a["taskKey"])
+        for kw in ({"executor_stopped": False}, {"observed_head": "c"*40},
+                   {"observed_commit": "a"*40, "observed_head": "a"*40}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.present(a["taskKey"], **kw)
+        self.assertEqual(self.present(a["taskKey"])["state"], "VERIFY")
+        with self.assertRaises(CoordinatorConflict):
+            self.verify(a["taskKey"], expected_revision=3, ci_status="pending")
+        self.assertEqual(self.verify(a["taskKey"], expected_revision=3)["state"], "DONE")
+
+    def test_absence_without_stopped_executor_never_releases_branch(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        with self.assertRaises(CoordinatorConflict):
+            self.absence(a["taskKey"], executor_stopped=False)
+        b = self.task_record(task_id="next", operation_key="next")
+        with self.assertRaisesRegex(CoordinatorConflict, "Branch"):
+            self.claim(b["taskKey"])
+
+    def test_heartbeat_revision_must_be_used_for_result(self):
+        self.fake_clock()
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.heartbeat(a["taskKey"])
+        with self.assertRaises(CoordinatorConflict):
+            self.submit(a["taskKey"])
+        self.assertEqual(self.submit(a["taskKey"], expected_revision=2)["state"], "VERIFY")
