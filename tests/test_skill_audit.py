@@ -121,3 +121,19 @@ class SkillAuditTests(unittest.TestCase):
     def test_name_trailing_horizontal_whitespace_is_accepted(self):
         self.assertEqual(audit_skill_library({ROOT: BASE.replace(
             "name: example\n", "name: example \t\n")})["findings"], [])
+
+    def test_orphan_skill_directory_not_hidden_by_valid_skill(self):
+        files = {ROOT: BASE, "skills/orphan/guide.md": "Unlinked document."}
+        result = audit_skill_library(files)
+        self.assertIn({"code": "MISSING_SKILL_ROOT", "path": "skills/orphan",
+                       "target": "skills/orphan/SKILL.md"}, result["findings"])
+        self.assertEqual(result["skills"], 1)
+
+    def test_reference_only_directory_requires_root(self):
+        result = audit_skill_library({"skills/orphan/references/a.md": "Text."})
+        self.assertEqual({f["code"] for f in result["findings"]},
+                         {"NO_SKILL_ROOT", "MISSING_SKILL_ROOT", "UNREACHABLE_REFERENCE"})
+
+    def test_library_level_readme_is_not_a_skill_directory(self):
+        result = audit_skill_library({ROOT: BASE, "skills/README.md": "Overview."})
+        self.assertEqual(result["findings"], [])

@@ -106,6 +106,12 @@ def audit_skill_library(files):
                            parse_constant=_reject_constant, parse_float=_finite_float)
             except ValueError:
                 issue("INVALID_JSON", p)
+    # A directory can contain documents yet have no valid skill entry point.
+    root_dirs = {root.rsplit("/", 1)[0] for root in roots}
+    document_dirs = {"/".join(path.split("/")[:2]) for path in docs
+                     if len(path.split("/")) >= 3}
+    for directory in sorted(document_dirs - root_dirs):
+        issue("MISSING_SKILL_ROOT", directory, directory + "/SKILL.md")
     reached = set()
     for root in roots:
         base = root.rsplit("/", 1)[0]
