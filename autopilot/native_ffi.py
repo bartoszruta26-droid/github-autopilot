@@ -7,7 +7,7 @@ import ctypes
 import hashlib
 import threading
 from pathlib import Path
-from autopilot.native_identity import MAX_INPUT, canonicalize_frame_memoized
+from autopilot.native_identity import MAGIC, MAX_INPUT, canonicalize_frame_memoized
 
 class NativeIdentity:
     def __init__(self, path, *, expected_sha256):
@@ -41,9 +41,12 @@ class NativeIdentity:
         status=self.call(frame,len(frame),output,len(frame),ctypes.byref(written),int(reuse))
         if status==2 and written.value==0:
             raise ValueError("Invalid APNC1 frame")
-        if status!=0 or not 0< written.value<=len(frame):
+        if status!=0 or not len(MAGIC)<=written.value<=len(frame):
             raise RuntimeError("Native ABI failed")
-        return ctypes.string_at(output,written.value) if exact_copy else output.raw[:written.value]
+        result=ctypes.string_at(output,written.value) if exact_copy else output.raw[:written.value]
+        if not result.startswith(MAGIC) or not result.endswith(b"\n"):
+            raise RuntimeError("Native ABI returned malformed frame")
+        return result
 
 def reference_checked(native, frame, *, reuse=True):
     """Compare outputs or fail closed; intended for experiments, not fast path."""

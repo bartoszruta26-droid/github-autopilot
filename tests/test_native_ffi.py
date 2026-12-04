@@ -92,3 +92,24 @@ class FfiBoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"Timed FFI output mismatch"):
                 benchmark({"broken":lambda frame:b"wrong"},3,3,16,7,asm=Mock())
         workspace.close.assert_called_once_with()
+
+    def test_adapter_rejects_malformed_success_without_out_of_bounds_read(self):
+        obj=NativeIdentity.__new__(NativeIdentity)
+        frame=b"APNC1\n"+b"x"*16
+        def fake(status, length, payload=b""):
+            def call(frame,n,output,capacity,written,reuse):
+                if payload:
+                    ctypes.memmove(output,payload,len(payload))
+                ctypes.cast(written,ctypes.POINTER(ctypes.c_size_t))[0]=length
+                return status
+            return call
+        for status,length in ((0,0),(0,5),(0,len(frame)+1),(2,1),(3,0)):
+            obj.call=fake(status,length)
+            with self.subTest(status=status,length=length),patch("ctypes.string_at") as copy:
+                with self.assertRaises(RuntimeError):
+                    obj.canonicalize(frame)
+                copy.assert_not_called()
+        for payload in (b"BAD00\n",b"APNC1\nX"):
+            obj.call=fake(0,len(payload),payload)
+            with self.assertRaisesRegex(RuntimeError,"malformed frame"):
+                obj.canonicalize(frame)
