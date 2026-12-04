@@ -11,6 +11,19 @@ _EXTERNAL = re.compile(r"(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//)[^\s<>()]+")
 _DOCUMENT = re.compile(r"\.(?:md|json)$")
 
 
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Nonfinite JSON constant")
+
+
 def _targets(text, path, base, docs, issue):
     """Recognize simple Markdown destinations and conservative prose references."""
     def resolve(ref, explicit):
@@ -25,7 +38,10 @@ def _targets(text, path, base, docs, issue):
                 issue("REFERENCE_OUTSIDE_SKILL", path, target)
                 return None
         elif ref.removeprefix("./").startswith("references/"):
-            target = base + "/" + ref.removeprefix("./")
+            target = posixpath.normpath(base + "/" + ref.removeprefix("./"))
+            if not target.startswith(base + "/"):
+                issue("REFERENCE_OUTSIDE_SKILL", path, target)
+                return None
         else:
             local = posixpath.join(posixpath.dirname(path), ref)
             target = local if local in docs else base + "/references/" + ref
@@ -59,7 +75,7 @@ def audit_skill_library(files):
     for path, content in files.items():
         if (not isinstance(path, str) or not isinstance(content, str)
                 or any(p in ("", ".", "..") for p in path.split("/"))
-                or "\\" in path or any(ord(c) < 32 for c in path)):
+                or "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path)):
             raise ValueError("Invalid document path or content")
     docs = {p: v for p, v in files.items()
             if p.startswith("skills/") and p.endswith((".md", ".json"))}
@@ -78,7 +94,8 @@ def audit_skill_library(files):
             issue("EMPTY_DOCUMENT", p)
         elif p.endswith(".json"):
             try:
-                json.loads(content)
+                json.loads(content, object_pairs_hook=_unique_pairs,
+                           parse_constant=_reject_constant)
             except ValueError:
                 issue("INVALID_JSON", p)
     reached = set()
@@ -90,10 +107,11 @@ def audit_skill_library(files):
         if not header:
             issue("MISSING_FRONTMATTER", root)
         else:
-            names = re.findall(r"^name:[ \t]*([a-z0-9-]+)[ \t]*$", header.group(1), re.M)
+            fields = header.group(1).replace("\r\n", "\n")
+            names = re.findall(r"^name:[ \t]*([a-z0-9-]+)[ \t]*$", fields, re.M)
             if names != [expected]:
                 issue("SKILL_IDENTITY_MISMATCH", root)
-            descriptions = re.findall(r"^description:[ \t]*(.*)$", header.group(1), re.M)
+            descriptions = re.findall(r"^description:[ \t]*(.*)$", fields, re.M)
             if len(descriptions) > 1:
                 issue("AMBIGUOUS_DESCRIPTION", root)
             elif not descriptions or not descriptions[0].strip():
