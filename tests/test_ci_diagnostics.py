@@ -376,3 +376,31 @@ class StableRunObservationTests(unittest.TestCase):
         self.assertEqual(result["workflows"][0]["reason"],
                          "DUPLICATE_JOB_ACROSS_PAGES")
         self.assertFalse(result["allRequiredPassed"])
+
+    def test_equal_missing_timestamps_do_not_prove_stability(self):
+        obs = self.observation()
+        del obs["run"]["updated_at"]
+        del obs["runAfter"]["updated_at"]
+        result = self.aggregate(obs)
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED")
+
+    def test_equal_invalid_timestamps_do_not_prove_stability(self):
+        for value in (None, "", " ", 42, True, "bad\nvalue", "bad\x7f"):
+            with self.subTest(value=value):
+                obs = self.observation()
+                obs["run"]["updated_at"] = value
+                obs["runAfter"]["updated_at"] = value
+                result = self.aggregate(obs)
+                self.assertEqual(result["workflows"][0]["reason"],
+                                 "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED")
+                self.assertFalse(result["allRequiredPassed"])
+
+    def test_changed_attempt_with_missing_timestamps_still_reports_race(self):
+        obs = self.observation()
+        del obs["run"]["updated_at"]
+        del obs["runAfter"]["updated_at"]
+        obs["runAfter"]["run_attempt"] = 2
+        self.assertEqual(self.aggregate(obs)["workflows"][0]["reason"],
+                         "RUN_CHANGED_DURING_OBSERVATION")

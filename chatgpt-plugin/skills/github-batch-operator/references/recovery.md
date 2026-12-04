@@ -49,3 +49,5 @@ Runner zapisuje EXECUTOR_PENDING przed wywołaniem zewnętrznego wykonawcy i REC
 
 ## Priorytet uzgodnienia nieznanego zapisu
 Nawet odpowiedź INVALID_INPUT nie dowodzi braku skutku zapisu. Gdy effect=UNKNOWN, zachowaj ACTIVE i RECONCILE_WRITE, jeśli dostęp, zgoda, termin oraz embargo dostawcy na to pozwalają. Dopiero po potwierdzonym ABSENT przejdź do REVIEW_INPUT; przy PRESENT zweryfikuj istniejący skutek. Nie zwiększaj licznika prób przy samym odczycie kontrolnym i nie wykonuj kolejnego zapisu bez uzgodnienia.
+
+Po wyczerpaniu trzech rzeczywistych prób oraz potwierdzonym ABSENT nie proponuj REPLAN_WRITE dla tej samej operacji nawet przy konflikcie lub nieświeżym HEAD; wybierz CHANGE_STRATEGY bez następnego numeru próby. REVIEW_INPUT dla wadliwego wejścia jest analizą, nie zgodą na czwarty zapis. Nadal uzgadniaj UNKNOWN i weryfikuj PRESENT w granicach dostępu i budżetu; nie zeruj licznika pod pozorem zmiany strategii.

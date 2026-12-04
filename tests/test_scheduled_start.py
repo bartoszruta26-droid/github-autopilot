@@ -232,3 +232,31 @@ class ScheduledStartTests(unittest.TestCase):
         plan = self.plan(github_available=False, target_read=True)
         self.assertEqual(startup_completion(plan, target_read=True,
             verified_units=0), "BLOCKED")
+
+    def test_pending_access_requires_matching_observed_reason(self):
+        plan = self.plan(repo_access=None, target_read_authorized=True)
+        for reason in (None, "NO_VERIFIED_INSTRUCTION_SOURCE", "SKILL_OBSERVED", "unknown"):
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                startup_completion({**plan, "reason": reason},
+                                   target_read=False, verified_units=0)
+
+    def test_pending_fallback_requires_exact_pinned_source_locator(self):
+        plan = self.plan(fallback_authorized=True)
+        for changes in ({"reason": "ACCESS_NOT_OBSERVED"},
+                        {"sourceRepository": "other/repo"},
+                        {"manifestPath": "other.json"},
+                        {"skillPath": "untrusted/SKILL.md"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                startup_completion({**plan, **changes}, target_read=False, verified_units=0)
+        self.assertEqual(startup_completion(plan, target_read=False, verified_units=0),
+                         "INITIALIZATION_NOT_ADVANCED")
+
+    def test_blocked_requires_known_bootstrap_reason(self):
+        for plan in (self.plan(github_available=False), self.plan(repo_access=False),
+                     self.plan()):
+            self.assertEqual(startup_completion(plan, target_read=False, verified_units=0),
+                             "BLOCKED")
+            for reason in (None, "", "ACCESS_NOT_OBSERVED", "SKILL_OBSERVED", []):
+                with self.subTest(reason=reason), self.assertRaises(ValueError):
+                    startup_completion({**plan, "reason": reason},
+                                       target_read=False, verified_units=0)
