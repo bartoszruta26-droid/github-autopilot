@@ -141,3 +141,31 @@ class ApplicationLedger:
                 if changed.rowcount!=1:
                     raise LedgerConflict("Reservation changed")
             return result
+
+    def status(self,command,*,authorized,authenticated,observed_at):
+        """Read retained local state, not the current remote effect.
+
+        Fresh authorization for the status read is required independently of
+        the original dispatch grant. Expiry of that grant never erases a
+        reservation or makes it executable. The caller must supply the exact
+        original handoff; even a new observation of the same stable command
+        cannot substitute for it. No status response permits dispatch.
+        """
+        _validate_command(command)
+        def response(status,**fields):
+            return {"status":status,"remoteEffectVerified":False,
+                    "dispatchAuthorized":False,**fields}
+        if not _allowed(authorized,authenticated) or observed_at is None:
+            return response("BLOCKED")
+        if _instant(observed_at)<_instant(command["observedAt"]):
+            return response("BLOCKED")
+        with self._transaction() as db:
+            row=self._read(db,self._key(command))
+            if row is None:
+                return response("NOT_RECORDED")
+            if row[:2]!=(command["commandId"],command["handoffSha256"]):
+                return response("IDENTITY_CONFLICT")
+            if row[2]=="VERIFIED":
+                return response("VERIFY_EXISTING",localState="VERIFIED",
+                                verificationSha256=row[3])
+            return response("RECONCILE",localState="RESERVED")
