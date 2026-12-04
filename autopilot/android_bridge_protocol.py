@@ -118,3 +118,19 @@ def encode_receipt(value, request, now_ms):
 def valid_live_receipt(value, request, now_ms):
     """Fresh correlation only; never proof of transport authenticity or success."""
     return valid_request(request, now_ms) and valid_receipt(value, request, now_ms)
+
+
+def valid_local_manifest(value):
+    """Recognize static model metadata, never a live capability advertisement."""
+    return type(value) is dict and value == {
+        "protocolVersion": "1.0", "target": "mobywatel", "profile": "LOCAL_MODEL",
+        "transport": "NONE", "capabilities": {"health": "MODEL_ONLY", "capabilities": "MODEL_ONLY"},
+    }
+
+
+def matches_local_manifest(raw):
+    """Apply the strict wire parser before comparing static metadata."""
+    try:
+        return valid_local_manifest(decode_message(raw))
+    except ValueError:
+        return False
