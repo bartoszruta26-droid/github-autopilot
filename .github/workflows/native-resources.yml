@@ -1,0 +1,131 @@
+name: APNC1 portable SIMD and isolated resources
+on:
+  pull_request:
+    paths:
+      - 'native/identity/**'
+      - 'autopilot/native_resource_compare.py'
+      - 'tests/test_native_resource_compare.py'
+      - '.github/workflows/native-resources.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and resource contracts
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          mkdir -p .resource-evidence
+          git rev-parse HEAD > .resource-evidence/source-sha.txt
+          g++ --version > .resource-evidence/compiler.txt
+          rustc --version --verbose > .resource-evidence/rustc.txt
+          lscpu > .resource-evidence/cpu.txt
+          python -m unittest discover -s tests -p test_native_resource_compare.py -v
+      - name: Verify scanner alignment, guard pages and sanitizers
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          sources=(native/identity/cpp/neon_scan_check.cpp native/identity/cpp/path_scan_neon.cpp)
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror "${sources[@]}" -o /tmp/apnc-neon-test
+          /tmp/apnc-neon-test > .resource-evidence/neon-check.csv
+          grep -qx 'verified,0,799907' .resource-evidence/neon-check.csv
+          grep -qx 'verified,1,799907' .resource-evidence/neon-check.csv
+          if [[ "$EXPECTED_ARCH" == aarch64 ]]; then
+            grep -qx 'neonAvailable,1' .resource-evidence/neon-check.csv
+          else
+            grep -qx 'neonAvailable,0' .resource-evidence/neon-check.csv
+          fi
+          g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer "${sources[@]}" -o /tmp/apnc-neon-sanitized
+          ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/apnc-neon-sanitized > .resource-evidence/neon-sanitized.csv
+          cmp .resource-evidence/neon-check.csv .resource-evidence/neon-sanitized.csv
+      - name: Build native libraries for actual architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          cargo test --offline --locked --manifest-path native/identity/Cargo.toml
+          cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
+          common=(-std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY)
+          g++ "${common[@]}" native/identity/cpp/main.cpp -o /tmp/apnc-resource-cpp.so
+          if [[ "$EXPECTED_ARCH" == aarch64 ]]; then
+            g++ "${common[@]}" -DAP_USE_NEON native/identity/cpp/main.cpp native/identity/cpp/path_scan_neon.cpp -o /tmp/apnc-resource-optimized.so
+          else
+            g++ "${common[@]}" -DAP_USE_ADAPTIVE -DAP_SCAN_CEILING=512 native/identity/cpp/main.cpp native/identity/cpp/path_scan_adaptive.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-resource-optimized.so
+          fi
+      - name: Verify full FFI and measure each configuration in a fresh process
+        run: |
+          set -euo pipefail
+          workers=(1)
+          if python -c 'import os; assert len(os.sched_getaffinity(0)) >= 4'; then workers+=(4); fi
+          printf '%s\n' "${workers[@]}" > .resource-evidence/workers.txt
+          for backend in python rust cpp optimized; do
+            args=()
+            case "$backend" in
+              rust) lib=native/identity/target/release/libautopilot_native_identity.so ;;
+              cpp) lib=/tmp/apnc-resource-cpp.so ;;
+              optimized) lib=/tmp/apnc-resource-optimized.so ;;
+            esac
+            if [[ "$backend" != python ]]; then args=(--library "$lib" --sha256 "$(sha256sum "$lib" | cut -d ' ' -f1)"); fi
+            python -m autopilot.native_resource_compare --source-sha "$(git rev-parse HEAD)" --backend "$backend" "${args[@]}" --check-only > ".resource-evidence/check-$backend.json"
+            for workload in small large; do
+              for w in "${workers[@]}"; do
+                python -m autopilot.native_resource_compare --source-sha "$(git rev-parse HEAD)" --backend "$backend" "${args[@]}" --workload "$workload" --workers "$w" > ".resource-evidence/measure-$backend-$workload-$w.json"
+              done
+            done
+          done
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          root=Path(".resource-evidence")
+          source=(root/"source-sha.txt").read_text().strip()
+          workers={int(x) for x in (root/"workers.txt").read_text().split()}
+          backends={"python","rust","cpp","optimized"}
+          checks=[json.loads(p.read_text()) for p in sorted(root.glob("check-*.json"))]
+          measured=[json.loads(p.read_text()) for p in sorted(root.glob("measure-*.json"))]
+          assert len(checks)==4 and {r["backend"] for r in checks}==backends
+          assert all(r["sourceSha"]==source and r["referenceCasesPerMode"]>=379 and r["checkOnly"] is True for r in checks)
+          assert all(r["boundaryChecks"]==5 for r in checks if r["backend"]!="python")
+          expected={(b,k,w) for b in backends for k in ("small","large") for w in workers}
+          assert len(measured)==len(expected) and {(r["backend"],r["workload"],r["workers"]) for r in measured}==expected
+          for r in measured:
+              assert r["sourceSha"]==source and r["equivalent"] is True
+              assert r["timings"]["samples"]==11 and r["peakRssKiB"]>=r["initialPeakRssKiB"]>0
+              assert all(math.isfinite(x) and x>0 for x in r["timings"]["rawNs"])
+              assert r["energyJoules"] is None and r["temperatureC"] is None and r["productionEnabled"] is False
+          for k in ("small","large"):
+              assert len({r["fixtureSha256"] for r in measured if r["workload"]==k})==1
+          report={"schema":"APNC1-RESOURCES-SUMMARY-1","sourceSha":source,"architecture":checks[0]["architecture"],"checks":checks,"measurements":measured}
+          (root/"report.json").write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
+          print(json.dumps(report,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apnc1-resources-${{ matrix.arch }}-${{ github.run_id }}
+          path: .resource-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
