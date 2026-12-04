@@ -99,7 +99,7 @@ def startup_completion(plan, *, target_read, verified_units, dependent_blocked=F
         return "WORK_VERIFIED"
     if dependent_blocked or plan["nextAction"] == "STOP_DEPENDENT_WORK":
         return "BLOCKED"
-    if not target_read:
+    if mode == "PENDING" or not target_read:
         return "INITIALIZATION_NOT_ADVANCED"
     return "NO_VERIFIED_WORK"
 
