@@ -1084,3 +1084,28 @@ class PriorityAgingTests(unittest.TestCase):
         self.assertEqual(self.store.plan_next(self.register(),aging_every_starts=1,**args)["task"]["taskKey"],a["taskKey"])
         with self.assertRaises(ValueError):
             self.store.plan_next(self.register(),aging_every_starts=True,**args)
+
+class DependencyEvidenceTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def test_done_label_without_retained_evidence_does_not_unlock_dependency(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        self.verify(a["taskKey"])
+        b = self.task_record(task_id="next",operation_key="next",head="b"*40,
+                             dependencies=[a["taskKey"]])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_results SET evidence=NULL WHERE task=?", (a["taskKey"],))
+        plan = self.store.plan_next(self.register(),worker_id="worker-a",
+                                    observed_head="b"*40,authorized=True)
+        self.assertEqual(plan["excluded"][b["taskKey"]],"DEPENDENCY_UNVERIFIED")
+        with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
+            self.claim(b["taskKey"],observed_head="b"*40)

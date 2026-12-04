@@ -431,6 +431,29 @@ class LocalCoordinator:
             row = self._task(db, task_key, session)
             return {**self._view(row), "lease": self._lease(db, row["key"])}
 
+    @staticmethod
+    def _dependency_verified(db, row):
+        if row["state"] != "DONE":
+            return False
+        result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
+                            (row["key"],)).fetchone()
+        if result is None or result["evidence"] is None or result["verifier"] is None:
+            return False
+        try:
+            _sha(result["result_head"])
+            _key(result["evidence"])
+        except ValueError:
+            return False
+        owner = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
+                           (row["owner"],)).fetchone()
+        verifier = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
+                              (result["verifier"],)).fetchone()
+        scope = (row["repository"],row["branch"])
+        return bool(result["result_head"] != row["head"] and owner is not None
+                    and verifier is not None and (owner["repository"],owner["branch"]) == scope
+                    and (verifier["repository"],verifier["branch"]) == scope
+                    and owner["worker"] != verifier["worker"])
+
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
               observed_head, authorized, lease_seconds=300, window_key=None,
               estimated_seconds=None):
@@ -446,7 +469,7 @@ class LocalCoordinator:
                     or row["head"] != observed_head or row["attempts"] >= 3):
                 raise CoordinatorConflict("Task revision, state, HEAD or attempt limit changed")
             for dep in json.loads(row["dependencies"]):
-                if self._task(db, dep, session)["state"] != "DONE":
+                if not self._dependency_verified(db, self._task(db, dep, session)):
                     raise CoordinatorConflict("Dependency not verified")
             occupied = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
                 "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
@@ -918,7 +941,7 @@ class LocalCoordinator:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:
                     excluded[key] = "HEAD_CHANGED"
-                elif any(dep not in by_key or by_key[dep]["state"] != "DONE" for dep in deps):
+                elif any(dep not in by_key or not self._dependency_verified(db, by_key[dep]) for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
                 elif remaining_starts == 0:
                     excluded[key] = "START_LIMIT"
@@ -945,7 +968,7 @@ class LocalCoordinator:
                 return min(100, base+waited//aging_every_starts)
             chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
-                return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
+                return {"action": "COMPLETE" if rows and all(self._dependency_verified(db, r) for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
             plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
             if window_view is not None:
