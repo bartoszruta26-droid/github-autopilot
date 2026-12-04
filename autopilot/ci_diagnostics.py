@@ -143,3 +143,64 @@ def plan_repair(diagnosis, *, authorized=False, reproduced=False,
     else:
         action = "FIX_CODE"
     return {"action": action, "state": state}
+
+
+def diagnose_required_workflows(expected_head, *, requirements, observations):
+    """Aggregate complete, independently observed workflow attempts.
+
+    requirements maps trusted workflow IDs to required job names.
+    observations maps those IDs to explicit run, jobs and pagination evidence.
+    The caller must determine requirements from the actual project rules and
+    observe the latest applicable attempt. This helper performs no network IO.
+    """
+    _sha(expected_head)
+    if not isinstance(requirements, dict) or not requirements:
+        raise ValueError("Expected nonempty workflow requirements")
+    if not isinstance(observations, dict):
+        raise ValueError("Expected explicit workflow observations")
+    for identity, names in requirements.items():
+        _positive(identity)
+        if (not isinstance(names, (list, tuple)) or not names
+                or any(not _identity(name) for name in names)
+                or len(set(names)) != len(names)):
+            raise ValueError("Expected unique required job names per workflow")
+    for identity in observations:
+        _positive(identity)
+        if identity not in requirements:
+            raise ValueError("Observation outside required workflow scope")
+
+    results = []
+    run_ids = set()
+    for identity in sorted(requirements):
+        observation = observations.get(identity)
+        if observation is None:
+            diagnosis = diagnose_ci(expected_head, None, [],
+                                    required_jobs=requirements[identity])
+        else:
+            if (not isinstance(observation, dict)
+                    or set(observation) - {"run", "jobs", "jobsComplete", "failureCause"}
+                    or not {"run", "jobs", "jobsComplete"} <= set(observation)):
+                raise ValueError("Expected run, jobs and explicit pagination evidence")
+            run = observation["run"]
+            if run is not None and not isinstance(run, dict):
+                raise ValueError("Expected workflow run observation")
+            if type(observation["jobsComplete"]) is not bool:
+                raise ValueError("Expected explicit pagination flag")
+            if run is not None and (type(run.get("workflow_id")) is not int
+                                   or run["workflow_id"] != identity):
+                diagnosis = {"headSha": expected_head, "state": "INCOMPLETE",
+                             "reason": "WORKFLOW_IDENTITY_UNCONFIRMED",
+                             "runId": None, "runAttempt": None, "requiredJobIds": []}
+            else:
+                diagnosis = diagnose_ci(expected_head, run, observation["jobs"],
+                                        required_jobs=requirements[identity],
+                                        jobs_complete=observation["jobsComplete"],
+                                        failure_cause=observation.get("failureCause"))
+                rid = diagnosis["runId"]
+                if rid is not None:
+                    if rid in run_ids:
+                        raise ValueError("Duplicate run across workflow requirements")
+                    run_ids.add(rid)
+        results.append({"workflowId": identity, **diagnosis})
+    return {"headSha": expected_head, "allRequiredPassed":
+            all(row["state"] == "PASS" for row in results), "workflows": results}

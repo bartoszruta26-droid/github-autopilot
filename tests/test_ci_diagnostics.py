@@ -115,3 +115,56 @@ class LegacyDiagnosticsRegressionTests(unittest.TestCase):
                     diagnose_ci(SHA, run(), [], required_jobs=["unit"], failure_cause=value)
                 with self.assertRaises(ValueError):
                     plan_repair({"state": value})
+
+
+class RequiredWorkflowsTests(unittest.TestCase):
+    def observation(self, identity=11, run_id=101, **kw):
+        return {"run": run(id=run_id, workflow_id=identity),
+                "jobs": [job(run_id=run_id)], "jobsComplete": True, **kw}
+
+    def aggregate(self, observations, requirements=None):
+        from autopilot.ci_diagnostics import diagnose_required_workflows
+        return diagnose_required_workflows(SHA,
+            requirements={11: ["unit"], 12: ["unit"]} if requirements is None else requirements,
+            observations=observations)
+
+    def test_all_required_workflows_must_pass(self):
+        result = self.aggregate({11: self.observation()})
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual([x["state"] for x in result["workflows"]], ["PASS", "MISSING"])
+        self.assertTrue(self.aggregate({11: self.observation(),
+            12: self.observation(12, 102)})["allRequiredPassed"])
+
+    def test_wrong_workflow_identity_is_not_success(self):
+        result = self.aggregate({11: self.observation(12)}, {11: ["unit"]})
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["reason"], "WORKFLOW_IDENTITY_UNCONFIRMED")
+
+    def test_required_jobs_and_pagination_are_not_optional(self):
+        for obs in (self.observation(jobs=[]), self.observation(jobsComplete=False),
+                    self.observation(jobs=[job(conclusion="skipped")])):
+            self.assertFalse(self.aggregate({11: obs}, {11: ["unit"]})["allRequiredPassed"])
+        obs = self.observation()
+        del obs["jobsComplete"]
+        with self.assertRaises(ValueError):
+            self.aggregate({11: obs}, {11: ["unit"]})
+
+    def test_stale_run_or_attempt_is_not_success(self):
+        for obs in (self.observation(run=run(workflow_id=11, head_sha=OLD)),
+                    self.observation(run=run(workflow_id=11, run_attempt=2))):
+            self.assertFalse(self.aggregate({11: obs}, {11: ["unit"]})["allRequiredPassed"])
+
+    def test_invalid_or_duplicate_workflow_requirements_rejected(self):
+        for req in ({}, {True: ["unit"]}, {11: []}, {11: ["unit", "unit"]}):
+            with self.subTest(req=req), self.assertRaises(ValueError):
+                self.aggregate({}, req)
+        with self.assertRaises(ValueError):
+            self.aggregate({13: self.observation(13)}, {11: ["unit"]})
+        with self.assertRaises(ValueError):
+            self.aggregate({11: self.observation(), 12: self.observation(12, 101)})
+
+    def test_result_preserves_exact_run_attempt_and_job_ids(self):
+        result = self.aggregate({11: self.observation()}, {11: ["unit"]})
+        self.assertEqual(result["workflows"][0], {
+            "workflowId": 11, "headSha": SHA, "runId": 101, "runAttempt": 1,
+            "requiredJobIds": [201], "state": "PASS", "reason": "REQUIRED_JOBS_PASSED"})
