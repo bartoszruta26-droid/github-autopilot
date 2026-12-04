@@ -105,7 +105,7 @@ Przykłady wzorców, nie dowody wykonania:
 
 VERBOSE 4 / DEBUG 4 pozostają domyślne. Poziomy i forma prezentacji są niezależne. Podawaj czas, dowód, numer próby, licznik i następny krok tylko zgodnie z rzeczywistymi obserwacjami. Nie zmieniaj statusu UNKNOWN w ERROR lub SUCCESS i nie licz komunikatów jako zadań.
 
-**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
+**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 1 minutę (jawny wybór 1–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
 Pomocnik `autopilot.live_clock.timestamp` zapisuje observedAt i localTime z jednej rzeczywistej obserwacji. operation_event i debug_event przyjmują observed_at; brak obserwacji daje null. Przy VERBOSE 3 i 4 podawaj znacznik czasu obok ikony i ID zadania. Raport końcowy podaje początek, koniec i czas wykonania tylko jeśli zmierzone. Marker czasu jest informacją o czasie, nie potwierdzeniem postępu ani żywotności innej sesji.
 
@@ -123,3 +123,7 @@ Raportuj generowanie, pozyskanie bajtów, zapis i odczyt GitHub, odsyłacz i imp
 
 ## MAXIMUM-LIVE — profil 4
 `message_marker` zapewnia 🤖 lub [AP], a `diagnostic_message` renderuje dozwolone pola sprawdzone przez `debug_event`. Przy VERBOSE 4 każde zdarzenie zachowuje osobną pozycję; przy DEBUG 4 diagnostyka jest niezależna od VERBOSE. Jawne niższe poziomy pozostają dostępne. Helpery nie są automatycznym źródłem zdarzeń hosta. Brak możliwości wysyłania aktualizacji podczas blokującego wywołania oznacza raport chronologiczny z rzeczywistych obserwacji, nie sztuczne wiadomości, oczekiwanie lub tworzenie kolejnych sesji.
+
+
+## DEFAULT-PROFILE-V1 — przerywnik 60 s
+Stosuj default-profile.md także w przebiegach bez timeBudget. Po 60 s od ostatniej rzeczywiście wysłanej wiadomości, przy najbliższej możliwej obserwacji emituj jeden 🤖 [AP] [TIME] ze znacznikiem czasu i ostatnim potwierdzonym stanem; jawne wyłączenie lub odstęp nadpisuje profil. Nie nadrabiaj brakujących komunikatów ani nie deklaruj ciągłej emisji. Jeśli zegar nieznany, TIME_UNKNOWN. Szybsze komunikaty VERBOSE pozostają dopuszczalne.
