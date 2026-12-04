@@ -14,3 +14,18 @@ class BenchmarkTests(unittest.TestCase):
         for a,b in ((0,1),(3,4),(True,1),(10001,1)):
             with self.subTest(a=a,b=b), self.assertRaises(ValueError):
                 fixture(a,unique_count=b)
+
+
+    def test_actual_microbenchmark_retains_observed_times_and_equivalence(self):
+        from autopilot.performance_benchmark import benchmark_read_planning
+        r=benchmark_read_planning(source_sha="a"*40,work_count=9,unique_count=3,
+                                  repeats=3,authorized=True)
+        self.assertEqual(r["observation"],"SYNTHETIC")
+        self.assertTrue(r["equivalent"])
+        self.assertEqual(len(r["samples"]["candidate"]),3)
+        self.assertTrue(all(x["wallNs"]>0 for x in r["samples"]["candidate"]))
+        self.assertIsNone(r["hostSpeedup"])
+        self.assertIsNone(r["providerCallSavings"])
+        with self.assertRaises(PermissionError):
+            benchmark_read_planning(source_sha="a"*40,work_count=9,unique_count=3,
+                                    repeats=3,authorized=False)
