@@ -63,3 +63,15 @@ class PerformanceEvidenceTests(unittest.TestCase):
         self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["decision"],"PASS")
         a[0]["metrics"]["regressions"]=1
         self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["reason"],"REGRESSION")
+
+
+    def test_tail_latency_and_bounded_values(self):
+        from autopilot.performance_evidence import compare_cohorts
+        a=[sample(run=str(i),receipt="a"+str(i)) for i in range(3)]
+        b=[sample(run="b"+str(i),receipt="b"+str(i),wallNs=80 if i<2 else 200) for i in range(3)]
+        gates=dict(authorization=True,verification=True,fullCI=True)
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["reason"],"TAIL_LATENCY_REGRESSION")
+        with self.assertRaises(ValueError):
+            validate_sample(sample(wallNs=2**63))
+        with self.assertRaises(ValueError):
+            validate_sample(sample(receipt="   "))

@@ -10,13 +10,13 @@ DIGEST = re.compile(r"[a-f0-9]{64}")
 
 
 def _count(v):
-    if type(v) is not int or v < 0:
+    if type(v) is not int or not 0 <= v < 2**63:
         raise ValueError("Expected nonnegative integer")
     return v
 
 
 def _label(v):
-    if not isinstance(v, str) or not v or len(v)>256 or not v.isprintable():
+    if not isinstance(v, str) or not v.strip() or len(v)>256 or not v.isprintable():
         raise ValueError("Invalid evidence label")
     return v
 
@@ -94,12 +94,14 @@ def amdahl(local_fraction, local_speedup):
 
 
 def compare_cohorts(before, after, *, authorized, minimum_samples=3,
-                    min_speedup=1.0, required_gates):
+                    min_speedup=1.0, required_gates, max_p95_ratio=1.0):
     """Advisory comparison; caller must independently verify gate receipts."""
     if type(minimum_samples) is not int or minimum_samples < 2:
         raise ValueError("Minimum sample count must be at least two")
     if type(min_speedup) not in (float,int) or not math.isfinite(min_speedup) or min_speedup < 1:
         raise ValueError("Invalid target speedup")
+    if type(max_p95_ratio) not in (int,float) or not math.isfinite(max_p95_ratio) or max_p95_ratio < 1:
+        raise ValueError("Invalid tail latency tolerance")
     if not isinstance(required_gates,dict) or set(required_gates)!={"authorization","verification","fullCI"}:
         raise ValueError("Explicit required gates")
     if any(type(x) is not bool for x in required_gates.values()):
@@ -123,6 +125,8 @@ def compare_cohorts(before, after, *, authorized, minimum_samples=3,
         return {"decision":"BLOCKED","reason":"WORK_NOT_EQUIVALENT","speedup":None}
     if any(s["metrics"]["regressions"] for s in (*before,*after)):
         return {"decision":"BLOCKED","reason":"REGRESSION","speedup":None}
+    if b["wallNs"]["p95"] > a["wallNs"]["p95"]*max_p95_ratio:
+        return {"decision":"BLOCKED","reason":"TAIL_LATENCY_REGRESSION","speedup":None}
     gain = a["wallNs"]["median"]/b["wallNs"]["median"]
     return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",
             "speedup":gain,"observation":a["observation"]}
