@@ -32,3 +32,5 @@ Runner chroni osobno katalog Git worktree i katalog raportu. Opcjonalne AUTOPILO
 
 ## 0.39.5 — przestrzeń blokad i odzyskiwanie
 Nazwy zasobów kończące się .lock są zastrzeżone dla plików bocznych. Nie używaj ich jako checkpointów ani zasobów lokalnej blokady. Identyfikator repozytorium nie może zawierać segmentu . lub ... Po zakończeniu procesu lokalna blokada jest zwalniana; przed ponownym zapisem odczytaj zachowany snapshot i sprawdź rewizję. Mechanizm wymaga zaufanego katalogu stanu oraz współpracujących procesów, nie chroni przed dowolną podmianą katalogu nadrzędnego przez przeciwnika.
+
+Po uzyskaniu flock ponownie porównaj inode i urządzenie otwartego deskryptora z lstat ścieżki bocznej oraz sprawdź właściciela, liczbę dowiązań i prawa. Wykryta podmiana lub zmiana metadanych blokuje wejście do sekcji krytycznej; nie naprawiaj automatycznie pliku. Jest to dodatkowa kontrola w zaufanym katalogu, nie ochrona przed podmianą po ostatnim odczycie ani blokada rozproszona.
