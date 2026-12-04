@@ -731,3 +731,53 @@ class LocalCoordinator:
                     reasons.append("CURRENT_STATE_MISMATCH")
             return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
                     "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
+
+    def plan_next(self, session_key, *, worker_id, observed_head, authorized,
+                  priorities=None):
+        """Select one advisory candidate with dependency, branch and HEAD gates.
+
+        No task is claimed here. The caller must pass the returned revision
+        and a fresh observed HEAD to claim; the claim repeats all hard gates.
+        Priority is an explicit caller policy, not hidden host telemetry.
+        """
+        _authorized(authorized)
+        _sha(observed_head)
+        priorities = {} if priorities is None else priorities
+        if not isinstance(priorities, dict):
+            raise ValueError("Expected explicit priority map")
+        for key, value in priorities.items():
+            _key(key)
+            if type(value) is not int or not 0 <= value <= 100:
+                raise ValueError("Expected integer priority 0–100")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
+                              (session["repository"], session["branch"])).fetchall()
+            by_key = {row["key"]: row for row in rows}
+            if not set(priorities) <= set(by_key):
+                raise ValueError("Priority outside authorized scope")
+            occupied = next((row for row in rows if row["state"] in
+                             ("CLAIMED","VERIFY","QUARANTINED")), None)
+            if occupied is not None:
+                return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
+                                   "QUARANTINED":"RECONCILE"}[occupied["state"]],
+                        "task": self._view(occupied), "excluded": {}}
+            excluded, candidates = {}, []
+            for row in rows:
+                if row["state"] != "READY":
+                    continue
+                key = row["key"]
+                deps = json.loads(row["dependencies"])
+                if row["attempts"] >= 3:
+                    excluded[key] = "ATTEMPTS_EXHAUSTED"
+                elif row["head"] != observed_head:
+                    excluded[key] = "HEAD_CHANGED"
+                elif any(dep not in by_key or by_key[dep]["state"] != "DONE" for dep in deps):
+                    excluded[key] = "DEPENDENCY_UNVERIFIED"
+                else:
+                    candidates.append(row)
+            chosen = max(candidates, key=lambda row: priorities.get(row["key"],0), default=None)
+            if chosen is None:
+                return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
+                        else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
+            return {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}

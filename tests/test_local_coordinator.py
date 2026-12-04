@@ -658,3 +658,44 @@ class EventLedgerTests(unittest.TestCase):
                                                worker_id="worker-a", authorized=True)
         self.assertTrue(result["consistent"])
         self.assertFalse(result["historyComplete"])
+
+class SchedulerTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+
+    def plan(self, **kw):
+        return self.store.plan_next(self.register(), **{
+            "worker_id": "worker-a", "observed_head": "a"*40, "authorized": True, **kw})
+
+    def test_priority_and_fifo_tiebreak_are_advisory_only(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next")
+        self.assertEqual(self.plan()["task"]["taskKey"], a["taskKey"])
+        choice = self.plan(priorities={b["taskKey"]: 100})
+        self.assertEqual(choice["task"]["taskKey"], b["taskKey"])
+        self.assertEqual(choice["task"]["state"], "READY")
+        self.assertEqual(choice["task"]["attempts"], 0)
+
+    def test_plan_excludes_stale_head_and_unverified_dependency(self):
+        a = self.task_record(head="b"*40)
+        b = self.task_record(task_id="next", operation_key="next", dependencies=[a["taskKey"]])
+        plan = self.plan()
+        self.assertEqual(plan["action"], "NO_ADMISSIBLE_TASK")
+        self.assertEqual(plan["excluded"], {a["taskKey"]:"HEAD_CHANGED",
+                                           b["taskKey"]:"DEPENDENCY_UNVERIFIED"})
+
+    def test_plan_prioritizes_occupied_branch_over_new_claim(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next")
+        self.claim(a["taskKey"])
+        plan = self.plan(priorities={b["taskKey"]:100})
+        self.assertEqual(plan["action"], "INSPECT_CLAIM")
+        self.assertEqual(plan["task"]["taskKey"], a["taskKey"])
+
+    def test_priority_map_rejects_unknown_scope_and_bool(self):
+        a = self.task_record()
+        for p in ({"f"*64:100}, {a["taskKey"]:True}, {a["taskKey"]:101}):
+            with self.subTest(p=p), self.assertRaises(ValueError):
+                self.plan(priorities=p)
