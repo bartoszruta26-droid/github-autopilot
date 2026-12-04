@@ -86,3 +86,14 @@ class ChangeInventoryTests(DependencyGraphTests):
         self.assertEqual(compare_impact(a,b,["b.py"],change_complete=True)["paths"],["b.py"])
         self.assertEqual(compare_impact({**a,"blobs":{}},b,["b.py"],change_complete=True)["reason"],
                          "GRAPH_BLOB_INVENTORY_MISSING")
+
+    def test_graph_edge_change_without_blob_change_cannot_be_omitted(self):
+        from autopilot.incremental_analysis import compare_impact
+        a=self.graph({"a.py":b"pass","b.py":b"pass"})
+        b={**a,"head":"b"*40,"edges":{"a.py":["b.py"],"b.py":[]}}
+        self.assertEqual(compare_impact(a,b,["b.py"],change_complete=True)["reason"],
+                         "CHANGE_INVENTORY_INCOMPLETE")
+        self.assertEqual(compare_impact(a,b,["a.py","b.py"],change_complete=True)["paths"],["a.py","b.py"])
+        bad={**b,"blobs":{**b["blobs"],"a.py":"HEAD"}}
+        self.assertEqual(compare_impact(a,bad,["a.py","b.py"],change_complete=True)["reason"],
+                         "GRAPH_BLOB_IDENTITY_INVALID")

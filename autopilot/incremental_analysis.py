@@ -154,7 +154,18 @@ def compare_impact(before, after, changed_paths, *, change_complete):
             or set(old_blobs)!=set(before.get("edges",{}))
             or set(new_blobs)!=set(after.get("edges",{}))):
         return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_BLOB_INVENTORY_MISSING"}
+    for graph,blobs in ((before,old_blobs),(after,new_blobs)):
+        try:
+            for path,digest in blobs.items():
+                immutable_read_key(graph["repository"],graph["head"],path)
+                immutable_read_key(graph["repository"],digest,path)
+        except (ValueError,TypeError,KeyError):
+            return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_BLOB_IDENTITY_INVALID"}
+    # A stable blob inventory does not imply stable resolution. A changed
+    # edge (e.g. external-root review) must be included in the impact analysis.
     actual={p for p in set(old_blobs)|set(new_blobs) if old_blobs.get(p)!=new_blobs.get(p)}
+    actual.update(p for p in set(before["edges"])|set(after["edges"])
+                  if before["edges"].get(p)!=after["edges"].get(p))
     if not actual<=set(changed_paths):
         return {"action":"FULL_FALLBACK","paths":[],"reason":"CHANGE_INVENTORY_INCOMPLETE"}
     a,b=impacted_paths(before,changed_paths),impacted_paths(after,changed_paths)
