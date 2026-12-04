@@ -60,3 +60,11 @@ class ImmutableCacheTests(unittest.TestCase):
         self.assertIsNone(self.get("a"))
         self.assertEqual(self.cache.stats(scope_id="session",authorized=True),
                          {"entries":2,"bytes":0})
+
+    def test_verified_hit_requires_exact_tree_digest_and_size(self):
+        self.put()
+        args=dict(scope_id="session",authorized=True,expected_blob_sha=git_blob_sha(b"abc"),expected_size=3)
+        self.assertEqual(self.cache.get_verified("owner/repo",SHA,"src/a.py",**args)[1],b"abc")
+        for changes in ({"expected_size":4},{"expected_blob_sha":"b"*40}):
+            with self.subTest(changes=changes),self.assertRaisesRegex(ValueError,"tree identity"):
+                self.cache.get_verified("owner/repo",SHA,"src/a.py",**{**args,**changes})

@@ -78,3 +78,19 @@ class ImmutableReadCache:
         if not authorized or scope_id!=self._scope:
             raise PermissionError("Cache access outside current scope")
         return {"entries":len(self._entries),"bytes":self._bytes}
+
+    def get_verified(self, repository, commit_sha, path, *, expected_blob_sha,
+                     expected_size, scope_id, authorized):
+        """Check the cached bytes against a separately observed immutable tree."""
+        key=self._key(repository,commit_sha,path,scope_id,authorized)
+        immutable_read_key(repository,expected_blob_sha,path)
+        if type(expected_size) is not int or expected_size<0:
+            raise ValueError("Expected observed tree size")
+        entry=self._entries.get(key)
+        if entry is None:
+            return None
+        digest,data=entry
+        if digest!=expected_blob_sha or len(data)!=expected_size:
+            raise ValueError("Cache does not match observed tree identity")
+        self._entries.move_to_end(key)
+        return entry
