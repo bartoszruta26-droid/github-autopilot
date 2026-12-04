@@ -17,14 +17,18 @@ class ReconnectTests(unittest.TestCase):
         fixture.start()
         self.running=fixture.advance()
     def drop(self,revision=1,**kw):
-        return self.store.disconnect_event_cursor(self.command,expected_revision=revision,
+        result=self.store.disconnect_event_cursor(self.command,expected_revision=revision,
                     **dict(self.auth,**kw))
+        self.last_drop=result
+        return result
     def ack(self,state=None,**kw):
         state=state or self.running["state"]
+        revision=getattr(self,"last_drop",{}).get("revision",2)
         return dict(streamId=state["streamId"],commandId=state["commandId"],
                     handoffSha256=state["handoffSha256"],sequence=state["sequence"],
                     lastEventSha256=state["lastEventSha256"],protocol=state["protocol"],
-                    evidenceId="provider-resume-1",observedAt=self.auth["observed_at"],**kw)
+                    evidenceId="provider-resume-"+str(revision),disconnectRevision=revision,
+                    observedAt=self.auth["observed_at"],**kw)
     def resume(self,ack=None,revision=2,**kw):
         return self.store.resume_event_cursor(self.command,ack or self.ack(),
                     expected_revision=revision,previous_connection_closed=True,
@@ -84,3 +88,11 @@ class ReconnectTests(unittest.TestCase):
         d=self.drop(revision)
         self.assertFalse(d["resumeEligible"])
         self.assertEqual(self.resume(revision=d["revision"])["action"],"POLL_RECONCILE")
+
+    def test_old_ack_cannot_authorize_later_disconnect(self):
+        d=self.drop()
+        old=self.ack()
+        r=self.resume(old,revision=d["revision"])
+        d=self.drop(r["revision"])
+        self.assertNotEqual(self.resume(old,revision=d["revision"])["action"],"RESUME_OBSERVATION")
+        self.assertEqual(self.resume(revision=d["revision"])["action"],"RESUME_OBSERVATION")
