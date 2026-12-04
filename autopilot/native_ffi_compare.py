@@ -9,7 +9,7 @@ from pathlib import Path
 from autopilot.native_compare import fixtures, WORKLOADS, summarize
 from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized, MAGIC, MAX_INPUT
 from autopilot.native_identity_check import record
-from autopilot.native_ffi import NativeIdentity, FfiWorkspace
+from autopilot.native_ffi import NativeIdentity, FfiWorkspace, reference_checked
 
 def differential(backends):
     count=0
@@ -84,14 +84,22 @@ def main():
     for name in ("rust","cpp","asm"):
         parser.add_argument("--"+name,required=True,type=Path)
         parser.add_argument("--"+name+"-sha256",required=True)
+    for name in ("adaptive128","adaptive256","adaptive512"):
+        parser.add_argument("--"+name,type=Path)
+        parser.add_argument("--"+name+"-sha256")
     parser.add_argument("--source-sha",required=True)
     parser.add_argument("--repeats",type=int,default=11)
     args=parser.parse_args()
     if len(args.source_sha)!=40 or any(c not in "0123456789abcdef" for c in args.source_sha):
         raise ValueError("Pinned source SHA required")
     if not 7<=args.repeats<=31: raise ValueError("Invalid repeat count")
+    optional=("adaptive128","adaptive256","adaptive512")
+    if any(bool(getattr(args,n))!=bool(getattr(args,n+"_sha256")) for n in optional):
+        raise ValueError("Both optional library and digest required")
+    if any(getattr(args,n) for n in optional) and not all(getattr(args,n) for n in optional):
+        raise ValueError("All adaptive ceilings required for comparison")
     libs={}; load_ns={}
-    for name in ("rust","cpp","asm"):
+    for name in ("rust","cpp","asm")+tuple(n for n in optional if getattr(args,n)):
         start=time.perf_counter_ns()
         libs[name]=NativeIdentity(getattr(args,name),expected_sha256=getattr(args,name+"_sha256"))
         load_ns[name]=time.perf_counter_ns()-start
@@ -99,6 +107,22 @@ def main():
               "rustFfi":lambda x:libs["rust"].canonicalize(x,reuse=False),
               "rustMemoizedFfi":libs["rust"].canonicalize,
               "cppFfi":libs["cpp"].canonicalize,"cppAsmFfi":libs["asm"].canonicalize}
+    capabilities={}
+    for name in optional:
+        if name not in libs:
+            continue
+        lib=libs[name]
+        cap=lib.lib.apnc_experimental_scan_capabilities
+        cap.argtypes=[]; cap.restype=ctypes.c_uint
+        capabilities[name]=cap()
+        if capabilities[name] not in (1,3,5,7):
+            raise RuntimeError("Unexpected CPU capability mask")
+        backends[name]=lib.canonicalize
+    if len(set(capabilities.values()))>1:
+        raise RuntimeError("Inconsistent CPU capabilities")
+    # Validate both memoized and uncached native paths, including rejection parity.
+    parity_count=differential({f"{name}:{reuse}":lambda x,lib=lib,reuse=reuse:
+        reference_checked(lib,x,reuse=reuse) for name,lib in libs.items() for reuse in (True,False)})
     check_workspace=FfiWorkspace(libs["asm"],capacity=MAX_INPUT)
     try:
         count=differential({**backends,
@@ -108,11 +132,11 @@ def main():
         check_workspace.close()
     checks={name:boundary(lib) for name,lib in libs.items()}
     reports=[benchmark(backends,*w,args.repeats,asm=libs['asm']) for w in WORKLOADS]
-    print(json.dumps({"schema":"APNC1-FFI-2","observation":"SYNTHETIC",
+    print(json.dumps({"schema":"APNC1-FFI-3","observation":"SYNTHETIC",
         "sourceSha":args.source_sha,"environment":platform.platform(),"pythonVersion":platform.python_version(),
         "librarySha256":{k:getattr(args,k+"_sha256") for k in libs},
         "initialLoadIncludingDigestNs":load_ns,"differentialCasesPerBackend":count,
-        "boundaryChecks":checks,"reports":reports,"hostSpeedup":None,"productionEnabled":False,
+        "boundaryChecks":checks,"referenceParityCasesPerMode":parity_count,"adaptiveCapabilityMasks":capabilities,"reports":reports,"hostSpeedup":None,"productionEnabled":False,
         "bufferVariants":"same library; fresh full-capacity raw copy, fresh exact copy, or fixed-capacity workspace wiped per call"},
         sort_keys=True,allow_nan=False))
 
