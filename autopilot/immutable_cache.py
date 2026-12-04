@@ -63,3 +63,18 @@ class ImmutableReadCache:
         if entry is not None:
             self._entries.move_to_end(key)
         return entry
+
+    def clear(self, *, scope_id, authorized):
+        if type(authorized) is not bool:
+            raise ValueError("Explicit current authorization required")
+        if not authorized or scope_id!=self._scope:
+            raise PermissionError("Cache access outside current scope")
+        self._entries.clear()
+        self._bytes=0
+
+    def stats(self, *, scope_id, authorized):
+        if type(authorized) is not bool:
+            raise ValueError("Explicit current authorization required")
+        if not authorized or scope_id!=self._scope:
+            raise PermissionError("Cache access outside current scope")
+        return {"entries":len(self._entries),"bytes":self._bytes}

@@ -37,3 +37,26 @@ class ImmutableCacheTests(unittest.TestCase):
             self.put(path=".env")
         with self.assertRaises(ValueError):
             self.cache.get("owner/repo","HEAD","src/a.py",scope_id="session",authorized=True)
+
+    def test_lru_byte_and_entry_limits_and_clear(self):
+        self.put("a",b"1234")
+        self.put("b",b"56")
+        self.get("a")
+        self.put("c",b"7")
+        self.assertIsNone(self.get("b"))
+        self.assertEqual(self.cache.stats(scope_id="session",authorized=True),
+                         {"entries":2,"bytes":5})
+        self.assertFalse(self.put("too-large",b"123456789"))
+        self.assertIsNotNone(self.get("a"))
+        self.cache.clear(scope_id="session",authorized=True)
+        self.assertIsNone(self.get("a"))
+        self.assertEqual(self.cache.stats(scope_id="session",authorized=True),
+                         {"entries":0,"bytes":0})
+
+    def test_empty_blob_is_bounded_by_entry_count(self):
+        self.put("a",b"")
+        self.put("b",b"")
+        self.put("c",b"")
+        self.assertIsNone(self.get("a"))
+        self.assertEqual(self.cache.stats(scope_id="session",authorized=True),
+                         {"entries":2,"bytes":0})
