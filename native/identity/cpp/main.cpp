@@ -14,12 +14,24 @@ using std::string;
 using std::string_view;
 constexpr string_view magic="APNC1\n";
 constexpr size_t max_input=1024*1024, max_rows=10000;
-#ifdef AP_USE_ASM
+#if defined(AP_USE_ADAPTIVE)
+#ifndef AP_SCAN_CEILING
+#error "Explicit experimental SIMD ceiling required"
+#endif
+static_assert(AP_SCAN_CEILING==128 || AP_SCAN_CEILING==256 || AP_SCAN_CEILING==512);
+extern "C" int apnc_adaptive_scan(const unsigned char*,size_t,unsigned) noexcept;
+#elif defined(AP_USE_NEON)
+extern "C" int apnc_neon_scan(const unsigned char*,size_t,bool) noexcept;
+#elif defined(AP_USE_ASM)
 extern "C" int apnc_path_bytes_ok(const unsigned char*,size_t);
 #endif
 
 static bool path_bytes_ok(string_view s) {
-#ifdef AP_USE_ASM
+#if defined(AP_USE_ADAPTIVE)
+    return apnc_adaptive_scan(reinterpret_cast<const unsigned char*>(s.data()),s.size(),AP_SCAN_CEILING)==1;
+#elif defined(AP_USE_NEON)
+    return apnc_neon_scan(reinterpret_cast<const unsigned char*>(s.data()),s.size(),true)==1;
+#elif defined(AP_USE_ASM)
     return apnc_path_bytes_ok(reinterpret_cast<const unsigned char*>(s.data()),s.size())==1;
 #else
     for(unsigned char c:s) if(c<32 || c==127 || c==92) return false;

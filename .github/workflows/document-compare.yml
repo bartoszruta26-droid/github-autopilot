@@ -1,0 +1,57 @@
+name: AP-115 bounded document archive experiment
+on:
+  pull_request:
+    paths:
+      - 'autopilot/bounded_documents.py'
+      - 'autopilot/document_compare.py'
+      - 'tests/test_bounded_documents.py'
+      - '.github/workflows/document-compare.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test archive contracts and benchmark
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p .document-evidence
+          git rev-parse HEAD > .document-evidence/source-sha.txt
+          lscpu > .document-evidence/cpu.txt
+          python -m unittest discover -s tests -p test_bounded_documents.py -v
+          /usr/bin/time -v -o .document-evidence/resources.txt python -m autopilot.document_compare --source-sha "$EXPECTED_SHA" > .document-evidence/report.json
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          root=Path(".document-evidence")
+          r=json.loads((root/"report.json").read_text())
+          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
+          assert r["productionEnabled"] is False and r["hostSpeedup"] is None
+          assert {w["corpus"] for w in r["reports"]}=={"markdown","repository","binary"}
+          for w in r["reports"]:
+              assert w["equivalent"] and set(w["profiles"])=={"stored","deflate1","deflate6","deflate9"}
+              for p in w["profiles"].values():
+                  assert p["archiveBytes"]>0 and p["samples"]==11 and len(p["rawNs"])==11
+                  assert all(math.isfinite(x) and x>0 for x in p["rawNs"])
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap115-documents-${{ github.run_id }}
+          path: .document-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
