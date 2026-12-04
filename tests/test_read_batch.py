@@ -83,3 +83,23 @@ class ReadBatchTests(unittest.TestCase):
                 reconcile_reads(plan,[],**kw)
         with self.assertRaises(ValueError):
             reconcile_reads(plan,[],authorized=1)
+
+    def test_deferred_optional_work_not_reported_as_complete_request_inventory(self):
+        from autopilot.read_batch import reconcile_reads
+        plan=self.plan([request("a")],max_reads=0)
+        r=reconcile_reads(plan,[],authorized=True)
+        self.assertTrue(r["complete"])
+        self.assertFalse(r["allRequestedComplete"])
+        self.assertEqual(r["deferredRequestIds"],["a"])
+        plan["deferred"][0]["required"]=True
+        with self.assertRaisesRegex(ValueError,"Required source"):
+            reconcile_reads(plan,[],authorized=True)
+
+    def test_reconciliation_rejects_duplicate_plan_identity_and_incorrect_budget(self):
+        from autopilot.read_batch import reconcile_reads
+        plan=self.plan([request("a")])
+        for bad in ({**plan,"reads":plan["reads"]*2},
+                    {**plan,"plannedBytes":0},
+                    {**plan,"deferred":plan["reads"]}):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                reconcile_reads(bad,[],authorized=True)

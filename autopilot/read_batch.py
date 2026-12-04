@@ -73,6 +73,27 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
         raise ValueError("Ready read plan required")
     if not isinstance(observations,(list,tuple)):
         raise ValueError("Expected read observations")
+    keys, request_ids = set(), set()
+    for category in ("reads","cacheHits","deferred"):
+        rows=plan.get(category)
+        if not isinstance(rows,list):
+            raise ValueError("Invalid read plan category")
+        for item in rows:
+            key=immutable_read_key(item["repository"],item["head"],item["path"])
+            immutable_read_key(item["repository"],item["blobSha"],item["path"])
+            ids=item["requestIds"]
+            if (key in keys or _excluded(key[2]) or type(item["size"]) is not int
+                    or item["size"]<0 or type(item["required"]) is not bool
+                    or not isinstance(ids,list) or not ids
+                    or any(not isinstance(i,str) or not i.strip() for i in ids)
+                    or len(ids)!=len(set(ids)) or request_ids.intersection(ids)):
+                raise ValueError("Invalid or duplicate planned identity")
+            if category=="deferred" and item["required"]:
+                raise ValueError("Required source cannot be deferred in a ready plan")
+            keys.add(key)
+            request_ids.update(ids)
+    if type(plan.get("plannedBytes")) is not int or plan["plannedBytes"]!=sum(x["size"] for x in plan["reads"]):
+        raise ValueError("Inconsistent planned byte budget")
     expected={immutable_read_key(x["repository"],x["head"],x["path"]):x for x in plan["reads"]}
     seen,receipts,verified=set(),set(),[]
     for item in observations:
@@ -104,5 +125,7 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
             missing.append(item["path"])
         else:
             verified.extend(item["requestIds"])
+    deferred_ids=sorted(i for item in plan["deferred"] for i in item["requestIds"])
     return {"complete":not missing,"verifiedRequestIds":sorted(verified),
-            "missingPaths":missing}
+            "missingPaths":missing,"deferredRequestIds":deferred_ids,
+            "allRequestedComplete":not missing and not deferred_ids}
