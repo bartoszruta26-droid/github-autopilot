@@ -25,3 +25,12 @@ class NativeIdentityReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             canonicalize_frame(MAGIC+row()*(MAX_ROWS+1))
         self.assertEqual(canonicalize_frame(MAGIC+row()*MAX_ROWS),MAGIC+row(repo=b"owner/repo"))
+
+    def test_equal_function_memoized_variant_preserves_complete_wire_contract(self):
+        from autopilot.native_identity import canonicalize_frame_memoized
+        good=MAGIC+row()*9+row(repo=b"owner/repo")+row(path="Łódź.py".encode())
+        self.assertEqual(canonicalize_frame_memoized(good),canonicalize_frame(good))
+        for bad in (good+row(path=b"../x"),good+b"\n",MAGIC+row()*(MAX_ROWS+1)):
+            for fn in (canonicalize_frame,canonicalize_frame_memoized):
+                with self.subTest(fn=fn.__name__),self.assertRaises(ValueError):
+                    fn(bad)
