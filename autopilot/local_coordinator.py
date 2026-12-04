@@ -484,7 +484,7 @@ class LocalCoordinator:
     def verify_result(self, session_key, task_key, *, worker_id,
                       expected_revision, observed_commit, observed_head,
                       content_match, diff_in_scope, ci_head, ci_status,
-                      evidence_id, authorized, authenticated):
+                      executor_stopped, evidence_id, authorized, authenticated):
         """Record independent evidence; aggregate CI status is supplied by caller.
 
         The trusted verifier must establish all required workflows and job
@@ -500,6 +500,10 @@ class LocalCoordinator:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             self._require_verifier(db, row, session, expected_revision, ("VERIFY",))
+            if type(executor_stopped) is not bool:
+                raise ValueError("Explicit executor-stop observation required")
+            if not executor_stopped:
+                raise CoordinatorConflict("Prior executor has not been confirmed stopped")
             result = db.execute("SELECT result_head FROM task_results WHERE task=?",
                                 (row["key"],)).fetchone()
             if result is None:

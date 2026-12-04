@@ -164,7 +164,7 @@ class ClaimLifecycleTests(unittest.TestCase):
             "worker_id": "worker-v", "expected_revision": 2,
             "observed_commit": "b"*40, "observed_head": "b"*40,
             "content_match": True, "diff_in_scope": True, "ci_head": "b"*40,
-            "ci_status": "success", "evidence_id": "proof", "authorized": True,
+            "ci_status": "success", "executor_stopped": True, "evidence_id": "proof", "authorized": True,
             "authenticated": True, **kw})
 
     def absence(self, task_key, **kw):
@@ -218,7 +218,7 @@ class ClaimLifecycleTests(unittest.TestCase):
             self.store.verify_result(alias, a["taskKey"], worker_id="worker-a",
                 expected_revision=2, observed_commit="b"*40, observed_head="b"*40,
                 content_match=True, diff_in_scope=True, ci_head="b"*40,
-                ci_status="success", evidence_id="proof", authorized=True, authenticated=True)
+                ci_status="success", executor_stopped=True, evidence_id="proof", authorized=True, authenticated=True)
 
     def test_quarantine_survives_restart_and_requires_absence(self):
         a = self.task_record()
@@ -897,3 +897,23 @@ class LeaseIntegrityTests(unittest.TestCase):
             db.execute("DROP TABLE branch_fences")
         with self.assertRaisesRegex(CoordinatorConflict, "Lease schema"):
             LocalCoordinator(self.path)
+
+class CompletionBoundaryTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def test_completion_cannot_release_branch_while_executor_is_unconfirmed(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "confirmed stopped"):
+            self.verify(a["taskKey"], executor_stopped=False)
+        b = self.task_record(task_id="next", operation_key="next")
+        with self.assertRaisesRegex(CoordinatorConflict, "Branch"):
+            self.claim(b["taskKey"])
+        self.assertEqual(self.verify(a["taskKey"])["state"], "DONE")
