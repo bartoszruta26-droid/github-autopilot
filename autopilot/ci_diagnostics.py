@@ -80,7 +80,11 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
                 or job.get("head_sha") != expected_head):
             return finish("INCOMPLETE", "JOB_PROVENANCE_UNCONFIRMED")
         name = job.get("name")
-        if not _identity(name) or jid in seen:
+        if not _identity(name):
+            raise ValueError("Invalid job identity")
+        if jid in seen:
+            if not jobs_complete:
+                return finish("INCOMPLETE", "JOB_LIST_INCOMPLETE")
             raise ValueError("Invalid job identity")
         seen.add(jid)
         by_name.setdefault(name, []).append((jid, js, jc))
