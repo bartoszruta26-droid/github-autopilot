@@ -733,7 +733,8 @@ class LocalCoordinator:
                     "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
 
     def plan_next(self, session_key, *, worker_id, observed_head, authorized,
-                  priorities=None):
+                  priorities=None, remaining_seconds=None, estimates=None,
+                  reserve_seconds=0, remaining_starts=None):
         """Select one advisory candidate with dependency, branch and HEAD gates.
 
         No task is claimed here. The caller must pass the returned revision
@@ -742,6 +743,19 @@ class LocalCoordinator:
         """
         _authorized(authorized)
         _sha(observed_head)
+        for name, value in (("remaining_seconds", remaining_seconds),
+                            ("remaining_starts", remaining_starts)):
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError("Invalid observed " + name)
+        if type(reserve_seconds) is not int or reserve_seconds < 0:
+            raise ValueError("Invalid reserve")
+        estimates = {} if estimates is None else estimates
+        if not isinstance(estimates, dict):
+            raise ValueError("Expected estimates map")
+        for key, value in estimates.items():
+            _key(key)
+            if type(value) is not int or value <= 0:
+                raise ValueError("Expected positive estimated seconds")
         priorities = {} if priorities is None else priorities
         if not isinstance(priorities, dict):
             raise ValueError("Expected explicit priority map")
@@ -754,8 +768,8 @@ class LocalCoordinator:
             rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
                               (session["repository"], session["branch"])).fetchall()
             by_key = {row["key"]: row for row in rows}
-            if not set(priorities) <= set(by_key):
-                raise ValueError("Priority outside authorized scope")
+            if not (set(priorities) | set(estimates)) <= set(by_key):
+                raise ValueError("Priority or estimate outside authorized scope")
             occupied = next((row for row in rows if row["state"] in
                              ("CLAIMED","VERIFY","QUARANTINED")), None)
             if occupied is not None:
@@ -774,6 +788,14 @@ class LocalCoordinator:
                     excluded[key] = "HEAD_CHANGED"
                 elif any(dep not in by_key or by_key[dep]["state"] != "DONE" for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
+                elif remaining_starts == 0:
+                    excluded[key] = "START_LIMIT"
+                elif remaining_seconds is not None and remaining_seconds <= reserve_seconds:
+                    excluded[key] = "TIME_DRAIN"
+                elif remaining_seconds is not None and key not in estimates:
+                    excluded[key] = "ESTIMATE_MISSING"
+                elif remaining_seconds is not None and estimates[key]+reserve_seconds > remaining_seconds:
+                    excluded[key] = "TIME_FIT"
                 else:
                     candidates.append(row)
             chosen = max(candidates, key=lambda row: priorities.get(row["key"],0), default=None)

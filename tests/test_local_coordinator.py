@@ -699,3 +699,25 @@ class SchedulerTests(unittest.TestCase):
         for p in ({"f"*64:100}, {a["taskKey"]:True}, {a["taskKey"]:101}):
             with self.subTest(p=p), self.assertRaises(ValueError):
                 self.plan(priorities=p)
+
+    def test_budget_filters_new_claims_without_discarding_occupied_branch(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next")
+        estimates = {a["taskKey"]: 90, b["taskKey"]: 20}
+        plan = self.plan(remaining_seconds=50, reserve_seconds=10, estimates=estimates)
+        self.assertEqual(plan["task"]["taskKey"], b["taskKey"])
+        self.assertEqual(plan["excluded"][a["taskKey"]], "TIME_FIT")
+        self.assertEqual(self.plan(remaining_starts=0)["excluded"][a["taskKey"]], "START_LIMIT")
+        self.claim(a["taskKey"])
+        self.assertEqual(self.plan(remaining_starts=0, remaining_seconds=0)["action"], "INSPECT_CLAIM")
+
+    def test_missing_estimate_and_invalid_budget_fail_closed(self):
+        a = self.task_record()
+        self.assertEqual(self.plan(remaining_seconds=100)["excluded"][a["taskKey"]],
+                         "ESTIMATE_MISSING")
+        self.assertEqual(self.plan(remaining_seconds=10, reserve_seconds=10)["excluded"][a["taskKey"]],
+                         "TIME_DRAIN")
+        for kw in ({"remaining_seconds":True}, {"remaining_starts":-1},
+                   {"reserve_seconds":-1}, {"estimates":{a["taskKey"]:0}}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.plan(**kw)
