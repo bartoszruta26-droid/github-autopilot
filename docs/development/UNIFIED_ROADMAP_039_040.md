@@ -195,10 +195,10 @@ SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatte
 | AP-074 | 0.40.0 | `plugin-discovery-engine` | P0 | PARTIAL | AP-029, AP-073 | Ponownie odkrywaj rzeczywiste narzędzia i skills przy zmianie zadania; rozróżniaj dostępność, autoryzację i użycie; test brakującego narzędzia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-075 | 0.40.0 | `skill-optimizer` | P0 | PARTIAL | AP-027, AP-073 | Audyt frontmatter, grafu referencji, sprzeczności, duplikacji, rozmiaru kontekstu i fałszywych alarmów; test regresji pakietu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-076 | 0.40.0 | `skill-generator` | P1 | PARTIAL | AP-075 | Twórz SKILL.md, referencje, schematy, przykłady i testy na izolowanej gałęzi; waliduj format, nazwy, zakres i zgodność przed zapisaniem. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-077 | 0.40.1 | `autonomous-task-loop` | P0 | PROPOSED | AP-030, AP-031, AP-073 | Jedna sesja, sekwencja wybierz–wykonaj–zapisz–zweryfikuj–kontynuuj; respektuj budżet, blokady i rzeczywiste limity hosta; test wznowienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-078 | 0.40.1 | `persistent-memory-manager` | P0 | PROPOSED | AP-030, AP-032, AP-077 | Trwały autoryzowany magazyn stanu, SHA, revision/CAS, deduplikacja, minimalizacja danych i odzyskanie po restarcie. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-079 | 0.40.1 | `context-budget-manager` | P0 | PROPOSED | AP-073, AP-078 | Dobór kontekstu, kompresja historii bez utraty SHA/ID, warunków zgody i nieuzgodnionych skutków; nie wnioskuj o ukrytych limitach. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-080 | 0.40.1 | `adaptive-reasoning` | P1 | PROPOSED | AP-073, AP-079 | Profile 1–4 etapów analizy, krytyki i weryfikacji według ryzyka; nie deklaruj sterowania wewnętrznymi ustawieniami modelu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-077 | 0.40.1 | `autonomous-task-loop` | P0 | PARTIAL | AP-030, AP-031, AP-073 | Jedna sesja, sekwencja wybierz–wykonaj–zapisz–zweryfikuj–kontynuuj; respektuj budżet, blokady i rzeczywiste limity hosta; test wznowienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-078 | 0.40.1 | `persistent-memory-manager` | P0 | PARTIAL | AP-030, AP-032, AP-077 | Trwały autoryzowany magazyn stanu, SHA, revision/CAS, deduplikacja, minimalizacja danych i odzyskanie po restarcie. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-079 | 0.40.1 | `context-budget-manager` | P0 | PARTIAL | AP-073, AP-078 | Dobór kontekstu, kompresja historii bez utraty SHA/ID, warunków zgody i nieuzgodnionych skutków; nie wnioskuj o ukrytych limitach. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-080 | 0.40.1 | `adaptive-reasoning` | P1 | PARTIAL | AP-073, AP-079 | Profile 1–4 etapów analizy, krytyki i weryfikacji według ryzyka; nie deklaruj sterowania wewnętrznymi ustawieniami modelu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-081 | 0.40.2 | `self-healing-engine` | P0 | PROPOSED | AP-034, AP-035, AP-077 | Klasyfikacja awarii, do trzech kontrolowanych prób, uzgodnienie nieznanego zapisu, Retry-After, alternatywny wykonawca i BLOCKED. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-082 | 0.40.2 | `scheduler-recovery` | P0 | PROPOSED | AP-033, AP-078, AP-081 | Odzyskuj przerwany przebieg na podstawie realnych obserwacji i checkpointu; bez obietnicy monitorowania w tle lub tworzenia harmonogramu bez zgody. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-083 | 0.40.2 | `live-telemetry-engine` | P0 | PROPOSED | AP-073, AP-077 | ROBOT-ALWAYS, VERBOSE/DEBUG 0–4, bezpieczne dowody, czas obserwowany i liczniki; UNKNOWN zamiast fikcyjnych pomiarów; test wszystkich poziomów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
@@ -225,3 +225,6 @@ Nowe zadania otrzymują kolejne nieużyte AP-ID, istniejących nie renumerować.
 AP-073–075: zapisano pierwsze instrukcje; PARTIAL do pełnego spełnienia kryteriów i rzeczywistej ewaluacji hosta. Pozostałe profile nie są implementowane przez sam wpis w roadmapie.
 
 AP-076: pierwszy profil instruktażowy zapisany na gałęzi rozwojowej; pełna weryfikacja pozostaje wymagana.
+
+### Kandydat 0.39.9-3
+AP-076–080: pierwsze profile instruktażowe, AP-076 także pomocnik planowania i testy. PARTIAL do pełnych dowodów hosta i spełnienia całego pakietu; nie zmieniono AP-025.

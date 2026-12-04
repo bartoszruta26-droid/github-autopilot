@@ -35,3 +35,18 @@ class SkillGeneratorTests(unittest.TestCase):
             plan_skill("new-profile", "Focused profile", " ", {})
         with self.assertRaises(ValueError):
             plan_skill("new-profile", "Focused profile", "Evidence.", [])
+
+    def test_implicit_yaml_scalars_and_ancestor_collision(self):
+        for name in ("yes", "true", "null", "on"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                plan_skill(name, "A focused profile", "Evidence.", {})
+        for d in ("true", "NULL", "Yes", "2026-12-04", "123", ".inf"):
+            with self.subTest(d=d), self.assertRaises(ValueError):
+                plan_skill("new-profile", d, "Evidence.", {})
+        with self.assertRaises(ValueError):
+            plan_skill("new-profile", "Focused profile", "Evidence.", {"skills": "file"})
+
+    def test_reject_invalid_existing_paths(self):
+        for path in ("skills/../other", "skills//x", "skills/x.", "skills/x\\y"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                plan_skill("new-profile", "Focused profile", "Evidence.", {path: "old"})
