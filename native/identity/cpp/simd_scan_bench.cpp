@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <string_view>
 #include <iostream>
 #include <vector>
 #include <stdexcept>
@@ -103,7 +104,30 @@ static double sample(Scan fn,const unsigned char* p,size_t n,size_t loops) {
     if(sum!=loops || elapsed<=0) throw std::runtime_error("invalid sample");
     return elapsed/loops;
 }
-int main() {
+// PGO training has a disjoint length set and different payload/invalid-byte mix.
+// Never execute the timed benchmark or correctness corpus in the training run.
+static size_t train(const std::vector<std::pair<const char*,Scan>>& variants) {
+    size_t calls=0;
+    for(size_t n:{size_t(19),size_t(37),size_t(79),size_t(181),size_t(509),size_t(997),size_t(3071)}) {
+        std::vector<unsigned char> bytes(n+1,'q');
+        auto* p=bytes.data()+1;
+        for(size_t i=0;i<n;++i) p[i]=static_cast<unsigned char>('a'+i%26);
+        for(size_t rep=0;rep<4096;++rep) {
+            const size_t pos=(rep*131+17)%n;
+            const auto prior=p[pos];
+            const bool invalid=rep%9==0;
+            if(invalid) p[pos]=127;
+            for(auto [name,fn]:variants) {
+                (void)name;
+                if(fn(p,n)!=(invalid?0:1)) throw std::runtime_error("training mismatch");
+                ++calls;
+            }
+            p[pos]=prior;
+        }
+    }
+    return calls;
+}
+int main(int argc,char** argv) {
     __builtin_cpu_init();
     use_avx2=__builtin_cpu_supports("avx2");
     use_avx512=__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512bw");
@@ -111,6 +135,11 @@ int main() {
     if(use_avx2) variants.emplace_back("avx2_intrinsics",avx2);
     if(use_avx512) variants.emplace_back("avx512_intrinsics",avx512);
     variants.emplace_back("adaptive_experiment",adaptive);
+    if(argc==2 && std::string_view(argv[1])=="--train") {
+        std::cout<<"training_calls,"<<train(variants)<<"\n";
+        return 0;
+    }
+    if(argc!=1) throw std::runtime_error("unknown benchmark mode");
     std::cout<<"avx2_available,"<<use_avx2<<"\n";
     std::cout<<"avx512bw_available,"<<use_avx512<<"\n";
     for(auto [name,fn]:variants) std::cout<<"verified,"<<name<<","<<verify(fn)<<"\n";
