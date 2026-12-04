@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "principalId": "client-1",
+      "sessionId": "session-1",
+      "operationKey": "operation-1",
+      "digest": "181bd3d7596e493787d2ff3af2fb3a364e7d6402f46f09d481a805c6a18f6e8d"
+    },
+    {
+      "principalId": "client-2",
+      "sessionId": "session-1",
+      "operationKey": "operation-1",
+      "digest": "8b05d4bcf45241c9cc83fac907e73885b89d51bbb482671e59c23b63f1f5d21c"
+    },
+    {
+      "principalId": "client-1",
+      "sessionId": "session-2",
+      "operationKey": "operation-1",
+      "digest": "67e63dffef778348183a99e05374db3cc404a841440395ff0227aa69baab6218"
+    },
+    {
+      "principalId": "client-1",
+      "sessionId": "session-1",
+      "operationKey": "operation-2",
+      "digest": "75fe21cc18fdd08821ff0d54a9a914aba69c3e5a83903ec876386e2fbdd9248c"
+    },
+    {
+      "principalId": "A",
+      "sessionId": "s_1",
+      "operationKey": "OP-9",
+      "digest": "e0ed52a924100b9b059d2e494b7a806e9ea5518fa6e3e772aeb0760edbdc5645"
+    },
+    {
+      "principalId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sessionId": "s",
+      "operationKey": "o",
+      "digest": "070b5571e7d1f7bfa1934603e4157597895c27a40edc65e3c0ecb9d056400c4a"
+    },
+    {
+      "principalId": "",
+      "sessionId": "s",
+      "operationKey": "o",
+      "digest": null
+    },
+    {
+      "principalId": "a",
+      "sessionId": "s:1",
+      "operationKey": "o",
+      "digest": null
+    },
+    {
+      "principalId": "a",
+      "sessionId": "s",
+      "operationKey": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "digest": null
+    },
+    {
+      "principalId": "a",
+      "sessionId": "s",
+      "operationKey": "ż",
+      "digest": null
+    }
+  ]
+}

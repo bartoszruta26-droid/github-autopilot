@@ -18,3 +18,6 @@ Manifest origin: Android commit `72aea6666c9d3f9fef688fd8cbcb646d2b04f71b`; both
 
 ## Local evidence classification
 `autopilot/android_bridge_local_evidence.py` accepts only raw static manifest/request/receipt messages and an observed local clock. The closed result enum distinguishes invalid manifest, invalid request, absent receipt, invalid receipt, local error and local correlation. It deliberately contains no DONE or live transport state, no arbitrary payload or raw data. It does not dispatch, authenticate or grant access. AP-069/AP-089 remain HANDOFF_READY for a real connection.
+
+## Shared local replay key vectors
+`replay-v1.fixtures.json` contains 10 synthetic test vectors (six valid and four rejected). Both Kotlin and Python derive a SHA-256 digest using the same scoped ASCII domain and identifier grammar. Local standalone checks passed 10/10 vectors per language; the Python probe also rejected 15 non-string inputs. This is a deterministic local reservation identifier, not authentication, anonymization, a receipt or a transport protocol. No real device identifiers or grants are exchanged. Canonical Android copy: commit `7eebd17f63b0768756e6be86e6ab06e09fb82d5d`.
