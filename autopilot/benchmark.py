@@ -53,7 +53,7 @@ def analyze_benchmark(records):
     """
     if not isinstance(records, (list, tuple)):
         raise ValueError("Expected benchmark records")
-    groups, sessions = {}, set()
+    groups, sessions, receipts = {}, set(), set()
     for row in records:
         _validate(row)
         key = row.get("sessionId")
@@ -61,6 +61,11 @@ def analyze_benchmark(records):
             if key in sessions:
                 raise ValueError("Duplicate session")
             sessions.add(key)
+        receipt = row.get("evidenceRef")
+        if receipt is not None:
+            if receipt in receipts:
+                raise ValueError("Duplicate benchmark evidence")
+            receipts.add(receipt)
         group = groups.setdefault(row["pair"], {})
         if row["group"] in group:
             raise ValueError("Duplicate pair group")
@@ -79,6 +84,8 @@ def analyze_benchmark(records):
                 reason = "CONTEXT_MISMATCH"
             elif a["branch"] == b["branch"] or a["evidenceRef"] == b["evidenceRef"]:
                 reason = "NOT_INDEPENDENT"
+            elif a["termination"] != b["termination"]:
+                reason = "TERMINATION_MISMATCH"
             elif any(row["termination"] in ("UNKNOWN", "USER_STOP") for row in (a, b)):
                 reason = "TERMINATION_UNCOMPARABLE"
         if reason:
@@ -93,19 +100,28 @@ def analyze_benchmark(records):
     def summary(getter):
         values = [(getter(a), getter(b)) for a, b in matched]
         values = [(a, b) for a, b in values if a is not None and b is not None]
+        def p95(items):
+            ordered = sorted(items)
+            return ordered[math.ceil(0.95*len(ordered))-1] if ordered else None
         return {"pairs": len(values),
+                "p95A": p95(a for a, b in values),
+                "p95B": p95(b for a, b in values),
                 "medianA": median(a for a, b in values) if values else None,
                 "medianB": median(b for a, b in values) if values else None,
                 "medianDelta": median(b-a for a, b in values) if values else None}
 
     metrics = {k: summary(lambda row, key=k: row[key]) for k in METRICS}
     metrics["interventionsPerUnit"] = summary(rate)
+    def throughput(row):
+        n, seconds = row["verifiedUnits"], row["seconds"]
+        return n*3600/seconds if n is not None and seconds not in (None, 0) else None
+    metrics["verifiedUnitsPerHour"] = summary(throughput)
     homogeneous = len({(b["pluginVersion"], b["host"], b["model"], b["head"],
                         b["scope"], b["protocol"]) for a, b in matched}) == 1
     # Complete matched observations are a minimum evidence gate, not a result
     # of independent inspection and not a statistical significance claim.
     ready = (len(matched) >= 3 and not excluded and homogeneous
-             and all(a["observation"] == b["observation"] == "HOST" for a, b in matched)
+             and all(a["observation"] == b["observation"] == "HOST"\n                     and a["termination"] in ("COMPLETE", "BATCH_END")\n                     and a["seconds"] not in (None, 0) and b["seconds"] not in (None, 0)\n                     for a, b in matched)
              and all(metrics[k]["pairs"] == len(matched) for k in METRICS))
     return {"matchedPairs": len(matched), "excluded": excluded,
             "hostEvidenceReady": ready, "metrics": metrics}

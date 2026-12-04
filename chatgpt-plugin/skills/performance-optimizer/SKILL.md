@@ -16,3 +16,5 @@ The github-batch-operator owns the execution scope, queue and deadline. This pro
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: stale mutable cache; truncated source; incomparable workload; unobserved timing; reduced test coverage; rate limit; regression despite fewer reads.
+
+AP-097–099 reference helpers: benchmark.py reports paired medians, nearest-rank p95 and verified units/hour; performance_trace.py partitions exclusive observed wall intervals and bounds hypothetical Amdahl gains; performance_gate.py evaluates a pre-run policy digest against complete comparable evidence. See repository docs/development/PERFORMANCE_BASELINE_041.md. Never infer hidden reasoning time from gaps or treat REVIEW_READY as release permission. These helpers require a supported execution environment; instruction presence is not execution evidence.
