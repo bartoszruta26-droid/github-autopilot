@@ -5,6 +5,7 @@ Native code runs inside this process; the digest is identity, not a sandbox.
 """
 import ctypes
 import hashlib
+import threading
 from pathlib import Path
 from autopilot.native_identity import MAX_INPUT, canonicalize_frame_memoized
 
@@ -51,3 +52,43 @@ def reference_checked(native, frame, *, reuse=True):
     if result!=expected:
         raise RuntimeError("Native output mismatch")
     return result
+
+class FfiWorkspace:
+    """Explicit experimental, single-call workspace with bounded retained capacity.
+
+    The buffer is zeroed in a finally block after each call, including native
+    errors. This is not a guarantee of erasing other Python/native copies.
+    A workspace belongs to one trusted caller; never share across auth scopes.
+    """
+    def __init__(self,native,*,capacity):
+        if type(capacity) is not int or not 1<=capacity<=MAX_INPUT:
+            raise ValueError("Invalid workspace capacity")
+        self._native=native
+        self._capacity=capacity
+        self._buffer=ctypes.create_string_buffer(capacity)
+        self._lock=threading.Lock()
+        self._closed=False
+
+    def canonicalize(self,frame,*,reuse=True):
+        if type(frame) is not bytes or len(frame)>self._capacity:
+            raise ValueError("Invalid workspace frame")
+        if type(reuse) is not bool:
+            raise TypeError("reuse must be bool")
+        if not self._lock.acquire(blocking=False):
+            raise RuntimeError("Workspace already in use")
+        try:
+            if self._closed:
+                raise RuntimeError("Workspace closed")
+            return self._native._invoke(frame,self._buffer,reuse=reuse,exact_copy=True)
+        finally:
+            ctypes.memset(self._buffer,0,self._capacity)
+            self._lock.release()
+
+    def close(self):
+        if not self._lock.acquire(blocking=False):
+            raise RuntimeError("Workspace already in use")
+        try:
+            ctypes.memset(self._buffer,0,self._capacity)
+            self._closed=True
+        finally:
+            self._lock.release()
