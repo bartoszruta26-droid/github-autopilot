@@ -50,3 +50,19 @@ Reconciled source branches (no change to historical PRs):
 | AP-117 | #107 e435e57eb46e5747024e848e7d5fb91230b26ffa | Bounded WASM baseline/SIMD builds and current differential corpus |
 
 Candidate branch: candidate/native-ap109-ap115-reconcile-20261204. Current work is VERIFY, not a published version or production enablement. All transferred modules require new exact-head CI, including ARM runner, synthetic benchmark equivalence, resource and binary identity checks. Process isolation is not a security sandbox; the WASM experiment is Node only; audio resampling does not establish restored bandwidth or listening quality; partial SPDX is not license clearance. Host-phase baseline, actual authorized transport, full historical acceptance and release gates remain open. Next action: review the integrated candidate CI/job and artifact evidence; correct actual failures, then reconcile still-independent compiler PGO, full FFI comparison and remaining historical branches. No merge or publication requested or performed.
+
+
+## AP-112.b — held-out GCC PGO evidence, 2026-12-04
+Exact measured candidate: PR #142, f640d8d95531d4cbb14e8d677aa8deb84e384eb5. SIMD CI 47441396196 SUCCESS; all eleven observed workflows succeeded at this exact head. Artifact 15898891949 downloaded; independently computed SHA-256 00fa228b0c19ae65663f64dc11ee851050d58d6cc9cac5d1fecfd6c228cfba31 matches the server receipt. Report APNC1-SIMD-3. Intel Xeon 6975P-C, fixed synthetic training lengths 19/37/79/191/333/777/1537; timed lengths disjoint from training sizes. GCC instrumented build 1.37 s; reported training wall time 0.00 s at the recording precision, not zero actual work. Missing-profile and coverage-mismatch warnings are errors. Profile digest recorded; each timed group has 11 samples and passes the existing differential/guard-page tests.
+
+Adaptive scanner timings in ns (median / p95):
+
+| Bytes | O3 | O3-LTO | O3-PGO |
+|---:|---:|---:|---:|
+| 16 | 2.633 / 2.725 | 2.845 / 3.158 | 3.251 / 3.498 |
+| 64 | 4.212 / 4.716 | 3.590 / 4.473 | 4.615 / 4.852 |
+| 256 | 6.055 / 7.201 | 5.004 / 6.934 | 4.622 / 5.069 |
+| 1024 | 13.706 / 17.349 | 13.702 / 14.209 | 14.546 / 16.642 |
+| 4096 | 55.833 / 57.309 | 55.673 / 57.394 | 56.692 / 58.608 |
+
+Decision: PARTIAL / no universal PGO promotion. On this runner the 256-byte median improves by approximately 23.7% vs O3, but 16, 64, 1024 and 4096 regress. Retain O3 as existing baseline; repeat on another appropriate CPU, use full APNC1 FFI and mixed valid/invalid timed fixtures, compare total build/training amortization. This is a scanner experiment, not evidence of ChatGPT throughput or actual host SIMD dispatch. No production flag changed. Documentation commit refers to the measured predecessor, not to a newly executed benchmark.
