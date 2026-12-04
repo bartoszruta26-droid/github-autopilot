@@ -21,3 +21,6 @@ Manifest origin: Android commit `72aea6666c9d3f9fef688fd8cbcb646d2b04f71b`; both
 
 ## Shared local replay key vectors
 `replay-v1.fixtures.json` contains 10 synthetic test vectors (six valid and four rejected). Both Kotlin and Python derive a SHA-256 digest using the same scoped ASCII domain and identifier grammar. Local standalone checks passed 10/10 vectors per language; the Python probe also rejected 15 non-string inputs. This is a deterministic local reservation identifier, not authentication, anonymization, a receipt or a transport protocol. No real device identifiers or grants are exchanged. Canonical Android copy: commit `7eebd17f63b0768756e6be86e6ab06e09fb82d5d`.
+
+## Local reservation observations
+The separate `autopilot/bridge_local_reservation.py` classifier accepts only the expected synthetic scoped digest and one of the five local SQLite reservation states. An invalid scope, mismatched digest, wrong input type or unknown state produces UNVERIFIED. LOCAL_RESERVED and LOCAL_ALREADY_SEEN never imply execution, user approval or permission to retry; an unknown outcome still requires independent readback. This is not a new wire message, receipt, dispatch mechanism or authenticated transport. Four local unittest methods cover the fixed vocabulary and rejection cases.
