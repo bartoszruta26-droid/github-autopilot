@@ -20,3 +20,20 @@ class PerformanceEvidenceTests(unittest.TestCase):
                         {"metrics":{"calls":1}}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 validate_sample(sample(**changes))
+
+
+    def test_summary_rejects_mixed_and_replayed_evidence(self):
+        from autopilot.performance_evidence import summarize_samples
+        for changes in ({"observation":"HOST"},{"sourceSha":"c"*40},{"receipt":"proof-a"}):
+            second = sample(**{"run":"run-b","receipt":"proof-b",**changes})
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                summarize_samples([sample(),second],authorized=True)
+
+    def test_summary_reports_median_p95_and_unknown(self):
+        from autopilot.performance_evidence import summarize_samples
+        s = summarize_samples([sample(),sample(run="b",receipt="b",wallNs=200)],authorized=True)
+        self.assertEqual(s["wallNs"]["median"],150)
+        self.assertEqual(s["wallNs"]["p95"],200)
+        self.assertIsNone(s["phaseNs"]["model"]["median"])
+        with self.assertRaises(PermissionError):
+            summarize_samples([sample()],authorized=False)
