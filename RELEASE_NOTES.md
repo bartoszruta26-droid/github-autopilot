@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.39.9-5 — kandydat rozwojowy
+
+- Scalono #56, #57, #58 na main z potwierdzoną zgodnością drzew; wcześniejsze #52, #54, #55 zastąpione przez zintegrowaną historię.
+- 16 dodatkowych profili instruktażowych, kanoniczna kolejka, bramka V5.1 i bezpieczna propozycja migracji harmonogramów.
+- CODE-REPAIR-DISPATCH-V1 rozdziela odczyt metadanych, odczyt kodu, weryfikację ustalenia, plan testu i przygotowanie poprawki; 13 testów pomocnika.
+- Bez deklaracji pełnej ewaluacji hosta ani zmiany aktywnych harmonogramów. AP-025 BLOCKED.
+
 # GitHub AutoPilot 0.39.9-4 — kandydat rozwojowy
 
 - Zawiera historie PR #53, #54, #55 (dokładne CI obu zadań zakończone sukcesem na ich wcześniejszych SHA).
