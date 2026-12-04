@@ -183,4 +183,5 @@ class MeasuredPerformanceContractTests(unittest.TestCase):
         self.assertIn('--source-sha "$(git rev-parse HEAD)"',segment)
         self.assertIn(".autopilot-state/performance-benchmark.json",segment)
         self.assertIn('d["observation"]=="SYNTHETIC"',segment)
+        self.assertIn('len(d["validationComparisons"])==5',segment)
         self.assertNotIn("continue-on-error",segment)

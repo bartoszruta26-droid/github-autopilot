@@ -113,10 +113,14 @@ def main(argv=None):
     reports=[benchmark_read_planning(source_sha=args.source_sha,work_count=n,
                                     unique_count=min(n,3),repeats=args.repeats,authorized=True)
              for n in (3,9,27)]
+    comparisons=[benchmark_validation_reuse(source_sha=args.source_sha,work_count=n,
+                    unique_count=u,repeats=args.repeats,authorized=True)
+                 for n,u in ((3,3),(9,3),(27,3),(27,27),(270,27))]
     print(json.dumps({"schemaVersion":1,"observation":"SYNTHETIC",
-                      "sourceSha":args.source_sha,"reports":reports},
+                      "sourceSha":args.source_sha,"reports":reports,
+                      "validationComparisons":comparisons},
                      sort_keys=True,allow_nan=False))
-    return 0 if all(r["equivalent"] for r in reports) else 1
+    return 0 if all(r["equivalent"] for r in reports+comparisons) else 1
 
 
 if __name__=="__main__":

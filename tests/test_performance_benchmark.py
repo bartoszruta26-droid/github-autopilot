@@ -44,6 +44,10 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(report["observation"],"SYNTHETIC")
         self.assertEqual([x["requested"] for x in report["reports"]],[3,9,27])
         self.assertTrue(all(x["equivalent"] for x in report["reports"]))
+        comparisons=report["validationComparisons"]
+        self.assertEqual([(x["requested"],x["unique"]) for x in comparisons],
+                         [(3,3),(9,3),(27,3),(27,27),(270,27)])
+        self.assertTrue(all(x["equivalent"] and x["hostSpeedup"] is None for x in comparisons))
 
     def test_candidate_uses_released_planner_and_never_credits_host_calls(self):
         from unittest.mock import patch
