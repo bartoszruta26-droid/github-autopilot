@@ -33,3 +33,6 @@ pub unsafe extern "C" fn apnc_canonicalize(
         Err(_) => 3,
     }
 }
+
+#[cfg(target_arch="wasm32")]
+mod wasm;
