@@ -1,4 +1,6 @@
 // Experimental APNC1 kernel; no host or repository authorization.
+#include "../apnc_abi.h"
+#include <cstring>
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -57,7 +59,7 @@ static bool repo_char(unsigned char c) {
 }
 static bool sha_char(unsigned char c) { return (c>='0'&&c<='9')||(c>='a'&&c<='f'); }
 
-__attribute__((noinline)) static bool canonicalize(string_view frame,string& out) {
+__attribute__((noinline)) static bool canonicalize(string_view frame,string& out,bool reuse=true) {
     if(frame.size()>max_input || !frame.starts_with(magic)) return false;
     auto body=frame.substr(magic.size());
     if((!body.empty()&&body.back()!='\n')||std::count(body.begin(),body.end(),'\n')>static_cast<long>(max_rows)) return false;
@@ -68,7 +70,7 @@ __attribute__((noinline)) static bool canonicalize(string_view frame,string& out
         auto e=body.find('\n');
         auto line=body.substr(0,e);
         body.remove_prefix(e+1);
-        if(raw.contains(line)) continue;
+        if(reuse && raw.contains(line)) continue;
         auto t=line.find('\t');
         if(t==line.npos) return false;
         auto u=line.find('\t',t+1);
@@ -80,13 +82,29 @@ __attribute__((noinline)) static bool canonicalize(string_view frame,string& out
            !std::all_of(repo.begin(),repo.end(),repo_char)||
            sha.size()!=40||!std::all_of(sha.begin(),sha.end(),sha_char)||
            !path_bytes_ok(path)||!components(path)||!utf8(path)) return false;
-        raw.insert(line);
+        if(reuse) raw.insert(line);
         string key(line);
         for(size_t i=0;i<repo.size();++i) if(key[i]>='A'&&key[i]<='Z') key[i]+=32;
         if(seen.insert(key).second) {out+=key;out+='\n';}
     }
     return true;
 }
+extern "C" uint32_t apnc_abi_version() noexcept { return 1; }
+extern "C" int32_t apnc_canonicalize(const uint8_t* input,size_t len,uint8_t* output,
+                                    size_t capacity,size_t* written,uint32_t reuse) noexcept {
+    if(!written) return 3;
+    *written=0;
+    if(!input||!output||len>max_input||capacity>max_input||reuse>1) return 3;
+    try {
+        string result;
+        if(!canonicalize(string_view(reinterpret_cast<const char*>(input),len),result,reuse==1)) return 2;
+        if(result.size()>capacity) return 4;
+        std::memcpy(output,result.data(),result.size());
+        *written=result.size();
+        return 0;
+    } catch(...) {return 3;}
+}
+#ifndef AP_FFI_ONLY
 int main(int argc,char** argv) {
     size_t loops=0;
     if(argc!=1) {
@@ -121,3 +139,5 @@ int main(int argc,char** argv) {
     std::cout.write(out.data(),static_cast<std::streamsize>(out.size()));
     return std::cout?0:3;
 }
+
+#endif
