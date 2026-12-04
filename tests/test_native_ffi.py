@@ -1,0 +1,44 @@
+"""FFI boundary tests. Libraries are supplied by the isolated experiment CI."""
+import ctypes
+import hashlib
+import unittest
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from autopilot.native_ffi import NativeIdentity
+
+class FfiBoundaryTests(unittest.TestCase):
+    def test_digest_rejected_before_loading(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)/"untrusted.so"
+            p.write_bytes(b"fixture")
+            with patch("ctypes.CDLL") as load:
+                with self.assertRaises(ValueError):
+                    NativeIdentity(p,expected_sha256="0"*64)
+                load.assert_not_called()
+
+    def test_abi_mismatch_rejected(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)/"fixture.so"
+            p.write_bytes(b"fixture")
+            with patch("ctypes.CDLL") as load:
+                load.return_value.apnc_abi_version.return_value=99
+                with self.assertRaises(ValueError):
+                    NativeIdentity(p,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+
+    def test_adapter_bounds_and_status(self):
+        obj=NativeIdentity.__new__(NativeIdentity)
+        def fake(frame,n,output,capacity,written,reuse):
+            self.assertEqual(frame,b"APNC1\n")
+            self.assertEqual(n,capacity)
+            ctypes.memmove(output,frame,n)
+            ctypes.cast(written,ctypes.POINTER(ctypes.c_size_t))[0]=n
+            return 0
+        obj.call=fake
+        self.assertEqual(obj.canonicalize(b"APNC1\n"),b"APNC1\n")
+        with self.assertRaises(ValueError): obj.canonicalize(b"x"*1048577)
+        with self.assertRaises(TypeError): obj.canonicalize(b"APNC1\n",reuse=1)
+        obj.call=lambda *args:2
+        with self.assertRaises(ValueError): obj.canonicalize(b"bad")
+        obj.call=lambda *args:3
+        with self.assertRaises(RuntimeError): obj.canonicalize(b"bad")

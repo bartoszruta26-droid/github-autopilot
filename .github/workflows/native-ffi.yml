@@ -1,0 +1,65 @@
+name: APNC1 shared library FFI comparison
+on:
+  push:
+    branches:
+      - 'feat/0.42-ffi-native-comparison'
+  pull_request:
+    paths:
+      - 'native/identity/**'
+      - 'autopilot/native_ffi*.py'
+      - 'tests/test_native_ffi.py'
+      - '.github/workflows/native-ffi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and toolchain
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          test "$(uname -m)" = x86_64
+          test -z "$(git status --porcelain --untracked-files=all)"
+          mkdir -p .ffi-evidence
+          git rev-parse HEAD > .ffi-evidence/source-sha.txt
+          rustc --version --verbose > .ffi-evidence/rustc.txt
+          g++ --version > .ffi-evidence/gcc.txt
+          lscpu > .ffi-evidence/cpu.txt
+          python --version > .ffi-evidence/python.txt
+      - name: Build shared libraries and test adapter
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_native_ffi.py -v
+          cargo test --offline --locked --manifest-path native/identity/Cargo.toml
+          cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY native/identity/cpp/main.cpp -o .ffi-evidence/cpp.so
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY -DAP_USE_ASM native/identity/cpp/main.cpp native/identity/cpp/path_scan_x86_64.S -o .ffi-evidence/cpp-asm.so
+      - name: Differential tests, ABI boundary and warm FFI timings
+        run: |
+          set -euo pipefail
+          rust=native/identity/target/release/libautopilot_native_identity.so
+          cpp=.ffi-evidence/cpp.so
+          asm=.ffi-evidence/cpp-asm.so
+          python -m autopilot.native_ffi_compare --rust "$rust" --rust-sha256 "$(sha256sum "$rust" | cut -d ' ' -f1)" --cpp "$cpp" --cpp-sha256 "$(sha256sum "$cpp" | cut -d ' ' -f1)" --asm "$asm" --asm-sha256 "$(sha256sum "$asm" | cut -d ' ' -f1)" --source-sha "$(git rev-parse HEAD)" --repeats 11 > .ffi-evidence/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apnc1-ffi-${{ github.run_id }}
+          path: |
+            .ffi-evidence/*.json
+            .ffi-evidence/*.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
