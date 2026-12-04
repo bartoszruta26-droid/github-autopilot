@@ -224,6 +224,9 @@ class LocalCoordinator:
                        "WHEN NEW.state != OLD.state THEN 'TRANSITION' ELSE 'REVISION' END); END")
 
     def _check_file(self):
+        parent = self.path.parent.stat()
+        if parent.st_uid != os.geteuid() or parent.st_mode & 0o077:
+            raise ValueError("Coordinator directory must remain owner-only")
         info = self.path.lstat()
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
                 or info.st_nlink != 1 or info.st_mode & 0o077):

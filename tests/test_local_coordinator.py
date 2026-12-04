@@ -808,3 +808,16 @@ class ReceiptIntegrityTests(unittest.TestCase):
         self.submit(b["taskKey"], generation=2)
         with self.assertRaisesRegex(CoordinatorConflict, "already credited"):
             self.verify(b["taskKey"], evidence_id="different-proof")
+
+class StoreBoundaryTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+
+    def test_directory_permissions_are_rechecked_for_existing_instance(self):
+        self.register()
+        self.path.parent.chmod(0o755)
+        try:
+            with self.assertRaisesRegex(ValueError, "directory"):
+                self.register(session_id="other")
+        finally:
+            self.path.parent.chmod(0o700)
