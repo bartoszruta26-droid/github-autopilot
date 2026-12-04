@@ -1,0 +1,62 @@
+import unittest
+from autopilot.native_identity import canonicalize_frame, MAGIC, MAX_INPUT, MAX_ROWS
+
+SHA=b"a"*40
+def row(repo=b"Owner/Repo",sha=SHA,path=b"src/a.py"):
+    return b"\t".join((repo,sha,path))+b"\n"
+
+class NativeIdentityReferenceTests(unittest.TestCase):
+    def test_stable_dedup_case_and_unicode(self):
+        path="źródła/Łódź.py".encode()
+        frame=MAGIC+row(path=path)+row(path=b"b")+row(repo=b"owner/repo",path=path)
+        self.assertEqual(canonicalize_frame(frame),MAGIC+row(repo=b"owner/repo",path=path)+row(repo=b"owner/repo",path=b"b"))
+        self.assertEqual(canonicalize_frame(MAGIC),MAGIC)
+
+    def test_invalid_framing_identity_and_encoding(self):
+        for frame in (b"APNC2\n",MAGIC+row()[:-1],MAGIC+b"\n",MAGIC+row(repo=b"../repo"),
+                      MAGIC+row(sha=b"A"*40),MAGIC+row(path=b"a/../b"),MAGIC+row(path=b"x\x00"),
+                      MAGIC+row(path=b"x\xff"),MAGIC+row(path=b"a\\b"),MAGIC+row(path=b"a\rb")):
+            with self.subTest(frame=frame),self.assertRaises(ValueError):
+                canonicalize_frame(frame)
+
+    def test_resource_limits(self):
+        with self.assertRaises(ValueError):
+            canonicalize_frame(MAGIC+b"x"*MAX_INPUT)
+        with self.assertRaises(ValueError):
+            canonicalize_frame(MAGIC+row()*(MAX_ROWS+1))
+        self.assertEqual(canonicalize_frame(MAGIC+row()*MAX_ROWS),MAGIC+row(repo=b"owner/repo"))
+
+    def test_equal_function_memoized_variant_preserves_complete_wire_contract(self):
+        from autopilot.native_identity import canonicalize_frame_memoized
+        good=MAGIC+row()*9+row(repo=b"owner/repo")+row(path="Łódź.py".encode())
+        self.assertEqual(canonicalize_frame_memoized(good),canonicalize_frame(good))
+        for bad in (good+row(path=b"../x"),good+b"\n",MAGIC+row()*(MAX_ROWS+1)):
+            for fn in (canonicalize_frame,canonicalize_frame_memoized):
+                with self.subTest(fn=fn.__name__),self.assertRaises(ValueError):
+                    fn(bad)
+
+    def test_comparison_includes_optimized_python_not_just_uncached_oracle(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from autopilot.native_identity_check import benchmark
+        # Fixture simulates the native response solely to exercise report shape.
+        with patch("autopilot.native_identity_check.invoke",
+                   side_effect=lambda binary,frame: SimpleNamespace(
+                       returncode=0,stdout=canonicalize_frame(frame))):
+            report=benchmark("fixture",9,3,3)
+        self.assertEqual(set(report["timings"]),{"python","pythonMemoized","rustProcess"})
+        self.assertTrue(report["equivalent"])
+        self.assertGreater(report["rustVsMemoizedMedianRatio"],0)
+
+    def test_native_review_uses_predeclared_median_tail_and_evidence_gates(self):
+        from autopilot.native_identity_check import local_review
+        def report(median=50,p95=70,samples=7,equivalent=True):
+            return {"equivalent":equivalent,"timings":{
+                "pythonMemoized":{"medianNs":100,"p95Ns":120,"samples":7},
+                "rustProcess":{"medianNs":median,"p95Ns":p95,"samples":samples}}}
+        self.assertEqual(local_review(report(),115),"REPEAT_LOCAL_EXPERIMENT")
+        self.assertEqual(local_review(report(median=90),115),"KEEP_PYTHON")
+        self.assertEqual(local_review(report(p95=121),115),"KEEP_PYTHON")
+        self.assertEqual(local_review(report(samples=6),115),"PARTIAL")
+        self.assertEqual(local_review(report(equivalent=False),115),"PARTIAL")
+        self.assertEqual(local_review(report(),114),"PARTIAL")
