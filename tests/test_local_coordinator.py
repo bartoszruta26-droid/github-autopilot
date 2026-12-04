@@ -602,6 +602,7 @@ class EventLedgerTests(unittest.TestCase):
             db.execute("DROP TRIGGER task_event_insert")
             db.execute("DROP TRIGGER task_event_update")
             db.execute("DROP TABLE task_events")
+            db.execute("DELETE FROM coordinator_meta WHERE name='events-v1'")
         self.store = LocalCoordinator(self.path)
         self.store = LocalCoordinator(self.path)
         self.assertEqual(self.rows(), [(1,"CLAIMED",1,"BASELINE")])
@@ -647,7 +648,7 @@ class EventLedgerTests(unittest.TestCase):
             db.execute("UPDATE task_events SET head=? WHERE revision=2", ("b"*40,))
         self.assertIn("CURRENT_STATE_MISMATCH", audit()["reasons"])
 
-    def test_legacy_baseline_not_misreported_as_complete_history(self):
+    def test_restart_does_not_replace_deleted_history_with_baseline(self):
         a = self.task_record()
         self.claim(a["taskKey"])
         import sqlite3
@@ -656,8 +657,18 @@ class EventLedgerTests(unittest.TestCase):
         self.store = LocalCoordinator(self.path)
         result = self.store.audit_event_history(self.register(), a["taskKey"],
                                                worker_id="worker-a", authorized=True)
-        self.assertTrue(result["consistent"])
+        self.assertFalse(result["consistent"])
         self.assertFalse(result["historyComplete"])
+        self.assertEqual(result["reasons"], ["MISSING_HISTORY"])
+
+    def test_initialized_event_table_cannot_disappear_silently(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TRIGGER task_event_insert")
+            db.execute("DROP TRIGGER task_event_update")
+            db.execute("DROP TABLE task_events")
+        with self.assertRaisesRegex(CoordinatorConflict, "Event ledger"):
+            LocalCoordinator(self.path)
 
 class SchedulerTests(unittest.TestCase):
     setUp = SessionRegistryTests.setUp

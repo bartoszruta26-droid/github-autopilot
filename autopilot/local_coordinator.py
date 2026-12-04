@@ -178,14 +178,21 @@ class LocalCoordinator:
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
                        "evidence TEXT NOT NULL, actor TEXT REFERENCES sessions(key), "
                        "PRIMARY KEY(task,revision))")
+            had_events = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_events'").fetchone() is not None
+            event_version = db.execute("SELECT version FROM coordinator_meta WHERE name='events-v1'").fetchone()
+            if event_version is not None and (event_version[0] != 1 or not had_events):
+                raise CoordinatorConflict("Event ledger missing or unsupported")
             db.execute("CREATE TABLE IF NOT EXISTS task_events "
                        "(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL REFERENCES tasks(key), "
                        "revision INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, "
                        "head TEXT NOT NULL, kind TEXT NOT NULL, UNIQUE(task,revision))")
-            # Existing databases get a snapshot baseline, not fabricated history.
-            db.execute("INSERT INTO task_events(task,revision,state,attempts,head,kind) "
-                       "SELECT key,revision,state,attempts,head,'BASELINE' FROM tasks "
-                       "WHERE NOT EXISTS (SELECT 1 FROM task_events WHERE task=tasks.key)")
+            # Only a genuinely pre-ledger database receives a baseline.
+            # Missing history in an already initialized ledger is not repaired.
+            if event_version is None:
+                if not had_events:
+                    db.execute("INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                               "SELECT key,revision,state,attempts,head,'BASELINE' FROM tasks")
+                db.execute("INSERT INTO coordinator_meta VALUES ('events-v1',1)")
             db.execute("CREATE TRIGGER IF NOT EXISTS task_event_insert AFTER INSERT ON tasks "
                        "BEGIN INSERT INTO task_events(task,revision,state,attempts,head,kind) "
                        "VALUES (NEW.key,NEW.revision,NEW.state,NEW.attempts,NEW.head,'REGISTER'); END")
