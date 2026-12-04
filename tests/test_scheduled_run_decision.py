@@ -329,3 +329,10 @@ class StrictCommittedRepairTests(unittest.TestCase):
                                                12: second})
             self.assertFalse(result["eligibleForVerifiedCount"])
             self.assertEqual(result["nextAction"], "OBSERVE_EXACT_CI")
+
+    def test_reused_job_id_cannot_be_counted_as_another_workflow(self):
+        first = self.observation(11, 101)
+        second = self.observation(12, 102)
+        second["jobs"][0]["id"] = first["jobs"][0]["id"]
+        with self.assertRaisesRegex(ValueError, "Duplicate job"):
+            self.decide(observations={11: first, 12: second})
