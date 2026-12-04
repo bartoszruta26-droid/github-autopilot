@@ -28,6 +28,7 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_work_store.py", "test_work_evidence.py", "test_work_transport.py", "test_work_watchdog.py",
                       "test_local_coordinator.py",
                       "test_multi_repo.py", "test_time_budget.py", "test_portfolio_budget.py",
+                      "test_benchmark.py", "test_performance_trace.py", "test_performance_gate.py",
                       "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py",
                       "test_scheduled_start.py", "test_scheduled_run_decision.py",
                       "test_schedule_prompt.py", "test_code_repair.py", "test_skill_audit.py",
