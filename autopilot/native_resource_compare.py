@@ -11,7 +11,7 @@ import resource
 import time
 
 from autopilot.native_compare import summarize
-from autopilot.native_ffi import NativeIdentity, reference_checked
+from autopilot.native_ffi import NativeIdentity
 from autopilot.native_ffi_compare import differential, boundary
 from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized
 from autopilot.native_parallel_compare import fixtures, verified_batch
@@ -26,7 +26,7 @@ def measure_resources(fn, dimensions, workers, repeats):
     if platform.system()!="Linux":
         raise RuntimeError("RSS units only defined here for Linux")
     affinity=len(os.sched_getaffinity(0))
-    if type(workers) is not int or workers not in (1,4) or workers>affinity or not 11<=repeats<=31:
+    if type(workers) is not int or workers not in (1,4) or workers>affinity or type(repeats) is not int or not 11<=repeats<=31:
         raise ValueError("Invalid worker count or sample budget")
     frames=fixtures(*dimensions)
     expected=tuple(map(canonicalize_frame,frames))
@@ -68,6 +68,15 @@ def measure_resources(fn, dimensions, workers, repeats):
             "peakRssKiB":peak,"rssScope":"whole isolated Linux process, includes interpreter, library and fixtures",
             "energyJoules":None,"temperatureC":None,"hostSpeedup":None,"productionEnabled":False}
 
+def check_modes(fn,lib):
+    # The differential harness is the independent oracle; don't prevalidate
+    # invalid frames in Python before calling the native rejection path.
+    checks={"python":fn} if lib is None else {
+        str(reuse):lambda x,reuse=reuse:lib.canonicalize(x,reuse=reuse)
+        for reuse in (True,False)}
+    return differential(checks)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend",choices=("python","rust","cpp","optimized"),required=True)
@@ -107,9 +116,7 @@ def main():
           "affinityCpuCount":len(os.sched_getaffinity(0)),
           "logicalCpuCount":os.cpu_count()}
     if args.check_only:
-        checks={"python":fn} if lib is None else {
-            str(reuse):lambda x,reuse=reuse:reference_checked(lib,x,reuse=reuse) for reuse in (True,False)}
-        base.update({"checkOnly":True,"referenceCasesPerMode":differential(checks),
+        base.update({"checkOnly":True,"referenceCasesPerMode":check_modes(fn,lib),
                      "boundaryChecks":None if lib is None else boundary(lib)})
     else:
         base.update(measure_resources(fn,WORKLOADS[args.workload],args.workers,11))
