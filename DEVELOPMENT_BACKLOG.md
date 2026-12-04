@@ -86,7 +86,7 @@ L-01..L-07 przeniesiono do zakresu 0.39.5 na wyraźne polecenie użytkownika. Sz
 | L-10 | 0.1x–0.3x | Macierz wszystkich E01–ostatni identyfikator evaluation.md: środowisko, SHA, wynik, dowód lub NOT_RUN. |
 
 ## Dalsza roadmapa
-0.41 kontrolowane uczenie się procedur i portfel; 0.42 profile programistyczne/edukacyjne; 0.43 przenośność i opcjonalny GitLab; 0.44 wydajność i pomiary Chat/Work/mobile; 1.0 RC testy integracyjne, licencje i A/B; 1.0 audyt końcowy.
+Aktualna kolejność: 0.41 pomiary i optymalizacja przepustowości, 0.42 rdzeń natywny, 0.43 CPU/SIMD/ASM/WASM, 0.44 GPU/NPU/ONNX i adaptacyjny runtime; 0.45 kontrolowane uczenie się procedur i portfel (dawne 0.41), 0.46 profile programistyczne/edukacyjne (dawne 0.42), 0.47 przenośność i opcjonalny GitLab (dawne 0.43); 1.0 RC testy integracyjne, licencje i A/B; 1.0 audyt końcowy. Zachowany zakres wcześniejszego 0.44 w etapach 0.41–0.44.
 
 
 ## Ujednolicona numeracja AP-001–AP-096 (projekt reorganizacji)
@@ -108,3 +108,21 @@ Dopisano AP-073–AP-096 do [jednolitej roadmapy](docs/development/UNIFIED_ROADM
 | 0.40.4 | AP-089–AP-092 | application-bridge, browser-operator, plugin-composer, parallel-task-manager |
 | 0.40.6 | AP-093–AP-093 | onnx-runtime-manager |
 | 0.40.8 | AP-094–AP-096 | multimedia-production, course-production-engine, knowledge-research-engine |
+
+## AP-097–AP-132 — zatwierdzona kolejka wydajności i architektury hybrydowej
+36 nowych pakietów PROPOSED, 132 pakiety łącznie. Szczegóły: [MD](docs/development/UNIFIED_ROADMAP_039_040.md), [JSON](docs/development/UNIFIED_ROADMAP_039_040.json). Stare 96 ID niezmienione. Etapy 0.40.0–0.40.9 nie są przesuwane. Dopuszczalna praca pomiarowa na izolowanej gałęzi wcześniej, ale bez omijania bramek integracyjnych. Zadania optymalizacyjne nie obniżają wymagań dowodowych; nie deklarować osiągniętej wydajności bez benchmarków.
+
+| Wersja | Zakres | Identyfikatory | Pakiety |
+|---|---|---|---:|
+| 0.41.0 | Pomiary i profilowanie end-to-end | AP-097–AP-099 | 3 |
+| 0.41.1 | Optymalizacja komunikacji i kontekstu | AP-100–AP-102 | 3 |
+| 0.41.2 | Przyrostowa analiza i bezpieczna równoległość | AP-103–AP-105 | 3 |
+| 0.42.0 | Rust Native Execution Core — projekt i prototyp | AP-106–AP-108 | 3 |
+| 0.42.1 | Integracja natywna i wydania wieloplatformowe | AP-109–AP-111 | 3 |
+| 0.43.0 | CPU, SIMD i selektywny ASM | AP-112–AP-114 | 3 |
+| 0.43.1 | Dane binarne, dokumenty i audio | AP-115–AP-117 | 3 |
+| 0.44.0 | GPU, NPU i lokalna inferencja | AP-118–AP-120 | 3 |
+| 0.44.1 | Adaptacyjny wybór runtime i pomiar mobilny | AP-121–AP-123 | 3 |
+| 0.45.0 | Kontrolowane uczenie się procedur — dawny zakres 0.41 | AP-124–AP-126 | 3 |
+| 0.46.0 | Profile programistyczne i edukacyjne — dawny zakres 0.42 | AP-127–AP-129 | 3 |
+| 0.47.0 | Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43 | AP-130–AP-132 | 3 |
