@@ -40,6 +40,15 @@ jobs:
             sha256sum /tmp/apnc-simd > ".simd-evidence/binary-$profile.txt"
             /tmp/apnc-simd > ".simd-evidence/samples-$profile.csv"
           done
+          pgo_dir="$(mktemp -d)"
+          trap 'rm -rf "$pgo_dir"' EXIT
+          /usr/bin/time -f '%e' -o .simd-evidence/pgo-instrument-build.txt g++ -std=c++20 -O3 -Wall -Wextra -Werror -fprofile-generate="$pgo_dir" native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd-pgo
+          /usr/bin/time -f '%e' -o .simd-evidence/pgo-training-seconds.txt /tmp/apnc-simd-pgo --train > .simd-evidence/pgo-training.txt
+          find "$pgo_dir" -type f -name '*.gcda' -print0 | sort -z | xargs -0 -r sha256sum > .simd-evidence/pgo-profile-digests.txt
+          test -s .simd-evidence/pgo-profile-digests.txt
+          /usr/bin/time -f '%e' -o .simd-evidence/build-O3-pgo.txt g++ -std=c++20 -O3 -Wall -Wextra -Werror -Werror=missing-profile -fprofile-use="$pgo_dir" -fprofile-correction native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd-pgo
+          sha256sum /tmp/apnc-simd-pgo > .simd-evidence/binary-O3-pgo.txt
+          /tmp/apnc-simd-pgo > .simd-evidence/samples-O3-pgo.csv
           g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd-sanitized
           ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/apnc-simd-sanitized > /tmp/apnc-sanitized.csv
       - name: Summarize measured timings
@@ -49,7 +58,7 @@ jobs:
           from pathlib import Path
           root=Path(".simd-evidence")
           profiles={}
-          for profile in ("O2","O3","O3-lto"):
+          for profile in ("O2","O3","O3-lto","O3-pgo"):
               lines=(root/f"samples-{profile}.csv").read_text().splitlines()
               index=lines.index("length,variant,sample,ns_per_call")
               assert lines[0] in ("avx2_available,0","avx2_available,1")
@@ -82,7 +91,14 @@ jobs:
               assert len(digest)==64 and all(c in "0123456789abcdef" for c in digest)
               profiles[profile]={"avx2Available":available,"avx512bwAvailable":wide,"verifiedCases":counts,"buildSeconds":build,"binarySha256":digest,"report":report}
           assert len({(p["avx2Available"],p["avx512bwAvailable"]) for p in profiles.values()})==1
-          result={"schema":"APNC1-SIMD-2","observation":"SYNTHETIC","sourceSha":(root/"source-sha.txt").read_text().strip(),"profiles":profiles,"productionEnabled":False,"hostSpeedup":None,"adaptiveThresholdsExperimental":{"avx2":64,"avx512bw":256}}
+          train_line=(root/"pgo-training.txt").read_text().strip().split(",")
+          assert train_line[0]=="training_calls" and len(train_line)==2
+          calls=int(train_line[1])
+          assert calls==7*4096*len(profiles["O3-pgo"]["verifiedCases"])
+          train_seconds=float((root/"pgo-training-seconds.txt").read_text())
+          instrument_seconds=float((root/"pgo-instrument-build.txt").read_text())
+          assert all(math.isfinite(x) and x>=0 for x in (train_seconds,instrument_seconds))
+          result={"schema":"APNC1-SIMD-3","observation":"SYNTHETIC","sourceSha":(root/"source-sha.txt").read_text().strip(),"profiles":profiles,"productionEnabled":False,"hostSpeedup":None,"adaptiveThresholdsExperimental":{"avx2":64,"avx512bw":256},"pgo":{"trainingLengths":[19,37,79,181,509,997,3071],"trainingCalls":calls,"trainingSeconds":train_seconds,"instrumentBuildSeconds":instrument_seconds,"measurementSeparate":True}}
           (root/"report.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
           print(json.dumps(result,allow_nan=False))
           PY
