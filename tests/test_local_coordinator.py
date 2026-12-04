@@ -939,3 +939,40 @@ class CompletionBoundaryTests(unittest.TestCase):
                        ("f"*64,a["taskKey"]))
         with self.assertRaisesRegex(CoordinatorConflict, "already contains"):
             self.verify(a["taskKey"])
+
+class AdmissionWindowTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def fake_clock(self):
+        self.now = 1_000_000_000
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+
+    def open(self, **kw):
+        return self.store.open_admission(self.register(), **{
+            "worker_id":"worker-a", "run_id":"run-a", "duration_seconds":60,
+            "start_limit":3, "reserve_seconds":5, "authorized":True, **kw})
+
+    def test_open_is_idempotent_and_cannot_reset_live_window(self):
+        self.fake_clock()
+        key = self.open()
+        self.assertEqual(self.open(), key)
+        with self.assertRaises(CoordinatorConflict):
+            self.open(start_limit=4)
+        with self.assertRaisesRegex(CoordinatorConflict, "still active"):
+            self.open(run_id="run-b")
+        self.now += 60*10**9
+        self.assertNotEqual(self.open(run_id="run-b"), key)
+
+    def test_admission_rejects_bad_limits_and_unresolved_branch(self):
+        for kw in ({"duration_seconds":0}, {"start_limit":True}, {"reserve_seconds":60}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.open(**kw)
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "unresolved"):
+            self.open()

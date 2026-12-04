@@ -212,6 +212,11 @@ class LocalCoordinator:
                        "expires_ns INTEGER NOT NULL)")
             if lease_version is None:
                 db.execute("INSERT INTO coordinator_meta VALUES ('leases-v1',1)")
+            db.execute("CREATE TABLE IF NOT EXISTS admission_windows "
+                       "(key TEXT PRIMARY KEY, repository TEXT NOT NULL, branch TEXT NOT NULL, "
+                       "opened_ns INTEGER NOT NULL, deadline_ns INTEGER NOT NULL, "
+                       "start_limit INTEGER NOT NULL, starts INTEGER NOT NULL, reserve_seconds INTEGER NOT NULL)")
+            db.execute("CREATE INDEX IF NOT EXISTS admission_scope ON admission_windows(repository,branch,opened_ns)")
             db.execute("CREATE TABLE IF NOT EXISTS task_replans "
                        "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
@@ -923,3 +928,39 @@ class LocalCoordinator:
                     "registeredSessions": sessions, "reservedAttempts": attempts,
                     "retainedEvents": events, "verifiedResults": verified,
                     "scope": "LOCAL_DATABASE_ONLY"}
+
+    def open_admission(self, session_key, *, worker_id, run_id, duration_seconds,
+                       start_limit, reserve_seconds=0, authorized):
+        """Open an explicitly authorized local branch-wide admission window.
+
+        A live window cannot be reset by a second session. This is a local
+        policy, not a provider quota or a reservation of external capacity.
+        """
+        _authorized(authorized)
+        validate_session_id(run_id)
+        _lease_seconds(duration_seconds)
+        if type(start_limit) is not int or not 1 <= start_limit <= 1000:
+            raise ValueError("Expected start limit 1–1000")
+        if type(reserve_seconds) is not int or not 0 <= reserve_seconds < duration_seconds:
+            raise ValueError("Invalid admission reserve")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            scope = (session["repository"], session["branch"])
+            key = _digest("admission-v1", *scope, run_id)
+            now = self._now(db)
+            existing = db.execute("SELECT * FROM admission_windows WHERE key=?", (key,)).fetchone()
+            if existing is not None:
+                if (existing["deadline_ns"]-existing["opened_ns"] != duration_seconds*10**9
+                        or existing["start_limit"] != start_limit
+                        or existing["reserve_seconds"] != reserve_seconds):
+                    raise CoordinatorConflict("Admission identity already bound")
+                return key
+            if db.execute("SELECT 1 FROM admission_windows WHERE repository=? AND branch=? "
+                          "AND deadline_ns>?", (*scope, now)).fetchone():
+                raise CoordinatorConflict("Admission window still active")
+            if db.execute("SELECT 1 FROM tasks WHERE repository=? AND branch=? "
+                          "AND state IN ('CLAIMED','VERIFY','QUARANTINED')", scope).fetchone():
+                raise CoordinatorConflict("Branch has an unresolved claim")
+            db.execute("INSERT INTO admission_windows VALUES (?,?,?,?,?,?,0,?)",
+                       (key,*scope,now,now+duration_seconds*10**9,start_limit,reserve_seconds))
+            return key
