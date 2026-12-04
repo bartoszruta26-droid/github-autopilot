@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import sqlite3
 import stat
+import time
 
 from autopilot.concurrency import session_state_key, validate_session_id
 from autopilot.operation_guard import verify_write
@@ -58,10 +59,25 @@ def _revision(value):
     return value
 
 
+def _lease_seconds(value):
+    if type(value) is not int or not 1 <= value <= 3600:
+        raise ValueError("Expected lease duration of 1–3600 seconds")
+    return value
+
+
+def _fence(value):
+    if type(value) is not int or not 1 <= value < 2**63:
+        raise ValueError("Expected positive fencing generation")
+    return value
+
+
 class LocalCoordinator:
     """Dedicated, durable SQLite registry with explicit local scope."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, clock_ns=None):
+        if clock_ns is not None and not callable(clock_ns):
+            raise TypeError("Clock must be callable")
+        self._clock_ns = time.time_ns if clock_ns is None else clock_ns
         path = Path(path)
         if path.is_symlink() or not path.parent.is_dir():
             raise ValueError("Expected a dedicated database in a private directory")
@@ -104,6 +120,17 @@ class LocalCoordinator:
                        "(task TEXT REFERENCES tasks(key), attempt INTEGER NOT NULL, "
                        "evidence TEXT NOT NULL, verifier TEXT NOT NULL REFERENCES sessions(key), "
                        "PRIMARY KEY(task,attempt))")
+            db.execute("CREATE TABLE IF NOT EXISTS coordinator_clock "
+                       "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_ns INTEGER NOT NULL)")
+            db.execute("INSERT OR IGNORE INTO coordinator_clock VALUES (1,0)")
+            db.execute("CREATE TABLE IF NOT EXISTS branch_fences "
+                       "(repository TEXT NOT NULL, branch TEXT NOT NULL, "
+                       "generation INTEGER NOT NULL, PRIMARY KEY(repository,branch))")
+            db.execute("CREATE TABLE IF NOT EXISTS task_leases "
+                       "(task TEXT PRIMARY KEY REFERENCES tasks(key), "
+                       "attempt INTEGER NOT NULL, generation INTEGER NOT NULL, "
+                       "issued_ns INTEGER NOT NULL, heartbeat_ns INTEGER NOT NULL, "
+                       "expires_ns INTEGER NOT NULL)")
 
     def _check_file(self):
         info = self.path.lstat()
@@ -126,6 +153,42 @@ class LocalCoordinator:
             raise
         finally:
             db.close()
+
+    def _now(self, db):
+        """Read the coordinator clock inside the transaction; reject rollback."""
+        now = self._clock_ns()
+        if type(now) is not int or not 0 < now < 2**63 - 3600*10**9:
+            raise ValueError("Invalid coordinator clock")
+        last = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()[0]
+        if now < last:
+            raise CoordinatorConflict("Coordinator clock regressed")
+        db.execute("UPDATE coordinator_clock SET last_ns=? WHERE singleton=1", (now,))
+        return now
+
+    @staticmethod
+    def _lease(db, task_key):
+        row = db.execute("SELECT * FROM task_leases WHERE task=?", (task_key,)).fetchone()
+        if row is None:
+            return None
+        return {"generation": row["generation"], "attempt": row["attempt"],
+                "issuedNs": row["issued_ns"], "heartbeatNs": row["heartbeat_ns"],
+                "expiresNs": row["expires_ns"]}
+
+    def _issue_lease(self, db, row, seconds):
+        now = self._now(db)
+        resource = (row["repository"], row["branch"])
+        old = db.execute("SELECT generation FROM branch_fences WHERE repository=? AND branch=?",
+                         resource).fetchone()
+        generation = 1 if old is None else _fence(old[0]+1)
+        db.execute("INSERT INTO branch_fences VALUES (?,?,?) "
+                   "ON CONFLICT(repository,branch) DO UPDATE SET generation=excluded.generation",
+                   (*resource, generation))
+        db.execute("INSERT INTO task_leases VALUES (?,?,?,?,?,?) "
+                   "ON CONFLICT(task) DO UPDATE SET attempt=excluded.attempt, "
+                   "generation=excluded.generation, issued_ns=excluded.issued_ns, "
+                   "heartbeat_ns=excluded.heartbeat_ns, expires_ns=excluded.expires_ns",
+                   (row["key"], row["attempts"]+1, generation, now, now, now+seconds*10**9))
+        return self._lease(db, row["key"])
 
     @staticmethod
     def _session(db, session_key, worker_id):
@@ -215,14 +278,16 @@ class LocalCoordinator:
         _authorized(authorized)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
-            return self._view(self._task(db, task_key, session))
+            row = self._task(db, task_key, session)
+            return {**self._view(row), "lease": self._lease(db, row["key"])}
 
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
-              observed_head, authorized):
+              observed_head, authorized, lease_seconds=300):
         """Atomically reserve one task and branch; no external effect is invoked."""
         _authorized(authorized)
         _revision(expected_revision)
         _sha(observed_head)
+        _lease_seconds(lease_seconds)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
@@ -242,7 +307,8 @@ class LocalCoordinator:
                 (session["key"], row["key"], expected_revision))
             if changed.rowcount != 1:
                 raise CoordinatorConflict("Task revision changed")
-            return self._view(self._task(db, task_key, session))
+            lease = self._issue_lease(db, row, lease_seconds)
+            return {**self._view(self._task(db, task_key, session)), "lease": lease}
 
     @staticmethod
     def _require_owner(row, session, revision, states):
@@ -261,15 +327,20 @@ class LocalCoordinator:
             raise PermissionError("Independent verifier required")
 
     def submit_result(self, session_key, task_key, *, worker_id,
-                      expected_revision, result_head, authorized):
-        """Record a reported commit; keep the branch reserved for verification."""
+                      expected_revision, generation, result_head, authorized):
+        """Record a live owner result, or quarantine if its lease has expired."""
         _authorized(authorized)
         _revision(expected_revision)
         _sha(result_head)
+        _fence(generation)
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
-            self._require_owner(row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            lease = self._assert_fence(db, row, generation)
+            if self._now(db) >= lease["expiresNs"]:
+                self._expire(db, row)
+                return self._view(self._task(db, task_key, session))
             if result_head == row["head"]:
                 raise CoordinatorConflict("No new commit; reconcile rather than report success")
             db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
@@ -328,7 +399,7 @@ class LocalCoordinator:
 
     def reconcile_absence(self, session_key, task_key, *, worker_id,
                           expected_revision, observed_head, effect_absent,
-                          evidence_id, authorized, authenticated):
+                          executor_stopped, evidence_id, authorized, authenticated):
         """Release only after independent, authoritative absence of all effects.
 
         A matching HEAD alone cannot prove absence. A trusted verifier must
@@ -339,13 +410,13 @@ class LocalCoordinator:
         _revision(expected_revision)
         _sha(observed_head)
         validate_session_id(evidence_id)
-        if type(effect_absent) is not bool:
-            raise ValueError("Explicit absence observation required")
+        if type(effect_absent) is not bool or type(executor_stopped) is not bool:
+            raise ValueError("Explicit absence and executor-stop observations required")
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             self._require_verifier(db, row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
-            if not effect_absent or observed_head != row["head"]:
+            if not effect_absent or not executor_stopped or observed_head != row["head"]:
                 raise CoordinatorConflict("Effect absence or original HEAD unconfirmed")
             db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
                        (row["key"], row["attempts"], _digest("absence-v1", evidence_id),
@@ -353,4 +424,125 @@ class LocalCoordinator:
             state = "BLOCKED" if row["attempts"] >= 3 else "READY"
             db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
                        (state, row["key"]))
+            return self._view(self._task(db, task_key, session))
+
+    @staticmethod
+    def _assert_fence(db, row, generation):
+        _fence(generation)
+        lease = LocalCoordinator._lease(db, row["key"])
+        latest = db.execute("SELECT generation FROM branch_fences WHERE repository=? AND branch=?",
+                            (row["repository"], row["branch"])).fetchone()
+        if (lease is None or latest is None or lease["attempt"] != row["attempts"]
+                or lease["generation"] != generation or latest[0] != generation):
+            raise CoordinatorConflict("Stale or missing fencing generation")
+        return lease
+
+    @staticmethod
+    def _expire(db, row):
+        db.execute("UPDATE tasks SET state='QUARANTINED', revision=revision+1 WHERE key=?",
+                   (row["key"],))
+
+    def heartbeat(self, session_key, task_key, *, worker_id, expected_revision,
+                  generation, lease_seconds, authorized):
+        """Renew a live claim in one transaction; expiry retains branch exclusion.
+
+        A heartbeat increments revision, not attempts or fencing generation.
+        A claim cannot be prolonged past one hour after its original issue.
+        """
+        _authorized(authorized)
+        _revision(expected_revision)
+        _lease_seconds(lease_seconds)
+        _fence(generation)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            lease = self._assert_fence(db, row, generation)
+            now = self._now(db)
+            if now >= lease["expiresNs"]:
+                self._expire(db, row)
+            else:
+                deadline = min(lease["issuedNs"]+3600*10**9,
+                               max(lease["expiresNs"], now+lease_seconds*10**9))
+                db.execute("UPDATE task_leases SET heartbeat_ns=?, expires_ns=? WHERE task=?",
+                           (now, deadline, row["key"]))
+                db.execute("UPDATE tasks SET revision=revision+1 WHERE key=?", (row["key"],))
+            return {**self._view(self._task(db, task_key, session)),
+                    "lease": self._lease(db, row["key"])}
+
+    def inspect_claim(self, session_key, task_key, *, worker_id,
+                      expected_revision, authorized):
+        """Explicit scoped observation, not a timer or background reaper.
+
+        Expired or legacy claims without lease evidence become quarantined;
+        they are never returned directly to READY or given a new generation.
+        """
+        _authorized(authorized)
+        _revision(expected_revision)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            if row["revision"] != expected_revision:
+                raise CoordinatorConflict("Task revision changed")
+            lease = self._lease(db, row["key"])
+            now = self._now(db)
+            if row["state"] == "CLAIMED":
+                if lease is None or now >= lease["expiresNs"]:
+                    self._expire(db, row)
+                else:
+                    self._assert_fence(db, row, lease["generation"])
+            return {**self._view(self._task(db, task_key, session)),
+                    "lease": lease, "observedNs": now}
+
+    def check_fence(self, session_key, task_key, *, worker_id, expected_revision,
+                    generation, observed_head, authorized):
+        """Check local authority now; never grant or perform a remote write.
+
+        The target must still enforce fencing/CAS atomically with its mutation.
+        A successful check alone cannot eliminate a check-to-write race.
+        """
+        _authorized(authorized)
+        _revision(expected_revision)
+        _fence(generation)
+        _sha(observed_head)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_owner(row, session, expected_revision, ("CLAIMED",))
+            lease = self._assert_fence(db, row, generation)
+            now = self._now(db)
+            if now >= lease["expiresNs"]:
+                self._expire(db, row)
+                return {"allowedLocally": False, "reason": "LEASE_EXPIRED",
+                        "revision": expected_revision+1}
+            return {"allowedLocally": observed_head == row["head"],
+                    "reason": "LOCAL_CHECK_ONLY" if observed_head == row["head"] else "HEAD_CHANGED",
+                    "revision": expected_revision}
+
+    def reconcile_present(self, session_key, task_key, *, worker_id,
+                          expected_revision, observed_commit, observed_head,
+                          executor_stopped, evidence_id, authorized, authenticated):
+        """Independently adopt a late commit into VERIFY, never directly DONE."""
+        _authorized(authorized)
+        _authorized(authenticated)
+        _revision(expected_revision)
+        _sha(observed_commit)
+        _sha(observed_head)
+        validate_session_id(evidence_id)
+        if type(executor_stopped) is not bool:
+            raise ValueError("Explicit executor-stop observation required")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            self._require_verifier(db, row, session, expected_revision, ("QUARANTINED",))
+            if (not executor_stopped or observed_commit != observed_head
+                    or observed_commit == row["head"]):
+                raise CoordinatorConflict("Late effect or stopped executor not established")
+            db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
+                       (row["key"], observed_commit))
+            db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
+                       (row["key"], row["attempts"], _digest("present-v1", evidence_id),
+                        session["key"]))
+            db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
+                       (row["key"],))
             return self._view(self._task(db, task_key, session))
