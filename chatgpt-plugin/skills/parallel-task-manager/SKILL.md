@@ -1,0 +1,18 @@
+---
+name: parallel-task-manager
+description: Coordinate genuinely independent authorized work when the host exposes concurrent execution and appropriate isolation, leases and verification.
+---
+# Parallel task coordination — AP-092
+
+The github-batch-operator owns the canonical queue and deadline. This profile does not create independent queues or fabricate parallel agents. Sequential execution is the default when concurrency is unavailable or unproven.
+
+1. 🤖 Establish real executor availability, independent task dependencies, resource identities, scope, and observed budget. Shared mutable resources are not independent.
+2. Before dispatch require a verified claim, ownership, revision and fencing or equivalent isolation supported by the actual transport. Never assume a local lock protects remote sessions.
+3. Use separate branches or resources for independent writes; do not overwrite a candidate under test or share unprotected mutable state. Keep the same canonical task identities and retry counters.
+4. Validate each result independently, including full commit SHA, changed paths and required test evidence. Reconcile unknown effects before retrying or releasing ownership.
+5. Integrate changes only after dependency, conflict, authorization and exact-tree checks. Do not count duplicate results as separate completions.
+6. If isolation or executor support is missing, choose one sequential task; record the reason. No background work, unsupported delegation or invented concurrency measurements.
+
+Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
+
+Acceptance scenarios: shared ref, stale lease, duplicate claim, expired deadline, conflicting patch, lost response, unavailable executor and safe sequential fallback.
