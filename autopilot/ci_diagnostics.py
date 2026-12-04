@@ -219,6 +219,16 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                         "runId": run["id"], "runAttempt": run["run_attempt"],
                         "requiredJobIds": []})
                     continue
+                # Equality of two missing or malformed timestamps cannot
+                # establish a stable snapshot. Preserve the legacy contract
+                # only when runAfter was not supplied at all.
+                if not all(_identity(snapshot.get("updated_at"))
+                           for snapshot in (run, after)):
+                    results.append({"workflowId": identity, "headSha": expected_head,
+                        "state": "INCOMPLETE", "reason": "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED",
+                        "runId": run["id"], "runAttempt": run["run_attempt"],
+                        "requiredJobIds": []})
+                    continue
             if run is not None and (type(run.get("workflow_id")) is not int
                                    or run["workflow_id"] != identity):
                 diagnosis = {"headSha": expected_head, "state": "INCOMPLETE",
