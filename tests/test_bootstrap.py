@@ -69,3 +69,24 @@ class BootstrapTests(unittest.TestCase):
             validate_dependencies([{"id": "a", "dependsOn": ["b"]},
                                    {"id": "b", "dependsOn": ["a"]},
                                    {"id": "c", "dependsOn": []}])
+
+    def test_native_prerelease_preserves_exact_version(self):
+        for version in ("0.39.5-7", "0.40.0-rc.1", "1.0.0+build.9", "1.0.0-beta.2+build.9"):
+            with self.subTest(version=version):
+                decision = self.mode(native_version=version)
+                self.assertEqual(decision["mode"], "NATIVE")
+                self.assertEqual(decision["version"], version)
+
+    def test_fallback_prerelease_requires_pinned_sha_and_authority(self):
+        version = "0.39.5-7"
+        self.assertEqual(self.mode(fallback_version=version, fallback_sha=SHA)["mode"], "BLOCKED")
+        decision = self.mode(fallback_version=version, fallback_sha=SHA, fallback_authorized=True)
+        self.assertEqual(decision["mode"], "FALLBACK")
+        self.assertEqual(decision["version"], version)
+        self.assertEqual(decision["sourceSha"], SHA)
+
+    def test_invalid_semver_is_not_version_evidence(self):
+        for value in ("00.39.5", "0.039.5", "0.39.05", "0.39.5-", "0.39.5-07",
+                      "0.39.5-rc..1", "0.39.5+", "v0.39.5", "0.39.5-7\n", "０.39.5"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.mode(native_version=value)

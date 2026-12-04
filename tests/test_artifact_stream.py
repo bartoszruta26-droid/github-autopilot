@@ -87,3 +87,12 @@ class ArtifactStreamTests(unittest.TestCase):
     def test_budget_expiry(self):
         with patch("autopilot.artifact_stream.time.monotonic",side_effect=[0,121]):
             with self.assertRaises(TimeoutError):self.prepare()
+    def test_invalid_identity_rejected_before_stream_consumption(self):
+        class NoRead:
+            def read(self,n):raise AssertionError("must not read invalid intent")
+        for kw in (dict(producer=""),dict(artifact_id=None),dict(operation_key="")):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.prepare(NoRead(),**kw)
+    def test_budget_expiry_after_blocking_read(self):
+        with patch("autopilot.artifact_stream.time.monotonic",side_effect=[0,1,121]):
+            with self.assertRaises(TimeoutError):self.prepare()

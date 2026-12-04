@@ -17,7 +17,7 @@ class LiveClockTests(unittest.TestCase):
         early=time_marker(self.budget,"2026-12-03T11:02:59Z")
         self.assertIsNone(early["marker"])
         due=time_marker(early["budget"],"2026-12-03T11:03:00Z")
-        self.assertEqual(due["marker"]["text"],"🕒 2026-12-03T12:03:00+01:00")
+        self.assertEqual(due["marker"]["text"],"🤖 🕒 2026-12-03T12:03:00+01:00")
         self.assertEqual(due["marker"]["remainingSeconds"],420)
         self.assertEqual(due["budget"]["deadlineAt"],self.budget["deadlineAt"])
         again=time_marker(due["budget"],"2026-12-03T11:03:00Z",last_marker_at=due["lastMarkerAt"])
@@ -57,7 +57,7 @@ class LiveClockTests(unittest.TestCase):
 
     def test_ascii_marker_preserves_actual_timestamp(self):
         a=time_marker(self.budget,"2026-12-03T11:03:00Z",ascii_only=True)
-        self.assertEqual(a["marker"]["text"],"[TIME] 2026-12-03T12:03:00+01:00")
+        self.assertEqual(a["marker"]["text"],"[AP] [TIME] 2026-12-03T12:03:00+01:00")
         self.assertEqual(a["marker"]["remainingSeconds"],420)
         self.assertEqual(a["budget"]["deadlineAt"],self.budget["deadlineAt"])
 

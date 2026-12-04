@@ -62,17 +62,24 @@ class PluginPackageTests(unittest.TestCase):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
         manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         description = manifest["extensions"]["com.openai"]["interface"]["longDescription"]
-        for level in range(4):
+        for level in range(5):
             for source in (skill, guide, readme, description):
                 self.assertIn(f"VERBOSE {level}", source)
-        self.assertIn("Domyślnie VERBOSE 3", skill)
-        self.assertIn("Domyślnie VERBOSE 3", guide)
+        self.assertIn("Domyślnie VERBOSE 4", skill)
+        self.assertIn("Domyślnie VERBOSE 4", guide)
         for source in (skill, guide, readme, description):
             self.assertIn("DEBUG 3", source)
-        self.assertIn("Samo VERBOSE oznacza VERBOSE 3", guide)
-        self.assertIn("Samo DEBUG oznacza DEBUG 3", guide)
+            self.assertIn("DEBUG 4", source)
+            self.assertIn("🤖", source)
+        self.assertIn("Samo VERBOSE oznacza VERBOSE 4", guide)
+        self.assertIn("Samo DEBUG oznacza DEBUG 4", guide)
         self.assertEqual(len(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"]), 3)
         self.assertIn("DEBUG 3", description)
+        codex = json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(codex["interface"]["longDescription"], description)
+        self.assertIn("🤖 @GitHub @Superpowers @Replit @Context7", skill)
+        self.assertIn("5–10 sekund", skill)
+        self.assertIn("5–10 sekund", guide)
         self.assertIn("Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu", skill)
 
     def test_dynamic_integration_contract(self):

@@ -70,3 +70,17 @@ class ArtifactTransferTests(unittest.TestCase):
         p=self.prepare(b"\xff\x00\x80\n")
         self.assertEqual(base64.b64decode(p["contentBase64"]),b"\xff\x00\x80\n")
         self.assertTrue(self.verify(p)["verified"])
+    def test_reject_noncanonical_padding_bits(self):
+        p=self.prepare(b"a")
+        self.assertEqual(p["contentBase64"],"YQ==")
+        for value in ("YR==","YS==","Yf==","YQ===","YQ==\nYQ=="):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.verify(p,remote_base64=value)
+    def test_accept_wrapped_canonical_padding(self):
+        p=self.prepare(b"a")
+        self.assertTrue(self.verify(p,remote_base64="YQ\r\n==")["verified"])
+    def test_reject_encoded_length_not_matching_intent(self):
+        p=self.prepare(b"abc")
+        for value in ("","YQ==","YWJjZA==","YWJj===="):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.verify(p,remote_base64=value)

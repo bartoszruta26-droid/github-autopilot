@@ -56,10 +56,10 @@ class VerboseTests(unittest.TestCase):
 class DebugReportingTests(unittest.TestCase):
     def test_default_and_independent_overrides(self):
         from autopilot.verbose import reporting_levels
-        self.assertEqual(reporting_levels(),{"verbose":3,"debug":3})
-        self.assertEqual(reporting_levels(verbose=0),{"verbose":0,"debug":3})
-        self.assertEqual(reporting_levels(debug=1),{"verbose":3,"debug":1})
-        for v in (True,"3",-1,4):
+        self.assertEqual(reporting_levels(),{"verbose":4,"debug":4})
+        self.assertEqual(reporting_levels(verbose=0),{"verbose":0,"debug":4})
+        self.assertEqual(reporting_levels(debug=1),{"verbose":4,"debug":1})
+        for v in (True,"3",-1,5):
             with self.subTest(v=v),self.assertRaises(ValueError):
                 reporting_levels(debug=v)
 
@@ -171,3 +171,50 @@ class MobileReportTests(unittest.TestCase):
                        {"checkpoint_sequences":[1,1]},{"checkpoint_sequences":"1"}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.batches(rows,verbose=1,**kwargs)
+
+class MaximumReportingTests(unittest.TestCase):
+    def test_all_levels_and_independent_overrides(self):
+        from autopilot.verbose import reporting_levels
+        for verbose in range(5):
+            for debug in range(5):
+                self.assertEqual(reporting_levels(verbose=verbose,debug=debug),
+                                 {"verbose":verbose,"debug":debug})
+
+    def test_every_event_remains_separate_at_level_four(self):
+        from autopilot.verbose import presentation_batches
+        events=[VerboseTests().event(sequence=i) for i in range(1,5)]
+        self.assertEqual(presentation_batches(events,verbose=4,debug=4)["batches"],
+                         [{"kind":"EVENT","sequences":[i]} for i in range(1,5)])
+
+    def test_robot_prefix_for_every_status_and_ascii_fallback(self):
+        from autopilot.verbose import message_marker, STATUSES, status_marker
+        for status in STATUSES:
+            self.assertEqual(message_marker(status), "🤖 "+status_marker(status))
+            self.assertEqual(message_marker(status,ascii_only=True),
+                             "[AP] "+status_marker(status,ascii_only=True))
+
+    def test_robot_prefix_for_nonstatus_messages(self):
+        from autopilot.verbose import message_marker
+        self.assertEqual(message_marker(),"🤖")
+        self.assertEqual(message_marker(ascii_only=True),"[AP]")
+
+    def test_debug_four_renders_only_validated_structured_evidence(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        event=debug_event(sequence=1,stage="WRITE",status="FAILURE",code="CONFLICT",
+                          attempted=True,attempt=2,commit_sha=SHA,elapsed_ms=450)
+        message=diagnostic_message(event,debug=4)
+        for value in ("🤖","WRITE","FAILURE","CONFLICT","attempt=2",SHA,"elapsedMs=450","sequence=1"):
+            self.assertIn(value,message)
+        self.assertNotIn("secret",diagnostic_message(dict(event,raw="secret"),debug=4))
+        with self.assertRaises(ValueError):
+            diagnostic_message(dict(event,code="secret"),debug=4)
+
+    def test_unknown_diagnostic_is_not_a_measured_attempt(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        event=debug_event(sequence=2,stage="INITIALIZATION",status="UNKNOWN",
+                          code="NOT_ATTEMPTED",attempted=False)
+        message=diagnostic_message(event,debug=4)
+        self.assertIn("attempt=UNKNOWN",message)
+        self.assertIn("elapsedMs=UNKNOWN",message)
+        self.assertIn("attempted=false",message)
+        self.assertTrue(diagnostic_message(event,debug=4,ascii_only=True).startswith("[AP]"))
