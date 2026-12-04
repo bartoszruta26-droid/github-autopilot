@@ -156,11 +156,19 @@ class LocalCoordinator:
             pass
         else:
             os.close(fd)
-        self._check_file()
+        self._file_identity = None
+        self._file_identity = self._check_file()
         with self._transaction() as db:
+            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master "
+                      "WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+            if tables and "coordinator_meta" not in tables:
+                raise CoordinatorConflict("Database belongs to another application")
             db.execute("CREATE TABLE IF NOT EXISTS coordinator_meta "
                        "(name TEXT PRIMARY KEY, version INTEGER NOT NULL)")
-            db.execute("INSERT OR IGNORE INTO coordinator_meta VALUES ('local-v1', 1)")
+            if not tables:
+                db.execute("INSERT INTO coordinator_meta VALUES ('local-v1', 1)")
+            if db.execute("SELECT 1 FROM coordinator_meta WHERE name='local-v1'").fetchone() is None:
+                raise CoordinatorConflict("Coordinator identity marker missing")
             if db.execute("SELECT version FROM coordinator_meta WHERE name='local-v1'").fetchone()[0] != 1:
                 raise ValueError("Unsupported coordinator schema")
             db.execute("CREATE TABLE IF NOT EXISTS sessions "
@@ -182,9 +190,18 @@ class LocalCoordinator:
                        "(task TEXT REFERENCES tasks(key), attempt INTEGER NOT NULL, "
                        "evidence TEXT NOT NULL, verifier TEXT NOT NULL REFERENCES sessions(key), "
                        "PRIMARY KEY(task,attempt))")
+            lease_version = db.execute("SELECT version FROM coordinator_meta WHERE name='leases-v1'").fetchone()
+            lease_tables = {"coordinator_clock","branch_fences","task_leases"}
+            if lease_version is not None and (lease_version[0] != 1 or not lease_tables <= tables):
+                raise CoordinatorConflict("Lease schema missing or unsupported")
+            if lease_version is None and tables & lease_tables and not lease_tables <= tables:
+                raise CoordinatorConflict("Incomplete legacy lease schema")
             db.execute("CREATE TABLE IF NOT EXISTS coordinator_clock "
                        "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_ns INTEGER NOT NULL)")
-            db.execute("INSERT OR IGNORE INTO coordinator_clock VALUES (1,0)")
+            if "coordinator_clock" not in tables:
+                db.execute("INSERT INTO coordinator_clock VALUES (1,0)")
+            if db.execute("SELECT 1 FROM coordinator_clock WHERE singleton=1").fetchone() is None:
+                raise CoordinatorConflict("Coordinator clock watermark missing")
             db.execute("CREATE TABLE IF NOT EXISTS branch_fences "
                        "(repository TEXT NOT NULL, branch TEXT NOT NULL, "
                        "generation INTEGER NOT NULL, PRIMARY KEY(repository,branch))")
@@ -193,6 +210,8 @@ class LocalCoordinator:
                        "attempt INTEGER NOT NULL, generation INTEGER NOT NULL, "
                        "issued_ns INTEGER NOT NULL, heartbeat_ns INTEGER NOT NULL, "
                        "expires_ns INTEGER NOT NULL)")
+            if lease_version is None:
+                db.execute("INSERT INTO coordinator_meta VALUES ('leases-v1',1)")
             db.execute("CREATE TABLE IF NOT EXISTS task_replans "
                        "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
@@ -224,10 +243,17 @@ class LocalCoordinator:
                        "WHEN NEW.state != OLD.state THEN 'TRANSITION' ELSE 'REVISION' END); END")
 
     def _check_file(self):
+        parent = self.path.parent.stat()
+        if parent.st_uid != os.geteuid() or parent.st_mode & 0o077:
+            raise ValueError("Coordinator directory must remain owner-only")
         info = self.path.lstat()
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
                 or info.st_nlink != 1 or info.st_mode & 0o077):
             raise ValueError("Coordinator database must be an owner-only regular file")
+        identity = (info.st_dev, info.st_ino)
+        if self._file_identity is not None and identity != self._file_identity:
+            raise CoordinatorConflict("Coordinator database identity changed")
+        return identity
 
     @contextmanager
     def _transaction(self):
@@ -237,7 +263,9 @@ class LocalCoordinator:
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE")
+            self._check_file()
             yield db
+            self._check_file()
             db.commit()
         except BaseException:
             db.rollback()
@@ -251,6 +279,8 @@ class LocalCoordinator:
         if type(now) is not int or not 0 < now < 2**63 - 3600*10**9:
             raise ValueError("Invalid coordinator clock")
         last = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()[0]
+        if type(last) is not int or last < 0:
+            raise CoordinatorConflict("Invalid persisted clock watermark")
         if now < last:
             raise CoordinatorConflict("Coordinator clock regressed")
         db.execute("UPDATE coordinator_clock SET last_ns=? WHERE singleton=1", (now,))
@@ -261,6 +291,12 @@ class LocalCoordinator:
         row = db.execute("SELECT * FROM task_leases WHERE task=?", (task_key,)).fetchone()
         if row is None:
             return None
+        _fence(row["generation"])
+        if (type(row["attempt"]) is not int or not 1 <= row["attempt"] <= 3
+                or any(type(row[k]) is not int for k in ("issued_ns","heartbeat_ns","expires_ns"))
+                or not 0 < row["issued_ns"] <= row["heartbeat_ns"] < row["expires_ns"]
+                or row["expires_ns"] > row["issued_ns"]+3600*10**9):
+            raise CoordinatorConflict("Invalid persisted lease")
         return {"generation": row["generation"], "attempt": row["attempt"],
                 "issuedNs": row["issued_ns"], "heartbeatNs": row["heartbeat_ns"],
                 "expiresNs": row["expires_ns"]}
@@ -270,7 +306,12 @@ class LocalCoordinator:
         resource = (row["repository"], row["branch"])
         old = db.execute("SELECT generation FROM branch_fences WHERE repository=? AND branch=?",
                          resource).fetchone()
-        generation = 1 if old is None else _fence(old[0]+1)
+        historical = db.execute("SELECT MAX(l.generation) FROM task_leases l "
+                                "JOIN tasks t ON l.task=t.key WHERE t.repository=? AND t.branch=?",
+                                resource).fetchone()[0]
+        if historical is not None and (old is None or old[0] < historical):
+            raise CoordinatorConflict("Branch fencing history regressed")
+        generation = 1 if old is None else _fence(_fence(old[0])+1)
         db.execute("INSERT INTO branch_fences VALUES (?,?,?) "
                    "ON CONFLICT(repository,branch) DO UPDATE SET generation=excluded.generation",
                    (*resource, generation))
@@ -412,9 +453,12 @@ class LocalCoordinator:
     def _require_verifier(db, row, session, revision, states):
         if row["revision"] != revision or row["state"] not in states:
             raise CoordinatorConflict("Task state or revision changed")
-        owner = db.execute("SELECT worker FROM sessions WHERE key=?",
+        owner = db.execute("SELECT worker,repository,branch FROM sessions WHERE key=?",
                            (row["owner"],)).fetchone()
-        if owner is None or owner["worker"] == session["worker"]:
+        if (owner is None or (owner["repository"], owner["branch"]) !=
+                (row["repository"], row["branch"])):
+            raise CoordinatorConflict("Stored claim owner scope mismatch")
+        if owner["worker"] == session["worker"]:
             raise PermissionError("Independent verifier required")
 
     def submit_result(self, session_key, task_key, *, worker_id,
@@ -443,7 +487,7 @@ class LocalCoordinator:
     def verify_result(self, session_key, task_key, *, worker_id,
                       expected_revision, observed_commit, observed_head,
                       content_match, diff_in_scope, ci_head, ci_status,
-                      evidence_id, authorized, authenticated):
+                      executor_stopped, evidence_id, authorized, authenticated):
         """Record independent evidence; aggregate CI status is supplied by caller.
 
         The trusted verifier must establish all required workflows and job
@@ -459,11 +503,20 @@ class LocalCoordinator:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             self._require_verifier(db, row, session, expected_revision, ("VERIFY",))
-            result = db.execute("SELECT result_head FROM task_results WHERE task=?",
+            if type(executor_stopped) is not bool:
+                raise ValueError("Explicit executor-stop observation required")
+            if not executor_stopped:
+                raise CoordinatorConflict("Prior executor has not been confirmed stopped")
+            result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
                                 (row["key"],)).fetchone()
             if result is None:
                 raise CoordinatorConflict("Result not recorded")
+            if result["evidence"] is not None or result["verifier"] is not None:
+                raise CoordinatorConflict("Pending result already contains verification evidence")
             sha = result["result_head"]
+            _sha(sha)
+            if sha == row["head"]:
+                raise CoordinatorConflict("Result does not change pinned HEAD")
             if db.execute("SELECT 1 FROM task_results r JOIN tasks t ON r.task=t.key "
                           "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
                           "AND r.result_head=? AND t.key<>?",

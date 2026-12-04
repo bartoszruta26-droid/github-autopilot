@@ -164,7 +164,7 @@ class ClaimLifecycleTests(unittest.TestCase):
             "worker_id": "worker-v", "expected_revision": 2,
             "observed_commit": "b"*40, "observed_head": "b"*40,
             "content_match": True, "diff_in_scope": True, "ci_head": "b"*40,
-            "ci_status": "success", "evidence_id": "proof", "authorized": True,
+            "ci_status": "success", "executor_stopped": True, "evidence_id": "proof", "authorized": True,
             "authenticated": True, **kw})
 
     def absence(self, task_key, **kw):
@@ -218,7 +218,7 @@ class ClaimLifecycleTests(unittest.TestCase):
             self.store.verify_result(alias, a["taskKey"], worker_id="worker-a",
                 expected_revision=2, observed_commit="b"*40, observed_head="b"*40,
                 content_match=True, diff_in_scope=True, ci_head="b"*40,
-                ci_status="success", evidence_id="proof", authorized=True, authenticated=True)
+                ci_status="success", executor_stopped=True, evidence_id="proof", authorized=True, authenticated=True)
 
     def test_quarantine_survives_restart_and_requires_absence(self):
         a = self.task_record()
@@ -808,3 +808,134 @@ class ReceiptIntegrityTests(unittest.TestCase):
         self.submit(b["taskKey"], generation=2)
         with self.assertRaisesRegex(CoordinatorConflict, "already credited"):
             self.verify(b["taskKey"], evidence_id="different-proof")
+
+class StoreBoundaryTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+
+    def test_directory_permissions_are_rechecked_for_existing_instance(self):
+        self.register()
+        self.path.parent.chmod(0o755)
+        try:
+            with self.assertRaisesRegex(ValueError, "directory"):
+                self.register(session_id="other")
+        finally:
+            self.path.parent.chmod(0o700)
+
+    def test_existing_instance_rejects_replaced_database_inode(self):
+        self.register()
+        moved = self.path.with_suffix(".old")
+        self.path.rename(moved)
+        self.path.touch(mode=0o600)
+        with self.assertRaisesRegex(CoordinatorConflict, "identity changed"):
+            self.register(session_id="other")
+        self.path.unlink()
+        moved.rename(self.path)
+        self.assertEqual(self.register(), self.register())
+
+    def test_foreign_database_is_not_initialized_as_coordinator(self):
+        import sqlite3
+        path = self.path.with_name("foreign.sqlite")
+        with sqlite3.connect(path) as db:
+            db.execute("CREATE TABLE unrelated (id INTEGER)")
+        path.chmod(0o600)
+        with self.assertRaisesRegex(CoordinatorConflict, "another application"):
+            LocalCoordinator(path)
+        with sqlite3.connect(path) as db:
+            self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(),
+                             [("unrelated",)])
+
+    def test_existing_database_requires_identity_marker(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM coordinator_meta WHERE name='local-v1'")
+        with self.assertRaisesRegex(CoordinatorConflict, "identity marker"):
+            LocalCoordinator(self.path)
+
+class LeaseIntegrityTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def test_invalid_persisted_lease_cannot_be_used(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_leases SET heartbeat_ns=expires_ns")
+        with self.assertRaisesRegex(CoordinatorConflict, "Invalid persisted lease"):
+            self.store.inspect_claim(self.register(), a["taskKey"], worker_id="worker-a",
+                                     expected_revision=1, authorized=True)
+
+    def test_missing_branch_generation_cannot_restart_existing_fencing_history(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM branch_fences")
+        with self.assertRaisesRegex(CoordinatorConflict, "history regressed"):
+            self.claim(a["taskKey"], expected_revision=2)
+        self.assertEqual(self.store.task(self.register(), a["taskKey"],
+            worker_id="worker-a", authorized=True)["attempts"], 1)
+
+    def test_missing_clock_watermark_cannot_be_reset_on_restart(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM coordinator_clock")
+        with self.assertRaisesRegex(CoordinatorConflict, "watermark missing"):
+            LocalCoordinator(self.path)
+
+    def test_initialized_lease_table_cannot_be_recreated_on_restart(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TABLE branch_fences")
+        with self.assertRaisesRegex(CoordinatorConflict, "Lease schema"):
+            LocalCoordinator(self.path)
+
+class CompletionBoundaryTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def test_completion_cannot_release_branch_while_executor_is_unconfirmed(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "confirmed stopped"):
+            self.verify(a["taskKey"], executor_stopped=False)
+        b = self.task_record(task_id="next", operation_key="next")
+        with self.assertRaisesRegex(CoordinatorConflict, "Branch"):
+            self.claim(b["taskKey"])
+        self.assertEqual(self.verify(a["taskKey"])["state"], "DONE")
+
+    def test_verifier_rejects_stored_owner_from_unrelated_scope(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        other = self.register(branch="other", worker_id="other-worker")
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE tasks SET owner=? WHERE key=?", (other,a["taskKey"]))
+        with self.assertRaisesRegex(CoordinatorConflict, "owner scope mismatch"):
+            self.verify(a["taskKey"])
+
+    def test_inconsistent_pending_result_cannot_overwrite_existing_evidence(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_results SET evidence=? WHERE task=?",
+                       ("f"*64,a["taskKey"]))
+        with self.assertRaisesRegex(CoordinatorConflict, "already contains"):
+            self.verify(a["taskKey"])
