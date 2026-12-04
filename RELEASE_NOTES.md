@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.39.9-6 — kandydat rozwojowy
+
+- Komplet 24 dodatkowych profili instruktażowych AP-073–096 i kanoniczny koordynator.
+- Integracje aplikacyjne, przeglądarka, kompozycja wtyczek, współbieżność oraz profile ONNX, multimediów, kursów i badań źródłowych.
+- Zachowane V5.1 i CODE-REPAIR-DISPATCH-V1, testy kontraktów, zgody i bramki wydawnicze.
+- AP-073–096 PARTIAL; AP-025 BLOCKED. Bez deklaracji pełnych testów hosta.
+
 # GitHub AutoPilot 0.39.9-5 — kandydat rozwojowy
 
 - Scalono #56, #57, #58 na main z potwierdzoną zgodnością drzew; wcześniejsze #52, #54, #55 zastąpione przez zintegrowaną historię.

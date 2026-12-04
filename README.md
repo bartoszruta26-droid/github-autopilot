@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-5 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-6 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -196,3 +196,6 @@ AP-081–084 dodają cztery profile instruktażowe. V5.1 rozróżnia NO_VERIFIED
 
 ### Naprawa istniejącego kodu (0.39.9-5)
 16 profili AP-073–088, V5.1 oraz CODE-REPAIR-DISPATCH-V1. W naprawach kodu przejdź od audytu do konkretnego źródła, sprawdzenia aktualnej usterki, testu i minimalnego diff. Kursy zachowują własną ścieżkę redakcyjną. Statusy PARTIAL nie stanowią dowodu rzeczywistej ewaluacji hosta. AP-025 BLOCKED.
+
+### Komplet profili instruktażowych (0.39.9-6)
+24 dodatkowe profile AP-073–096 oraz kanoniczny github-batch-operator (łącznie 25 SKILL.md). AP-089–096 obejmują integracje, przeglądarkę, kompozycję narzędzi, współbieżność, ONNX, multimedia, kursy i badania. Źródła i testy kontraktów nie stanowią dowodu rzeczywistej realizacji wszystkich możliwości. Wszystkie pakiety AP-073–096 pozostają PARTIAL, AP-025 BLOCKED.
