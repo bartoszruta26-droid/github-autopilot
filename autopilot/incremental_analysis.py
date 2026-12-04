@@ -17,6 +17,8 @@ def index_python(repository, head, path, *, data, blob_sha, authorized):
         raise ValueError("Unverified or oversized source")
     try:
         tree=ast.parse(data,filename=path)
+        # AST creation alone does not check all scope and compiler constraints.
+        compile(tree,path,"exec",dont_inherit=True)
     except (SyntaxError,ValueError,RecursionError):
         return {"repository":repo,"head":head,"path":path,"blobSha":blob_sha,
                 "complete":False,"reason":"PARSE_FAILED","imports":[],"symbols":[]}

@@ -63,3 +63,15 @@ class DependencyGraphTests(unittest.TestCase):
         self.assertEqual(compare_impact(a,b,["a.py"],change_complete=True)["paths"],["a.py","b.py","c.py"])
         self.assertEqual(compare_impact(a,b,["a.py"],change_complete=False)["action"],"FULL_FALLBACK")
         self.assertEqual(compare_impact(a,a,["a.py"],change_complete=True)["action"],"FULL_FALLBACK")
+
+class CompilerBoundaryTests(unittest.TestCase):
+    def test_ast_valid_but_compiler_invalid_source_requires_fallback(self):
+        for data in (b"return 1", b"break", b"nonlocal missing"):
+            with self.subTest(data=data):
+                result=index(data)
+                self.assertFalse(result["complete"])
+                self.assertEqual(result["reason"],"PARSE_FAILED")
+
+    def test_exact_bytes_preserve_python_encoding_declaration(self):
+        data="# coding: latin-1\ns = 'é'\n".encode("latin-1")
+        self.assertTrue(index(data)["complete"])
