@@ -46,4 +46,11 @@ PR #43–48 mają stan MERGED. Oba drzewa main po scaleniu są identyczne z drze
 | 0.39.8-1 | 25ca31efb782eecaa60fc111c24133e73cd665a2 | 76369f5a3a44ffdb21804d72085d290f54bf3cc9 | 47231328425 | fc5311a80ecf09123118b74bb9cb5be849e3993b05b1eb9ce5d10fa415620b46 | VERIFIED |
 | 0.39.9-1 | 9c07478113a723c19dd8c74e9a2e5f52a51107d3 | 84de69c2c919610fc2b2471dcedeabed8a37db34 | 47231872974 | dd5f5e172ccca92533570f66b81fba782de80de0fa43c9b91f637bb8311fbf8a | VERIFIED |
 
-Bieżąca prywatna wersja: **0.39.9-1** (prerelease). AP-023 i AP-024 pozostają PARTIAL, AP-025 BLOCKED. Brak przenoszenia historycznych PASS na nowe wydanie. Nie opublikowano publicznego wydania GitHub w tym przebiegu.
+Historyczna prywatna wersja: **0.39.9-1** (prerelease). AP-023 i AP-024 pozostają PARTIAL, AP-025 BLOCKED. Brak przenoszenia historycznych PASS na nowe wydanie. Nie opublikowano publicznego wydania GitHub w tym przebiegu.
+
+## Potwierdzona publikacja 0.39.9-2
+
+- PR #51 scalony przez GitHub do 8372fdd7e8197c481e413e7f6274503a44c6e7f5; drzewo identyczne z kandydatem 840b0f39beca8487bfe83570afe54c9f301c33e3.
+- CI [47271678943](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47271678943): verify oraz bwe-cpu SUCCESS. Artefakt 15812170944, CRC i SHA-256 zewnętrznego ZIP zweryfikowane; prywatny ZIP SHA-256 `21a1da837589815eeeb95f83fe43652a687395c882e5d027bf9c3101dd2a7722`.
+- Wszystkie 52 pliki ZIP zgodne z sumami CI i blobami drzewa Git. Plugin Creator niezależnie potwierdził wersję 0.39.9-2, 52 pliki i 6 zmienionych ścieżek (manifesty semantycznie). Zakres USER/PRIVATE bez zmian.
+- PR #49 i #50 MERGED, PR #41 CLOSED jako zastąpiony przez #51; jego HEAD jest przodkiem main. 96 pakietów AP z zachowanymi wcześniejszymi statusami. AP-073–075 PARTIAL; AP-025 BLOCKED. Brak nowych dowodów pełnej ewaluacji hosta i brak publikacji w publicznym katalogu.
