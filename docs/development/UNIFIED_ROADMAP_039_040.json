@@ -14,7 +14,8 @@
     "gaps": "docs/verification/LEGACY_GAPS.md",
     "host": "docs/verification/HOST_EVALUATION.md",
     "edge": "https://github.com/bartoszruta26-droid/github-autopilot/blob/4170b6d10e7b4e539693bbee8c29921e123e1df4/ROADMAP.md",
-    "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/da5d89968a390ff81b788c775dd4b704d0c705d0/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md"
+    "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/70857205dd1aa48f95033ad74ce7135ae8131a73/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
+    "skillPlan": "AP-073–AP-096, decyzja użytkownika 2026-12-04"
   },
   "groups": [
     {
@@ -413,6 +414,57 @@
           "depends": [
             "AP-028"
           ]
+        },
+        {
+          "id": "AP-073",
+          "title": "Skill: autopilot-orchestrator",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "autopilot-orchestrator",
+          "acceptance": "Wydziel koordynację z github-batch-operator; jeden właściciel kolejki, routing intencji, brak rekurencyjnego uruchamiania; test zgodności dotychczasowych poleceń. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-026",
+            "AP-028"
+          ]
+        },
+        {
+          "id": "AP-074",
+          "title": "Skill: plugin-discovery-engine",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "plugin-discovery-engine",
+          "acceptance": "Ponownie odkrywaj rzeczywiste narzędzia i skills przy zmianie zadania; rozróżniaj dostępność, autoryzację i użycie; test brakującego narzędzia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-029",
+            "AP-073"
+          ]
+        },
+        {
+          "id": "AP-075",
+          "title": "Skill: skill-optimizer",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "skill-optimizer",
+          "acceptance": "Audyt frontmatter, grafu referencji, sprzeczności, duplikacji, rozmiaru kontekstu i fałszywych alarmów; test regresji pakietu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-027",
+            "AP-073"
+          ]
+        },
+        {
+          "id": "AP-076",
+          "title": "Skill: skill-generator",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "skill-generator",
+          "acceptance": "Twórz SKILL.md, referencje, schematy, przykłady i testy na izolowanej gałęzi; waliduj format, nazwy, zakres i zgodność przed zapisaniem. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-075"
+          ]
         }
       ]
     },
@@ -456,6 +508,60 @@
           "acceptance": "Blokady repo/ref/path/PR/plugin-release, ustalony porządek, izolacja projektów, walidacja i brak sekretów.",
           "depends": [
             "AP-030"
+          ]
+        },
+        {
+          "id": "AP-077",
+          "title": "Skill: autonomous-task-loop",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "autonomous-task-loop",
+          "acceptance": "Jedna sesja, sekwencja wybierz–wykonaj–zapisz–zweryfikuj–kontynuuj; respektuj budżet, blokady i rzeczywiste limity hosta; test wznowienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-030",
+            "AP-031",
+            "AP-073"
+          ]
+        },
+        {
+          "id": "AP-078",
+          "title": "Skill: persistent-memory-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "persistent-memory-manager",
+          "acceptance": "Trwały autoryzowany magazyn stanu, SHA, revision/CAS, deduplikacja, minimalizacja danych i odzyskanie po restarcie. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-030",
+            "AP-032",
+            "AP-077"
+          ]
+        },
+        {
+          "id": "AP-079",
+          "title": "Skill: context-budget-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "context-budget-manager",
+          "acceptance": "Dobór kontekstu, kompresja historii bez utraty SHA/ID, warunków zgody i nieuzgodnionych skutków; nie wnioskuj o ukrytych limitach. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-073",
+            "AP-078"
+          ]
+        },
+        {
+          "id": "AP-080",
+          "title": "Skill: adaptive-reasoning",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "adaptive-reasoning",
+          "acceptance": "Profile 1–4 etapów analizy, krytyki i weryfikacji według ryzyka; nie deklaruj sterowania wewnętrznymi ustawieniami modelu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-073",
+            "AP-079"
           ]
         }
       ]
@@ -501,6 +607,60 @@
           "acceptance": "Graf oczekiwania, deterministyczne rozwiązanie, świeży HEAD, replan i test stale writer bez force.",
           "depends": [
             "AP-033"
+          ]
+        },
+        {
+          "id": "AP-081",
+          "title": "Skill: self-healing-engine",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "self-healing-engine",
+          "acceptance": "Klasyfikacja awarii, do trzech kontrolowanych prób, uzgodnienie nieznanego zapisu, Retry-After, alternatywny wykonawca i BLOCKED. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-034",
+            "AP-035",
+            "AP-077"
+          ]
+        },
+        {
+          "id": "AP-082",
+          "title": "Skill: scheduler-recovery",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "scheduler-recovery",
+          "acceptance": "Odzyskuj przerwany przebieg na podstawie realnych obserwacji i checkpointu; bez obietnicy monitorowania w tle lub tworzenia harmonogramu bez zgody. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-033",
+            "AP-078",
+            "AP-081"
+          ]
+        },
+        {
+          "id": "AP-083",
+          "title": "Skill: live-telemetry-engine",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "live-telemetry-engine",
+          "acceptance": "ROBOT-ALWAYS, VERBOSE/DEBUG 0–4, bezpieczne dowody, czas obserwowany i liczniki; UNKNOWN zamiast fikcyjnych pomiarów; test wszystkich poziomów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-073",
+            "AP-077"
+          ]
+        },
+        {
+          "id": "AP-084",
+          "title": "Skill: automatic-test-engine",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "automatic-test-engine",
+          "acceptance": "Dobór testów jednostkowych/integracyjnych/regresyjnych, dokładny SHA, red-green gdzie możliwe, odczyt CI i brak fikcyjnego PASS. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-075",
+            "AP-081"
           ]
         }
       ]
@@ -568,6 +728,58 @@
           "acceptance": "Moodle Maker, OfficeCLI, Book-parserX, MPD/Hifi, Hive Monitor; następnie Monitor i diagnostyka Biofeedback/Bioresonance tylko w bezpiecznym zakresie. Test na autoryzowanym środowisku.",
           "depends": [
             "AP-036"
+          ]
+        },
+        {
+          "id": "AP-085",
+          "title": "Skill: repository-intelligence",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "repository-intelligence",
+          "acceptance": "Mapa drzewa, symboli i zależności na przypiętym SHA; odróżniaj metadane od treści; ogranicz zbędne odczyty. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-079",
+            "AP-084"
+          ]
+        },
+        {
+          "id": "AP-086",
+          "title": "Skill: deep-code-auditor",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "deep-code-auditor",
+          "acceptance": "Wieloprzebiegowy audyt poprawności, bezpieczeństwa, wydajności i architektury; dowody plik/linia/SHA, deduplikacja usterek. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-084",
+            "AP-085"
+          ]
+        },
+        {
+          "id": "AP-087",
+          "title": "Skill: release-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P0",
+          "skill": "release-manager",
+          "acceptance": "Kontrolowane wersjonowanie, PR, CI, merge, deterministyczny ZIP, expected_release_id i niezależny readback; zgoda i bramki per operacja. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-084",
+            "AP-086"
+          ]
+        },
+        {
+          "id": "AP-088",
+          "title": "Skill: performance-optimizer",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "performance-optimizer",
+          "acceptance": "Mierz odczyty, czas i koszty przed/po; cache tylko niezmienne dane; nie obchodź limitów dostawców ani nie wymyślaj benchmarków. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-083",
+            "AP-085"
           ]
         }
       ]
@@ -668,6 +880,112 @@
             "AP-044",
             "AP-045",
             "AP-046"
+          ]
+        },
+        {
+          "id": "AP-069",
+          "title": "Autoryzowany klient AutoPilot–mObywatel",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-036",
+            "AP-043",
+            "AP-046"
+          ],
+          "acceptance": "AB-22/30/31: adapter MCP/HTTPS przez autoryzowany relay, discovery, handshake, scopes, status/cancel/verify i receipt; test zgodności, odwołania i odmowy. Brak dostępnego transportu = HANDOFF_READY."
+        },
+        {
+          "id": "AP-070",
+          "title": "Wbudowana przeglądarka Via-style w Super Apce",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-042",
+            "AP-069"
+          ],
+          "acceptance": "AB-25–29/33: audyt tuyafeng/Via (lokalizacje, brak potwierdzonego SDK/licencji), Lightning MPL-2.0 jako kandydat; własny WebView/AndroidX WebKit domyślnie. Test publicznej strony, izolacja od danych i bezpieczna nawigacja."
+        },
+        {
+          "id": "AP-071",
+          "title": "Ograniczone capabilities przeglądarki i transfer",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-069",
+            "AP-070",
+            "AP-045"
+          ],
+          "acceptance": "AB-30–34: health/openPublicUrl/status/cancel, jawne zgody, allowlista publicznych/testowych domen, plik niesensytywny z SHA/receipt; bez skryptów dowolnych, prywatnego DOM, cookies, logowania lub OTP. Testy odmowy, injection, błędów i dostępności."
+        },
+        {
+          "id": "AP-072",
+          "title": "Pilotaż E2E i dwustronny rejestr integracji",
+          "aliases": [],
+          "status": "READY",
+          "depends": [
+            "AP-069",
+            "AP-070",
+            "AP-071",
+            "AP-047"
+          ],
+          "acceptance": "AB-35/36: rzeczywisty AutoPilot → relay → mObywatel → publiczna strona testowa → status/receipt → stop; zgodność wersji, korelacja i checkpoint obu repo. Brak hosta/relay = NOT_RUN, nie DONE; wydanie wyłącznie po CI i zgodzie."
+        },
+        {
+          "id": "AP-089",
+          "title": "Skill: application-bridge",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "application-bridge",
+          "acceptance": "Typowane capabilities/command/receipt, autoryzowany relay, scope i idempotencja; test odmowy i realnego połączenia, brak transportu = HANDOFF_READY. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-036",
+            "AP-046",
+            "AP-069",
+            "AP-074"
+          ]
+        },
+        {
+          "id": "AP-090",
+          "title": "Skill: browser-operator",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "browser-operator",
+          "acceptance": "Rozpoznanie read-only vs sterowanie, dozwolone strony i operacje, niezależny wynik oraz transfer; bez obchodzenia uwierzytelnienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-039",
+            "AP-070",
+            "AP-071",
+            "AP-089"
+          ]
+        },
+        {
+          "id": "AP-091",
+          "title": "Skill: plugin-composer",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "plugin-composer",
+          "acceptance": "Łańcuchy integracji na podstawie schematów i rzeczywistych capabilities; sprawdzaj scope, koszt, kontrakty wejścia/wyjścia i fallback. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-074",
+            "AP-089"
+          ]
+        },
+        {
+          "id": "AP-092",
+          "title": "Skill: parallel-task-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "parallel-task-manager",
+          "acceptance": "Równoległość wyłącznie dla dostępnych wykonawców i niezależnych zasobów; claim, lease, fencing, izolacja, deduplikacja i test konfliktu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-031",
+            "AP-033",
+            "AP-035",
+            "AP-077"
           ]
         }
       ]
@@ -799,6 +1117,22 @@
           "depends": [
             "AP-053"
           ]
+        },
+        {
+          "id": "AP-093",
+          "title": "Skill: onnx-runtime-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "skill": "onnx-runtime-manager",
+          "acceptance": "Licencja i SHA modeli, opset, RAM, CPU/GPU/NPU według rzeczywistego providera, benchmark, bezpieczny fallback i brak fikcyjnej akceleracji. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-051",
+            "AP-052",
+            "AP-053",
+            "AP-056",
+            "AP-089"
+          ]
         }
       ]
     },
@@ -901,6 +1235,50 @@
           "status": "PROPOSED",
           "acceptance": "Odrębne bramki ilościowe, merytoryczne, źródłowe, techniczne i importu; użyć 0.39.5-5.",
           "depends": []
+        },
+        {
+          "id": "AP-094",
+          "title": "Skill: multimedia-production",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P2",
+          "skill": "multimedia-production",
+          "acceptance": "Dobór dostępnych generatorów, prawa i zgody, kontrola audio/wideo/grafiki, pełny odczyt bajtów i hash, rejestr artefaktów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-002",
+            "AP-063",
+            "AP-091"
+          ]
+        },
+        {
+          "id": "AP-095",
+          "title": "Skill: course-production-engine",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "course-production-engine",
+          "acceptance": "Program, rozdziały, bibliografia, GIFT/Moodle, multimedia, checkpointy i bramki jakości; używaj istniejących profili kursowych zamiast duplikować. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-060",
+            "AP-061",
+            "AP-064",
+            "AP-065",
+            "AP-078"
+          ]
+        },
+        {
+          "id": "AP-096",
+          "title": "Skill: knowledge-research-engine",
+          "aliases": [],
+          "status": "PROPOSED",
+          "priority": "P1",
+          "skill": "knowledge-research-engine",
+          "acceptance": "Dobór źródeł, daty i cytowania, rozróżnianie źródła od twierdzenia, weryfikacja dokumentacji; brak zmyślonych bibliografii. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-061",
+            "AP-074",
+            "AP-079"
+          ]
         }
       ]
     },
@@ -954,5 +1332,6 @@
         }
       ]
     }
-  ]
+  ],
+  "skillAcceptance": "SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatter, warunkami aktywacji, zakresem i zależnościami; potrzebne referencje, schematy, przykłady oraz testy; poziomy VERBOSE/DEBUG 0–4 i 🤖; kontrolę uprawnień, fallback i kryteria dowodu. Wydzielaj istniejący kod i instrukcje zamiast duplikować. Zachowaj github-batch-operator jako kompatybilny punkt wejścia, jeden właściciel koordynacji i źródło prawdy dla checkpointów. Testy statyczne/lokalne nie dowodzą wykonania przez hosta. DONE wymaga sprawdzonego zapisu, zgodności pakietu, CI i adekwatnych dowodów hosta. Brak rzeczywistego narzędzia = BLOCKED/HANDOFF_READY zgodnie z kontraktem. Status PROPOSED oznacza zaplanowanie, nie implementację. Priorytety P0 rdzeń, P1 podstawowy, P2 specjalistyczny; zależności mają pierwszeństwo przed numerem planowanego wydania."
 }

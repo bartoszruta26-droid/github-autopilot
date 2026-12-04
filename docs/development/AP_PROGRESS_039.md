@@ -1,6 +1,6 @@
 # AP — przebieg finalizacji 0.39.x
 
-Stan oparty na obserwowanych odczytach, nie deklaracja stabilności. Bieżące wydanie prywatne 0.39.5-6, 48 plików, SHA-256 ZIP `3d4d5a84603f85f706e68b66bc1fbccb158d33c694470235677b197e106a98b1`. CI -6: 1254 testy, 19 pominiętych; weryfikacja archiwum i odczyt wydania. Nie publikowano późniejszych zmian.
+Stan oparty na obserwowanych odczytach, nie deklaracja stabilności. Historyczny punkt odniesienia: wydanie prywatne 0.39.5-6, 48 plików, SHA-256 ZIP `3d4d5a84603f85f706e68b66bc1fbccb158d33c694470235677b197e106a98b1`. CI -6: 1254 testy, 19 pominiętych; weryfikacja archiwum i odczyt wydania. Dane historyczne tego akapitu nie opisują bieżącego wydania; aktualne dowody poniżej.
 
 | AP | Stan | Kod | CI | Potwierdzony zakres | Pozostało |
 |---|---|---|---|---|---|
@@ -36,3 +36,14 @@ Nie zmieniono oryginalnych identyfikatorów, zależności, macierzy hosta ani re
 
 - [PR #47](https://github.com/bartoszruta26-droid/github-autopilot/pull/47), 0.39.8-1, SHA `25ca31efb782eecaa60fc111c24133e73cd665a2`, CI 47231328425 success.
 - Audyt macierzy konkretnego kandydata: `5020f70e83b9e9e7db25abd4d70edeb60e3da905`, siedem nowych metod testowych; wymagane osobne CI 0.39.9-1. Historia E01–E447 pozostaje zachowana; brak deklaracji nowych PASS hosta. AP-025 BLOCKED do niezależnego potwierdzenia wszystkich wymaganych środowisk i kryteriów.
+
+## Potwierdzone publikacje prywatne — 2026-12-04
+
+PR #43–48 mają stan MERGED. Oba drzewa main po scaleniu są identyczne z drzewami kandydatów, których wymagane joby verify i bwe-cpu zakończyły się SUCCESS. Archiwa ZIP pochodzą z dokładnych artefaktów CI; sprawdzono CRC, SHA-256 i 49 sum plików każdego pakietu. Niezależny odczyt Plugin Creator potwierdził wersje, zakres USER/PRIVATE, 49 plików oraz odpowiednio 7 i 8 kluczowych ścieżek (manifesty porównano semantycznie). To nie jest pełna ewaluacja hosta. Prywatne identyfikatory konta i nowych wydań nie są kopiowane do publicznego repozytorium.
+
+| Wersja | SHA kandydata | Commit scalający | CI | SHA-256 prywatnego ZIP | Odczyt wydania |
+|---|---|---|---|---|---|
+| 0.39.8-1 | 25ca31efb782eecaa60fc111c24133e73cd665a2 | 76369f5a3a44ffdb21804d72085d290f54bf3cc9 | 47231328425 | fc5311a80ecf09123118b74bb9cb5be849e3993b05b1eb9ce5d10fa415620b46 | VERIFIED |
+| 0.39.9-1 | 9c07478113a723c19dd8c74e9a2e5f52a51107d3 | 84de69c2c919610fc2b2471dcedeabed8a37db34 | 47231872974 | dd5f5e172ccca92533570f66b81fba782de80de0fa43c9b91f637bb8311fbf8a | VERIFIED |
+
+Bieżąca prywatna wersja: **0.39.9-1** (prerelease). AP-023 i AP-024 pozostają PARTIAL, AP-025 BLOCKED. Brak przenoszenia historycznych PASS na nowe wydanie. Nie opublikowano publicznego wydania GitHub w tym przebiegu.
