@@ -38,3 +38,22 @@ class ResamplerEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     benchmark("unused","upsample96",repeats)
             run.assert_not_called()
+
+
+    def test_spectral_gate_covers_every_passband_and_image_frequency(self):
+        from autopilot.audio_resampler_compare import validate_spectrum
+        good={"amplitudes":{"1000":.3,"18000":.2,"26100":.00001,"43100":.00001}}
+        gate=validate_spectrum("upsample192",good)
+        self.assertTrue(gate["verified"])
+        for key,value in (("1000",.1),("18000",.0),("26100",.05),("43100",float("nan")),("18000",True)):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_spectrum("upsample192",{"amplitudes":dict(good["amplitudes"],**{key:value})})
+        missing=dict(good["amplitudes"])
+        del missing["43100"]
+        with self.assertRaises(ValueError): validate_spectrum("upsample192",{"amplitudes":missing})
+
+    def test_downsampling_alias_must_be_suppressed(self):
+        from autopilot.audio_resampler_compare import validate_spectrum
+        self.assertTrue(validate_spectrum("downsample16",{"amplitudes":{"1000":.3,"4000":.00001}})["verified"])
+        with self.assertRaises(ValueError):
+            validate_spectrum("downsample16",{"amplitudes":{"1000":.3,"4000":.2}})
