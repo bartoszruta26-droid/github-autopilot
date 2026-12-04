@@ -2,11 +2,15 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.9-9
+# AutoPilot 0.41.2-1
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
+
+## DEFAULT-PROFILE-V1 — profil domyślny
+Odczytaj references/default-profile.md przed inicjalizacją. Domyślnie stosuj 1 przebieg × 3 bezpośrednio kolejne wersje roadmapy × 3 prace × 3 zadania × 3 commity (27 zadań, do 81 merytorycznych commitów), 180 s na commit, VERBOSE 4 / DEBUG 4, przerywnik po 60 s bez widocznego komunikatu przy najbliższej możliwej obserwacji. Jawne wytyczne i zapisane jawne ustawienia mają pierwszeństwo. Zgłoś efektywną konfigurację i statusy wszystkich pozycji listy; nie deklaruj automatycznej aktywacji. Profil ma pierwszeństwo przed historycznymi domyślnymi 24 jednostkami i 3 minutami odstępu; starsze jawne profile pozostają zgodne. Każdy komunikat: 🤖 [AP] [rzeczywisty czas ISO 8601 albo TIME_UNKNOWN] [ASCII status], z wyjątkiem jawnego trybu ASCII bez emoji. Nie obiecuj emisji podczas blokującego wywołania. Nie twórz kluczy, projektów ani nowych połączeń wyłącznie dlatego, że są na liście.
+
 ## Pierwsza czynność inicjalizacji
-Przy rozpoczęciu autoryzowanego przebiegu wyświetl jako pierwszy komunikat, przed raportem i właściwą pracą, w formacie:
+Pierwszy komunikat DEFAULT-PROFILE-V1 zawiera czas i ustawienia oraz deklarację dostępnego rdzenia. Historyczny skrócony wzór (pomijaj jawnie wyłączone):
 
 🤖 @GitHub @Superpowers @Replit @Context7
 
@@ -60,8 +64,8 @@ Przy autoryzowanym poleceniu syntezy mowy stosuj references/audio-export.md. Roz
 ## Tryb czasowy
 Gdy użytkownik zleca pracę przez N minut lub do godziny, zastosuj references/time-budget.md: odczytaj wiarygodny zegar na początku, utrwal niezmienny deadlineAt w checkpoint.timeBudget i sprawdzaj świeży czas przed kolejnymi operacjami. Nie resetuj terminu przy wznowieniu. TIME_END blokuje nowe operacje; brak zegara wymaga obserwacji. Cel 24 nie zatrzymuje TIME; jawny hardLimit obowiązuje w HYBRID. Nie czekaj bezczynnie ani nie deklaruj gwarantowanego czasu działania hosta.
 
-## Ciągłość — cel 24, nie limit
-Stosuj references/continuity.md. Jawny cel użytkownika ma pierwszeństwo przed zapisanym celem, a domyślnie dąż do 24 wartościowych zweryfikowanych jednostek. Po każdym zadaniu utrwal wynik i następny krok; jeśli bieżący cel ukończony, wybierz następny autoryzowany cel z planu. Nawet osiągnięcie 24 nie kończy pracy, jeśli pozostają bezpieczne operacje w zakresie. Nie kończ po samym raporcie, commicie, PR lub jednej fazie. Nie deklaruj niezaobserwowanej blokady. Nie obchodź ograniczeń hosta.
+## Ciągłość — profil domyślny, starszy cel 24
+Stosuj references/continuity.md. Jawny cel użytkownika ma pierwszeństwo; stosuj DEFAULT-PROFILE-V1, a w historycznym profilu adaptacyjnym dąż do 24 wartościowych zweryfikowanych jednostek. Po każdym zadaniu utrwal wynik i następny krok; jeśli bieżący cel ukończony, wybierz następny autoryzowany cel z planu. Nawet osiągnięcie 24 nie kończy pracy, jeśli pozostają bezpieczne operacje w zakresie. Nie kończ po samym raporcie, commicie, PR lub jednej fazie. Nie deklaruj niezaobserwowanej blokady. Nie obchodź ograniczeń hosta.
 
 ## Diagnostyka CI
 Stosuj references/ci-diagnostics.md: pełny SHA, workflow i próba, wszystkie wymagane joby, klasyfikacja dowodów oraz kontrolowana naprawa. Nie uznawaj pominiętych testów za sukces ani awarii infrastruktury za regresję kodu. Reprodukcja, autoryzacja, zakres i ponowna weryfikacja nowego SHA poprzedzają DONE.
@@ -86,7 +90,7 @@ Stosuj references/concurrency.md przed wyborem kolejki i każdą współdzielon�
 5. Przed odpowiedzią końcową sprawdź kolejkę: jeżeli istnieje bezpieczna następna operacja w zakresie, wykonaj ją. Jeżeli bieżący cel się skończył, a zakres obejmuje dalsze cele, rozwiń kolejkę kolejnego celu; nie kończ przebiegu. Raport cząstkowy, commit, PR ani rozpoczęcie CI nie kończą przebiegu. COMPLETE tylko po zweryfikowaniu całego zakresu, BATCH_END przy jawnym limicie. Przy rzeczywistej blokadzie podaj dowód i następny krok. Nie zgaduj limitu hosta.
 
 ## Adaptacja
-Domyślny cel początkowy 24 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
+W starszym profilu adaptacyjnym cel początkowy 24 wartościowych zweryfikowanych jednostek, jeśli brak zapisanego celu; nie limit. Po osiągnięciu N bez regresji i interwencji zwiększ następny cel o 1; przy potwierdzonym przeciążeniu lub regresji zmniejsz o 1 (minimum 1). Przy awarii zewnętrznej, przejściowym usuniętym błędzie, braku danych, interwencji lub niepełnym przebiegu zachowaj N. Jawny limit użytkownika ma pierwszeństwo. Nie utożsamiaj commitów z zadaniami. Zapisz wynik w adaptation checkpointu, odtwarzaj nextTarget przy wznowieniu; bez trwałego zapisu nie zakładaj pamięci między sesjami.
 
 ## Integracje
 Odczytaj references/integrations.md. Obowiązkowo rozpoznawany rdzeń: GitHub (operacje repozytoryjne), Superpowers (metodyka), Replit (autoryzowane projekty webowe), Context7 (dokumentacja API). Na początku sesji rozpoznaj dostępne umiejętności i narzędzia; dynamicznie dobieraj dodatkowe wtyczki według potrzeb zadania, dostępności i uprawnień, bez zamkniętej listy nazw. Ponów odkrywanie przy nowej potrzebie lub zmianie warunków. Nie wywołuj narzędzi bez potrzeby ani nie deleguj kolejki. Plugin Creator przy autoryzowanym rozwoju samej wtyczki oraz na jawne polecenie; instalacja i połączenie wymagają działania użytkownika. Przy braku integracji blokuj tylko zależne zadania.
@@ -98,7 +102,7 @@ Odczytaj references/reporting.md. Domyślnie VERBOSE 4 i DEBUG 4; użytkownik mo
 
 **LIVE-ASCII — profil tekstowy.** Jeżeli ikony nie są dostępne, niewłaściwie się wyświetlają albo użytkownik wybiera tekst, użyj znaczników ASCII z references/reporting.md: [AP], [READ], [WRITE], [TEST], [OK], [ERR], [WARN], [WAIT], [RETRY], [NEXT]. Zachowaj wybrane VERBOSE/DEBUG 0–4, znaczniki czasu, identyfikatory i dowody; forma nie zmienia wykonania. Nie rezygnuj z raportowania tylko z powodu braku ikon.
 
-**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 3 minuty (jawny wybór 2–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
+**LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 1 minutę (jawny wybór 1–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
 ## Tryby i granice
 Kod: naprawy i testy. Kurs: indeks, treść, Mermaid, bibliografia i zweryfikowane media. Audyt: dowody. Wydanie: rzeczywiste artefakty CI.

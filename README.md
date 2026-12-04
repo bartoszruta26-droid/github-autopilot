@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-9 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.41.2-1 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -10,7 +10,7 @@
 4. Przed zakończeniem sprawdza niewykonaną kolejkę; raportuje powód przerwania i następny krok, jeśli zakres nie został ukończony.
 5. Harmonogram kolejnych sesji jest osobnym mechanizmem ChatGPT, wymagającym zgody i dostępu do GitHub podczas wykonania. **Skill sam nie uruchamia nowych sesji i nie może zagwarantować określonej liczby wywołań lub wykorzystania całego limitu hosta.**
 
-Domyślny **cel adaptacyjny to 24 zweryfikowanych jednostek**, a nie twardy limit. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
+Domyślny profil to 1 przebieg × 3 bezpośrednio kolejne wersje roadmapy × 3 prace × 3 zadania × 3 commity (27 zadań, do 81 commitów), 180 s na commit i kooperacyjny przerywnik po 60 s. Historyczny cel adaptacyjny to 24 jednostki w starszym profilu. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
 
 ## Instalacja i rozwój
 
