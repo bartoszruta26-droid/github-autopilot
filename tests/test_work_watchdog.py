@@ -112,3 +112,39 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(self.running,before)
         self.assertNotIn("owner/repo",str(r["snapshot"]))
         self.assertNotIn("W1",str(r["snapshot"]))
+
+    def test_bound_work_cannot_be_replaced_or_unbound(self):
+        s = self.check(self.running)["snapshot"]
+        for p in (dict(self.running, workId="W2"),
+                  dict(self.running, attempts=2),
+                  dict(self.running, route="JULIA_DELEGATION"), self.pending):
+            with self.subTest(packet=p), self.assertRaisesRegex(ValueError, "Bound Work"):
+                self.check(p, version=2, at=LATER, previous=s)
+
+    def test_bound_result_cannot_change_or_disappear(self):
+        s = self.check(self.verify)["snapshot"]
+        for p in (dict(self.verify, resultHead="c"*40), self.running):
+            with self.subTest(packet=p), self.assertRaisesRegex(ValueError, "Bound result"):
+                self.check(p, version=2, at=LATER, previous=s)
+
+    def test_bound_work_can_progress_to_same_result(self):
+        s = self.check(self.running)["snapshot"]
+        r = self.check(self.verify, version=2, at=LATER, previous=s)
+        self.assertEqual(r["action"], "VERIFY_RESULT")
+        self.assertEqual(r["snapshot"]["boundDigest"], s["boundDigest"])
+        self.assertIsNotNone(r["snapshot"]["resultDigest"])
+
+    def test_legacy_snapshot_can_be_upgraded_without_raw_identity(self):
+        s = self.check(self.running)["snapshot"]
+        del s["boundDigest"], s["resultDigest"]
+        r = self.check(self.running, at=LATER, previous=s)
+        self.assertEqual(r["idleSeconds"], 120)
+        self.assertRegex(r["snapshot"]["boundDigest"], r"^[a-f0-9]{64}$")
+        self.assertNotIn("W1", str(r["snapshot"]))
+
+    def test_invalid_or_partial_binding_snapshot_rejected(self):
+        s = self.check(self.verify)["snapshot"]
+        for bad in (dict(s, boundDigest=None), dict(s, resultDigest="bad"),
+                    {k:v for k,v in s.items() if k != "boundDigest"}):
+            with self.subTest(snapshot=bad), self.assertRaises(ValueError):
+                self.check(self.verify, previous=bad)
