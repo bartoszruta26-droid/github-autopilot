@@ -1,6 +1,7 @@
 """Pure immutable read planning. No connector calls or authorization grants."""
 from collections import OrderedDict
 import hashlib
+import re
 from autopilot.bootstrap import immutable_read_key
 from autopilot.repo_map import _excluded
 
@@ -33,6 +34,12 @@ def plan_reads(requests, *, authorized, scope_id, max_batch=20):
     return {"batches":[unique[i:i+max_batch] for i in range(0,len(unique),max_batch)],
             "requested":len(requests),"unique":len(unique),
             "deduplicated":len(requests)-len(unique)}
+
+
+def _blob_identity(value):
+    if not isinstance(value,str) or not re.fullmatch(r"[a-f0-9]{40}",value):
+        raise ValueError("Expected complete Git blob SHA")
+    return value
 
 
 def git_blob_sha(data):
@@ -69,6 +76,7 @@ class ImmutableReadCache:
 
     def put(self, repository, commit, path, data, *, blob_sha, complete, authorized, scope_id):
         key = self._key(repository,commit,path,authorized=authorized,scope_id=scope_id)
+        _blob_identity(blob_sha)
         if complete is not True or git_blob_sha(data)!=blob_sha:
             raise ValueError("Incomplete or mismatched immutable source")
         prior = self._data.get(key)
@@ -88,6 +96,7 @@ class ImmutableReadCache:
 
     def get(self, repository, commit, path, *, blob_sha, authorized, scope_id):
         key = self._key(repository,commit,path,authorized=authorized,scope_id=scope_id)
+        _blob_identity(blob_sha)
         result = self._data.get(key)
         if result is None:
             return None

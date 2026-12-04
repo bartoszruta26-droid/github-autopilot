@@ -59,3 +59,10 @@ class ReadOptimizationTests(unittest.TestCase):
         for repo,path in (("other/repo","src/a"),("owner/repo","src2/a")):
             with self.subTest(repo=repo,path=path),self.assertRaises(PermissionError):
                 cache.get(repo,"a"*40,path,**args)
+
+
+    def test_cache_miss_does_not_accept_unverified_blob_identity(self):
+        from autopilot.performance_reads import ImmutableReadCache
+        cache=ImmutableReadCache("scope")
+        with self.assertRaises(ValueError):
+            cache.get("owner/repo","a"*40,"a",blob_sha="HEAD",authorized=True,scope_id="scope")
