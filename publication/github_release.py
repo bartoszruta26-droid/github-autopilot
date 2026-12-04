@@ -36,6 +36,11 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def _exact_int(value, expected):
+    # Python equates True with 1 and 10.0 with 10; evidence does not.
+    return type(value) is int and value == expected
+
+
 def validate_request(r):
     require(isinstance(r, dict) and set(r) == FIELDS, "Invalid release request")
     require(type(r["schemaVersion"]) is int and r["schemaVersion"] == 1
@@ -45,7 +50,8 @@ def validate_request(r):
             and re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-[1-9][0-9]*", r["version"]),
             "Only numeric prereleases supported")
     for k in ("sourceSha", "sourceTree"):
-        require(isinstance(r[k], str) and re.fullmatch(r"[a-f0-9]{40}", r[k]), "Expected full source SHA")
+        require(isinstance(r[k], str) and re.fullmatch(r"[a-f0-9]{40}", r[k])
+                and r[k] != "0" * 40, "Expected full, non-null source SHA")
     for k in ("artifactSha256", "zipSha256"):
         require(isinstance(r[k], str) and re.fullmatch(r"[a-f0-9]{64}", r[k]), "Expected SHA-256")
     for k in ("runId", "runAttempt", "artifactId"):
@@ -55,7 +61,8 @@ def validate_request(r):
 
 def validate_ci(r, run, jobs, artifact):
     validate_request(r)
-    require(run.get("id") == r["runId"] and run.get("run_attempt") == r["runAttempt"]
+    require(_exact_int(run.get("id"), r["runId"])
+            and _exact_int(run.get("run_attempt"), r["runAttempt"])
             and run.get("head_sha") == r["sourceSha"] and run.get("head_branch") == "main"
             and run.get("event") == "push" and run.get("path") == WORKFLOW
             and run.get("status") == "completed" and run.get("conclusion") == "success"
@@ -66,15 +73,15 @@ def validate_ci(r, run, jobs, artifact):
             and {j.get("name") for j in jobs} == REQUIRED_JOBS
             and len({j.get("id") for j in jobs}) == len(REQUIRED_JOBS), "Missing or ambiguous CI jobs")
     for j in jobs:
-        require(type(j.get("id")) is int and j["id"] > 0 and j.get("run_id") == r["runId"]
-                and j.get("run_attempt") == r["runAttempt"] and j.get("head_sha") == r["sourceSha"]
+        require(type(j.get("id")) is int and j["id"] > 0 and _exact_int(j.get("run_id"), r["runId"])
+                and _exact_int(j.get("run_attempt"), r["runAttempt"]) and j.get("head_sha") == r["sourceSha"]
                 and j.get("status") == "completed" and j.get("conclusion") == "success",
                 "CI job not exact successful attempt")
     w = artifact.get("workflow_run", {})
-    require(artifact.get("id") == r["artifactId"] and artifact.get("expired") is False
+    require(_exact_int(artifact.get("id"), r["artifactId"]) and artifact.get("expired") is False
             and artifact.get("name") == "autopilot-report-" + str(r["runId"])
             and artifact.get("digest") == "sha256:" + r["artifactSha256"]
-            and w.get("id") == r["runId"] and w.get("head_sha") == r["sourceSha"]
+            and _exact_int(w.get("id"), r["runId"]) and w.get("head_sha") == r["sourceSha"]
             and w.get("head_branch") == "main"
             and type(artifact.get("size_in_bytes")) is int
             and 0 < artifact["size_in_bytes"] <= MAX_ARTIFACT, "Artifact evidence mismatch")
@@ -108,7 +115,8 @@ def verify_package(r, outer):
         receipt = _manifest(z.read("private-package.json"))
         package = z.read("github-autopilot-private.zip")
     require(provenance.get("headSha") == r["sourceSha"] and provenance.get("treeSha") == r["sourceTree"]
-            and provenance.get("runId") == r["runId"] and provenance.get("runAttempt") == r["runAttempt"]
+            and _exact_int(provenance.get("runId"), r["runId"])
+            and _exact_int(provenance.get("runAttempt"), r["runAttempt"])
             and provenance.get("job") == "verify", "Checkout provenance mismatch")
     require(receipt.get("status") == "PACKAGE_VERIFIED" and receipt.get("version") == r["version"]
             and receipt.get("sha256") == r["zipSha256"] == sha256(package), "Package receipt mismatch")

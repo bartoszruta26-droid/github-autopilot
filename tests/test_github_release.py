@@ -60,6 +60,36 @@ class GitHubReleaseTests(unittest.TestCase):
                        {"path":"other.yml"},{"run_attempt":2},{"conclusion":"failure"}):
             run,jobs,art=observations(r);run.update(change)
             with self.subTest(change=change),self.assertRaises(ValueError):validate_ci(r,run,jobs,art)
+    def test_ci_rejects_non_integer_identity_observations(self):
+        r,*_=fixture()
+        for row_name, field, invalid in (
+            ("run", "id", 10.0), ("run", "run_attempt", True),
+            ("job", "run_id", 10.0), ("job", "run_attempt", 1.0),
+            ("artifact", "id", 20.0), ("binding", "id", 10.0),
+        ):
+            run,jobs,artifact=observations(r)
+            rows={"run":run,"job":jobs[0],"artifact":artifact,"binding":artifact["workflow_run"]}
+            rows[row_name][field]=invalid
+            with self.subTest(row_name=row_name,field=field),self.assertRaises(ValueError):
+                validate_ci(r,run,jobs,artifact)
+
+    def test_provenance_requires_integer_ids(self):
+        for field, invalid in (("runId", 10.0), ("runAttempt", True)):
+            r,_,_,files=fixture()
+            provenance=json.loads(files["source-provenance.json"])
+            provenance[field]=invalid
+            files["source-provenance.json"]=json.dumps(provenance)
+            outer=packed(files)
+            r["artifactSha256"]=sha256(outer)
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                verify_package(r,outer)
+
+    def test_source_object_ids_must_not_be_null(self):
+        r,*_=fixture()
+        for field in ("sourceSha", "sourceTree"):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                validate_request(dict(r, **{field:"0"*40}))
+
     def test_required_jobs_and_duplicate_rejected(self):
         r,*_=fixture()
         for bad in ("missing","duplicate","failed","stale"):
