@@ -210,3 +210,5 @@ Integruje poprawki PR #69–71: niekompletne dowody CI i powody stronicowania, b
 ### Kandydat 0.39.9-9
 
 Uzgadnia brakujące mechanizmy PR #68 z wydanym 0.39.9-8: rozłączność identyfikatorów jobów między workflow oraz stabilność obserwacji run przed i po stronicowaniu, z zachowaniem wcześniejszych szczegółowych diagnoz. Skill Generator odrzuca nieprzenośne ścieżki, kolizje Unicode/wielkości liter i konflikty plik–katalog. Pełne CI tego kandydata i ewaluacja hosta pozostają odrębnymi bramkami.
+
+PR #74–75 uzupełniają kandydata o kontrolę znacznika czasu CI, limit trzech prób, spójność bootstrap, ponowną kontrolę lokalnego flock, ciągłość rezerwacji portfela i skróty powiązania Work oraz wyniku. Łącznie 38 nowych metod regresyjnych względem wydania 0.39.9-8. Nie jest to blokada rozproszona ani dowód wykonania na rzeczywistym hoście ChatGPT.

@@ -3,7 +3,9 @@
 - Uzgodniono mechanizmy diagnostyczne PR #68 z aktualnym main, bez nadpisywania nowszych napraw.
 - Rozłączność job ID między wymaganymi workflow, kontrola runAfter i zachowanie precyzyjnych przyczyn niepełnych stron.
 - Przenośny inwentarz Skill Generator: nazwy zastrzeżone, Unicode NFC, wielkość liter i kolizje plików z katalogami.
-- 17 nowych metod regresyjnych (13 CI i 4 generatora); pełne CI i ewaluacja hosta pozostają wymagane. AP-025 BLOCKED.
+- PR #74: jawne znaczniki czasu CI, limit ponowień przy potwierdzonym braku skutku oraz przyczyny bootstrap (10 metod regresyjnych).
+- PR #75: ponowna kontrola inode i metadanych lokalnej blokady, ciągłość rezerwacji i niezmienne skróty Work oraz wyniku Watchdoga (11 metod regresyjnych).
+- Łącznie 38 nowych metod regresyjnych względem 0.39.9-8. CI poprzednich kandydatów #73–75 zakończyło się sukcesem; końcowe drzewo wydania wymaga odrębnego pełnego CI. AP-025 BLOCKED, ewaluacja hosta otwarta.
 
 # GitHub AutoPilot 0.39.9-8 — wydanie prywatne
 
