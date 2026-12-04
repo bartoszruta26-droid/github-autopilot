@@ -40,7 +40,8 @@ for(const [i,path] of paths.entries()){
   assert.equal(e.apnc_wasm_run(0,2),-3);
   let count=0;
   for(const c of oracle.cases){
-    const input=decodeHex(c.input,MAX+1);
+    // The oracle includes MAGIC + MAX bytes as a deliberately invalid frame.
+    const input=decodeHex(c.input,MAX+6);
     const expected=c.output===null?null:decodeHex(c.output,MAX);
     for(const reuse of [0,1]){
       assert.deepEqual(run(input,reuse),expected);

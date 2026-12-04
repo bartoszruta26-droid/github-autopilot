@@ -42,6 +42,6 @@ export function verifyMemoryCeiling(memory, ceiling) {
 
 export function decodeHex(value,maxBytes){
   assert(Number.isSafeInteger(maxBytes)&&maxBytes>=0&&maxBytes<=2*1024*1024);
-  assert(typeof value==='string'&&value.length<=2*maxBytes&&value.length%2===0&&/^[0-9a-f]*$/.test(value));
+  assert(typeof value==='string'&&value.length<=2*maxBytes&&value.length%2===0&&!/[^0-9a-f]/.test(value));
   return Buffer.from(value,'hex');
 }

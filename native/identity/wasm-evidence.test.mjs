@@ -29,6 +29,6 @@ test('memory ceiling must reject even one page above the exact boundary',()=>{
 test('hex decoder rejects truncation and noncanonical input',()=>{
   assert.deepEqual(decodeHex('00ff',2),Buffer.from([0,255]));
   assert.deepEqual(decodeHex('',1),Buffer.alloc(0));
-  for(const value of ['0','00z1','00FF','aa bb','000000',null])
+  for(const value of ['0','00z1','00FF','aa bb','a\\n','000000',null])
     assert.throws(()=>decodeHex(value,2));
 });
