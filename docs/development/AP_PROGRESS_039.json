@@ -8,21 +8,24 @@
     "candidateCI": 47216040504,
     "main": "0.39.4"
   },
-  "observedCandidate": "840b0f39beca8487bfe83570afe54c9f301c33e3",
+  "observedCandidate": "067b04fca18dbe2ed54bc1176d2f8fe2e96b1bec",
   "published": {
-    "version": "0.39.9-2",
-    "sourceSha": "840b0f39beca8487bfe83570afe54c9f301c33e3",
-    "mergeSha": "8372fdd7e8197c481e413e7f6274503a44c6e7f5",
-    "treeSha": "e1f879b3718964941696f20e164b25bb0069ebfc",
+    "version": "0.39.9-6",
+    "sourceSha": "067b04fca18dbe2ed54bc1176d2f8fe2e96b1bec",
+    "mergeSha": "64b03be28cbb7b80810fd00f78946cb617008ea0",
+    "treeSha": "7732076b10dfd980634efb5f92cf665faec991bc",
     "scope": "USER",
     "discoverability": "PRIVATE",
-    "packageFiles": 52,
-    "packageSha256": "21a1da837589815eeeb95f83fe43652a687395c882e5d027bf9c3101dd2a7722",
-    "artifactId": 15812170944,
-    "ciRun": 47271678943,
-    "packageMemberDigestsVerified": 52,
-    "sourceBlobMatches": 52,
-    "installedKeyPathsVerified": 6,
+    "packageFiles": 74,
+    "skills": 25,
+    "packageSha256": "a3778a7cc73c6d27f4314c9c35b0ed016fd338bad1a63a30c73400e51f3cad60",
+    "artifactId": 15815658224,
+    "ciRun": 47282274548,
+    "mainRun": 47282499131,
+    "mainRunAttempt": 2,
+    "packageMemberDigestsVerified": 74,
+    "sourceBlobMatches": 74,
+    "installedKeyPathsVerified": 8,
     "publicationReadback": "VERIFIED",
     "stableHostGates": "OPEN"
   },
@@ -112,10 +115,10 @@
     }
   ],
   "next": [
-    "Validate 0.39.9-3 exact candidate and review before any newly authorized publication",
-    "Complete AP-073–080 host and dependency gates",
-    "Continue AP-081–096 on isolated branches",
-    "Obtain independent real-host, large transport and trained audio evidence before stable release"
+    "Complete local integration test evidence and PR #62 review",
+    "Validate actual scheduled-host code repair with independent evidence",
+    "Complete AP-073–096 dependencies and host acceptance",
+    "Obtain independent large binary transport and trained audio evidence before stable release"
   ],
   "previousPublished": {
     "version": "0.39.5-6",
@@ -177,6 +180,26 @@
       "packageMemberDigestsVerified": 52,
       "sourceBlobMatches": 52,
       "installedKeyPathsVerified": 6,
+      "publicationReadback": "VERIFIED",
+      "stableHostGates": "OPEN"
+    },
+    {
+      "version": "0.39.9-6",
+      "sourceSha": "067b04fca18dbe2ed54bc1176d2f8fe2e96b1bec",
+      "mergeSha": "64b03be28cbb7b80810fd00f78946cb617008ea0",
+      "treeSha": "7732076b10dfd980634efb5f92cf665faec991bc",
+      "scope": "USER",
+      "discoverability": "PRIVATE",
+      "packageFiles": 74,
+      "skills": 25,
+      "packageSha256": "a3778a7cc73c6d27f4314c9c35b0ed016fd338bad1a63a30c73400e51f3cad60",
+      "artifactId": 15815658224,
+      "ciRun": 47282274548,
+      "mainRun": 47282499131,
+      "mainRunAttempt": 2,
+      "packageMemberDigestsVerified": 74,
+      "sourceBlobMatches": 74,
+      "installedKeyPathsVerified": 8,
       "publicationReadback": "VERIFIED",
       "stableHostGates": "OPEN"
     }

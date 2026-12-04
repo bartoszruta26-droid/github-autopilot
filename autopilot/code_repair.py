@@ -9,7 +9,8 @@ def plan_code_repair(*, repository, task_id, target_sha, observed_head,
                      scope_authorized, write_authorized, source_paths=(),
                      test_paths=(), read_receipts=(), finding="UNKNOWN",
                      finding_evidence=None, test_plan_evidence=None,
-                     pending_write=False):
+                     pending_write=False, allowed_read_paths=None,
+                     allowed_write_paths=None, planned_changed_paths=()):
     """Distinguish metadata, exact source inspection, tests and patch preparation.
 
     The canonical queue selects task_id. The executor supplies independently
@@ -45,6 +46,20 @@ def plan_code_repair(*, repository, task_id, target_sha, observed_head,
         return tuple(sorted(values))
 
     sources, tests = paths(source_paths), paths(test_paths)
+    read_scope = paths(allowed_read_paths) if allowed_read_paths is not None else None
+    write_scope = paths(allowed_write_paths) if allowed_write_paths is not None else None
+    changed = paths(planned_changed_paths)
+
+    def within(path, scope):
+        return any(path == root or path.startswith(root + "/") for root in scope)
+
+    # None preserves the legacy advisory caller contract. Explicitly empty
+    # scope grants nothing; the strict host workflow must supply both scopes.
+    outside_read = read_scope is not None and any(
+        not within(path, read_scope) for path in sources + tests)
+    outside_write = write_scope is not None and any(
+        not within(path, write_scope) for path in changed)
+
     if set(sources) & set(tests):
         raise ValueError("Source and test roles must be distinct")
     if not isinstance(read_receipts, (tuple, list)):
@@ -67,7 +82,7 @@ def plan_code_repair(*, repository, task_id, target_sha, observed_head,
         return {"taskId": task_id, "targetSha": target_sha, "nextAction": action,
                 "path": path, "pendingWrite": pending_write}
 
-    if not scope_authorized:
+    if not scope_authorized or outside_read:
         return result("BLOCKED_SCOPE")
     if pending_write:
         return result("RECONCILE_WRITE")
@@ -84,11 +99,15 @@ def plan_code_repair(*, repository, task_id, target_sha, observed_head,
         return result("ASSESS_FINDING")
     if finding == "RESOLVED":
         return result("VERIFY_EXISTING_FIX")
-    if not write_authorized:
+    if not write_authorized or outside_write:
+        return result("BLOCKED_WRITE_AUTHORIZATION")
+    if write_scope is not None and not write_scope:
         return result("BLOCKED_WRITE_AUTHORIZATION")
     missing = [p for p in tests if p not in seen]
     if missing:
         return result("READ_REGRESSION_TEST", missing[0])
     if test_plan_evidence is None:
         return result("PLAN_REGRESSION" if tests else "LOCATE_OR_DESIGN_REGRESSION")
+    if write_scope is not None and not changed:
+        return result("PLAN_CHANGED_PATHS")
     return result("PREPARE_PATCH")

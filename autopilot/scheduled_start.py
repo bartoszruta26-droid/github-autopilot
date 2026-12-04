@@ -216,7 +216,8 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
                            within_budget=True, dependent_blocked=False,
                            blocker_evidence=None, independent_tasks_available=False,
                            stop_reason=None, stop_evidence=None,
-                           budget_evidence=None, scope_evidence=None):
+                           budget_evidence=None, scope_evidence=None,
+                           reconciliation_access=None):
     """Combine startup evidence and continuation before allowing a final report.
 
     Pure classifier; the executor must observe facts and follow nextAction.
@@ -232,6 +233,11 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
             raise ValueError("Expected explicit boolean observations")
     if within_budget is not None and type(within_budget) is not bool:
         raise ValueError("Invalid budget observation")
+    if reconciliation_access is not None and (type(reconciliation_access) is not bool
+            or stage != "write_attempted"):
+        raise ValueError("Reconciliation access applies only to a pending write")
+    if reconciliation_access is False and (not dependent_blocked or blocker_evidence is None):
+        raise ValueError("Denied reconciliation access requires observed blocker evidence")
     for evidence in (blocker_evidence, stop_evidence, budget_evidence, scope_evidence):
         if evidence is not None and (not isinstance(evidence, str) or not evidence.strip()):
             raise ValueError("Expected nonempty observed evidence")
@@ -287,6 +293,14 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
         return decision("REPORT_TIME_END", "TIME_END", True)
     if within_budget is None:
         return decision("OBSERVE_CLOCK")
+    # A possible mutation must not be hidden by choosing independent work.
+    # Keep one canonical ACTIVE operation until the result is reconciled.
+    if pending and executable:
+        if reconciliation_access is False:
+            return decision("REPORT_BLOCKED", "BLOCKED", True)
+        if dependent_blocked and reconciliation_access is not True:
+            return decision("REVIEW_BLOCKER")
+        return decision("RECONCILE_WRITE")
     if dependent_blocked:
         if blocker_evidence is None:
             return decision("REVIEW_BLOCKER")
@@ -306,3 +320,44 @@ def scheduled_run_decision(plan, *, target_read, stage, write_authorized,
         return decision("REVIEW_SCOPE")
     return decision(step["nextAction"], step["status"],
                     step["nextAction"] == "REPORT_BLOCKED")
+
+
+def committed_repair_decision(*, repository, branch, commit_sha, observed_commit,
+                              content_match, diff_in_scope, tests_required,
+                              ci_head=None, ci_status=None):
+    """Classify a committed repair before incrementing the verified-unit counter.
+
+    The caller independently observes the commit, actual diff, file content
+    and complete required CI. No IO or authority is supplied by this helper.
+    """
+    from autopilot.bootstrap import immutable_read_key, validate_branch_name
+    from autopilot.operation_guard import verify_write
+
+    validate_branch_name(branch)
+    immutable_read_key(repository, commit_sha, "AGENTS.md")
+    evidence = verify_write(commit_sha=commit_sha, observed_commit=observed_commit,
+                            content_match=content_match, diff_in_scope=diff_in_scope,
+                            tests_required=tests_required, ci_head=ci_head,
+                            ci_status=ci_status)
+    reasons = evidence["reasons"]
+    if "COMMIT_UNCONFIRMED" in reasons:
+        action, state = "RECONCILE_WRITE", "ACTIVE"
+    elif "CONTENT_MISMATCH" in reasons or "DIFF_OUTSIDE_SCOPE" in reasons:
+        action, state = "REVIEW_COMMITTED_DIFF", "VERIFY"
+    elif "CI_NOT_VERIFIED" in reasons:
+        if ci_head is not None and ci_head != commit_sha:
+            action = "OBSERVE_EXACT_CI"
+        elif ci_status == "failure":
+            action = "DIAGNOSE_CI"
+        elif ci_status in ("cancelled", "skipped", "timed_out", "neutral",
+                           "action_required"):
+            action = "REVIEW_CI_BLOCKER"
+        else:
+            action = "OBSERVE_EXACT_CI" if ci_status is None or ci_head is None else "WAIT_VERIFY"
+        state = "VERIFY"
+    else:
+        action, state = "RECORD_VERIFIED_UNIT", "DONE"
+    return {"repository": repository.lower(), "branch": branch,
+            "commitSha": commit_sha, "state": state, "nextAction": action,
+            "verified": evidence["verified"],
+            "eligibleForVerifiedCount": evidence["verified"], "reasons": reasons}

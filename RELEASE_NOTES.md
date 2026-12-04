@@ -1,3 +1,11 @@
+# GitHub AutoPilot 0.39.9-7 — kandydat rozwojowy
+
+- Integruje historie PR #62–63 z zaliczonym CI, bez deklaracji ich scalenia.
+- Odporność instalacji zależności audio, rzeczywisty test SoXR, wczesne regresje.
+- Kontrola zakresu odczytu i zapisu oraz testy lokalnego Git i świeżości HEAD.
+- Nieuzgodniony zapis pozostaje ACTIVE, oczekujące CI VERIFY, potwierdzony wynik kwalifikuje się do DONE po deduplikacji identyfikatora.
+- 15 nowych metod testowych względem #63. Pełne CI tego kandydata i ewaluacja hosta pozostają wymagane. AP-025 BLOCKED.
+
 # GitHub AutoPilot 0.39.9-6 — kandydat rozwojowy
 
 - Komplet 24 dodatkowych profili instruktażowych AP-073–096 i kanoniczny koordynator.

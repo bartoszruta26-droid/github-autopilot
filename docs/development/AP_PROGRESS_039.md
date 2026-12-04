@@ -54,3 +54,10 @@ Historyczna prywatna wersja: **0.39.9-1** (prerelease). AP-023 i AP-024 pozostaj
 - CI [47271678943](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47271678943): verify oraz bwe-cpu SUCCESS. Artefakt 15812170944, CRC i SHA-256 zewnętrznego ZIP zweryfikowane; prywatny ZIP SHA-256 `21a1da837589815eeeb95f83fe43652a687395c882e5d027bf9c3101dd2a7722`.
 - Wszystkie 52 pliki ZIP zgodne z sumami CI i blobami drzewa Git. Plugin Creator niezależnie potwierdził wersję 0.39.9-2, 52 pliki i 6 zmienionych ścieżek (manifesty semantycznie). Zakres USER/PRIVATE bez zmian.
 - PR #49 i #50 MERGED, PR #41 CLOSED jako zastąpiony przez #51; jego HEAD jest przodkiem main. 96 pakietów AP z zachowanymi wcześniejszymi statusami. AP-073–075 PARTIAL; AP-025 BLOCKED. Brak nowych dowodów pełnej ewaluacji hosta i brak publikacji w publicznym katalogu.
+
+## Potwierdzona publikacja 0.39.9-6
+
+- Kandydat 067b04fca18dbe2ed54bc1176d2f8fe2e96b1bec, scalony PR #61: 64b03be28cbb7b80810fd00f78946cb617008ea0; zgodne drzewo 7732076b10dfd980634efb5f92cf665faec991bc.
+- CI [47282274548](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47282274548) verify i bwe-cpu SUCCESS. Main [47282499131](https://github.com/bartoszruta26-droid/github-autopilot/actions/runs/47282499131): próba 1 przekroczyła limit pobierania zależności FFmpeg, próba 2 zakończona SUCCESS. Nie utożsamiać awarii infrastruktury z regresją kodu.
+- Artefakt 15815658224; CRC, SHA-256 zewnętrznego ZIP i 74 sum plików oraz ich bloby Git sprawdzone. Prywatny ZIP SHA-256 `a3778a7cc73c6d27f4314c9c35b0ed016fd338bad1a63a30c73400e51f3cad60`.
+- Niezależny odczyt Plugin Creator: 0.39.9-6, USER/PRIVATE, 74 pliki, 25 SKILL.md, osiem kluczowych ścieżek zgodnych (manifesty semantycznie), bez utraty wcześniejszych plików ani zmiany publicznej widoczności. AP-073–096 pozostają PARTIAL; AP-025 BLOCKED. Brak potwierdzenia rzeczywistego wykonania harmonogramu na nowym wydaniu.
