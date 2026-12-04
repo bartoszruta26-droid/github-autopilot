@@ -869,3 +869,15 @@ class LeaseIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(CoordinatorConflict, "Invalid persisted lease"):
             self.store.inspect_claim(self.register(), a["taskKey"], worker_id="worker-a",
                                      expected_revision=1, authorized=True)
+
+    def test_missing_branch_generation_cannot_restart_existing_fencing_history(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM branch_fences")
+        with self.assertRaisesRegex(CoordinatorConflict, "history regressed"):
+            self.claim(a["taskKey"], expected_revision=2)
+        self.assertEqual(self.store.task(self.register(), a["taskKey"],
+            worker_id="worker-a", authorized=True)["attempts"], 1)

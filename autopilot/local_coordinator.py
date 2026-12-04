@@ -293,7 +293,12 @@ class LocalCoordinator:
         resource = (row["repository"], row["branch"])
         old = db.execute("SELECT generation FROM branch_fences WHERE repository=? AND branch=?",
                          resource).fetchone()
-        generation = 1 if old is None else _fence(old[0]+1)
+        historical = db.execute("SELECT MAX(l.generation) FROM task_leases l "
+                                "JOIN tasks t ON l.task=t.key WHERE t.repository=? AND t.branch=?",
+                                resource).fetchone()[0]
+        if historical is not None and (old is None or old[0] < historical):
+            raise CoordinatorConflict("Branch fencing history regressed")
+        generation = 1 if old is None else _fence(_fence(old[0])+1)
         db.execute("INSERT INTO branch_fences VALUES (?,?,?) "
                    "ON CONFLICT(repository,branch) DO UPDATE SET generation=excluded.generation",
                    (*resource, generation))
