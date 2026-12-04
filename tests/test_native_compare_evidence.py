@@ -7,7 +7,7 @@ from autopilot.native_identity import MAGIC, MAX_INPUT, canonicalize_frame
 class NativeCompareEvidenceTests(unittest.TestCase):
     def test_summary_rejects_non_observations(self):
         for values in ([], [0], [-1], [float("nan")], [float("inf")],
-                       [True], ["12"], [1, float("-inf")]):
+                       [True], ["12"], [1, float("-inf")], [10**1000]):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 summarize(values)
 

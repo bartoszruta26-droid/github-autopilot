@@ -31,7 +31,8 @@ def _timing_groups(groups, expected_backends, repeats):
         raw=item["rawNs"]
         _require(isinstance(raw,list) and len(raw)==repeats,"raw sample count")
         computed=summarize(raw)
-        for key in ("samples","medianNs","p95Ns"):
+        _require(type(item["samples"]) is int and item["samples"]==computed["samples"],"samples")
+        for key in ("medianNs","p95Ns"):
             _require(type(item[key]) in (int,float) and item[key]==computed[key],key)
 
 
@@ -55,7 +56,7 @@ def validate_report(report, *, source_sha, digests, repeats):
         _require(report.get("boundaryChecks")==dict.fromkeys(ARTIFACTS,11),"ABI coverage")
         loads=report.get("initialLoadIncludingDigestNs")
         _require(isinstance(loads,dict) and set(loads)==ARTIFACTS and
-                 all(type(v) is int and v>0 for v in loads.values()),"initial load")
+                 all(type(v) is int and 0<v<=2**64-1 for v in loads.values()),"initial load")
     reports=report.get("reports")
     _require(isinstance(reports,list) and len(reports)==len(WORKLOADS),"workload coverage")
     for item,work in zip(reports,WORKLOADS):

@@ -52,7 +52,7 @@ class NativeEvidenceTests(unittest.TestCase):
 
     def test_inconsistent_samples_and_workloads(self):
         baseline=fixture()
-        for key,value in (("medianNs",99),("p95Ns",99),("samples",True),
+        for key,value in (("medianNs",99),("p95Ns",99),("samples",True),("samples",7.0),
                           ("rawNs",[0]*REPEATS),("rawNs",[1])):
             report=copy.deepcopy(baseline)
             report["reports"][0]["kernel"]["python"][key]=value
