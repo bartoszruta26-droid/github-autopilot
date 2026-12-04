@@ -44,3 +44,6 @@ Obejmuje L-01..L-07 (linie 0.12–0.38) oraz R39-04..07. [Plan 24 zadań](docs/d
 
 ## Plan po 0.40 — Hybrid Performance Engine
 Zatwierdzona numeracja AP-097–AP-132: [szczegółowy rejestr](docs/development/UNIFIED_ROADMAP_039_040.md#rozszerzenie-zatwierdzone-2026-12-04--ap-097ap-132) i [JSON](docs/development/UNIFIED_ROADMAP_039_040.json). Zachować wszystkie AP-001–096, wcześniejsze wersje i dowody. 0.41 pomiary/komunikacja, 0.42 Rust i natywny rdzeń, 0.43 SIMD/ASM/WASM, 0.44 runtime i lokalna AI, 0.45 kontrolowane uczenie (dawne 0.41), 0.46 profile (dawne 0.42), 0.47 przenośność (dawne 0.43). Wydania 1.0 bez zmian. Najpierw mierzyć realną przepustowość; żadnej obietnicy natywnego wykonania w ChatGPT, obchodzenia limitów lub zwiększonego mnożnika bez pomiarów.
+
+## Hybrid Engine — rozszerzenie wykonawcze 0.42–0.44
+[HYBRID_ENGINE_EXECUTION_PLAN.md](docs/development/HYBRID_ENGINE_EXECUTION_PLAN.md) rozwija istniejące AP-097–123 o podzadania FFI, transferu, SIMD, wielowątkowości, O2/O3/LTO/PGO, pomiarów zasobów oraz selekcji runtime. Zachować identyfikatory AP-001–132 i wcześniejsze zakresy. Etapy uzupełniające nie są opublikowanymi wersjami. Priorytet: zweryfikowane zadania na godzinę przy zachowaniu pełnych bramek. Eksperyment SIMD: scalar, SSE2 ASM, AVX2 intrinsics, testy granic i sanitizer, wyniki lokalne odrębne od hosta.
