@@ -34,3 +34,16 @@ class NativeIdentityReferenceTests(unittest.TestCase):
             for fn in (canonicalize_frame,canonicalize_frame_memoized):
                 with self.subTest(fn=fn.__name__),self.assertRaises(ValueError):
                     fn(bad)
+
+    def test_comparison_includes_optimized_python_not_just_uncached_oracle(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from autopilot.native_identity_check import benchmark
+        # Fixture simulates the native response solely to exercise report shape.
+        with patch("autopilot.native_identity_check.invoke",
+                   side_effect=lambda binary,frame: SimpleNamespace(
+                       returncode=0,stdout=canonicalize_frame(frame))):
+            report=benchmark("fixture",9,3,3)
+        self.assertEqual(set(report["timings"]),{"python","pythonMemoized","rustProcess"})
+        self.assertTrue(report["equivalent"])
+        self.assertGreater(report["rustVsMemoizedMedianRatio"],0)

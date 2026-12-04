@@ -7,7 +7,8 @@ import statistics
 import subprocess
 import time
 from pathlib import Path
-from autopilot.native_identity import canonicalize_frame, MAGIC, MAX_INPUT, MAX_ROWS
+from autopilot.native_identity import (canonicalize_frame, canonicalize_frame_memoized,
+                                       MAGIC, MAX_INPUT, MAX_ROWS)
 
 
 def record(i, *, repo=b"Owner/Repo", sha=b"a"*40, path=None):
@@ -41,6 +42,12 @@ def differential(binary):
             expected=canonicalize_frame(frame)
         except ValueError:
             expected=None
+        try:
+            memoized=canonicalize_frame_memoized(frame)
+        except ValueError:
+            memoized=None
+        if memoized!=expected:
+            raise RuntimeError("Memoized Python oracle mismatch")
         got=invoke(binary,frame)
         if expected is None:
             if got.returncode!=2 or got.stdout:
@@ -53,7 +60,7 @@ def differential(binary):
 def benchmark(binary, n, unique, repeats):
     frame=MAGIC+b"".join(record(i%unique) for i in range(n))
     expected=canonicalize_frame(frame)
-    samples={"python":[],"rustProcess":[]}
+    samples={"python":[],"pythonMemoized":[],"rustProcess":[]}
     def python():
         return canonicalize_frame(frame)
     def rust():
@@ -61,9 +68,12 @@ def benchmark(binary, n, unique, repeats):
         if result.returncode!=0:
             raise RuntimeError("Native fixture failed")
         return result.stdout
-    functions={"python":python,"rustProcess":rust}
+    functions={"python":python,"pythonMemoized":lambda:canonicalize_frame_memoized(frame),
+               "rustProcess":rust}
     for i in range(repeats):
-        order=tuple(samples) if i%2==0 else tuple(reversed(samples))
+        names=tuple(samples)
+        offset=i%len(names)
+        order=names[offset:]+names[:offset]
         for name in order:
             start=time.perf_counter_ns()
             value=functions[name]()
@@ -74,8 +84,10 @@ def benchmark(binary, n, unique, repeats):
     def summary(v):
         return {"samples":len(v),"medianNs":statistics.median(v),
                 "p95Ns":sorted(v)[(95*len(v)+99)//100-1],"rawNs":v}
+    timings={k:summary(v) for k,v in samples.items()}
     return {"requests":n,"unique":unique,"inputBytes":len(frame),"outputBytes":len(expected),
-            "timings":{k:summary(v) for k,v in samples.items()},"equivalent":True}
+            "timings":timings,"equivalent":True,
+            "rustVsMemoizedMedianRatio":timings["pythonMemoized"]["medianNs"]/timings["rustProcess"]["medianNs"]}
 
 
 def main():
