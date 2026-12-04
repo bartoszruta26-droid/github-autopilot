@@ -8,7 +8,7 @@ on:
     paths:
       - 'native/identity/**'
       - 'autopilot/native_ffi*.py'
-      - 'tests/test_native_ffi.py'
+      - 'tests/test_native_ffi*.py'
       - '.github/workflows/native-ffi.yml'
   workflow_dispatch:
 permissions:
@@ -42,18 +42,27 @@ jobs:
       - name: Build shared libraries and test adapter
         run: |
           set -euo pipefail
-          python -m unittest discover -s tests -p test_native_ffi.py -v
+          python -m unittest discover -s tests -p 'test_native_ffi*.py' -v
           cargo test --offline --locked --manifest-path native/identity/Cargo.toml
           cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY native/identity/cpp/main.cpp -o .ffi-evidence/cpp.so
           g++ -std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY -DAP_USE_ASM native/identity/cpp/main.cpp native/identity/cpp/path_scan_x86_64.S -o .ffi-evidence/cpp-asm.so
+          for width in 128 256 512; do
+            g++ -std=c++20 -O3 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY -DAP_USE_ADAPTIVE -DAP_SCAN_CEILING="$width" native/identity/cpp/main.cpp native/identity/cpp/path_scan_adaptive.cpp native/identity/cpp/path_scan_x86_64.S -o ".ffi-evidence/adaptive$width.so"
+          done
       - name: Differential tests, ABI boundary and warm FFI timings
         run: |
           set -euo pipefail
           rust=native/identity/target/release/libautopilot_native_identity.so
           cpp=.ffi-evidence/cpp.so
           asm=.ffi-evidence/cpp-asm.so
-          python -m autopilot.native_ffi_compare --rust "$rust" --rust-sha256 "$(sha256sum "$rust" | cut -d ' ' -f1)" --cpp "$cpp" --cpp-sha256 "$(sha256sum "$cpp" | cut -d ' ' -f1)" --asm "$asm" --asm-sha256 "$(sha256sum "$asm" | cut -d ' ' -f1)" --source-sha "$(git rev-parse HEAD)" --repeats 11 > .ffi-evidence/report.json
+          args=()
+          for width in 128 256 512; do
+            lib=".ffi-evidence/adaptive$width.so"
+            args+=("--adaptive$width" "$lib" "--adaptive$width-sha256" "$(sha256sum "$lib" | cut -d ' ' -f1)")
+          done
+          python -m autopilot.native_ffi_compare "${args[@]}" --rust "$rust" --rust-sha256 "$(sha256sum "$rust" | cut -d ' ' -f1)" --cpp "$cpp" --cpp-sha256 "$(sha256sum "$cpp" | cut -d ' ' -f1)" --asm "$asm" --asm-sha256 "$(sha256sum "$asm" | cut -d ' ' -f1)" --source-sha "$(git rev-parse HEAD)" --repeats 11 > .ffi-evidence/report.json
+          python -c 'import json; r=json.load(open(".ffi-evidence/report.json")); assert r["referenceParityCasesPerMode"] == r["differentialCasesPerBackend"] >= 379; assert set(r["adaptiveCapabilityMasks"]) == {"adaptive128","adaptive256","adaptive512"}; print(json.dumps(r,allow_nan=False))'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
