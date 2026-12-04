@@ -453,9 +453,12 @@ class LocalCoordinator:
     def _require_verifier(db, row, session, revision, states):
         if row["revision"] != revision or row["state"] not in states:
             raise CoordinatorConflict("Task state or revision changed")
-        owner = db.execute("SELECT worker FROM sessions WHERE key=?",
+        owner = db.execute("SELECT worker,repository,branch FROM sessions WHERE key=?",
                            (row["owner"],)).fetchone()
-        if owner is None or owner["worker"] == session["worker"]:
+        if (owner is None or (owner["repository"], owner["branch"]) !=
+                (row["repository"], row["branch"])):
+            raise CoordinatorConflict("Stored claim owner scope mismatch")
+        if owner["worker"] == session["worker"]:
             raise PermissionError("Independent verifier required")
 
     def submit_result(self, session_key, task_key, *, worker_id,

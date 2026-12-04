@@ -917,3 +917,14 @@ class CompletionBoundaryTests(unittest.TestCase):
         with self.assertRaisesRegex(CoordinatorConflict, "Branch"):
             self.claim(b["taskKey"])
         self.assertEqual(self.verify(a["taskKey"])["state"], "DONE")
+
+    def test_verifier_rejects_stored_owner_from_unrelated_scope(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        other = self.register(branch="other", worker_id="other-worker")
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE tasks SET owner=? WHERE key=?", (other,a["taskKey"]))
+        with self.assertRaisesRegex(CoordinatorConflict, "owner scope mismatch"):
+            self.verify(a["taskKey"])
