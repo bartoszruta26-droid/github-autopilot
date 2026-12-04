@@ -853,7 +853,7 @@ class LocalCoordinator:
 
     def plan_next(self, session_key, *, worker_id, observed_head, authorized,
                   priorities=None, remaining_seconds=None, estimates=None,
-                  reserve_seconds=0, remaining_starts=None):
+                  reserve_seconds=0, remaining_starts=None, aging_every_starts=None):
         """Select one advisory candidate with dependency, branch and HEAD gates.
 
         No task is claimed here. The caller must pass the returned revision
@@ -875,6 +875,9 @@ class LocalCoordinator:
             _key(key)
             if type(value) is not int or value <= 0:
                 raise ValueError("Expected positive estimated seconds")
+        if aging_every_starts is not None and (type(aging_every_starts) is not int
+                                               or not 1 <= aging_every_starts <= 1000):
+            raise ValueError("Invalid priority aging interval")
         priorities = {} if priorities is None else priorities
         if not isinstance(priorities, dict):
             raise ValueError("Expected explicit priority map")
@@ -927,7 +930,20 @@ class LocalCoordinator:
                     excluded[key] = "TIME_FIT"
                 else:
                     candidates.append(row)
-            chosen = max(candidates, key=lambda row: priorities.get(row["key"],0), default=None)
+            def effective_priority(row):
+                base = priorities.get(row["key"],0)
+                if aging_every_starts is None:
+                    return base
+                first = db.execute("SELECT MIN(seq) FROM task_events WHERE task=?",
+                                   (row["key"],)).fetchone()[0]
+                if first is None:
+                    raise CoordinatorConflict("Missing queue history for aging")
+                waited = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                                    "WHERE t.repository=? AND t.branch=? AND e.seq>? "
+                                    "AND e.state='CLAIMED' AND e.kind='TRANSITION'",
+                                    (row["repository"],row["branch"],first)).fetchone()[0]
+                return min(100, base+waited//aging_every_starts)
+            chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
                 return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}

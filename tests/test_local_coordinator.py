@@ -1064,3 +1064,23 @@ class AdmissionWindowTests(unittest.TestCase):
         self.claim(a["taskKey"],window_key=key,estimated_seconds=20)
         self.absence(a["taskKey"])
         self.assertEqual(plan(remaining_starts=99,estimates={a["taskKey"]:20})["excluded"][a["taskKey"]],"START_LIMIT")
+
+class PriorityAgingTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def test_older_ready_task_ages_by_scoped_observed_claims(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next",operation_key="next")
+        self.claim(b["taskKey"])
+        self.absence(b["taskKey"])
+        args = dict(worker_id="worker-a",observed_head="a"*40,authorized=True,
+                    priorities={a["taskKey"]:99,b["taskKey"]:100})
+        self.assertEqual(self.store.plan_next(self.register(),**args)["task"]["taskKey"],b["taskKey"])
+        self.assertEqual(self.store.plan_next(self.register(),aging_every_starts=1,**args)["task"]["taskKey"],a["taskKey"])
+        with self.assertRaises(ValueError):
+            self.store.plan_next(self.register(),aging_every_starts=True,**args)
