@@ -4,6 +4,9 @@ No network, no remote mutation, no model-context base64. Caller must obtain
 real access, pin permissions and scope, and use an authorized CAS transport.
 """
 import hashlib
+from contextlib import contextmanager
+import tempfile
+import threading
 import re
 import time
 from urllib.parse import quote
@@ -101,3 +104,99 @@ def verify_stream(intent, stream, *, commit_sha, observed_head, remote_blob_sha,
     return dict(verified=True,commit=commit_sha,path=intent["path"],size=intent["size"],
                 sha256=intent["sha256"],blobSha=intent["blobSha"],
                 url="https://github.com/"+intent["repository"]+"/blob/"+commit_sha+"/"+quote(intent["path"],safe="/"))
+
+
+class _SpoolingReader:
+    """Copy bounded chunks while the existing source contract verifies them."""
+    def __init__(self, source, spool, size):
+        self.source = source
+        self.spool = spool
+        self.size = size
+        self.total = 0
+
+    def read(self, n):
+        block = self.source.read(n)
+        if not isinstance(block, bytes) or len(block) > n or self.total+len(block) > self.size:
+            raise ValueError("Invalid bounded source read")
+        if self.spool.write(block) != len(block):
+            raise OSError("Incomplete retained artifact write")
+        self.total += len(block)
+        return block
+
+
+class _ReadOnlyArtifact:
+    def __init__(self, spool):
+        self._spool = spool
+        self._closed = False
+
+    def read(self, n):
+        if self._closed:
+            raise ValueError("Artifact read scope ended")
+        if type(n) is not int or not 1 <= n <= CHUNK:
+            raise ValueError("Use bounded positive artifact reads")
+        return self._spool.read(n)
+
+
+class _RetainedArtifact:
+    """Private, synchronous, process-local snapshot; not a persistent store."""
+    def __init__(self, spool, intent, maximum, seconds):
+        self._spool = spool
+        self._intent = dict(intent)
+        self._maximum = maximum
+        self._seconds = seconds
+        self._lock = threading.Lock()
+        self._closed = False
+
+    @property
+    def intent(self):
+        return dict(self._intent)
+
+    @contextmanager
+    def open_verified(self):
+        """Rehash exact retained bytes, then expose a bounded reader.
+
+        The trusted process must finish its synchronous upload within this
+        scope. The caller still checks the returned blob and remote readback.
+        """
+        if not self._lock.acquire(blocking=False):
+            raise RuntimeError("Retained artifact already in use")
+        reader = None
+        try:
+            if self._closed:
+                raise ValueError("Retained artifact closed")
+            self._spool.seek(0)
+            if _digest(self._spool, self._intent["size"], self._maximum, self._seconds) != (
+                    self._intent["sha256"], self._intent["blobSha"]):
+                raise ValueError("Retained artifact integrity mismatch")
+            self._spool.seek(0)
+            reader = _ReadOnlyArtifact(self._spool)
+            yield reader
+        finally:
+            if reader is not None:
+                reader._closed = True
+            self._lock.release()
+
+
+@contextmanager
+def retained_stream(stream, *, expected_size, expected_sha256,
+                    max_bytes=MAX_STREAM_BYTES, budget_seconds=120, **metadata):
+    """Consume source once into a private temporary file and verify intent.
+
+    Only for an authorized trusted local executor. TemporaryFile is closed
+    on all exits; no path, permanent storage, network or resume guarantee.
+    Metadata and scope are checked by prepare_stream before reading source.
+    """
+    if not callable(getattr(stream, "read", None)):
+        raise ValueError("Expected binary source")
+    with tempfile.TemporaryFile(mode="w+b") as spool:
+        tee = _SpoolingReader(stream, spool, expected_size)
+        intent = prepare_stream(tee, expected_size=expected_size,
+                                expected_sha256=expected_sha256,
+                                max_bytes=max_bytes, budget_seconds=budget_seconds,
+                                **metadata)
+        spool.flush()
+        retained = _RetainedArtifact(spool, intent, max_bytes, budget_seconds)
+        try:
+            yield retained
+        finally:
+            retained._closed = True

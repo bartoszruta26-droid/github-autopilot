@@ -801,13 +801,14 @@ class LocalCoordinator:
             occupied = next((row["key"] for row in rows
                              if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
             edges = {}
+            verified = {row["key"] for row in rows if self._dependency_verified(db, row)}
             for row in rows:
                 if row["state"] != "READY":
                     continue
                 deps = json.loads(row["dependencies"])
                 if any(dep not in by_key for dep in deps):
                     raise CoordinatorConflict("Missing dependency in stored graph")
-                waits = {dep for dep in deps if by_key[dep]["state"] != "DONE"}
+                waits = {dep for dep in deps if dep not in verified}
                 if occupied is not None:
                     waits.add(occupied)
                 edges[row["key"]] = sorted(waits)
@@ -994,9 +995,11 @@ class LocalCoordinator:
                                   scope).fetchone()[0]
             events = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
                                 "WHERE t.repository=? AND t.branch=?", scope).fetchone()[0]
-            verified = db.execute("SELECT COUNT(*) FROM task_results r JOIN tasks t ON r.task=t.key "
-                                  "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
-                                  "AND r.evidence IS NOT NULL AND r.verifier IS NOT NULL", scope).fetchone()[0]
+            # A DONE label and nonnull fields are not proof of a valid
+            # independent receipt. Use the same predicate as admission.
+            verified = sum(self._dependency_verified(db, row) for row in
+                           db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? "
+                                      "AND state='DONE'", scope).fetchall())
             window = self._active_admission(db, session)
             budget = None
             if window is not None:

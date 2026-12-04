@@ -108,7 +108,7 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
     # Validate all existing checkpoint invariants before admission decisions.
     select_next(projects, observed_heads=observed_heads,
                 confirmed_dependencies=confirmed_dependencies,
-                confirmed_operations=confirmed_operations)
+                confirmed_operations=confirmed_operations, observed_at=observed_at)
     tasks, counts, last, seen = _validate(state, projects)
     if not isinstance(estimates, dict) or not set(estimates) <= set(tasks):
         raise ValueError("Unknown task estimate")
@@ -188,7 +188,7 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
     cursor = state["reservations"][-1]["taskKey"].split("#", 1)[0] if total else None
     choice = select_next(ranked, last_repository=cursor, observed_heads=observed_heads,
                          confirmed_dependencies=confirmed_dependencies,
-                         confirmed_operations=confirmed_operations, execute_keys=eligible)
+                         confirmed_operations=confirmed_operations, execute_keys=eligible, observed_at=observed_at)
     if choice["action"] == "BLOCKED" and result["excluded"]:
         choice["action"] = ("BATCH_END" if remaining == 0 else
                             "TIME_DRAIN" if clock["state"] == "DRAIN" else

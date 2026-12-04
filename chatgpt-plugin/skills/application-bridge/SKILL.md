@@ -16,3 +16,6 @@ The github-batch-operator remains the canonical queue, scope and evidence owner.
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: missing transport, wrong target, denied scope, stale receipt, duplicate command, unknown outcome and independent readback. Real application connection requires observed host evidence.
+
+## APAPP/1 — local contract candidate
+Use the scoped observation and grant contract described in the development ADR. The local autopilot.application_registry.discover helper selects readiness only: exact application/instance/transport/session/revision, bounded canonical capability metadata, observed clock, expiry, explicit grant and authenticated observation. No wildcard permissions, credentials, automatic connections or commands. READY is not dispatch or DONE. Unknown or revoked authorization blocks dependent work; independently verify the live transport and result. The prototype is not automatically executed by ChatGPT.

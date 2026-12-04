@@ -138,10 +138,15 @@ def audit_skill_library(files):
             # Count every top-level declaration, including malformed values.
             # This is intentionally a plain-key scan, not a YAML parser.
             names = re.findall(r"^name:[ \t]*(.*)$", fields, re.M)
-            if [name.strip() for name in names] != [expected]:
+            # Count simple YAML aliases too, while requiring the canonical
+            # plain declaration for our package format. Do not count comments
+            # or nested keys. This remains a conservative scan, not YAML parsing.
+            name_keys = re.findall(r"""^(?:name|"name"|'name')[ \t]*:""", fields, re.M)
+            if len(name_keys) != 1 or [name.strip() for name in names] != [expected]:
                 issue("SKILL_IDENTITY_MISMATCH", root)
             descriptions = re.findall(r"^description:[ \t]*(.*)$", fields, re.M)
-            if len(descriptions) > 1:
+            description_keys = re.findall(r"""^(?:description|"description"|'description')[ \t]*:""", fields, re.M)
+            if len(description_keys) > 1:
                 issue("AMBIGUOUS_DESCRIPTION", root)
             elif not descriptions or not descriptions[0].strip():
                 issue("MISSING_DESCRIPTION", root)

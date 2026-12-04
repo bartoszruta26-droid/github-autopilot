@@ -1,0 +1,27 @@
+name: APAPP local application contract
+on:
+  pull_request:
+    paths:
+      - 'autopilot/application_registry.py'
+      - 'tests/test_application_*.py'
+      - '.github/workflows/application-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact source and dependency-free application contract
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 --version
+          python3 -m unittest discover -s tests -p 'test_application_*.py' -v
