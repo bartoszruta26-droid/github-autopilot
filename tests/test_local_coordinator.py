@@ -821,3 +821,14 @@ class StoreBoundaryTests(unittest.TestCase):
                 self.register(session_id="other")
         finally:
             self.path.parent.chmod(0o700)
+
+    def test_existing_instance_rejects_replaced_database_inode(self):
+        self.register()
+        moved = self.path.with_suffix(".old")
+        self.path.rename(moved)
+        self.path.touch(mode=0o600)
+        with self.assertRaisesRegex(CoordinatorConflict, "identity changed"):
+            self.register(session_id="other")
+        self.path.unlink()
+        moved.rename(self.path)
+        self.assertEqual(self.register(), self.register())

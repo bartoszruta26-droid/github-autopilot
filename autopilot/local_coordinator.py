@@ -156,7 +156,8 @@ class LocalCoordinator:
             pass
         else:
             os.close(fd)
-        self._check_file()
+        self._file_identity = None
+        self._file_identity = self._check_file()
         with self._transaction() as db:
             db.execute("CREATE TABLE IF NOT EXISTS coordinator_meta "
                        "(name TEXT PRIMARY KEY, version INTEGER NOT NULL)")
@@ -231,6 +232,10 @@ class LocalCoordinator:
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
                 or info.st_nlink != 1 or info.st_mode & 0o077):
             raise ValueError("Coordinator database must be an owner-only regular file")
+        identity = (info.st_dev, info.st_ino)
+        if self._file_identity is not None and identity != self._file_identity:
+            raise CoordinatorConflict("Coordinator database identity changed")
+        return identity
 
     @contextmanager
     def _transaction(self):
@@ -240,7 +245,9 @@ class LocalCoordinator:
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE")
+            self._check_file()
             yield db
+            self._check_file()
             db.commit()
         except BaseException:
             db.rollback()
