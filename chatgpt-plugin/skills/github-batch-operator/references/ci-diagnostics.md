@@ -32,3 +32,6 @@ Przy ponowieniu testów nie mieszaj dowodów prób. W zaobserwowanym run 4728249
 
 ## Tożsamość zadań CI między workflow (0.39.9-8)
 Kompletny PASS wielu workflow wymaga rozłącznych job ID, także opcjonalnych, w każdym zaliczonym przebiegu. Powtórzenie job ID z przepisanym run_id nie jest nowym dowodem. Nazwy jobów mogą się powtarzać w odrębnych workflow, lecz identyfikatory nie. Błąd spójności wymaga odczytu i uzgodnienia źródeł; nie zwiększaj licznika napraw.
+
+## Stabilność odczytu przebiegu (0.39.9-8)
+Preferuj odczyt tego samego aktualnego run przed i po pobraniu wszystkich stron jobów. Przekaż obie obserwacje jako run i runAfter. Zmiana ID, workflow, SHA, próby, statusu, wyniku lub dostępnego updated_at daje INCOMPLETE (RUN_CHANGED_DURING_OBSERVATION), nawet przy spójnych liczbach stron. Brak drugiej obserwacji zachowuje zgodność ze starszym wywołującym, lecz nie dowodzi stabilności odczytu. Wykonawca nadal musi sprawdzić, czy obserwowany przebieg jest aktualnym wymaganym przebiegiem; lokalny pomocnik tego nie uwierzytelnia.
