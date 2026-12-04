@@ -31,3 +31,37 @@ def python_surface(source, *, max_bytes=1024*1024):
                 dynamic=True
     return {"complete":not dynamic,"reason":"DYNAMIC_OR_RELATIVE_IMPORT" if dynamic else "STATIC_SURFACE",
             "symbols":sorted(symbols),"imports":sorted(imports)}
+
+
+def select_fast_tests(changed, mapping, *, inventory, complete, authorized):
+    """Select optional early tests. Full CI is mandatory for every decision."""
+    if authorized is not True:
+        raise PermissionError("Test planning not authorized")
+    if type(complete) is not bool or not isinstance(mapping,dict):
+        raise ValueError("Explicit mapping completeness required")
+    if not isinstance(inventory,(tuple,list)) or not isinstance(changed,(tuple,list)):
+        raise ValueError("Expected explicit path lists")
+    def path(p):
+        return immutable_read_key("local/repo","a"*40,p)[2]
+    all_tests={path(p) for p in inventory}
+    if any(not p.startswith("tests/") or not p.endswith(".py") for p in all_tests):
+        raise ValueError("Invalid test inventory")
+    for p,suites in mapping.items():
+        path(p)
+        if not isinstance(suites,(list,tuple)) or not {path(x) for x in suites}<=all_tests:
+            raise ValueError("Invalid test mapping")
+    selected=set()
+    reasons=[]
+    if not complete:
+        reasons.append("MAPPING_INCOMPLETE")
+    for p in changed:
+        path(p)
+        if p not in mapping or not mapping[p]:
+            reasons.append("UNMAPPED_CHANGE")
+        else:
+            selected.update(mapping[p])
+    if not changed:
+        reasons.append("NO_OBSERVED_DIFF")
+    return {"fastTests":sorted(all_tests if reasons else selected),
+            "fallback":bool(reasons),"reasons":sorted(set(reasons)),
+            "fullCIRequired":True}
