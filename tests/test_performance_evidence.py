@@ -53,3 +53,13 @@ class PerformanceEvidenceTests(unittest.TestCase):
         self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["speedup"],1.25)
         self.assertEqual(compare_cohorts(a,b[:1],authorized=True,required_gates=gates)["decision"],"PARTIAL")
         self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=dict(gates,fullCI=False))["decision"],"BLOCKED")
+
+
+    def test_compare_handles_mixed_sequence_types_and_rejects_bad_baseline(self):
+        from autopilot.performance_evidence import compare_cohorts
+        a=[sample(run=str(i),receipt="a"+str(i)) for i in range(3)]
+        b=tuple(sample(run="b"+str(i),receipt="b"+str(i),wallNs=80) for i in range(3))
+        gates=dict(authorization=True,verification=True,fullCI=True)
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["decision"],"PASS")
+        a[0]["metrics"]["regressions"]=1
+        self.assertEqual(compare_cohorts(a,b,authorized=True,required_gates=gates)["reason"],"REGRESSION")

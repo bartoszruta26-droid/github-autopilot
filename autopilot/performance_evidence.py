@@ -118,10 +118,10 @@ def compare_cohorts(before, after, *, authorized, minimum_samples=3,
         if any(s["wallNs"] is None or any(s["metrics"][k] is None
                  for k in ("verifiedUnits","regressions")) for s in rows):
             return {"decision":"PARTIAL","reason":"MEASUREMENT_MISSING","speedup":None}
-    counts = {s["metrics"]["verifiedUnits"] for s in before+after}
+    counts = {s["metrics"]["verifiedUnits"] for s in (*before,*after)}
     if len(counts)!=1 or 0 in counts:
         return {"decision":"BLOCKED","reason":"WORK_NOT_EQUIVALENT","speedup":None}
-    if any(s["metrics"]["regressions"] for s in after):
+    if any(s["metrics"]["regressions"] for s in (*before,*after)):
         return {"decision":"BLOCKED","reason":"REGRESSION","speedup":None}
     gain = a["wallNs"]["median"]/b["wallNs"]["median"]
     return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",
