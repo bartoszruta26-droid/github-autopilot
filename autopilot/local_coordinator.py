@@ -803,3 +803,29 @@ class LocalCoordinator:
                 return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
             return {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
+
+    def dashboard(self, session_key, *, worker_id, authorized):
+        """One scoped aggregate snapshot; no host metrics or raw IDs."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            scope = (session["repository"], session["branch"])
+            counts = dict.fromkeys(("READY","CLAIMED","VERIFY","QUARANTINED","DONE","BLOCKED"),0)
+            for state, count in db.execute("SELECT state,COUNT(*) FROM tasks WHERE "
+                                           "repository=? AND branch=? GROUP BY state", scope):
+                if state not in counts:
+                    raise CoordinatorConflict("Unknown stored task state")
+                counts[state] = count
+            sessions = db.execute("SELECT COUNT(*) FROM sessions WHERE repository=? AND branch=?",
+                                  scope).fetchone()[0]
+            attempts = db.execute("SELECT COALESCE(SUM(attempts),0) FROM tasks WHERE repository=? AND branch=?",
+                                  scope).fetchone()[0]
+            events = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                                "WHERE t.repository=? AND t.branch=?", scope).fetchone()[0]
+            verified = db.execute("SELECT COUNT(*) FROM task_results r JOIN tasks t ON r.task=t.key "
+                                  "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
+                                  "AND r.evidence IS NOT NULL AND r.verifier IS NOT NULL", scope).fetchone()[0]
+            return {"repository": scope[0], "branch": scope[1], "states": counts,
+                    "registeredSessions": sessions, "reservedAttempts": attempts,
+                    "retainedEvents": events, "verifiedResults": verified,
+                    "scope": "LOCAL_DATABASE_ONLY"}

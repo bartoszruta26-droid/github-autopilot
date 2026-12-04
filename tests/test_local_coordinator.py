@@ -721,3 +721,20 @@ class SchedulerTests(unittest.TestCase):
                    {"reserve_seconds":-1}, {"estimates":{a["taskKey"]:0}}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 self.plan(**kw)
+
+    def test_dashboard_scoped_counts_distinguish_reservation_and_completion(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        other = self.register(branch="other")
+        self.store.register_task(other, worker_id="worker-a", task_id="other",
+            operation_key="other", head="a"*40, authorized=True)
+        result = self.store.dashboard(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual(result["states"]["CLAIMED"],1)
+        self.assertEqual(result["registeredSessions"],1)
+        self.assertEqual(result["reservedAttempts"],1)
+        self.assertEqual(result["verifiedResults"],0)
+        self.assertEqual(result["retainedEvents"],2)
+        self.assertNotIn(a["taskKey"], str(result))
+        self.assertEqual(result["scope"],"LOCAL_DATABASE_ONLY")
+        with self.assertRaises(PermissionError):
+            self.store.dashboard(self.register(), worker_id="worker-a", authorized=False)
