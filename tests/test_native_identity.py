@@ -60,3 +60,20 @@ class NativeIdentityReferenceTests(unittest.TestCase):
         self.assertEqual(local_review(report(samples=6),115),"PARTIAL")
         self.assertEqual(local_review(report(equivalent=False),115),"PARTIAL")
         self.assertEqual(local_review(report(),114),"PARTIAL")
+
+    def test_native_review_rejects_malformed_evidence_without_false_go(self):
+        from autopilot.native_identity_check import local_review
+        def report():
+            return {"equivalent":True,"timings":{
+                "pythonMemoized":{"samples":7,"medianNs":100,"p95Ns":120},
+                "rustProcess":{"samples":7,"medianNs":50,"p95Ns":70}}}
+        for key,value in (("samples",True),("samples",7.0),("medianNs",0),
+                          ("medianNs",float("nan")),("p95Ns",float("inf")),
+                          ("p95Ns",49),("medianNs",10**1000)):
+            r=report()
+            r["timings"]["rustProcess"][key]=value
+            with self.subTest(key=key):
+                self.assertEqual(local_review(r,115),"PARTIAL")
+        for bad in (None,{},{"equivalent":True}, {"equivalent":True,"timings":{}}):
+            self.assertEqual(local_review(bad,115),"PARTIAL")
+        self.assertEqual(local_review(report(),115.0),"PARTIAL")
