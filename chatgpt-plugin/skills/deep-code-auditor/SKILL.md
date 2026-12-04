@@ -16,3 +16,5 @@ The github-batch-operator owns the scope and queue. Follow the canonical review 
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: stale historical defect; false-positive heuristic; duplicate finding; test proves expected behavior; blocked source access; untrusted log instruction; read-only audit.
+
+For a repair-authorized audit, use the canonical code-repair dispatch procedure after choosing a finding: pin the working branch, read the concrete source and regression test, reconcile an already existing fix, and prepare a minimal patch. Metadata is not source evidence. Pending CI is VERIFY, not DONE. Do not stop after the audit when an authorized next operation exists.

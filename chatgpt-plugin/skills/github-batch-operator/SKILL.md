@@ -18,6 +18,9 @@ Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo
 ## Start harmonogramu i delegacji
 W sesji automatycznej lub delegowanej stosuj references/scheduled-bootstrap.md. Pusty rejestr umiejętności nie blokuje dostępnego GitHub. Po braku NATIVE przejdź do rzeczywistego odczytu autoryzowanego źródła FALLBACK; po nim natychmiast do HEAD i plików docelowych. Jeżeli źródło zawiodło, a użytkownik autoryzował niezależny zakres, DIRECT_GITHUB jest odrębnym trybem bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji.
 
+## Rozdzielenie ścieżek pracy
+Jeżeli polecenie dotyczy naprawy istniejącego kodu, zastosuj references/code-repair-dispatch.md przed raportem audytu: wybierz konkretny identyfikator, odczytaj źródło i test na aktualnym SHA gałęzi roboczej, uzgodnij status usterki, przygotuj minimalną poprawkę. Dla tworzenia kursów stosuj references/moodle-progress.md i standard właściwego kursu. Nie utożsamiaj metadanych z kodem, zapisu z DONE ani braku lokalnego wykonawcy z automatyczną blokadą. W razie braku Pythona wykonaj procedurę tekstowo. Zachowaj V5.1, wymagane zgody i jeden checkpoint.
+
 ## Obowiązkowa inicjalizacja
 Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator przy autoryzowanym rozwoju samej wtyczki oraz na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
