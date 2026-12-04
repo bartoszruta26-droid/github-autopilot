@@ -939,3 +939,185 @@ class CompletionBoundaryTests(unittest.TestCase):
                        ("f"*64,a["taskKey"]))
         with self.assertRaisesRegex(CoordinatorConflict, "already contains"):
             self.verify(a["taskKey"])
+
+class AdmissionWindowTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def fake_clock(self):
+        self.now = 1_000_000_000
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+
+    def open(self, **kw):
+        return self.store.open_admission(self.register(), **{
+            "worker_id":"worker-a", "run_id":"run-a", "duration_seconds":60,
+            "start_limit":3, "reserve_seconds":5, "authorized":True, **kw})
+
+    def test_open_is_idempotent_and_cannot_reset_live_window(self):
+        self.fake_clock()
+        key = self.open()
+        self.assertEqual(self.open(), key)
+        with self.assertRaises(CoordinatorConflict):
+            self.open(start_limit=4)
+        with self.assertRaisesRegex(CoordinatorConflict, "still active"):
+            self.open(run_id="run-b")
+        self.now += 60*10**9
+        self.assertNotEqual(self.open(run_id="run-b"), key)
+
+    def test_admission_rejects_bad_limits_and_unresolved_branch(self):
+        for kw in ({"duration_seconds":0}, {"start_limit":True}, {"reserve_seconds":60}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.open(**kw)
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "unresolved"):
+            self.open()
+
+    def test_admission_snapshot_is_scoped_and_survives_restart(self):
+        self.fake_clock()
+        key = self.open()
+        self.now += 15*10**9
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+        state = self.store.admission(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual((state["windowKey"],state["remainingSeconds"],
+                          state["remainingStarts"],state["reserveSeconds"]),(key,45,3,5))
+        other = self.register(branch="other")
+        self.assertIsNone(self.store.admission(other, worker_id="worker-a", authorized=True))
+
+    def test_admission_snapshot_denies_unauthorized_access(self):
+        self.open()
+        with self.assertRaises(PermissionError):
+            self.store.admission(self.register(), worker_id="worker-a", authorized=False)
+
+    def test_claim_charges_only_successful_reservation_and_cannot_bypass_window(self):
+        self.fake_clock()
+        key = self.open(start_limit=1)
+        a = self.task_record()
+        with self.assertRaises((ValueError, CoordinatorConflict)):
+            self.claim(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "does not fit"):
+            self.claim(a["taskKey"], window_key=key, estimated_seconds=56)
+        self.claim(a["taskKey"], window_key=key, estimated_seconds=20)
+        self.absence(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "start limit"):
+            self.claim(a["taskKey"], expected_revision=2, window_key=key,
+                       estimated_seconds=20)
+        state = self.store.admission(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual(state["remainingStarts"],0)
+
+    def test_expired_window_cannot_be_bypassed_by_another_session(self):
+        self.fake_clock()
+        key = self.open()
+        a = self.task_record()
+        self.now += 60*10**9
+        other = self.register(session_id="other", worker_id="other")
+        with self.assertRaisesRegex(CoordinatorConflict, "deadline"):
+            self.store.claim(other, a["taskKey"], worker_id="other", expected_revision=0,
+                observed_head="a"*40, authorized=True, window_key=key, estimated_seconds=1)
+        with self.assertRaises((ValueError, CoordinatorConflict)):
+            self.store.claim(other, a["taskKey"], worker_id="other", expected_revision=0,
+                observed_head="a"*40, authorized=True)
+
+    def test_admission_charge_ledger_is_transactional_and_detects_missing_charge(self):
+        self.fake_clock()
+        key = self.open()
+        a = self.task_record()
+        self.claim(a["taskKey"], window_key=key, estimated_seconds=20)
+        self.absence(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute("SELECT attempt,estimate_seconds FROM admission_charges").fetchall(),
+                             [(1,20)])
+            db.execute("DELETE FROM admission_charges")
+        with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
+            self.store.admission(self.register(), worker_id="worker-a", authorized=True)
+        with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
+            self.claim(a["taskKey"], expected_revision=2, window_key=key, estimated_seconds=20)
+
+    def test_managed_lease_and_heartbeat_cannot_extend_past_admission_reserve(self):
+        self.fake_clock()
+        key = self.open()
+        a = self.task_record()
+        claim = self.claim(a["taskKey"], window_key=key, estimated_seconds=20)
+        cap = self.now+55*10**9
+        self.assertEqual(claim["lease"]["expiresNs"], cap)
+        self.now += 5*10**9
+        renewed = self.store.heartbeat(self.register(),a["taskKey"],worker_id="worker-a",
+            expected_revision=1,generation=1,lease_seconds=3600,authorized=True)
+        self.assertEqual(renewed["lease"]["expiresNs"],cap)
+
+    def test_planner_cannot_overstate_durable_budget_or_omit_claim_estimate(self):
+        self.fake_clock()
+        key = self.open(start_limit=1)
+        a = self.task_record()
+        def plan(**kw):
+            return self.store.plan_next(self.register(), **{
+                "worker_id":"worker-a","observed_head":"a"*40,"authorized":True, **kw})
+        self.assertEqual(plan()["excluded"][a["taskKey"]],"ESTIMATE_MISSING")
+        self.assertEqual(plan(remaining_seconds=900, estimates={a["taskKey"]:56})["excluded"][a["taskKey"]],"TIME_FIT")
+        choice = plan(estimates={a["taskKey"]:20})
+        self.assertEqual(choice["admission"],{"windowKey":key,"estimatedSeconds":20})
+        self.claim(a["taskKey"],window_key=key,estimated_seconds=20)
+        self.absence(a["taskKey"])
+        self.assertEqual(plan(remaining_starts=99,estimates={a["taskKey"]:20})["excluded"][a["taskKey"]],"START_LIMIT")
+
+class PriorityAgingTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def test_older_ready_task_ages_by_scoped_observed_claims(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next",operation_key="next")
+        self.claim(b["taskKey"])
+        self.absence(b["taskKey"])
+        args = dict(worker_id="worker-a",observed_head="a"*40,authorized=True,
+                    priorities={a["taskKey"]:99,b["taskKey"]:100})
+        self.assertEqual(self.store.plan_next(self.register(),**args)["task"]["taskKey"],b["taskKey"])
+        self.assertEqual(self.store.plan_next(self.register(),aging_every_starts=1,**args)["task"]["taskKey"],a["taskKey"])
+        with self.assertRaises(ValueError):
+            self.store.plan_next(self.register(),aging_every_starts=True,**args)
+
+class DependencyEvidenceTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def test_done_label_without_retained_evidence_does_not_unlock_dependency(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        self.verify(a["taskKey"])
+        b = self.task_record(task_id="next",operation_key="next",head="b"*40,
+                             dependencies=[a["taskKey"]])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_results SET evidence=NULL WHERE task=?", (a["taskKey"],))
+        plan = self.store.plan_next(self.register(),worker_id="worker-a",
+                                    observed_head="b"*40,authorized=True)
+        self.assertEqual(plan["excluded"][b["taskKey"]],"DEPENDENCY_UNVERIFIED")
+        with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
+            self.claim(b["taskKey"],observed_head="b"*40)
+
+    def test_dashboard_reports_only_scoped_budget_and_not_provider_quota(self):
+        key = self.store.open_admission(self.register(),worker_id="worker-a",run_id="run",
+            duration_seconds=60,start_limit=2,reserve_seconds=5,authorized=True)
+        a = self.task_record()
+        self.claim(a["taskKey"],window_key=key,estimated_seconds=10)
+        state = self.store.dashboard(self.register(),worker_id="worker-a",authorized=True)
+        self.assertEqual(state["admission"]["remainingStarts"],1)
+        self.assertEqual(state["admission"]["chargedStarts"],1)
+        self.assertNotIn(key,str(state))
+        other = self.register(branch="other")
+        self.assertIsNone(self.store.dashboard(other,worker_id="worker-a",authorized=True)["admission"])

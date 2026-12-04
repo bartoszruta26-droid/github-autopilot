@@ -212,6 +212,16 @@ class LocalCoordinator:
                        "expires_ns INTEGER NOT NULL)")
             if lease_version is None:
                 db.execute("INSERT INTO coordinator_meta VALUES ('leases-v1',1)")
+            db.execute("CREATE TABLE IF NOT EXISTS admission_windows "
+                       "(key TEXT PRIMARY KEY, repository TEXT NOT NULL, branch TEXT NOT NULL, "
+                       "opened_ns INTEGER NOT NULL, deadline_ns INTEGER NOT NULL, "
+                       "start_limit INTEGER NOT NULL, starts INTEGER NOT NULL, reserve_seconds INTEGER NOT NULL)")
+            db.execute("CREATE INDEX IF NOT EXISTS admission_scope ON admission_windows(repository,branch,opened_ns)")
+            db.execute("CREATE TABLE IF NOT EXISTS admission_charges "
+                       "(window TEXT NOT NULL REFERENCES admission_windows(key), "
+                       "task TEXT NOT NULL REFERENCES tasks(key), attempt INTEGER NOT NULL, "
+                       "estimate_seconds INTEGER NOT NULL, charged_ns INTEGER NOT NULL, "
+                       "PRIMARY KEY(task,attempt))")
             db.execute("CREATE TABLE IF NOT EXISTS task_replans "
                        "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
@@ -315,11 +325,19 @@ class LocalCoordinator:
         db.execute("INSERT INTO branch_fences VALUES (?,?,?) "
                    "ON CONFLICT(repository,branch) DO UPDATE SET generation=excluded.generation",
                    (*resource, generation))
+        cap = db.execute("SELECT w.deadline_ns-w.reserve_seconds*1000000000 "
+                         "FROM admission_charges a JOIN admission_windows w ON a.window=w.key "
+                         "WHERE a.task=? AND a.attempt=?", (row["key"],row["attempts"]+1)).fetchone()
+        expires = now+seconds*10**9
+        if cap is not None:
+            expires = min(expires, cap[0])
+            if expires <= now:
+                raise CoordinatorConflict("Admission deadline elapsed before lease issue")
         db.execute("INSERT INTO task_leases VALUES (?,?,?,?,?,?) "
                    "ON CONFLICT(task) DO UPDATE SET attempt=excluded.attempt, "
                    "generation=excluded.generation, issued_ns=excluded.issued_ns, "
                    "heartbeat_ns=excluded.heartbeat_ns, expires_ns=excluded.expires_ns",
-                   (row["key"], row["attempts"]+1, generation, now, now, now+seconds*10**9))
+                   (row["key"], row["attempts"]+1, generation, now, now, expires))
         return self._lease(db, row["key"])
 
     @staticmethod
@@ -413,8 +431,32 @@ class LocalCoordinator:
             row = self._task(db, task_key, session)
             return {**self._view(row), "lease": self._lease(db, row["key"])}
 
+    @staticmethod
+    def _dependency_verified(db, row):
+        if row["state"] != "DONE":
+            return False
+        result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
+                            (row["key"],)).fetchone()
+        if result is None or result["evidence"] is None or result["verifier"] is None:
+            return False
+        try:
+            _sha(result["result_head"])
+            _key(result["evidence"])
+        except ValueError:
+            return False
+        owner = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
+                           (row["owner"],)).fetchone()
+        verifier = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
+                              (result["verifier"],)).fetchone()
+        scope = (row["repository"],row["branch"])
+        return bool(result["result_head"] != row["head"] and owner is not None
+                    and verifier is not None and (owner["repository"],owner["branch"]) == scope
+                    and (verifier["repository"],verifier["branch"]) == scope
+                    and owner["worker"] != verifier["worker"])
+
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
-              observed_head, authorized, lease_seconds=300):
+              observed_head, authorized, lease_seconds=300, window_key=None,
+              estimated_seconds=None):
         """Atomically reserve one task and branch; no external effect is invoked."""
         _authorized(authorized)
         _revision(expected_revision)
@@ -427,13 +469,14 @@ class LocalCoordinator:
                     or row["head"] != observed_head or row["attempts"] >= 3):
                 raise CoordinatorConflict("Task revision, state, HEAD or attempt limit changed")
             for dep in json.loads(row["dependencies"]):
-                if self._task(db, dep, session)["state"] != "DONE":
+                if not self._dependency_verified(db, self._task(db, dep, session)):
                     raise CoordinatorConflict("Dependency not verified")
             occupied = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
                 "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
                 (row["repository"], row["branch"])).fetchone()
             if occupied is not None:
                 raise CoordinatorConflict("Branch already reserved")
+            self._charge_admission(db, row, window_key, estimated_seconds)
             changed = db.execute("UPDATE tasks SET state='CLAIMED', owner=?, "
                 "revision=revision+1, attempts=attempts+1 WHERE key=? AND revision=?",
                 (session["key"], row["key"], expected_revision))
@@ -620,6 +663,11 @@ class LocalCoordinator:
             else:
                 deadline = min(lease["issuedNs"]+3600*10**9,
                                max(lease["expiresNs"], now+lease_seconds*10**9))
+                cap = db.execute("SELECT w.deadline_ns-w.reserve_seconds*1000000000 "
+                                 "FROM admission_charges a JOIN admission_windows w ON a.window=w.key "
+                                 "WHERE a.task=? AND a.attempt=?", (row["key"],row["attempts"])).fetchone()
+                if cap is not None:
+                    deadline = min(deadline,cap[0])
                 db.execute("UPDATE task_leases SET heartbeat_ns=?, expires_ns=? WHERE task=?",
                            (now, deadline, row["key"]))
                 db.execute("UPDATE tasks SET revision=revision+1 WHERE key=?", (row["key"],))
@@ -828,7 +876,7 @@ class LocalCoordinator:
 
     def plan_next(self, session_key, *, worker_id, observed_head, authorized,
                   priorities=None, remaining_seconds=None, estimates=None,
-                  reserve_seconds=0, remaining_starts=None):
+                  reserve_seconds=0, remaining_starts=None, aging_every_starts=None):
         """Select one advisory candidate with dependency, branch and HEAD gates.
 
         No task is claimed here. The caller must pass the returned revision
@@ -850,6 +898,9 @@ class LocalCoordinator:
             _key(key)
             if type(value) is not int or value <= 0:
                 raise ValueError("Expected positive estimated seconds")
+        if aging_every_starts is not None and (type(aging_every_starts) is not int
+                                               or not 1 <= aging_every_starts <= 1000):
+            raise ValueError("Invalid priority aging interval")
         priorities = {} if priorities is None else priorities
         if not isinstance(priorities, dict):
             raise ValueError("Expected explicit priority map")
@@ -870,6 +921,16 @@ class LocalCoordinator:
                 return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
                                    "QUARANTINED":"RECONCILE"}[occupied["state"]],
                         "task": self._view(occupied), "excluded": {}}
+            managed = self._active_admission(db, session)
+            window_view = None
+            if managed is not None:
+                self._check_admission_charges(db, managed)
+                window_view = self._admission_view(managed, self._now(db))
+                stored_time = window_view["remainingSeconds"]
+                stored_starts = window_view["remainingStarts"]
+                remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
+                remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
+                reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
             excluded, candidates = {}, []
             for row in rows:
                 if row["state"] != "READY":
@@ -880,7 +941,7 @@ class LocalCoordinator:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:
                     excluded[key] = "HEAD_CHANGED"
-                elif any(dep not in by_key or by_key[dep]["state"] != "DONE" for dep in deps):
+                elif any(dep not in by_key or not self._dependency_verified(db, by_key[dep]) for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
                 elif remaining_starts == 0:
                     excluded[key] = "START_LIMIT"
@@ -892,11 +953,28 @@ class LocalCoordinator:
                     excluded[key] = "TIME_FIT"
                 else:
                     candidates.append(row)
-            chosen = max(candidates, key=lambda row: priorities.get(row["key"],0), default=None)
+            def effective_priority(row):
+                base = priorities.get(row["key"],0)
+                if aging_every_starts is None:
+                    return base
+                first = db.execute("SELECT MIN(seq) FROM task_events WHERE task=?",
+                                   (row["key"],)).fetchone()[0]
+                if first is None:
+                    raise CoordinatorConflict("Missing queue history for aging")
+                waited = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                                    "WHERE t.repository=? AND t.branch=? AND e.seq>? "
+                                    "AND e.state='CLAIMED' AND e.kind='TRANSITION'",
+                                    (row["repository"],row["branch"],first)).fetchone()[0]
+                return min(100, base+waited//aging_every_starts)
+            chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
-                return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
+                return {"action": "COMPLETE" if rows and all(self._dependency_verified(db, r) for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
-            return {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
+            plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
+            if window_view is not None:
+                plan["admission"] = {"windowKey":window_view["windowKey"],
+                                     "estimatedSeconds":estimates[chosen["key"]]}
+            return plan
 
     def dashboard(self, session_key, *, worker_id, authorized):
         """One scoped aggregate snapshot; no host metrics or raw IDs."""
@@ -919,7 +997,110 @@ class LocalCoordinator:
             verified = db.execute("SELECT COUNT(*) FROM task_results r JOIN tasks t ON r.task=t.key "
                                   "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
                                   "AND r.evidence IS NOT NULL AND r.verifier IS NOT NULL", scope).fetchone()[0]
+            window = self._active_admission(db, session)
+            budget = None
+            if window is not None:
+                self._check_admission_charges(db, window)
+                state = self._admission_view(window, self._now(db))
+                budget = {"remainingSeconds":state["remainingSeconds"],
+                          "remainingStarts":state["remainingStarts"],
+                          "reserveSeconds":state["reserveSeconds"],
+                          "chargedStarts":window["starts"]}
             return {"repository": scope[0], "branch": scope[1], "states": counts,
                     "registeredSessions": sessions, "reservedAttempts": attempts,
                     "retainedEvents": events, "verifiedResults": verified,
-                    "scope": "LOCAL_DATABASE_ONLY"}
+                    "admission": budget, "scope": "LOCAL_DATABASE_ONLY"}
+
+    def open_admission(self, session_key, *, worker_id, run_id, duration_seconds,
+                       start_limit, reserve_seconds=0, authorized):
+        """Open an explicitly authorized local branch-wide admission window.
+
+        A live window cannot be reset by a second session. This is a local
+        policy, not a provider quota or a reservation of external capacity.
+        """
+        _authorized(authorized)
+        validate_session_id(run_id)
+        _lease_seconds(duration_seconds)
+        if type(start_limit) is not int or not 1 <= start_limit <= 1000:
+            raise ValueError("Expected start limit 1–1000")
+        if type(reserve_seconds) is not int or not 0 <= reserve_seconds < duration_seconds:
+            raise ValueError("Invalid admission reserve")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            scope = (session["repository"], session["branch"])
+            key = _digest("admission-v1", *scope, run_id)
+            now = self._now(db)
+            existing = db.execute("SELECT * FROM admission_windows WHERE key=?", (key,)).fetchone()
+            if existing is not None:
+                if (existing["deadline_ns"]-existing["opened_ns"] != duration_seconds*10**9
+                        or existing["start_limit"] != start_limit
+                        or existing["reserve_seconds"] != reserve_seconds):
+                    raise CoordinatorConflict("Admission identity already bound")
+                return key
+            if db.execute("SELECT 1 FROM admission_windows WHERE repository=? AND branch=? "
+                          "AND deadline_ns>?", (*scope, now)).fetchone():
+                raise CoordinatorConflict("Admission window still active")
+            if db.execute("SELECT 1 FROM tasks WHERE repository=? AND branch=? "
+                          "AND state IN ('CLAIMED','VERIFY','QUARANTINED')", scope).fetchone():
+                raise CoordinatorConflict("Branch has an unresolved claim")
+            db.execute("INSERT INTO admission_windows VALUES (?,?,?,?,?,?,0,?)",
+                       (key,*scope,now,now+duration_seconds*10**9,start_limit,reserve_seconds))
+            return key
+
+    @staticmethod
+    def _active_admission(db, row):
+        return db.execute("SELECT * FROM admission_windows WHERE repository=? AND branch=? "
+                          "ORDER BY opened_ns DESC,key DESC LIMIT 1",
+                          (row["repository"],row["branch"])).fetchone()
+
+    @staticmethod
+    def _admission_view(row, now):
+        if row is None:
+            return None
+        if not (0 <= row["starts"] <= row["start_limit"] <= 1000
+                and 0 <= row["reserve_seconds"]*10**9 < row["deadline_ns"]-row["opened_ns"]):
+            raise CoordinatorConflict("Invalid persisted admission window")
+        remaining = max(0,(row["deadline_ns"]-now)//10**9)
+        return {"windowKey":row["key"],"remainingSeconds":remaining,
+                "remainingStarts":row["start_limit"]-row["starts"],
+                "reserveSeconds":row["reserve_seconds"],"deadlineNs":row["deadline_ns"]}
+
+    def admission(self, session_key, *, worker_id, authorized):
+        """Read the latest durable local window; never expose another scope."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            window = self._active_admission(db, session)
+            if window is not None:
+                self._check_admission_charges(db, window)
+            return self._admission_view(window, self._now(db))
+
+    def _charge_admission(self, db, row, window_key, estimated_seconds):
+        """Apply configured branch policy in the same transaction as claim."""
+        window = self._active_admission(db, row)
+        if window is None:
+            if window_key is not None or estimated_seconds is not None:
+                raise CoordinatorConflict("Admission window not configured")
+            return
+        if _key(window_key) != window["key"]:
+            raise CoordinatorConflict("Admission window identity changed")
+        if type(estimated_seconds) is not int or not 1 <= estimated_seconds <= 3600:
+            raise ValueError("Expected bounded positive estimate")
+        now = self._now(db)
+        state = self._admission_view(window, now)
+        self._check_admission_charges(db, window)
+        if state["remainingStarts"] == 0:
+            raise CoordinatorConflict("Admission start limit exhausted")
+        if estimated_seconds+state["reserveSeconds"] > state["remainingSeconds"]:
+            raise CoordinatorConflict("Task does not fit admission deadline")
+        db.execute("INSERT INTO admission_charges VALUES (?,?,?,?,?)",
+                   (window["key"], row["key"], row["attempts"]+1, estimated_seconds, now))
+        db.execute("UPDATE admission_windows SET starts=starts+1 WHERE key=?",
+                   (window["key"],))
+
+    @staticmethod
+    def _check_admission_charges(db, window):
+        count = db.execute("SELECT COUNT(*) FROM admission_charges WHERE window=?",
+                           (window["key"],)).fetchone()[0]
+        if count != window["starts"]:
+            raise CoordinatorConflict("Admission charge ledger mismatch")
