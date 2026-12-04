@@ -55,3 +55,11 @@ class DependencyGraphTests(unittest.TestCase):
         self.assertEqual(impacted_paths(graph,["b.py"])["paths"],["a.py","b.py","c.py"])
         self.assertEqual(impacted_paths(graph,["deleted.py"])["action"],"FULL_FALLBACK")
         self.assertEqual(impacted_paths({**graph,"complete":False},["a.py"])["action"],"FULL_FALLBACK")
+
+    def test_old_and_new_graph_union_retains_removed_dependency_impact(self):
+        from autopilot.incremental_analysis import compare_impact
+        a=self.graph({"a.py":b"pass","b.py":b"import a","c.py":b"pass"})
+        b={**self.graph({"a.py":b"pass","b.py":b"pass","c.py":b"import a"}),"head":"b"*40}
+        self.assertEqual(compare_impact(a,b,["a.py"],change_complete=True)["paths"],["a.py","b.py","c.py"])
+        self.assertEqual(compare_impact(a,b,["a.py"],change_complete=False)["action"],"FULL_FALLBACK")
+        self.assertEqual(compare_impact(a,a,["a.py"],change_complete=True)["action"],"FULL_FALLBACK")

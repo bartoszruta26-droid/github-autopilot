@@ -136,3 +136,16 @@ def impacted_paths(graph, changed_paths):
                 affected.add(dependent)
                 pending.append(dependent)
     return {"action":"ADVISORY_IMPACT","paths":sorted(affected),"reason":None}
+
+def compare_impact(before, after, changed_paths, *, change_complete):
+    """Union old/new reverse dependency impacts; missing inventory is not safe."""
+    if type(change_complete) is not bool:
+        raise ValueError("Explicit change completeness required")
+    if (not change_complete or before.get("repository")!=after.get("repository")
+            or before.get("head")==after.get("head")):
+        return {"action":"FULL_FALLBACK","paths":[],"reason":"CHANGE_SCOPE_UNCONFIRMED"}
+    a,b=impacted_paths(before,changed_paths),impacted_paths(after,changed_paths)
+    if a["action"]!="ADVISORY_IMPACT" or b["action"]!="ADVISORY_IMPACT":
+        return {"action":"FULL_FALLBACK","paths":[],"reason":"GRAPH_COMPARISON_INCOMPLETE"}
+    return {"action":"ADVISORY_IMPACT","paths":sorted(set(a["paths"])|set(b["paths"])),
+            "reason":None}
