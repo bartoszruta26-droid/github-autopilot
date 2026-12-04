@@ -55,8 +55,9 @@ def plan_code_repair(*, repository, task_id, target_sha, observed_head,
 
     # None preserves the legacy advisory caller contract. Explicitly empty
     # scope grants nothing; the strict host workflow must supply both scopes.
-    outside_read = read_scope is not None and any(
-        not within(path, read_scope) for path in sources + tests)
+    outside_read = read_scope is not None and (
+        not read_scope or any(not within(path, read_scope)
+                              for path in sources + tests))
     outside_write = write_scope is not None and any(
         not within(path, write_scope) for path in changed)
 

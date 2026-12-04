@@ -219,3 +219,16 @@ class ScheduledStartTests(unittest.TestCase):
         for mode in ("NATIVE","DIRECT_GITHUB","BLOCKED"):
             with self.subTest(mode=mode),self.assertRaises(ValueError):
                 startup_completion({**plan,"mode":mode},target_read=False,verified_units=0)
+
+    def test_pending_bootstrap_stays_initialization_even_with_prior_target_read(self):
+        for plan in (self.plan(repo_access=None, target_read_authorized=True,
+                               target_read=True),
+                     self.plan(fallback_authorized=True, target_read=True)):
+            with self.subTest(plan=plan):
+                self.assertEqual(startup_completion(plan, target_read=True,
+                    verified_units=0), "INITIALIZATION_NOT_ADVANCED")
+
+    def test_blocked_bootstrap_stays_blocked_with_prior_target_read(self):
+        plan = self.plan(github_available=False, target_read=True)
+        self.assertEqual(startup_completion(plan, target_read=True,
+            verified_units=0), "BLOCKED")
