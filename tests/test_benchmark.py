@@ -100,3 +100,13 @@ class BenchmarkTests(unittest.TestCase):
         data=[{**x,"observation":"HOST"} for x in rows()]
         data[0]["seconds"]=0
         self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+
+    def test_throughput_and_nearest_rank_p95_use_observed_values(self):
+        data=rows()
+        data[1]["seconds"]=120
+        result=analyze_benchmark(data)["metrics"]
+        self.assertEqual(result["seconds"]["p95B"],120)
+        self.assertEqual(result["verifiedUnitsPerHour"]["medianA"],120)
+        self.assertEqual(result["verifiedUnitsPerHour"]["medianB"],240)
+        data[1]["seconds"]=0
+        self.assertEqual(analyze_benchmark(data)["metrics"]["verifiedUnitsPerHour"]["pairs"],2)

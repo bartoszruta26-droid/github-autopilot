@@ -100,13 +100,22 @@ def analyze_benchmark(records):
     def summary(getter):
         values = [(getter(a), getter(b)) for a, b in matched]
         values = [(a, b) for a, b in values if a is not None and b is not None]
+        def p95(items):
+            ordered = sorted(items)
+            return ordered[math.ceil(0.95*len(ordered))-1] if ordered else None
         return {"pairs": len(values),
+                "p95A": p95(a for a, b in values),
+                "p95B": p95(b for a, b in values),
                 "medianA": median(a for a, b in values) if values else None,
                 "medianB": median(b for a, b in values) if values else None,
                 "medianDelta": median(b-a for a, b in values) if values else None}
 
     metrics = {k: summary(lambda row, key=k: row[key]) for k in METRICS}
     metrics["interventionsPerUnit"] = summary(rate)
+    def throughput(row):
+        n, seconds = row["verifiedUnits"], row["seconds"]
+        return n*3600/seconds if n is not None and seconds not in (None, 0) else None
+    metrics["verifiedUnitsPerHour"] = summary(throughput)
     homogeneous = len({(b["pluginVersion"], b["host"], b["model"], b["head"],
                         b["scope"], b["protocol"]) for a, b in matched}) == 1
     # Complete matched observations are a minimum evidence gate, not a result
