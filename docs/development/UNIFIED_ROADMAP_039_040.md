@@ -211,10 +211,10 @@ SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatte
 | AP-090 | 0.40.4 | `browser-operator` | P1 | PARTIAL | AP-039, AP-070, AP-071, AP-089 | Rozpoznanie read-only vs sterowanie, dozwolone strony i operacje, niezależny wynik oraz transfer; bez obchodzenia uwierzytelnienia. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-091 | 0.40.4 | `plugin-composer` | P1 | PARTIAL | AP-074, AP-089 | Łańcuchy integracji na podstawie schematów i rzeczywistych capabilities; sprawdzaj scope, koszt, kontrakty wejścia/wyjścia i fallback. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-092 | 0.40.4 | `parallel-task-manager` | P1 | PARTIAL | AP-031, AP-033, AP-035, AP-077 | Równoległość wyłącznie dla dostępnych wykonawców i niezależnych zasobów; claim, lease, fencing, izolacja, deduplikacja i test konfliktu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-093 | 0.40.6 | `onnx-runtime-manager` | P2 | PROPOSED | AP-051, AP-052, AP-053, AP-056, AP-089 | Licencja i SHA modeli, opset, RAM, CPU/GPU/NPU według rzeczywistego providera, benchmark, bezpieczny fallback i brak fikcyjnej akceleracji. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-094 | 0.40.8 | `multimedia-production` | P2 | PROPOSED | AP-002, AP-063, AP-091 | Dobór dostępnych generatorów, prawa i zgody, kontrola audio/wideo/grafiki, pełny odczyt bajtów i hash, rejestr artefaktów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-095 | 0.40.8 | `course-production-engine` | P1 | PROPOSED | AP-060, AP-061, AP-064, AP-065, AP-078 | Program, rozdziały, bibliografia, GIFT/Moodle, multimedia, checkpointy i bramki jakości; używaj istniejących profili kursowych zamiast duplikować. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-096 | 0.40.8 | `knowledge-research-engine` | P1 | PROPOSED | AP-061, AP-074, AP-079 | Dobór źródeł, daty i cytowania, rozróżnianie źródła od twierdzenia, weryfikacja dokumentacji; brak zmyślonych bibliografii. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-093 | 0.40.6 | `onnx-runtime-manager` | P2 | PARTIAL | AP-051, AP-052, AP-053, AP-056, AP-089 | Licencja i SHA modeli, opset, RAM, CPU/GPU/NPU według rzeczywistego providera, benchmark, bezpieczny fallback i brak fikcyjnej akceleracji. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-094 | 0.40.8 | `multimedia-production` | P2 | PARTIAL | AP-002, AP-063, AP-091 | Dobór dostępnych generatorów, prawa i zgody, kontrola audio/wideo/grafiki, pełny odczyt bajtów i hash, rejestr artefaktów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-095 | 0.40.8 | `course-production-engine` | P1 | PARTIAL | AP-060, AP-061, AP-064, AP-065, AP-078 | Program, rozdziały, bibliografia, GIFT/Moodle, multimedia, checkpointy i bramki jakości; używaj istniejących profili kursowych zamiast duplikować. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-096 | 0.40.8 | `knowledge-research-engine` | P1 | PARTIAL | AP-061, AP-074, AP-079 | Dobór źródeł, daty i cytowania, rozróżnianie źródła od twierdzenia, weryfikacja dokumentacji; brak zmyślonych bibliografii. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 
 Łącznie: 96 pakietów AP (72 dotychczasowe + 24 nowe). Nowe moduły są warstwą modularizacji nad powiązanymi pakietami, nie podwójnym liczeniem wykonania. Plan końcowej integracji AP-068 obejmuje regresję zgodności 24 modułów. W razie zależności niewykonanych w danej wersji przenieś wykonanie na późniejszy etap, bez zmiany ID.
 
@@ -237,3 +237,6 @@ AP-085–088: zapisane profile instruktażowe i statyczne kontrakty; PARTIAL do 
 
 ### Profile integracji i współbieżności
 AP-089–092: źródła instruktażowe i statyczne kontrakty. Brak dowodów rzeczywistego połączenia, sterowania przeglądarką lub równoległości; status PARTIAL. Zachowano AP-025 BLOCKED.
+
+### Profile specjalistyczne
+AP-093–096: zapisane instrukcje ONNX, multimediów, kursów i badań źródłowych oraz testy statyczne kontraktów. Wszystkie 24 dodatkowe profile AP-073–096 mają źródła, ale pozostają PARTIAL do potwierdzenia pełnych zależności i rzeczywistych dowodów. AP-025 BLOCKED.
