@@ -103,7 +103,30 @@ static double sample(Scan fn,const unsigned char* p,size_t n,size_t loops) {
     if(sum!=loops || elapsed<=0) throw std::runtime_error("invalid sample");
     return elapsed/loops;
 }
-int main() {
+// Training lengths and byte patterns differ from the timed workload.
+// This is a fixed synthetic mixed valid/invalid profile, not a host trace.
+static void train(const std::vector<std::pair<const char*,Scan>>& variants) {
+    for(size_t n:{size_t(19),size_t(37),size_t(79),size_t(191),size_t(333),size_t(777),size_t(1537)}) {
+        std::vector<unsigned char> bytes(n+8);
+        for(size_t rep=0;rep<256;++rep) {
+            auto* p=bytes.data()+(rep%8);
+            for(size_t i=0;i<n;++i) p[i]=static_cast<unsigned char>('a'+((i+rep)%26));
+            if(rep%4==0) p[(rep*17)%n]=127;
+            else if(rep%4==1) p[(rep*31)%n]=92;
+            else if(rep%4==2) p[(rep*7)%n]=31;
+            for(const auto& variant:variants) {
+                asm volatile("" : : "g"(p) : "memory");
+                check(variant.second,p,n);
+            }
+        }
+    }
+    std::cout<<"training,APNC1-SIMD-PGO-1,19:37:79:191:333:777:1537\n";
+}
+int main(int argc,char** argv) {
+    if(argc>2 || (argc==2 && std::strcmp(argv[1],"--train")!=0)) {
+        std::cerr<<"Expected no arguments or --train\n";
+        return 2;
+    }
     __builtin_cpu_init();
     use_avx2=__builtin_cpu_supports("avx2");
     use_avx512=__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512bw");
@@ -111,6 +134,7 @@ int main() {
     if(use_avx2) variants.emplace_back("avx2_intrinsics",avx2);
     if(use_avx512) variants.emplace_back("avx512_intrinsics",avx512);
     variants.emplace_back("adaptive_experiment",adaptive);
+    if(argc==2) { train(variants); return 0; }
     std::cout<<"avx2_available,"<<use_avx2<<"\n";
     std::cout<<"avx512bw_available,"<<use_avx512<<"\n";
     for(auto [name,fn]:variants) std::cout<<"verified,"<<name<<","<<verify(fn)<<"\n";
