@@ -56,7 +56,7 @@ class ArtifactRetentionTests(unittest.TestCase):
                 self.assertEqual(proc.wait(timeout=10),0)
             self.assertEqual(blob,retained.intent["blobSha"])
             with subprocess.Popen(["git","-C",repo,"cat-file","blob",blob],stdout=subprocess.PIPE) as proc:
-                receipt=verify_stream(retained.intent,proc.stdout,commit_sha="b"*40,observed_head="b"*40",
+                receipt=verify_stream(retained.intent,proc.stdout,commit_sha="b"*40,observed_head="b"*40,
                     remote_blob_sha=blob,authenticated=True,ancestry_verified=True,diff_in_scope=True)
                 self.assertTrue(receipt["verified"])
                 self.assertEqual(proc.wait(timeout=10),0)
