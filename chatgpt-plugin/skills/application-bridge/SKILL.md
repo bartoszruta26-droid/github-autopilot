@@ -16,3 +16,9 @@ The github-batch-operator remains the canonical queue, scope and evidence owner.
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: missing transport, wrong target, denied scope, stale receipt, duplicate command, unknown outcome and independent readback. Real application connection requires observed host evidence.
+
+## mObywatel Bridge v1 — local model boundary
+
+The source contract in `docs/contracts/mobywatel` and `autopilot/android_bridge_protocol.py` describes a local read-only model. Its static manifest is `LOCAL_MODEL`, transport `NONE`, with exactly two `MODEL_ONLY` operations (health and capabilities). A match is static compatibility evidence only; do not register it as an observed live device, gateway, authorization, browser capability or hardware measurement. Do not execute commands through an unobserved endpoint. Reject additional fields, advertised live capabilities or unknown operations in this v1 profile.
+
+Use strict bounded wire decoding and application validation together. `valid_live_receipt` checks the current request lifetime as well as correlation; `valid_receipt` alone may be used for historical audit. Neither proves authenticity, consent or successful independent readback. A correlated error remains an error. When transport or consent is unavailable, record HANDOFF_READY and continue independent local tasks. Do not assume a Python module in a repository can execute on the ChatGPT host or Android device.
