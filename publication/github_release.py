@@ -177,6 +177,9 @@ def api(path):
 
 def api_pages(path):
     pages = _manifest(gh("api", "--paginate", "--slurp", "repos/" + REPO + "/" + path))
+    require(isinstance(pages, list) and bool(pages)
+            and all(isinstance(page, list) for page in pages),
+            "Malformed paginated inventory")
     return [item for page in pages for item in page]
 
 
@@ -186,11 +189,25 @@ def main_head(r):
 
 
 def release_matches(tag):
-    return [x for x in api_pages("releases?per_page=100") if x.get("tag_name") == tag]
+    releases = api_pages("releases?per_page=100")
+    require(all(isinstance(row, dict) and isinstance(row.get("tag_name"), str)
+                and bool(row["tag_name"]) for row in releases), "Malformed release inventory")
+    return [row for row in releases if row["tag_name"] == tag]
 
 
 def tag_matches(tag):
-    return [x for x in api("git/matching-refs/tags/" + tag) if x.get("ref") == "refs/tags/" + tag]
+    refs = api("git/matching-refs/tags/" + tag)
+    require(isinstance(refs, list)
+            and all(isinstance(row, dict) and isinstance(row.get("ref"), str)
+                    and row["ref"].startswith("refs/tags/") for row in refs),
+            "Malformed tag inventory")
+    selected = [row for row in refs if row["ref"] == "refs/tags/" + tag]
+    for row in selected:
+        obj = row.get("object")
+        require(isinstance(obj, dict) and isinstance(obj.get("sha"), str)
+                and re.fullmatch(r"[a-f0-9]{40}", obj["sha"]) is not None,
+                "Malformed tag identity")
+    return selected
 
 
 def readback(r, release, files, *, draft):

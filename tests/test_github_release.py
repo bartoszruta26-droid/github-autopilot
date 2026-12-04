@@ -258,3 +258,41 @@ class GitHubReleaseTests(unittest.TestCase):
         mutation=next(i for i,e in enumerate(events) if e[:3]==("api","--method","PATCH"))
         self.assertLess(draft,check);self.assertLess(check,mutation)
         self.assertEqual(events[-1],("readback",False))
+
+
+class ReleaseInventoryTests(unittest.TestCase):
+    def test_paginated_release_inventory_requires_explicit_lists(self):
+        from publication.github_release import api_pages
+
+        for payload in ({}, [], [None], [[{"tag_name": "v1"}], {}]):
+            with self.subTest(payload=payload), patch(
+                "publication.github_release.gh", return_value=json.dumps(payload).encode()
+            ), self.assertRaisesRegex(ValueError, "Malformed paginated"):
+                api_pages("releases?per_page=100")
+        with patch("publication.github_release.gh", return_value=b"[[]]"):
+            self.assertEqual(api_pages("releases?per_page=100"), [])
+
+    def test_release_inventory_invalid_rows_do_not_count_as_absence(self):
+        from publication.github_release import release_matches
+
+        for payload in ([[None]], [[{}]], [[{"tag_name": 5}]]):
+            with self.subTest(payload=payload), patch(
+                "publication.github_release.gh", return_value=json.dumps(payload).encode()
+            ), self.assertRaisesRegex(ValueError, "Malformed release"):
+                release_matches("v1")
+        with patch("publication.github_release.gh", return_value=b'[[{"tag_name":"v1"}],[{"tag_name":"v2"}]]'):
+            self.assertEqual(release_matches("v1"), [{"tag_name": "v1"}])
+
+    def test_matching_refs_requires_shape_and_exact_identity(self):
+        from publication.github_release import tag_matches
+
+        for payload in ({}, [None], [{"ref": "refs/tags/v1"}],
+                        [{"ref": "refs/tags/v1", "object":{"sha":"not-a-sha"}}]):
+            with self.subTest(payload=payload), patch(
+                "publication.github_release.api", return_value=payload
+            ), self.assertRaisesRegex(ValueError, "Malformed tag"):
+                tag_matches("v1")
+        row = {"ref": "refs/tags/v1", "object": {"sha": SHA}}
+        later = {"ref": "refs/tags/v10", "object": {"sha": TREE}}
+        with patch("publication.github_release.api", return_value=[later, row]):
+            self.assertEqual(tag_matches("v1"), [row])
