@@ -104,10 +104,23 @@ def _stage_reviewed_paths(cwd, files):
         raise RuntimeError("Staged changes do not match reviewed path scope")
 
 
-def _check_state_location(worktree, state, *, require_ignored=True):
+def _check_state_location(worktree, state, *, require_ignored=True, expected_identity=None):
     """Refuse to write private state into Git metadata or tracked worktree paths."""
     if state != state.resolve():
         raise ValueError("State directory identity changed")
+    try:
+        directory = state.lstat()
+    except FileNotFoundError:
+        if expected_identity is not None:
+            raise ValueError("Original state directory disappeared") from None
+        identity = None
+    else:
+        if (not stat.S_ISDIR(directory.st_mode) or directory.st_uid != os.getuid()
+                or directory.st_mode & 0o077):
+            raise ValueError("State directory must be an owner-only directory")
+        identity = (directory.st_dev, directory.st_ino)
+        if expected_identity is not None and identity != expected_identity:
+            raise ValueError("Original state directory was replaced")
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
     common_dir = (worktree / git(worktree, "rev-parse", "--git-common-dir")).resolve()
     if state.is_relative_to(git_dir) or state.is_relative_to(common_dir):
@@ -135,6 +148,7 @@ def _check_state_location(worktree, state, *, require_ignored=True):
                                 cwd=worktree, capture_output=True).returncode
         if status != 0:
             raise ValueError("State files must be Git-ignored or outside the worktree")
+    return identity
 
 
 def invoke(prompt, cwd):
@@ -178,15 +192,30 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run):
     report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
                   base_sha=start, planned=total, committed=0, dry_run=dry_run, status="running", results=[])
     try:
-        _check_state_location(worktree, state, require_ignored=not dry_run)
+        initial_identity = _check_state_location(worktree, state, require_ignored=not dry_run)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         report.update(status="failed", error=f"Invalid state location: {exc}",
                       finished_at=stamp(), head_sha=start)
         return report
-    state.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        state.mkdir(parents=True, exist_ok=True, mode=0o700)
+        identity = _check_state_location(worktree, state, require_ignored=not dry_run,
+                                         expected_identity=initial_identity)
+        if identity is None:
+            raise ValueError("State directory was not established")
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        report.update(status="failed", error=f"Invalid state location: {exc}",
+                      finished_at=stamp(), head_sha=start)
+        return report
     # A shared report directory also needs exclusion across distinct worktrees.
     with exclusive_file_lock(state / "runner"):
-        _check_state_location(worktree, state, require_ignored=not dry_run)
+        try:
+            _check_state_location(worktree, state, require_ignored=not dry_run,
+                                  expected_identity=identity)
+        except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+            report.update(status="failed", error=f"Invalid state location: {exc}",
+                          finished_at=stamp(), head_sha=start)
+            return report
         # Never destroy the only evidence of a prior (possibly interrupted)
         # operation. A new execution needs a new, explicitly chosen namespace.
         if report_path.exists() or checkpoint_path.exists():
@@ -194,17 +223,19 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run):
                           finished_at=stamp(), head_sha=start)
             return report
         return _execute_locked(worktree, repo, task, passes, cycles, launches,
-                               dry_run, state, report_path, checkpoint_path, report)
+                               dry_run, state, report_path, checkpoint_path, report, identity)
 
 
 def _execute_locked(worktree, repo, task, passes, cycles, launches,
-                    dry_run, state, report_path, checkpoint_path, report):
+                    dry_run, state, report_path, checkpoint_path, report, identity):
     start, total = report["base_sha"], report["planned"]
     write_json(report_path, report)
     try:
         for p in range(1, passes + 1):
             for c in range(1, cycles + 1):
                 for l in range(1, launches + 1):
+                    _check_state_location(worktree, state, require_ignored=not dry_run,
+                                          expected_identity=identity)
                     head = git(worktree, "rev-parse", "HEAD")
                     prompt = (f"Repository: {repo}\nTask: {task}\nPass {p}; cycle {c}; launch {l}; HEAD {head}\n"
                               "Make one small useful change. Never modify .github, credentials, permissions, "
@@ -223,7 +254,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                         if (git(worktree, "rev-parse", "HEAD") != head
                                 or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
                             raise RuntimeError("Executor changed HEAD or branch outside runner")
-                        _check_state_location(worktree, state)
+                        _check_state_location(worktree, state, expected_identity=identity)
                         files = changes(worktree)
                         if bool(files) != response["changed"]:
                             raise RuntimeError("Reported changes do not match git status")
@@ -243,8 +274,8 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                                      tests=str(response.get("tests", "not-run")),
                                      test_evidence="UNVERIFIED_EXECUTOR_REPORT")
                     report["results"].append(entry)
-                    if not dry_run:
-                        _check_state_location(worktree, state)
+                    _check_state_location(worktree, state, require_ignored=not dry_run,
+                                          expected_identity=identity)
                     write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start, head_sha=git(worktree, "rev-parse", "HEAD"),
                                                      pass_number=p, cycle=c, launch=l, phase="RECORDED",
                                                      recorded_at=stamp()))
@@ -257,13 +288,13 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
             report["warning"] = "Dirty worktree retained for inspection (no automatic reset)"
     report["finished_at"] = stamp()
     report["head_sha"] = git(worktree, "rev-parse", "HEAD")
-    if not dry_run:
-        try:
-            _check_state_location(worktree, state)
-        except (ValueError, subprocess.CalledProcessError):
-            report["status"] = "failed"
-            report["state_warning"] = "Unsafe state location; final report returned without another file write"
-            return report
+    try:
+        _check_state_location(worktree, state, require_ignored=not dry_run,
+                              expected_identity=identity)
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        report["status"] = "failed"
+        report["state_warning"] = "Unsafe state location; final report returned without another file write"
+        return report
     write_json(report_path, report)
     return report
 
