@@ -178,6 +178,23 @@ class LocalCoordinator:
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
                        "evidence TEXT NOT NULL, actor TEXT REFERENCES sessions(key), "
                        "PRIMARY KEY(task,revision))")
+            db.execute("CREATE TABLE IF NOT EXISTS task_events "
+                       "(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL REFERENCES tasks(key), "
+                       "revision INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, "
+                       "head TEXT NOT NULL, kind TEXT NOT NULL, UNIQUE(task,revision))")
+            # Existing databases get a snapshot baseline, not fabricated history.
+            db.execute("INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                       "SELECT key,revision,state,attempts,head,'BASELINE' FROM tasks "
+                       "WHERE NOT EXISTS (SELECT 1 FROM task_events WHERE task=tasks.key)")
+            db.execute("CREATE TRIGGER IF NOT EXISTS task_event_insert AFTER INSERT ON tasks "
+                       "BEGIN INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                       "VALUES (NEW.key,NEW.revision,NEW.state,NEW.attempts,NEW.head,'REGISTER'); END")
+            db.execute("CREATE TRIGGER IF NOT EXISTS task_event_update AFTER UPDATE ON tasks "
+                       "WHEN NEW.revision != OLD.revision BEGIN "
+                       "INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                       "VALUES (NEW.key,NEW.revision,NEW.state,NEW.attempts,NEW.head,"
+                       "CASE WHEN NEW.head != OLD.head THEN 'REPLAN' "
+                       "WHEN NEW.state != OLD.state THEN 'TRANSITION' ELSE 'REVISION' END); END")
 
     def _check_file(self):
         info = self.path.lstat()

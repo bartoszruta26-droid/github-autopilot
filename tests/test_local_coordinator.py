@@ -570,3 +570,40 @@ class ConflictPlanningTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.store.replan_history(self.register(), a["taskKey"],
                                       worker_id="worker-a", authorized=False)
+
+class EventLedgerTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def rows(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            return db.execute("SELECT revision,state,attempts,kind FROM task_events ORDER BY seq").fetchall()
+
+    def test_event_ledger_tracks_atomic_state_changes_not_duplicate_reads(self):
+        a = self.task_record()
+        self.task_record()
+        self.claim(a["taskKey"])
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        self.assertEqual(self.rows(), [(0,"READY",0,"REGISTER"),
+            (1,"CLAIMED",1,"TRANSITION"), (2,"READY",1,"TRANSITION")])
+
+    def test_existing_database_migration_records_only_current_baseline(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TRIGGER task_event_insert")
+            db.execute("DROP TRIGGER task_event_update")
+            db.execute("DROP TABLE task_events")
+        self.store = LocalCoordinator(self.path)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.rows(), [(1,"CLAIMED",1,"BASELINE")])
+        self.absence(a["taskKey"])
+        self.assertEqual(self.rows()[-1], (2,"READY",1,"TRANSITION"))
