@@ -4,6 +4,7 @@ The authenticated caller observes negotiation, clock, authorization and events.
 No socket, connection, retry, polling request or execution is performed here.
 Keep the original handoff and latest stream state in trusted caller storage.
 """
+import json
 from autopilot.application_registry import _validate_command, _hash, _shape, _opaque
 from autopilot.time_budget import _instant
 
@@ -85,10 +86,7 @@ def observe_event(state,command,event,*,authenticated,authorized,observed_at):
         return fallback()
     if now<_instant(state["lastObservedAt"]) or now>=_instant(command["expiresAt"]):
         return fallback()
-    _shape(event,_EVENT_FIELDS)
-    if (type(event["sequence"]) is not int or not 1<=event["sequence"]<=_MAX_SEQUENCE
-            or not _opaque(event["evidenceId"]) or event["kind"] not in _KINDS):
-        raise ValueError("Invalid bounded event metadata")
+    _validate_event(event)
     if (event["protocol"]!=PROTOCOL or event["streamId"]!=state["streamId"]
             or any(event[k]!=command[k] for k in _BIND)):
         return fallback()
@@ -116,3 +114,61 @@ def disconnect(state,command,*,authenticated,authorized):
     if not _allowed(authorized,authenticated) or state["state"]=="BLOCKED":
         return _result("BLOCKED",dict(state,state="BLOCKED"))
     return _result("POLL_RECONCILE",dict(state,state="POLL"))
+
+
+MAX_EVENT_BYTES=8192
+
+def _validate_event(event):
+    _shape(event,_EVENT_FIELDS)
+    if (type(event["sequence"]) is not int or not 1<=event["sequence"]<=_MAX_SEQUENCE
+            or any(not _opaque(event[k]) or any(0xD800<=ord(c)<=0xDFFF for c in event[k])
+                   for k in _EVENT_FIELDS-{"sequence"})
+            or event["kind"] not in _KINDS):
+        raise ValueError("Invalid bounded event metadata")
+    _instant(event["observedAt"])
+
+def _unique_pairs(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate event JSON key")
+        result[key]=value
+    return result
+
+def _no_number(value):
+    raise ValueError("Event frame requires integer sequence only")
+
+def _bounded_integer(value):
+    if len(value)>16:
+        raise ValueError("Event integer exceeds bound")
+    number=int(value)
+    if not 0<=number<=_MAX_SEQUENCE:
+        raise ValueError("Event integer exceeds bound")
+    return number
+
+def decode_event_frame(raw):
+    """Decode one complete bounded UTF-8 JSON frame, with no arbitrary payload."""
+    if type(raw) is not bytes or not 1<=len(raw)<=MAX_EVENT_BYTES:
+        raise ValueError("Invalid event frame byte size or type")
+    try:
+        event=json.loads(raw.decode("utf-8"),object_pairs_hook=_unique_pairs,
+                         parse_constant=_no_number,parse_float=_no_number,
+                         parse_int=_bounded_integer)
+    except (UnicodeError,RecursionError) as exc:
+        raise ValueError("Invalid event frame encoding or nesting") from exc
+    _validate_event(event)
+    return event
+
+def observe_frame(state,command,raw,*,authenticated,authorized,observed_at):
+    """Validate a frame and reuse the exact event correlation policy.
+
+    Malformed frames raise ValueError without advancing the cursor. The
+    transport owner must close the failed stream and retain reconciliation
+    state; this function never opens a socket or retries.
+    """
+    _validate_state(state,command)
+    if not _allowed(authorized,authenticated) or observed_at is None:
+        return _result("BLOCKED",dict(state,state="BLOCKED"))
+    event=decode_event_frame(raw)
+    return observe_event(state,command,event,authenticated=authenticated,
+                         authorized=authorized,observed_at=observed_at)
