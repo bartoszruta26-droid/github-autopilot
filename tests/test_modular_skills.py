@@ -13,7 +13,9 @@ NAMES = ("autopilot-orchestrator", "plugin-discovery-engine", "skill-optimizer",
          "self-healing-engine", "scheduler-recovery", "live-telemetry-engine",
          "automatic-test-engine", "repository-intelligence", "deep-code-auditor",
          "release-manager", "performance-optimizer", "application-bridge",
-         "browser-operator", "plugin-composer", "parallel-task-manager")
+         "browser-operator", "plugin-composer", "parallel-task-manager",
+         "onnx-runtime-manager", "multimedia-production", "course-production-engine",
+         "knowledge-research-engine")
 
 
 class ModularSkillTests(unittest.TestCase):
@@ -116,3 +118,21 @@ class ModularSkillTests(unittest.TestCase):
         self.assertIn("Shared mutable resources are not independent", parallel)
         self.assertIn("fencing or equivalent isolation", parallel)
         self.assertIn("choose one sequential task", parallel)
+
+    def test_specialized_profiles_require_real_execution_and_verified_sources(self):
+        onnx = (SKILLS / "onnx-runtime-manager" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("actual node placement", onnx)
+        self.assertIn("distinguish synthetic fixtures from trained model validation", onnx)
+        media = (SKILLS / "multimedia-production" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("complete bytes", media)
+        self.assertIn("rights, consent", media)
+        course = (SKILLS / "course-production-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("actual course standard", course)
+        self.assertIn("actual Moodle import", course)
+        research = (SKILLS / "knowledge-research-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("publication date with event or effective date", research)
+        self.assertIn("Cite actual retrieved material", research)
+
+    def test_all_twenty_four_planned_profiles_are_registered(self):
+        self.assertEqual(len(NAMES), 24)
+        self.assertEqual(len(set(NAMES)), 24)
