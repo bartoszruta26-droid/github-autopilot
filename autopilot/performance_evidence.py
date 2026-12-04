@@ -130,3 +130,33 @@ def compare_cohorts(before, after, *, authorized, minimum_samples=3,
     gain = a["wallNs"]["median"]/b["wallNs"]["median"]
     return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",
             "speedup":gain,"observation":a["observation"]}
+
+
+def record_local_sample(work, *, run, receipt, source_sha, workload, environment,
+                        expected, authorized, clock=None):
+    """Time one explicitly supplied local callable; never labels it HOST.
+
+    The expected result is a trusted caller fixture; this is not CI proof or
+    an external mutation receipt. Exceptions propagate and are not successes.
+    """
+    import time
+    if authorized is not True:
+        raise PermissionError("Local benchmark not authorized")
+    if not callable(work) or (clock is not None and not callable(clock)):
+        raise ValueError("Invalid local benchmark callable")
+    timer = time.perf_counter_ns if clock is None else clock
+    shell = {"run":run,"receipt":receipt,"sourceSha":source_sha,"workload":workload,
+             "environment":environment,"observation":"SYNTHETIC","wallNs":None,
+             "phaseNs":dict.fromkeys(PHASES,None),"metrics":dict.fromkeys(METRICS,None)}
+    validate_sample(shell)
+    start = _count(timer())
+    value = work()
+    end = _count(timer())
+    if end <= start:
+        raise ValueError("Local timer did not advance")
+    shell["wallNs"]=end-start
+    shell["phaseNs"]["local"]=end-start
+    shell["metrics"]["verifiedUnits"]=int(value==expected)
+    shell["metrics"]["regressions"]=int(value!=expected)
+    validate_sample(shell)
+    return shell

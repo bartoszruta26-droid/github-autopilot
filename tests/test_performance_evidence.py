@@ -75,3 +75,16 @@ class PerformanceEvidenceTests(unittest.TestCase):
             validate_sample(sample(wallNs=2**63))
         with self.assertRaises(ValueError):
             validate_sample(sample(receipt="   "))
+
+
+    def test_local_sample_records_only_synthetic_observation(self):
+        from autopilot.performance_evidence import record_local_sample
+        args=dict(run="a",receipt="a",source_sha="a"*40,workload="b"*64,
+                  environment="test",expected=3,authorized=True)
+        s=record_local_sample(lambda:1+2,clock=iter([10,20]).__next__,**args)
+        self.assertEqual((s["observation"],s["wallNs"],s["metrics"]["verifiedUnits"]),("SYNTHETIC",10,1))
+        self.assertIsNone(s["metrics"]["calls"])
+        s=record_local_sample(lambda:4,clock=iter([10,20]).__next__,**args)
+        self.assertEqual(s["metrics"]["regressions"],1)
+        with self.assertRaises(ValueError):
+            record_local_sample(lambda:3,clock=iter([20,10]).__next__,**args)
