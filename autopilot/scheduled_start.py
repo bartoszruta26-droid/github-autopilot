@@ -196,11 +196,11 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
             return result("WAIT_RETRY_AFTER", delay=retry_after_seconds)
     if stage == "WRITE" and effect == "PRESENT":
         return result("VERIFY_EXISTING")
+    if stage == "WRITE" and effect == "UNKNOWN":
+        return result("RECONCILE_WRITE")
     if failure == "INVALID_INPUT":
         return result("REVIEW_INPUT")
     if stage == "WRITE":
-        if effect == "UNKNOWN":
-            return result("RECONCILE_WRITE")
         if failure == "CONFLICT" or not head_fresh:
             return result("REPLAN_WRITE")
     if attempts >= MAX_OPERATION_ATTEMPTS:
