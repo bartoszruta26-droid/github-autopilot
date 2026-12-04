@@ -41,9 +41,25 @@ class NativeIdentity:
         return output.raw[:written.value]
 
 def reference_checked(native, frame, *, reuse=True):
-    """Compare outputs or fail closed; intended for experiments, not fast path."""
-    expected=canonicalize_frame_memoized(frame)
-    result=native.canonicalize(frame,reuse=reuse)
+    """Compare acceptance and outputs for bounded frames; fail closed."""
+    if type(frame) is not bytes or len(frame)>MAX_INPUT:
+        raise ValueError("Invalid APNC1 frame")
+    if type(reuse) is not bool:
+        raise TypeError("reuse must be bool")
+    try:
+        expected=canonicalize_frame_memoized(frame)
+    except ValueError:
+        try:
+            native.canonicalize(frame,reuse=reuse)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("Native accepted invalid reference frame")
+        raise
+    try:
+        result=native.canonicalize(frame,reuse=reuse)
+    except ValueError as exc:
+        raise RuntimeError("Native rejected valid reference frame") from exc
     if result!=expected:
         raise RuntimeError("Native output mismatch")
     return result
