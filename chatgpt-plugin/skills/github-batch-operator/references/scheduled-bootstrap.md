@@ -87,3 +87,5 @@ Stosuj code-repair-dispatch.md (CODE-REPAIR-DISPATCH-V1) przy audytach z autoryz
 
 ### V5.1 — nieuzgodniony zapis ma pierwszeństwo
 Jeżeli istnieje nieuzgodniona próba zapisu w bieżącym ACTIVE, nie wybieraj innego zadania tylko dlatego, że oznaczono wcześniejsze zadanie jako zablokowane. Najpierw uzgodnij wynik zdalny w nadal autoryzowanym zakresie odczytu. Cofnięcie uprawnienia do zapisu nie nadaje prawa do kolejnej mutacji; odczyt uzgadniający wymaga osobnego rzeczywistego dostępu. Przy faktycznym zatrzymaniu, wyczerpaniu budżetu lub utracie dostępu zachowaj pendingWrite i resumeAction bez obietnicy wznowienia.
+
+Gdy ACTIVE pozostaje nieuzgodniony, a zaobserwowano blokadę, rozróżnij jawnie dostęp do odczytu uzgadniającego: reconciliation_access=true pozwala uzgadniać w zakresie, false wymaga dowodu odmowy i zachowania punktu wznowienia, UNKNOWN wymaga przeglądu blokady. Nie ponawiaj niedostępnego odczytu ani nie pomijaj ACTIVE dla innej mutacji.

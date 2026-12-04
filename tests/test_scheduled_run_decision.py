@@ -164,7 +164,7 @@ class ScheduledRunDecisionTests(unittest.TestCase):
     def test_pending_write_has_priority_over_independent_work(self):
         result = self.decide(stage="write_attempted", dependent_blocked=True,
                              blocker_evidence="Observed ambiguous write",
-                             independent_tasks_available=True)
+                             independent_tasks_available=True, reconciliation_access=True)
         self.assertFalse(result["reportAllowed"])
         self.assertTrue(result["pendingWrite"])
         self.assertEqual(result["nextAction"], "RECONCILE_WRITE")
@@ -174,3 +174,29 @@ class ScheduledRunDecisionTests(unittest.TestCase):
         self.assertEqual(result["nextAction"], "RECONCILE_WRITE")
         self.assertTrue(result["pendingWrite"])
         self.assertFalse(result["reportAllowed"])
+
+
+    def test_pending_write_with_unknown_read_access_reviews_blocker(self):
+        result = self.decide(stage="write_attempted", dependent_blocked=True,
+                             blocker_evidence="Observed write ambiguity",
+                             independent_tasks_available=True)
+        self.assertEqual(result["nextAction"], "REVIEW_BLOCKER")
+        self.assertFalse(result["reportAllowed"])
+        self.assertTrue(result["pendingWrite"])
+
+    def test_denied_reconciliation_access_preserves_pending_write(self):
+        result = self.decide(stage="write_attempted", dependent_blocked=True,
+                             blocker_evidence="Observed read access denial",
+                             reconciliation_access=False,
+                             independent_tasks_available=True)
+        self.assertTrue(result["reportAllowed"])
+        self.assertEqual(result["nextAction"], "REPORT_BLOCKED")
+        self.assertEqual(result["resumeAction"], "RECONCILE_WRITE")
+        self.assertTrue(result["pendingWrite"])
+
+    def test_reconciliation_access_requires_consistent_evidence(self):
+        for options in ({"reconciliation_access": True},
+                        {"stage": "write_attempted", "reconciliation_access": False},
+                        {"stage": "write_attempted", "reconciliation_access": 1}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.decide(**options)
