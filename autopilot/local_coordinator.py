@@ -71,6 +71,26 @@ def _fence(value):
     return value
 
 
+def _event_step_valid(previous, current):
+    """Validate a retained state change, not only consecutive revisions."""
+    if current["revision"] != previous["revision"] + 1:
+        return False
+    old, new = previous["state"], current["state"]
+    kind = current["kind"]
+    delta = current["attempts"] - previous["attempts"]
+    if current["head"] != previous["head"]:
+        return kind == "REPLAN" and old == new == "READY" and delta == 0
+    if old == new:
+        return kind == "REVISION" and old == "CLAIMED" and delta == 0
+    allowed = {("READY","CLAIMED"), ("CLAIMED","VERIFY"),
+               ("CLAIMED","QUARANTINED"), ("CLAIMED","READY"),
+               ("CLAIMED","BLOCKED"), ("QUARANTINED","READY"),
+               ("QUARANTINED","BLOCKED"), ("QUARANTINED","VERIFY"),
+               ("VERIFY","DONE")}
+    return (kind == "TRANSITION" and (old,new) in allowed
+            and delta == (1 if old == "READY" else 0))
+
+
 def _wait_cycles(edges):
     """Return strongly connected cyclic components, using iterative DFS."""
     nodes = set(edges)
@@ -178,14 +198,21 @@ class LocalCoordinator:
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
                        "evidence TEXT NOT NULL, actor TEXT REFERENCES sessions(key), "
                        "PRIMARY KEY(task,revision))")
+            had_events = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_events'").fetchone() is not None
+            event_version = db.execute("SELECT version FROM coordinator_meta WHERE name='events-v1'").fetchone()
+            if event_version is not None and (event_version[0] != 1 or not had_events):
+                raise CoordinatorConflict("Event ledger missing or unsupported")
             db.execute("CREATE TABLE IF NOT EXISTS task_events "
                        "(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL REFERENCES tasks(key), "
                        "revision INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, "
                        "head TEXT NOT NULL, kind TEXT NOT NULL, UNIQUE(task,revision))")
-            # Existing databases get a snapshot baseline, not fabricated history.
-            db.execute("INSERT INTO task_events(task,revision,state,attempts,head,kind) "
-                       "SELECT key,revision,state,attempts,head,'BASELINE' FROM tasks "
-                       "WHERE NOT EXISTS (SELECT 1 FROM task_events WHERE task=tasks.key)")
+            # Only a genuinely pre-ledger database receives a baseline.
+            # Missing history in an already initialized ledger is not repaired.
+            if event_version is None:
+                if not had_events:
+                    db.execute("INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                               "SELECT key,revision,state,attempts,head,'BASELINE' FROM tasks")
+                db.execute("INSERT INTO coordinator_meta VALUES ('events-v1',1)")
             db.execute("CREATE TRIGGER IF NOT EXISTS task_event_insert AFTER INSERT ON tasks "
                        "BEGIN INSERT INTO task_events(task,revision,state,attempts,head,kind) "
                        "VALUES (NEW.key,NEW.revision,NEW.state,NEW.attempts,NEW.head,'REGISTER'); END")
@@ -437,13 +464,21 @@ class LocalCoordinator:
             if result is None:
                 raise CoordinatorConflict("Result not recorded")
             sha = result["result_head"]
+            if db.execute("SELECT 1 FROM task_results r JOIN tasks t ON r.task=t.key "
+                          "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
+                          "AND r.result_head=? AND t.key<>?",
+                          (row["repository"], row["branch"], sha, row["key"])).fetchone():
+                raise CoordinatorConflict("Commit already credited in this branch")
             verdict = verify_write(commit_sha=sha, observed_commit=observed_commit,
                 content_match=content_match, diff_in_scope=diff_in_scope,
                 tests_required=True, ci_head=ci_head, ci_status=ci_status)
             if not verdict["verified"] or observed_head != sha:
                 raise CoordinatorConflict("Result or required CI not independently verified")
+            receipt = _digest("verification-v1", evidence_id)
+            if db.execute("SELECT 1 FROM task_results WHERE evidence=?", (receipt,)).fetchone():
+                raise CoordinatorConflict("Verification evidence already consumed")
             db.execute("UPDATE task_results SET evidence=?, verifier=? WHERE task=?",
-                       (_digest("verification-v1", evidence_id), session["key"], row["key"]))
+                       (receipt, session["key"], row["key"]))
             db.execute("UPDATE tasks SET state='DONE', revision=revision+1 WHERE key=?",
                        (row["key"],))
             return self._view(self._task(db, task_key, session))
@@ -482,9 +517,13 @@ class LocalCoordinator:
             self._require_verifier(db, row, session, expected_revision, ("CLAIMED", "QUARANTINED"))
             if not effect_absent or not executor_stopped or observed_head != row["head"]:
                 raise CoordinatorConflict("Effect absence or original HEAD unconfirmed")
+            receipt = _digest("recovery-v2", evidence_id)
+            if db.execute("SELECT 1 FROM recovery_receipts WHERE evidence IN (?,?,?)",
+                          (receipt, _digest("absence-v1", evidence_id),
+                           _digest("present-v1", evidence_id))).fetchone():
+                raise CoordinatorConflict("Recovery evidence already consumed")
             db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
-                       (row["key"], row["attempts"], _digest("absence-v1", evidence_id),
-                        session["key"]))
+                       (row["key"], row["attempts"], receipt, session["key"]))
             state = "BLOCKED" if row["attempts"] >= 3 else "READY"
             db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
                        (state, row["key"]))
@@ -604,9 +643,13 @@ class LocalCoordinator:
                 raise CoordinatorConflict("Late effect or stopped executor not established")
             db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
                        (row["key"], observed_commit))
+            receipt = _digest("recovery-v2", evidence_id)
+            if db.execute("SELECT 1 FROM recovery_receipts WHERE evidence IN (?,?,?)",
+                          (receipt, _digest("absence-v1", evidence_id),
+                           _digest("present-v1", evidence_id))).fetchone():
+                raise CoordinatorConflict("Recovery evidence already consumed")
             db.execute("INSERT INTO recovery_receipts VALUES (?,?,?,?)",
-                       (row["key"], row["attempts"], _digest("present-v1", evidence_id),
-                        session["key"]))
+                       (row["key"], row["attempts"], receipt, session["key"]))
             db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
                        (row["key"],))
             return self._view(self._task(db, task_key, session))
@@ -721,9 +764,7 @@ class LocalCoordinator:
                             (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
                     reasons.append("INVALID_ORIGIN")
                 for previous, current in zip(rows, rows[1:]):
-                    if (current["revision"] != previous["revision"]+1
-                            or current["attempts"] not in (previous["attempts"], previous["attempts"]+1)
-                            or current["kind"] not in ("REPLAN","TRANSITION","REVISION")):
+                    if not _event_step_valid(previous, current):
                         reasons.append("DISCONTINUOUS_HISTORY")
                         break
                 if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(

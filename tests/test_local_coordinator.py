@@ -171,7 +171,7 @@ class ClaimLifecycleTests(unittest.TestCase):
         return self.store.reconcile_absence(self.verifier(), task_key, **{
             "worker_id": "worker-v", "expected_revision": 1,
             "observed_head": "a"*40, "effect_absent": True, "executor_stopped": True,
-            "evidence_id": "absence-proof", "authorized": True,
+            "evidence_id": "absence-" + task_key + "-" + str(kw.get("expected_revision", 1)), "authorized": True,
             "authenticated": True, **kw})
 
     def test_submit_does_not_complete_and_verify_releases_branch(self):
@@ -558,9 +558,9 @@ class ConflictPlanningTests(unittest.TestCase):
         self.replan(a["taskKey"])
         self.store = LocalCoordinator(self.path)
         with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
-            self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+            self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40,
                         observed_head="c"*40)
-        self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+        self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40,
                     observed_head="c"*40, evidence_id="second-proof")
         history = self.store.replan_history(self.register(), a["taskKey"],
                                            worker_id="worker-a", authorized=True)
@@ -602,6 +602,7 @@ class EventLedgerTests(unittest.TestCase):
             db.execute("DROP TRIGGER task_event_insert")
             db.execute("DROP TRIGGER task_event_update")
             db.execute("DROP TABLE task_events")
+            db.execute("DELETE FROM coordinator_meta WHERE name='events-v1'")
         self.store = LocalCoordinator(self.path)
         self.store = LocalCoordinator(self.path)
         self.assertEqual(self.rows(), [(1,"CLAIMED",1,"BASELINE")])
@@ -647,7 +648,7 @@ class EventLedgerTests(unittest.TestCase):
             db.execute("UPDATE task_events SET head=? WHERE revision=2", ("b"*40,))
         self.assertIn("CURRENT_STATE_MISMATCH", audit()["reasons"])
 
-    def test_legacy_baseline_not_misreported_as_complete_history(self):
+    def test_restart_does_not_replace_deleted_history_with_baseline(self):
         a = self.task_record()
         self.claim(a["taskKey"])
         import sqlite3
@@ -656,8 +657,18 @@ class EventLedgerTests(unittest.TestCase):
         self.store = LocalCoordinator(self.path)
         result = self.store.audit_event_history(self.register(), a["taskKey"],
                                                worker_id="worker-a", authorized=True)
-        self.assertTrue(result["consistent"])
+        self.assertFalse(result["consistent"])
         self.assertFalse(result["historyComplete"])
+        self.assertEqual(result["reasons"], ["MISSING_HISTORY"])
+
+    def test_initialized_event_table_cannot_disappear_silently(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TRIGGER task_event_insert")
+            db.execute("DROP TRIGGER task_event_update")
+            db.execute("DROP TABLE task_events")
+        with self.assertRaisesRegex(CoordinatorConflict, "Event ledger"):
+            LocalCoordinator(self.path)
 
 class SchedulerTests(unittest.TestCase):
     setUp = SessionRegistryTests.setUp
@@ -738,3 +749,62 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(result["scope"],"LOCAL_DATABASE_ONLY")
         with self.assertRaises(PermissionError):
             self.store.dashboard(self.register(), worker_id="worker-a", authorized=False)
+
+class EventSemanticsTests(unittest.TestCase):
+    def test_illegal_transition_or_attempt_change_not_a_valid_history(self):
+        from autopilot.local_coordinator import _event_step_valid
+        ready = dict(revision=0, state="READY", attempts=0, head="a"*40)
+        claim = dict(revision=1, state="CLAIMED", attempts=1, head="a"*40,
+                     kind="TRANSITION")
+        self.assertTrue(_event_step_valid(ready, claim))
+        for changes in (dict(attempts=0), dict(state="DONE"), dict(kind="REVISION"),
+                        dict(head="b"*40), dict(revision=2)):
+            with self.subTest(changes=changes):
+                self.assertFalse(_event_step_valid(ready, {**claim, **changes}))
+        self.assertTrue(_event_step_valid(claim, dict(claim, revision=2, kind="REVISION")))
+        self.assertFalse(_event_step_valid(claim, dict(claim, revision=2, state="VERIFY",
+                                                       kind="TRANSITION", attempts=2)))
+
+class ReceiptIntegrityTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+    absence = ClaimLifecycleTests.absence
+
+    def test_verification_receipt_cannot_certify_second_task(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        self.verify(a["taskKey"])
+        b = self.task_record(task_id="next", operation_key="next", head="b"*40)
+        self.claim(b["taskKey"], observed_head="b"*40)
+        self.submit(b["taskKey"], generation=2, result_head="c"*40)
+        kw = dict(observed_commit="c"*40, observed_head="c"*40, ci_head="c"*40)
+        with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
+            self.verify(b["taskKey"], **kw)
+        self.assertEqual(self.verify(b["taskKey"], evidence_id="new-proof", **kw)["state"], "DONE")
+
+    def test_recovery_receipt_cannot_be_replayed_in_another_attempt(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"], evidence_id="absence-one")
+        self.claim(a["taskKey"], expected_revision=2)
+        with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
+            self.absence(a["taskKey"], expected_revision=3, evidence_id="absence-one")
+        self.assertEqual(self.absence(a["taskKey"], expected_revision=3,
+                                     evidence_id="absence-two")["attempts"], 2)
+
+    def test_same_commit_cannot_be_counted_as_second_completed_task(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.submit(a["taskKey"])
+        self.verify(a["taskKey"])
+        b = self.task_record(task_id="next", operation_key="next")
+        self.claim(b["taskKey"])
+        self.submit(b["taskKey"], generation=2)
+        with self.assertRaisesRegex(CoordinatorConflict, "already credited"):
+            self.verify(b["taskKey"], evidence_id="different-proof")
