@@ -9,7 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "chatgpt-plugin" / "skills"
 NAMES = ("autopilot-orchestrator", "plugin-discovery-engine", "skill-optimizer",
          "skill-generator", "autonomous-task-loop", "persistent-memory-manager",
-         "context-budget-manager", "adaptive-reasoning")
+         "context-budget-manager", "adaptive-reasoning",
+         "self-healing-engine", "scheduler-recovery", "live-telemetry-engine",
+         "automatic-test-engine")
 
 
 class ModularSkillTests(unittest.TestCase):
@@ -65,3 +67,15 @@ class ModularSkillTests(unittest.TestCase):
                 self.assertIn("Acceptance", content)
                 self.assertIn("4/4", content)
                 self.assertIn("github-batch-operator", content)
+
+    def test_reliability_profiles_retain_write_reconciliation_and_exact_ci(self):
+        recovery = (SKILLS / "self-healing-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Never repeat an unconfirmed mutation blindly", recovery)
+        self.assertIn("three actual attempts", recovery)
+        ci = (SKILLS / "automatic-test-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("exact head SHA", ci)
+        self.assertIn("incomplete evidence is not PASS", ci)
+        scheduler = (SKILLS / "scheduler-recovery" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("do not renew a deadline", scheduler)
+        telemetry = (SKILLS / "live-telemetry-engine" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("UNKNOWN", telemetry)

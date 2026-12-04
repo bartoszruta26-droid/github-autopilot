@@ -199,10 +199,10 @@ SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatte
 | AP-078 | 0.40.1 | `persistent-memory-manager` | P0 | PARTIAL | AP-030, AP-032, AP-077 | Trwały autoryzowany magazyn stanu, SHA, revision/CAS, deduplikacja, minimalizacja danych i odzyskanie po restarcie. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-079 | 0.40.1 | `context-budget-manager` | P0 | PARTIAL | AP-073, AP-078 | Dobór kontekstu, kompresja historii bez utraty SHA/ID, warunków zgody i nieuzgodnionych skutków; nie wnioskuj o ukrytych limitach. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-080 | 0.40.1 | `adaptive-reasoning` | P1 | PARTIAL | AP-073, AP-079 | Profile 1–4 etapów analizy, krytyki i weryfikacji według ryzyka; nie deklaruj sterowania wewnętrznymi ustawieniami modelu. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-081 | 0.40.2 | `self-healing-engine` | P0 | PROPOSED | AP-034, AP-035, AP-077 | Klasyfikacja awarii, do trzech kontrolowanych prób, uzgodnienie nieznanego zapisu, Retry-After, alternatywny wykonawca i BLOCKED. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-082 | 0.40.2 | `scheduler-recovery` | P0 | PROPOSED | AP-033, AP-078, AP-081 | Odzyskuj przerwany przebieg na podstawie realnych obserwacji i checkpointu; bez obietnicy monitorowania w tle lub tworzenia harmonogramu bez zgody. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-083 | 0.40.2 | `live-telemetry-engine` | P0 | PROPOSED | AP-073, AP-077 | ROBOT-ALWAYS, VERBOSE/DEBUG 0–4, bezpieczne dowody, czas obserwowany i liczniki; UNKNOWN zamiast fikcyjnych pomiarów; test wszystkich poziomów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
-| AP-084 | 0.40.2 | `automatic-test-engine` | P0 | PROPOSED | AP-075, AP-081 | Dobór testów jednostkowych/integracyjnych/regresyjnych, dokładny SHA, red-green gdzie możliwe, odczyt CI i brak fikcyjnego PASS. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-081 | 0.40.2 | `self-healing-engine` | P0 | PARTIAL | AP-034, AP-035, AP-077 | Klasyfikacja awarii, do trzech kontrolowanych prób, uzgodnienie nieznanego zapisu, Retry-After, alternatywny wykonawca i BLOCKED. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-082 | 0.40.2 | `scheduler-recovery` | P0 | PARTIAL | AP-033, AP-078, AP-081 | Odzyskuj przerwany przebieg na podstawie realnych obserwacji i checkpointu; bez obietnicy monitorowania w tle lub tworzenia harmonogramu bez zgody. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-083 | 0.40.2 | `live-telemetry-engine` | P0 | PARTIAL | AP-073, AP-077 | ROBOT-ALWAYS, VERBOSE/DEBUG 0–4, bezpieczne dowody, czas obserwowany i liczniki; UNKNOWN zamiast fikcyjnych pomiarów; test wszystkich poziomów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
+| AP-084 | 0.40.2 | `automatic-test-engine` | P0 | PARTIAL | AP-075, AP-081 | Dobór testów jednostkowych/integracyjnych/regresyjnych, dokładny SHA, red-green gdzie możliwe, odczyt CI i brak fikcyjnego PASS. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-085 | 0.40.3 | `repository-intelligence` | P1 | PROPOSED | AP-079, AP-084 | Mapa drzewa, symboli i zależności na przypiętym SHA; odróżniaj metadane od treści; ogranicz zbędne odczyty. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-086 | 0.40.3 | `deep-code-auditor` | P1 | PROPOSED | AP-084, AP-085 | Wieloprzebiegowy audyt poprawności, bezpieczeństwa, wydajności i architektury; dowody plik/linia/SHA, deduplikacja usterek. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
 | AP-087 | 0.40.3 | `release-manager` | P0 | PROPOSED | AP-084, AP-086 | Kontrolowane wersjonowanie, PR, CI, merge, deterministyczny ZIP, expected_release_id i niezależny readback; zgoda i bramki per operacja. Wspólna bramka SKILL-ACCEPTANCE obowiązuje. |
@@ -228,3 +228,6 @@ AP-076: pierwszy profil instruktażowy zapisany na gałęzi rozwojowej; pełna w
 
 ### Kandydat 0.39.9-3
 AP-076–080: pierwsze profile instruktażowe, AP-076 także pomocnik planowania i testy. PARTIAL do pełnych dowodów hosta i spełnienia całego pakietu; nie zmieniono AP-025.
+
+### Gałąź profili niezawodności
+AP-081–084: instrukcje i testy statyczne zgodności; pełne dowody hosta pozostają wymagane. Nie zmieniono AP-025.
