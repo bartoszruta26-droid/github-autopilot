@@ -607,3 +607,26 @@ class EventLedgerTests(unittest.TestCase):
         self.assertEqual(self.rows(), [(1,"CLAIMED",1,"BASELINE")])
         self.absence(a["taskKey"])
         self.assertEqual(self.rows()[-1], (2,"READY",1,"TRANSITION"))
+
+    def test_event_cursor_is_ordered_scoped_and_restart_safe(self):
+        a = self.task_record()
+        other = self.register(branch="other")
+        self.store.register_task(other, worker_id="worker-a", task_id="other",
+            operation_key="other", head="a"*40, authorized=True)
+        self.claim(a["taskKey"])
+        args = dict(worker_id="worker-a", authorized=True, limit=1)
+        first = self.store.events(self.register(), **args)
+        self.assertTrue(first["hasMore"])
+        self.store = LocalCoordinator(self.path)
+        second = self.store.events(self.register(), after=first["nextAfter"], **args)
+        self.assertFalse(second["hasMore"])
+        self.assertEqual([x["revision"] for x in first["events"]+second["events"]], [0,1])
+        self.assertTrue(all(x["taskKey"]==a["taskKey"] for x in second["events"]))
+        self.assertEqual(self.store.events(self.register(), after=second["nextAfter"], **args)["events"], [])
+
+    def test_event_page_requires_authorization_and_bounded_cursor(self):
+        for kw in ({"after": -1}, {"after": True}, {"limit": 501}, {"limit": 0}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.store.events(self.register(), worker_id="worker-a", authorized=True, **kw)
+        with self.assertRaises(PermissionError):
+            self.store.events(self.register(), worker_id="worker-a", authorized=False)

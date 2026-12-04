@@ -680,3 +680,21 @@ class LocalCoordinator:
                          newHead=r["new_head"], evidenceDigest=r["evidence"])
                     for r in db.execute("SELECT * FROM task_replans WHERE task=? ORDER BY revision",
                                         (row["key"],))]
+
+    def events(self, session_key, *, worker_id, authorized, after=0, limit=100):
+        """Return a bounded ordered event page for exactly one repository/ref."""
+        _authorized(authorized)
+        _revision(after)
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValueError("Expected event page size 1–500")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
+                              "WHERE t.repository=? AND t.branch=? AND e.seq>? "
+                              "ORDER BY e.seq LIMIT ?",
+                              (session["repository"], session["branch"], after, limit+1)).fetchall()
+            page = [dict(sequence=x["seq"], taskKey=x["task"], revision=x["revision"],
+                         state=x["state"], attempts=x["attempts"], head=x["head"], kind=x["kind"])
+                    for x in rows[:limit]]
+            return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
+                    "hasMore": len(rows)>limit}
