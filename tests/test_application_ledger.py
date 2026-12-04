@@ -6,7 +6,7 @@ from threading import Barrier
 import unittest
 from autopilot import application_ledger as ledger
 from test_application_handoff_recovery import make
-from test_application_command import ApplicationCommandTests
+import test_application_command as command_tests
 
 NOW="2026-12-04T20:01:01Z"
 class ApplicationLedgerTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class ApplicationLedgerTests(unittest.TestCase):
         return (store or self.store).reserve(command or self.command,**dict(dict(
             authorized=True,authenticated=True,observed_at=NOW),**kw))
     def receipt(self,**kw):
-        return ApplicationCommandTests.receipt(self,self.command,**kw)
+        return command_tests.ApplicationCommandTests.receipt(self,self.command,**kw)
     def verify(self,**kw):
         return self.store.record_verified(self.command,self.receipt(),**dict(dict(
             authorized=True,authenticated=True,independent_readback=True,
@@ -51,7 +51,7 @@ class ApplicationLedgerTests(unittest.TestCase):
         self.reserve()
         new=make(observed_at=NOW)
         self.assertEqual(self.reserve(command=new)["status"],"RECONCILE")
-        r=ApplicationCommandTests.receipt(self,new)
+        r=command_tests.ApplicationCommandTests.receipt(self,new)
         self.assertEqual(self.store.record_verified(new,r,authorized=True,authenticated=True,
               independent_readback=True,readback_evidence="independent-1",observed_at=NOW)["status"],"RECONCILE")
     def test_concurrent_reservations_one_winner(self):
