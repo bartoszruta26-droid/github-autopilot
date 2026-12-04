@@ -1,0 +1,67 @@
+name: AP-116 native audio resampling evidence
+on:
+  pull_request:
+    paths:
+      - 'autopilot/audio_resampler_compare.py'
+      - 'tests/test_audio_resampler_compare.py'
+      - '.github/workflows/audio-resampler-compare.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and ensure FFmpeg SoXR
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          mkdir -p .resampler-evidence
+          git rev-parse HEAD > .resampler-evidence/source-sha.txt
+          if ! (command -v ffmpeg && ffmpeg -hide_banner -h filter=aresample 2>&1 | grep soxr); then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version > .resampler-evidence/ffmpeg.txt
+          lscpu > .resampler-evidence/cpu.txt
+          python -m unittest discover -s tests -p test_audio_resampler_compare.py -v
+      - name: Measure verified synthetic resampling profiles
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o .resampler-evidence/resources.txt python -m autopilot.audio_resampler_compare --source-sha "$(git rev-parse HEAD)" > .resampler-evidence/report.json
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          root=Path(".resampler-evidence")
+          r=json.loads((root/"report.json").read_text())
+          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
+          assert r["productionEnabled"] is False and r["qualityVerified"] is False
+          assert {w["workload"] for w in r["reports"]}=={"upsample96","upsample192","upsample320","downsample16"}
+          for w in r["reports"]:
+              assert set(w["profiles"])=={"swr","soxr20","soxr28","soxr33"}
+              for p in w["profiles"].values():
+                  s=p["spectral"]
+                  assert s["frames"]==s["sampleRate"]==w["outputRate"] and s["peak"]<1
+                  assert s["listeningQualityVerified"] is False and s["bandwidthRestorationVerified"] is False
+                  assert p["timings"]["samples"]==11 and len(p["timings"]["rawNs"])==11
+                  assert all(math.isfinite(x) and x>0 for x in p["timings"]["rawNs"])
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap116-audio-${{ github.run_id }}
+          path: .resampler-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
