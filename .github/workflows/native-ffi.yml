@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - 'feat/0.42-ffi-native-comparison'
+      - 'perf/0.42-ffi-buffer-efficiency'
   pull_request:
     paths:
       - 'native/identity/**'

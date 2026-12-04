@@ -42,3 +42,43 @@ class FfiBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError): obj.canonicalize(b"bad")
         obj.call=lambda *args:3
         with self.assertRaises(RuntimeError): obj.canonicalize(b"bad")
+
+    def test_exact_copy_avoids_materializing_unused_output_capacity(self):
+        obj=NativeIdentity.__new__(NativeIdentity)
+        def fake(frame,n,output,capacity,written,reuse):
+            ctypes.memmove(output,b"APNC1\n",6)
+            ctypes.cast(written,ctypes.POINTER(ctypes.c_size_t))[0]=6
+            return 0
+        obj.call=fake
+        with patch("ctypes.string_at",wraps=ctypes.string_at) as copy:
+            self.assertEqual(obj.canonicalize(b"APNC1\n"+b"x"*4096),b"APNC1\n")
+            self.assertEqual(copy.call_args.args[1],6)
+
+    def test_workspace_is_bounded_wiped_and_single_call(self):
+        from autopilot.native_ffi import FfiWorkspace
+        obj=NativeIdentity.__new__(NativeIdentity)
+        w=FfiWorkspace(obj,capacity=32)
+        def fake(frame,n,output,capacity,written,reuse):
+            ctypes.memmove(output,frame,n)
+            ctypes.cast(written,ctypes.POINTER(ctypes.c_size_t))[0]=n
+            with self.assertRaisesRegex(RuntimeError,"already in use"):
+                w.canonicalize(frame)
+            with self.assertRaisesRegex(RuntimeError,"already in use"):
+                w.close()
+            return 0
+        obj.call=fake
+        result=w.canonicalize(b"APNC1\n")
+        self.assertEqual(result,b"APNC1\n")
+        self.assertEqual(w._buffer.raw,b"\0"*32)
+        with self.assertRaises(ValueError): w.canonicalize(b"x"*33)
+        def fail(frame,n,output,capacity,written,reuse):
+            ctypes.memmove(output,b"secret",6)
+            return 3
+        obj.call=fail
+        with self.assertRaises(RuntimeError): w.canonicalize(b"APNC1\n")
+        self.assertEqual(w._buffer.raw,b"\0"*32)
+        w.close()
+        with self.assertRaisesRegex(RuntimeError,"closed"):
+            w.canonicalize(b"APNC1\n")
+        for size in (0,True,1048577):
+            with self.assertRaises(ValueError): FfiWorkspace(obj,capacity=size)
