@@ -90,6 +90,24 @@ def benchmark(binary, n, unique, repeats):
             "rustVsMemoizedMedianRatio":timings["pythonMemoized"]["medianNs"]/timings["rustProcess"]["medianNs"]}
 
 
+# Frozen in source before this candidate's measurements. Local review only.
+EXPERIMENT_POLICY={"minimumSamples":7,"minimumMedianRatio":1.2,"maxP95Ratio":1.0,
+                   "minimumDifferentialCases":115}
+
+def local_review(report, differential_cases):
+    """Recommend repeat experiments, never production activation."""
+    policy=EXPERIMENT_POLICY
+    timings=report["timings"]
+    a,b=timings["pythonMemoized"],timings["rustProcess"]
+    if (report["equivalent"] is not True or differential_cases<policy["minimumDifferentialCases"]
+            or min(a["samples"],b["samples"])<policy["minimumSamples"]):
+        return "PARTIAL"
+    if (a["medianNs"]/b["medianNs"]<policy["minimumMedianRatio"]
+            or b["p95Ns"]/a["p95Ns"]>policy["maxP95Ratio"]):
+        return "KEEP_PYTHON"
+    return "REPEAT_LOCAL_EXPERIMENT"
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary",required=True,type=Path)
@@ -106,7 +124,11 @@ def main():
     tested=differential(binary)
     reports=[benchmark(binary,n,u,args.repeats) for n,u in
              ((3,3),(9,3),(27,3),(27,27),(270,27),(2700,270))]
+    for report in reports:
+        report["localReview"]=local_review(report,tested)
     print(json.dumps({"schema":"APNC1","observation":"SYNTHETIC",
+        "policy":EXPERIMENT_POLICY,
+        "policyDigest":hashlib.sha256(json.dumps(EXPERIMENT_POLICY,sort_keys=True,separators=(",",":")).encode()).hexdigest(),
         "sourceSha":args.source_sha,"binarySha256":hashlib.sha256(binary.read_bytes()).hexdigest(),
         "differentialCases":tested,"reports":reports,"hostSpeedup":None,
         "providerCallSavings":None,"productionEnabled":False},sort_keys=True,allow_nan=False))
