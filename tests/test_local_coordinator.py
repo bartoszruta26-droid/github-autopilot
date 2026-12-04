@@ -1109,3 +1109,15 @@ class DependencyEvidenceTests(unittest.TestCase):
         self.assertEqual(plan["excluded"][b["taskKey"]],"DEPENDENCY_UNVERIFIED")
         with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
             self.claim(b["taskKey"],observed_head="b"*40)
+
+    def test_dashboard_reports_only_scoped_budget_and_not_provider_quota(self):
+        key = self.store.open_admission(self.register(),worker_id="worker-a",run_id="run",
+            duration_seconds=60,start_limit=2,reserve_seconds=5,authorized=True)
+        a = self.task_record()
+        self.claim(a["taskKey"],window_key=key,estimated_seconds=10)
+        state = self.store.dashboard(self.register(),worker_id="worker-a",authorized=True)
+        self.assertEqual(state["admission"]["remainingStarts"],1)
+        self.assertEqual(state["admission"]["chargedStarts"],1)
+        self.assertNotIn(key,str(state))
+        other = self.register(branch="other")
+        self.assertIsNone(self.store.dashboard(other,worker_id="worker-a",authorized=True)["admission"])

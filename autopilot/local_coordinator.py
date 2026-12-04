@@ -997,10 +997,19 @@ class LocalCoordinator:
             verified = db.execute("SELECT COUNT(*) FROM task_results r JOIN tasks t ON r.task=t.key "
                                   "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
                                   "AND r.evidence IS NOT NULL AND r.verifier IS NOT NULL", scope).fetchone()[0]
+            window = self._active_admission(db, session)
+            budget = None
+            if window is not None:
+                self._check_admission_charges(db, window)
+                state = self._admission_view(window, self._now(db))
+                budget = {"remainingSeconds":state["remainingSeconds"],
+                          "remainingStarts":state["remainingStarts"],
+                          "reserveSeconds":state["reserveSeconds"],
+                          "chargedStarts":window["starts"]}
             return {"repository": scope[0], "branch": scope[1], "states": counts,
                     "registeredSessions": sessions, "reservedAttempts": attempts,
                     "retainedEvents": events, "verifiedResults": verified,
-                    "scope": "LOCAL_DATABASE_ONLY"}
+                    "admission": budget, "scope": "LOCAL_DATABASE_ONLY"}
 
     def open_admission(self, session_key, *, worker_id, run_id, duration_seconds,
                        start_limit, reserve_seconds=0, authorized):
