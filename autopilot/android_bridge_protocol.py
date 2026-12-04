@@ -113,3 +113,8 @@ def encode_receipt(value, request, now_ms):
     if not valid_receipt(value, request, now_ms):
         raise ValueError("Invalid Bridge receipt")
     return _encode(value)
+
+
+def valid_live_receipt(value, request, now_ms):
+    """Fresh correlation only; never proof of transport authenticity or success."""
+    return valid_request(request, now_ms) and valid_receipt(value, request, now_ms)
