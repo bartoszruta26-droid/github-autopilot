@@ -86,3 +86,22 @@ def valid_receipt(value, request, now_ms):
         return result["kind"] == request["command"]
     return (set(result) == {"kind", "code"} and result["kind"] == "error"
             and result["code"] in ERRORS)
+
+
+def _encode(value):
+    wire = json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True).encode("ascii")
+    if len(wire) > MAX_BYTES:
+        raise ValueError("Invalid wire length")
+    return wire
+
+
+def encode_request(value, now_ms):
+    if not valid_request(value, now_ms):
+        raise ValueError("Invalid Bridge request")
+    return _encode(value)
+
+
+def encode_receipt(value, request, now_ms):
+    if not valid_receipt(value, request, now_ms):
+        raise ValueError("Invalid Bridge receipt")
+    return _encode(value)
