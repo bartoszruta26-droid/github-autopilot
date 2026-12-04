@@ -97,8 +97,13 @@ int main(int argc,char** argv) {
         loops=n;
     }
     string input; input.reserve(4096);
-    char c;
-    while(input.size()<=max_input && std::cin.get(c)) input.push_back(c);
+    std::ios::sync_with_stdio(false);
+    char block[8192];
+    while(input.size()<=max_input && std::cin) {
+        auto n=std::min(sizeof block,max_input+1-input.size());
+        std::cin.read(block,static_cast<std::streamsize>(n));
+        input.append(block,static_cast<size_t>(std::cin.gcount()));
+    }
     if(std::cin.bad()) return 3;
     string out;
     if(!canonicalize(input,out)) {std::cerr<<"APNC1 invalid frame\n";return 2;}
