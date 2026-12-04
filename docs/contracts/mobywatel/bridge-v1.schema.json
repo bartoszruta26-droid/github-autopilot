@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Local read-only mObywatel Bridge v1 (prototype)",
+  "description": "Shape only; authorization, time comparisons, authenticity, deduplication and receipt correlation must be checked separately. No remote transport is enabled.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "not": {
+        "pattern": "[^A-Za-z0-9_-]"
+      }
+    },
+    "time": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion",
+        "requestId",
+        "sessionId",
+        "operationKey",
+        "target",
+        "command",
+        "issuedAtMs",
+        "expiresAtMs",
+        "arguments"
+      ],
+      "properties": {
+        "protocolVersion": {
+          "const": "1.0"
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/id"
+        },
+        "operationKey": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "const": "mobywatel"
+        },
+        "command": {
+          "enum": [
+            "health",
+            "capabilities"
+          ]
+        },
+        "issuedAtMs": {
+          "$ref": "#/$defs/time"
+        },
+        "expiresAtMs": {
+          "$ref": "#/$defs/time"
+        },
+        "arguments": {
+          "type": "object",
+          "maxProperties": 0,
+          "additionalProperties": false
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion",
+        "requestId",
+        "sessionId",
+        "operationKey",
+        "target",
+        "command",
+        "completedAtMs",
+        "result"
+      ],
+      "properties": {
+        "protocolVersion": {
+          "const": "1.0"
+        },
+        "requestId": {
+          "$ref": "#/$defs/id"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/id"
+        },
+        "operationKey": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "const": "mobywatel"
+        },
+        "command": {
+          "enum": [
+            "health",
+            "capabilities"
+          ]
+        },
+        "completedAtMs": {
+          "$ref": "#/$defs/time"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "health"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "capabilities"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "code"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "error"
+                },
+                "code": {
+                  "enum": [
+                    "DENIED",
+                    "UNAVAILABLE",
+                    "INVALID_REQUEST",
+                    "CANCELLED"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "health"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "health",
+                      "error"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "const": "capabilities"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "capabilities",
+                      "error"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
