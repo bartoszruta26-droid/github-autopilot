@@ -1,0 +1,57 @@
+"""Static compatibility and roadmap checks, not real host execution."""
+import json
+import re
+import unittest
+from pathlib import Path
+from autopilot.skill_audit import audit_skill_library
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = ROOT / "chatgpt-plugin" / "skills"
+NAMES = ("autopilot-orchestrator", "plugin-discovery-engine", "skill-optimizer")
+
+
+class ModularSkillTests(unittest.TestCase):
+    def test_profiles_are_packaged_and_static_audit_clean(self):
+        for name in NAMES:
+            with self.subTest(name=name):
+                path = SKILLS / name / "SKILL.md"
+                text = path.read_text(encoding="utf-8")
+                result = audit_skill_library({f"skills/{name}/SKILL.md": text})
+                self.assertEqual(result["findings"], [])
+                self.assertIn("github-batch-operator", text)
+                self.assertIn("🤖", text)
+                self.assertIn("VERBOSE/DEBUG 0–4", text)
+
+    def test_canonical_owner_and_no_new_sessions(self):
+        text = (SKILLS / NAMES[0] / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("single owner of ACTIVE", text)
+        self.assertIn("No nested loops, new sessions", text)
+        primary = (SKILLS / "github-batch-operator" / "SKILL.md").read_text(encoding="utf-8")
+        for name in NAMES:
+            self.assertIn(name, primary)
+        self.assertIn("jedyny właściciel kolejki", primary)
+
+    def test_roadmap_inventory_and_dependency_graph(self):
+        j = json.loads((ROOT / "docs/development/UNIFIED_ROADMAP_039_040.json").read_text(encoding="utf-8"))
+        tasks = [t for g in j["groups"] for t in g["tasks"]]
+        indexed = {t["id"]: t for t in tasks}
+        self.assertEqual(len(tasks), len(indexed))
+        self.assertTrue({f"AP-{n:03}" for n in range(1, 97)} <= set(indexed))
+        self.assertEqual(indexed["AP-001"]["status"], "DONE")
+        self.assertIn(indexed["AP-025"]["status"], {"BLOCKED", "DONE"})
+        visiting, done = set(), set()
+        def visit(key):
+            self.assertNotIn(key, visiting)
+            if key in done:
+                return
+            visiting.add(key)
+            for dep in indexed[key]["depends"]:
+                self.assertIn(dep, indexed)
+                visit(dep)
+            visiting.remove(key)
+            done.add(key)
+        for key in indexed:
+            visit(key)
+        for n, name in enumerate(NAMES, 73):
+            self.assertEqual(indexed[f"AP-{n:03}"]["skill"], name)
+            self.assertIn(indexed[f"AP-{n:03}"]["status"], {"PARTIAL", "DONE"})

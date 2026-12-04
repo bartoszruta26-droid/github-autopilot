@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.39.9-2 — kandydat rozwojowy
+
+- Zintegrowano PR #41, #49 i #50: 96 pakietów AP, zachowane wcześniejsze statusy i dowody publikacji, audyt biblioteki skills.
+- Dodano trzy profile instruktażowe AP-073–075, bez drugiej kolejki i nowych uprawnień.
+- AP-025 pozostaje BLOCKED; to nie jest stabilne wydanie ani potwierdzenie wykonania w rzeczywistym hoście.
+
 # GitHub AutoPilot 0.39.9-1 — kandydat 0.39.9
 
 - Zachowuje integrację 0.39.8-1 i dodaje oddzielny audyt macierzy hostów związany z dokładną wersją i SHA.

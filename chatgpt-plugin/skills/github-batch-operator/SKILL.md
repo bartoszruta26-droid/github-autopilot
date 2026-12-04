@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.9-1
+# AutoPilot 0.39.9-2
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 ## Pierwsza czynność inicjalizacji
@@ -133,3 +133,6 @@ Etap 0.39.5.1 oznacza prywatny prerelease 0.39.5-1 z pełnym zakresem historyczn
 
 ## Ewaluacja kandydata 0.39.9
 Zachowaj oddzielne macierze rzeczywistych hostów dla dokładnej wersji pakietu i pełnego SHA. Nie przenoś PASS z wcześniejszego wydania ani z CI. Pomocnik `audit_candidate_host` w lokalnym kodzie referencyjnym sprawdza strukturę, tożsamość i statusy wszystkich E01–E447; nie potwierdza samodzielnie autentyczności dowodu. Nawet komplet deklaracji PASS wymaga niezależnej kontroli. Testy A/B, audio, transport, przegląd i bramki wydawnicze pozostają odrębne.
+
+## Modularizacja 0.40 — etap przygotowawczy
+Zachowaj ten skill jako jedyny właściciel kolejki, checkpointu, terminu, zgód i dowodów. Profile autopilot-orchestrator, plugin-discovery-engine i skill-optimizer mogą być dobrane tylko po rzeczywistym odczycie ich dostępności i zgodności z zadaniem. Nie twórz drugiej kolejki i nie licz aktywacji profilu jako zadania. Gdy profil niedostępny, stosuj kanoniczne instrukcje. Dalsza kolejka: AP-073–AP-096 w autoryzowanym repozytorium AutoPilot; plan nie jest dowodem implementacji ani autoryzacją dodatkowych operacji.

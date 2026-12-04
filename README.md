@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-1 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.39.9-2 — kandydat 0.39.9 (końcowa ewaluacja)).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -184,3 +184,6 @@ Kontrakt `autopilot.artifact_transfer` oraz `references/artifact-transfer.md` op
 
 ## GitHub Releases — 0.39.5-7
 Autoryzowana publikacja na GitHub przez `publication.github_release` i `.github/workflows/github-release.yml`: dokładny main, dwa zadania CI, przypięty artefakt, pełna weryfikacja ZIP, draft, odczyt plików i publikacja prerelease. Workflow wymaga odrębnego żądania `release/request/v<wersja>`; zwykły push i scalenie nie publikują wydania. Instrukcja: `chatgpt-plugin/skills/github-batch-operator/references/github-releases.md`. Nie jest to publiczne zgłoszenie do katalogu ChatGPT ani stabilne wydanie 0.39.5.
+
+### Modularizacja (0.39.9-2)
+Pierwsze trzy profile: `autopilot-orchestrator`, `plugin-discovery-engine`, `skill-optimizer`. Kanoniczny `github-batch-operator` pozostaje kompatybilnym punktem wejścia i jedynym właścicielem kolejki. Roadmapa AP-001–AP-096 obejmuje 24 planowane profile; obecnie trzy mają źródła, nie pełne dowody hosta. Zobacz [jednolitą roadmapę](docs/development/UNIFIED_ROADMAP_039_040.md).
