@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from autopilot.code_repair import plan_code_repair
+from autopilot.operation_guard import preflight, verify_write
 from autopilot.scheduled_start import scheduled_start_plan, scheduled_run_decision
 
 
@@ -70,7 +71,10 @@ class ScheduledRepairFlowTests(unittest.TestCase):
             "repository": self.repo, "task_id": "FIXTURE-079",
             "target_sha": self.head, "observed_head": self.git("rev-parse", "HEAD"),
             "scope_authorized": True, "write_authorized": True,
-            "source_paths": (self.source,), "test_paths": (self.test,), **kw})
+            "source_paths": (self.source,), "test_paths": (self.test,),
+            "allowed_read_paths": ("src", "tests"),
+            "allowed_write_paths": (self.source,),
+            "planned_changed_paths": (self.source,), **kw})
 
     def gate(self, **kw):
         return scheduled_run_decision(self.startup, **{
@@ -98,12 +102,24 @@ class ScheduledRepairFlowTests(unittest.TestCase):
         green = self.regression()
         self.assertEqual(green.returncode, 0, green.stderr)
         self.assertEqual(self.gate(stage="checked")["nextAction"], "ATTEMPT_WRITE")
+        guard = self.write_guard(self.git("diff", "--name-only").splitlines())
+        self.assertTrue(guard["ready"], guard)
+
         self.git("add", "--", self.source)
         self.git("commit", "-qm", "Repair synthetic duplicate increment")
         self.assertEqual(self.gate(stage="write_attempted")["nextAction"], "RECONCILE_WRITE")
         self.assertNotEqual(self.git("rev-parse", "HEAD"), self.head)
         self.assertEqual(self.git("show", "HEAD:" + self.source), self.good.strip())
         self.assertEqual(self.git("status", "--porcelain"), "")
+        committed = self.git("rev-parse", "HEAD")
+        evidence = verify_write(commit_sha=committed, observed_commit=self.git("rev-parse", "HEAD"),
+            content_match=self.git("show", "HEAD:" + self.source) == self.good.strip(),
+            diff_in_scope=self.git("diff-tree", "--no-commit-id", "--name-only", "-r", committed) == self.source,
+            tests_required=True, ci_head=committed, ci_status=None)
+        self.assertFalse(evidence["verified"])
+        self.assertIn("CI_NOT_VERIFIED", evidence["reasons"])
+        # The fixture has actual local regression evidence, not a GitHub CI receipt.
+        # The following classifier call is a simulated verified-host observation.
         result = self.gate(stage="verified", verified_units=1)
         self.assertFalse(result["reportAllowed"])
         self.assertEqual(result["nextAction"], "READ_TARGET_FILE")
@@ -128,3 +144,26 @@ class ScheduledRepairFlowTests(unittest.TestCase):
         self.assertFalse(decision["reportAllowed"])
         self.assertEqual(self.dispatch(pending_write=True)["nextAction"], "RECONCILE_WRITE")
         self.assertEqual(self.git("rev-list", "--count", "HEAD"), count)
+
+
+    def write_guard(self, changed):
+        return preflight(repository=self.repo, branch=self.git("branch", "--show-current"),
+                         planned_head=self.head, observed_head=self.git("rev-parse", "HEAD"),
+                         authorized=True, mode="EDIT", allowed_paths=(self.source,),
+                         changed_paths=changed, rules_reviewed=True)
+
+    def test_actual_diff_outside_scope_blocks_write(self):
+        (self.root / self.source).write_text(self.good, encoding="utf-8")
+        with (self.root / self.test).open("a", encoding="utf-8") as handle:
+            handle.write("# Unapproved extra change\n")
+        result = self.write_guard(self.git("diff", "--name-only").splitlines())
+        self.assertFalse(result["ready"])
+        self.assertIn("OUTSIDE_SCOPE", result["reasons"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
+
+    def test_head_changed_after_patch_preparation_blocks_write(self):
+        self.git("commit", "--allow-empty", "-qm", "Concurrent revision")
+        (self.root / self.source).write_text(self.good, encoding="utf-8")
+        result = self.write_guard(self.git("diff", "--name-only").splitlines())
+        self.assertFalse(result["ready"])
+        self.assertIn("HEAD_UNCONFIRMED_OR_CHANGED", result["reasons"])
