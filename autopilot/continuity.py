@@ -4,7 +4,7 @@ from autopilot.bootstrap import immutable_read_key
 from autopilot.checkpoint import (restored_target, validate_checkpoint, next_adaptive_target,
                                  validate_task_history)
 from autopilot.next_task import choose_next
-from autopilot.time_budget import observe_budget
+from autopilot.time_budget import observe_budget, validate_retry_history
 
 
 def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
@@ -59,10 +59,10 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
             return result(clock["state"])
     decision = choose_next(checkpoint, observed_head=observed_head,
                            confirmed_operations=confirmed_operations,
-                           blocked_tasks=blocked_tasks)
+                           blocked_tasks=blocked_tasks, observed_at=observed_at)
     action, task = decision["action"], decision["taskId"]
     if action in {"OBSERVE_HEAD", "RECONCILE_HEAD", "RECONCILE_ACTIVE",
-                  "VERIFY_REMOTE", "VERIFY_EXISTING"}:
+                  "VERIFY_REMOTE", "VERIFY_EXISTING", "WAIT_RETRY_AFTER", "OBSERVE_CLOCK", "CLOCK_REGRESSED"}:
         return result(action, task)
     if action == "COMPLETE" and scope_exhausted:
         return result("COMPLETE", terminal=True)
@@ -104,6 +104,7 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
         raise ValueError("Checkpoint revision regressed")
     before = {t["id"]: t for t in baseline["tasks"] if t["state"] == "DONE"}
     after = {t["id"]: t for t in checkpoint["tasks"] if t["state"] == "DONE"}
+    validate_retry_history(baseline.get("retryAfter"), checkpoint.get("retryAfter"))
     validate_task_history(baseline["tasks"], checkpoint["tasks"])
     if (not isinstance(verified_ids, (list, tuple))
             or any(not isinstance(key, str) or not key.strip() for key in verified_ids)
