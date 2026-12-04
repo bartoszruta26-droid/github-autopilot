@@ -495,3 +495,246 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaises(CoordinatorConflict):
             self.submit(a["taskKey"])
         self.assertEqual(self.submit(a["taskKey"], expected_revision=2)["state"], "VERIFY")
+
+class ConflictPlanningTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def replan(self, key, **kw):
+        return self.store.replan_ready(self.register(), key, **{
+            "worker_id": "worker-a", "expected_revision": 0,
+            "expected_head": "a"*40, "observed_head": "b"*40,
+            "evidence_id": "checked-diff", "authorized": True,
+            "authenticated": True, **kw})
+
+    def test_replan_retains_identity_dependencies_and_attempts(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        result = self.replan(a["taskKey"], expected_revision=2)
+        self.assertEqual((result["taskKey"], result["head"], result["attempts"],
+                          result["revision"], result["dependencies"]),
+                         (a["taskKey"], "b"*40, 1, 3, []))
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(a["taskKey"], expected_revision=3)
+        self.assertEqual(self.claim(a["taskKey"], expected_revision=3,
+                                    observed_head="b"*40)["attempts"], 2)
+
+    def test_replan_rejects_stale_revision_noop_and_occupied_branch(self):
+        a = self.task_record()
+        for kw in ({"expected_revision": 1}, {"expected_head": "c"*40},
+                   {"observed_head": "a"*40}):
+            with self.subTest(kw=kw), self.assertRaises(CoordinatorConflict):
+                self.replan(a["taskKey"], **kw)
+        b = self.task_record(task_id="next", operation_key="next")
+        self.claim(b["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "unresolved"):
+            self.replan(a["taskKey"])
+        with self.assertRaises(PermissionError):
+            self.replan(a["taskKey"], authenticated=False)
+
+    def test_wait_graph_reports_dependency_and_branch_blocker(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next", dependencies=[a["taskKey"]])
+        self.claim(a["taskKey"])
+        graph = self.store.wait_graph(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual(graph["edges"], {b["taskKey"]: [a["taskKey"]]})
+        self.assertEqual(graph["cycles"], [])
+        self.assertEqual(graph["occupiedBy"], a["taskKey"])
+
+    def test_cycle_diagnostics_are_deterministic_and_nonrecursive(self):
+        from autopilot.local_coordinator import _wait_cycles
+        self.assertEqual(_wait_cycles({"b":["a"], "a":["b"], "c":["c"], "d":["a"]}),
+                         [["a","b"],["c"]])
+        chain = {str(i): [str(i+1)] for i in range(2500)}
+        self.assertEqual(_wait_cycles(chain), [])
+
+    def test_replan_history_survives_restart_and_receipt_reuse_fails(self):
+        a = self.task_record()
+        self.replan(a["taskKey"])
+        self.store = LocalCoordinator(self.path)
+        with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
+            self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+                        observed_head="c"*40)
+        self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+                    observed_head="c"*40, evidence_id="second-proof")
+        history = self.store.replan_history(self.register(), a["taskKey"],
+                                           worker_id="worker-a", authorized=True)
+        self.assertEqual([x["revision"] for x in history], [1,2])
+        self.assertEqual([x["newHead"] for x in history], ["b"*40,"c"*40])
+        self.assertNotIn("second-proof", str(history))
+        with self.assertRaises(PermissionError):
+            self.store.replan_history(self.register(), a["taskKey"],
+                                      worker_id="worker-a", authorized=False)
+
+class EventLedgerTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+
+    def rows(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            return db.execute("SELECT revision,state,attempts,kind FROM task_events ORDER BY seq").fetchall()
+
+    def test_event_ledger_tracks_atomic_state_changes_not_duplicate_reads(self):
+        a = self.task_record()
+        self.task_record()
+        self.claim(a["taskKey"])
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        self.assertEqual(self.rows(), [(0,"READY",0,"REGISTER"),
+            (1,"CLAIMED",1,"TRANSITION"), (2,"READY",1,"TRANSITION")])
+
+    def test_existing_database_migration_records_only_current_baseline(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TRIGGER task_event_insert")
+            db.execute("DROP TRIGGER task_event_update")
+            db.execute("DROP TABLE task_events")
+        self.store = LocalCoordinator(self.path)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.rows(), [(1,"CLAIMED",1,"BASELINE")])
+        self.absence(a["taskKey"])
+        self.assertEqual(self.rows()[-1], (2,"READY",1,"TRANSITION"))
+
+    def test_event_cursor_is_ordered_scoped_and_restart_safe(self):
+        a = self.task_record()
+        other = self.register(branch="other")
+        self.store.register_task(other, worker_id="worker-a", task_id="other",
+            operation_key="other", head="a"*40, authorized=True)
+        self.claim(a["taskKey"])
+        args = dict(worker_id="worker-a", authorized=True, limit=1)
+        first = self.store.events(self.register(), **args)
+        self.assertTrue(first["hasMore"])
+        self.store = LocalCoordinator(self.path)
+        second = self.store.events(self.register(), after=first["nextAfter"], **args)
+        self.assertFalse(second["hasMore"])
+        self.assertEqual([x["revision"] for x in first["events"]+second["events"]], [0,1])
+        self.assertTrue(all(x["taskKey"]==a["taskKey"] for x in second["events"]))
+        self.assertEqual(self.store.events(self.register(), after=second["nextAfter"], **args)["events"], [])
+
+    def test_event_page_requires_authorization_and_bounded_cursor(self):
+        for kw in ({"after": -1}, {"after": True}, {"limit": 501}, {"limit": 0}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.store.events(self.register(), worker_id="worker-a", authorized=True, **kw)
+        with self.assertRaises(PermissionError):
+            self.store.events(self.register(), worker_id="worker-a", authorized=False)
+
+    def test_event_history_detects_gap_and_current_state_mismatch(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        self.absence(a["taskKey"])
+        def audit():
+            return self.store.audit_event_history(self.register(), a["taskKey"],
+                                                worker_id="worker-a", authorized=True)
+        self.assertTrue(audit()["historyComplete"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM task_events WHERE revision=1")
+        self.assertIn("DISCONTINUOUS_HISTORY", audit()["reasons"])
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE task_events SET head=? WHERE revision=2", ("b"*40,))
+        self.assertIn("CURRENT_STATE_MISMATCH", audit()["reasons"])
+
+    def test_legacy_baseline_not_misreported_as_complete_history(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM task_events")
+        self.store = LocalCoordinator(self.path)
+        result = self.store.audit_event_history(self.register(), a["taskKey"],
+                                               worker_id="worker-a", authorized=True)
+        self.assertTrue(result["consistent"])
+        self.assertFalse(result["historyComplete"])
+
+class SchedulerTests(unittest.TestCase):
+    setUp = SessionRegistryTests.setUp
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+
+    def plan(self, **kw):
+        return self.store.plan_next(self.register(), **{
+            "worker_id": "worker-a", "observed_head": "a"*40, "authorized": True, **kw})
+
+    def test_priority_and_fifo_tiebreak_are_advisory_only(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next")
+        self.assertEqual(self.plan()["task"]["taskKey"], a["taskKey"])
+        choice = self.plan(priorities={b["taskKey"]: 100})
+        self.assertEqual(choice["task"]["taskKey"], b["taskKey"])
+        self.assertEqual(choice["task"]["state"], "READY")
+        self.assertEqual(choice["task"]["attempts"], 0)
+
+    def test_plan_excludes_stale_head_and_unverified_dependency(self):
+        a = self.task_record(head="b"*40)
+        b = self.task_record(task_id="next", operation_key="next", dependencies=[a["taskKey"]])
+        plan = self.plan()
+        self.assertEqual(plan["action"], "NO_ADMISSIBLE_TASK")
+        self.assertEqual(plan["excluded"], {a["taskKey"]:"HEAD_CHANGED",
+                                           b["taskKey"]:"DEPENDENCY_UNVERIFIED"})
+
+    def test_plan_prioritizes_occupied_branch_over_new_claim(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next")
+        self.claim(a["taskKey"])
+        plan = self.plan(priorities={b["taskKey"]:100})
+        self.assertEqual(plan["action"], "INSPECT_CLAIM")
+        self.assertEqual(plan["task"]["taskKey"], a["taskKey"])
+
+    def test_priority_map_rejects_unknown_scope_and_bool(self):
+        a = self.task_record()
+        for p in ({"f"*64:100}, {a["taskKey"]:True}, {a["taskKey"]:101}):
+            with self.subTest(p=p), self.assertRaises(ValueError):
+                self.plan(priorities=p)
+
+    def test_budget_filters_new_claims_without_discarding_occupied_branch(self):
+        a = self.task_record()
+        b = self.task_record(task_id="next", operation_key="next")
+        estimates = {a["taskKey"]: 90, b["taskKey"]: 20}
+        plan = self.plan(remaining_seconds=50, reserve_seconds=10, estimates=estimates)
+        self.assertEqual(plan["task"]["taskKey"], b["taskKey"])
+        self.assertEqual(plan["excluded"][a["taskKey"]], "TIME_FIT")
+        self.assertEqual(self.plan(remaining_starts=0)["excluded"][a["taskKey"]], "START_LIMIT")
+        self.claim(a["taskKey"])
+        self.assertEqual(self.plan(remaining_starts=0, remaining_seconds=0)["action"], "INSPECT_CLAIM")
+
+    def test_missing_estimate_and_invalid_budget_fail_closed(self):
+        a = self.task_record()
+        self.assertEqual(self.plan(remaining_seconds=100)["excluded"][a["taskKey"]],
+                         "ESTIMATE_MISSING")
+        self.assertEqual(self.plan(remaining_seconds=10, reserve_seconds=10)["excluded"][a["taskKey"]],
+                         "TIME_DRAIN")
+        for kw in ({"remaining_seconds":True}, {"remaining_starts":-1},
+                   {"reserve_seconds":-1}, {"estimates":{a["taskKey"]:0}}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.plan(**kw)
+
+    def test_dashboard_scoped_counts_distinguish_reservation_and_completion(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        other = self.register(branch="other")
+        self.store.register_task(other, worker_id="worker-a", task_id="other",
+            operation_key="other", head="a"*40, authorized=True)
+        result = self.store.dashboard(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual(result["states"]["CLAIMED"],1)
+        self.assertEqual(result["registeredSessions"],1)
+        self.assertEqual(result["reservedAttempts"],1)
+        self.assertEqual(result["verifiedResults"],0)
+        self.assertEqual(result["retainedEvents"],2)
+        self.assertNotIn(a["taskKey"], str(result))
+        self.assertEqual(result["scope"],"LOCAL_DATABASE_ONLY")
+        with self.assertRaises(PermissionError):
+            self.store.dashboard(self.register(), worker_id="worker-a", authorized=False)

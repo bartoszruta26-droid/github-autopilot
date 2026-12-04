@@ -71,6 +71,48 @@ def _fence(value):
     return value
 
 
+def _wait_cycles(edges):
+    """Return strongly connected cyclic components, using iterative DFS."""
+    nodes = set(edges)
+    nodes.update(dep for deps in edges.values() for dep in deps)
+    graph = {node: sorted(set(edges.get(node, ()))) for node in nodes}
+    reverse = {node: [] for node in nodes}
+    for node, deps in graph.items():
+        for dep in deps:
+            reverse[dep].append(node)
+    seen, order = set(), []
+    for root in sorted(nodes):
+        if root in seen:
+            continue
+        seen.add(root)
+        stack = [(root, iter(graph[root]))]
+        while stack:
+            node, children = stack[-1]
+            child = next(children, None)
+            if child is None:
+                order.append(node)
+                stack.pop()
+            elif child not in seen:
+                seen.add(child)
+                stack.append((child, iter(graph[child])))
+    seen, cycles = set(), []
+    for root in reversed(order):
+        if root in seen:
+            continue
+        component, stack = [], [root]
+        seen.add(root)
+        while stack:
+            node = stack.pop()
+            component.append(node)
+            for child in reverse[node]:
+                if child not in seen:
+                    seen.add(child)
+                    stack.append(child)
+        if len(component) > 1 or root in graph[root]:
+            cycles.append(sorted(component))
+    return sorted(cycles)
+
+
 class LocalCoordinator:
     """Dedicated, durable SQLite registry with explicit local scope."""
 
@@ -131,6 +173,28 @@ class LocalCoordinator:
                        "attempt INTEGER NOT NULL, generation INTEGER NOT NULL, "
                        "issued_ns INTEGER NOT NULL, heartbeat_ns INTEGER NOT NULL, "
                        "expires_ns INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS task_replans "
+                       "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
+                       "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
+                       "evidence TEXT NOT NULL, actor TEXT REFERENCES sessions(key), "
+                       "PRIMARY KEY(task,revision))")
+            db.execute("CREATE TABLE IF NOT EXISTS task_events "
+                       "(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL REFERENCES tasks(key), "
+                       "revision INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, "
+                       "head TEXT NOT NULL, kind TEXT NOT NULL, UNIQUE(task,revision))")
+            # Existing databases get a snapshot baseline, not fabricated history.
+            db.execute("INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                       "SELECT key,revision,state,attempts,head,'BASELINE' FROM tasks "
+                       "WHERE NOT EXISTS (SELECT 1 FROM task_events WHERE task=tasks.key)")
+            db.execute("CREATE TRIGGER IF NOT EXISTS task_event_insert AFTER INSERT ON tasks "
+                       "BEGIN INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                       "VALUES (NEW.key,NEW.revision,NEW.state,NEW.attempts,NEW.head,'REGISTER'); END")
+            db.execute("CREATE TRIGGER IF NOT EXISTS task_event_update AFTER UPDATE ON tasks "
+                       "WHEN NEW.revision != OLD.revision BEGIN "
+                       "INSERT INTO task_events(task,revision,state,attempts,head,kind) "
+                       "VALUES (NEW.key,NEW.revision,NEW.state,NEW.attempts,NEW.head,"
+                       "CASE WHEN NEW.head != OLD.head THEN 'REPLAN' "
+                       "WHEN NEW.state != OLD.state THEN 'TRANSITION' ELSE 'REVISION' END); END")
 
     def _check_file(self):
         info = self.path.lstat()
@@ -546,3 +610,222 @@ class LocalCoordinator:
             db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
                        (row["key"],))
             return self._view(self._task(db, task_key, session))
+
+    def replan_ready(self, session_key, task_key, *, worker_id,
+                     expected_revision, expected_head, observed_head,
+                     evidence_id, authorized, authenticated):
+        """Rebind only unclaimed READY work after independently observed HEAD.
+
+        Existing operation identity, attempts and dependencies remain immutable.
+        The caller verifies the diff and continued suitability of the plan.
+        """
+        _authorized(authorized)
+        _authorized(authenticated)
+        _revision(expected_revision)
+        _sha(expected_head)
+        _sha(observed_head)
+        validate_session_id(evidence_id)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            if (row["state"] != "READY" or row["owner"] is not None
+                    or row["revision"] != expected_revision or row["head"] != expected_head
+                    or row["attempts"] >= 3 or expected_head == observed_head):
+                raise CoordinatorConflict("Replan requires fresh unclaimed READY work")
+            if db.execute("SELECT 1 FROM tasks WHERE repository=? AND branch=? "
+                          "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
+                          (row["repository"], row["branch"])).fetchone():
+                raise CoordinatorConflict("Branch has an unresolved claim")
+            receipt = _digest("replan-v1", evidence_id)
+            if db.execute("SELECT 1 FROM task_replans WHERE evidence=?", (receipt,)).fetchone():
+                raise CoordinatorConflict("Replan evidence already consumed")
+            db.execute("INSERT INTO task_replans VALUES (?,?,?,?,?,?)",
+                       (row["key"], expected_revision+1, expected_head, observed_head,
+                        receipt, session["key"]))
+            db.execute("UPDATE tasks SET head=?, revision=revision+1 WHERE key=?",
+                       (observed_head, row["key"]))
+            return self._view(self._task(db, task_key, session))
+
+    def wait_graph(self, session_key, *, worker_id, authorized):
+        """Scoped wait graph of existing tasks; diagnostic only, never cancels."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY key",
+                              (session["repository"], session["branch"])).fetchall()
+            by_key = {row["key"]: row for row in rows}
+            occupied = next((row["key"] for row in rows
+                             if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
+            edges = {}
+            for row in rows:
+                if row["state"] != "READY":
+                    continue
+                deps = json.loads(row["dependencies"])
+                if any(dep not in by_key for dep in deps):
+                    raise CoordinatorConflict("Missing dependency in stored graph")
+                waits = {dep for dep in deps if by_key[dep]["state"] != "DONE"}
+                if occupied is not None:
+                    waits.add(occupied)
+                edges[row["key"]] = sorted(waits)
+            return {"edges": edges, "occupiedBy": occupied,
+                    "cycles": _wait_cycles(edges)}
+
+    def replan_history(self, session_key, task_key, *, worker_id, authorized):
+        """Read retained plan revisions without exposing raw receipt or actor IDs."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            return [dict(revision=r["revision"], oldHead=r["old_head"],
+                         newHead=r["new_head"], evidenceDigest=r["evidence"])
+                    for r in db.execute("SELECT * FROM task_replans WHERE task=? ORDER BY revision",
+                                        (row["key"],))]
+
+    def events(self, session_key, *, worker_id, authorized, after=0, limit=100):
+        """Return a bounded ordered event page for exactly one repository/ref."""
+        _authorized(authorized)
+        _revision(after)
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValueError("Expected event page size 1–500")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
+                              "WHERE t.repository=? AND t.branch=? AND e.seq>? "
+                              "ORDER BY e.seq LIMIT ?",
+                              (session["repository"], session["branch"], after, limit+1)).fetchall()
+            page = [dict(sequence=x["seq"], taskKey=x["task"], revision=x["revision"],
+                         state=x["state"], attempts=x["attempts"], head=x["head"], kind=x["kind"])
+                    for x in rows[:limit]]
+            return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
+                    "hasMore": len(rows)>limit}
+
+    def audit_event_history(self, session_key, task_key, *, worker_id, authorized):
+        """Check retained event continuity and agreement with current state.
+
+        This is a local consistency check, not a cryptographic audit signature.
+        A BASELINE can describe only the retained suffix of an older database.
+        """
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            task = self._task(db, task_key, session)
+            rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
+                              (task["key"],)).fetchall()
+            reasons = []
+            if not rows:
+                reasons.append("MISSING_HISTORY")
+            else:
+                first, last = rows[0], rows[-1]
+                if (first["kind"] not in ("REGISTER", "BASELINE")
+                        or (first["kind"] == "REGISTER" and
+                            (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
+                    reasons.append("INVALID_ORIGIN")
+                for previous, current in zip(rows, rows[1:]):
+                    if (current["revision"] != previous["revision"]+1
+                            or current["attempts"] not in (previous["attempts"], previous["attempts"]+1)
+                            or current["kind"] not in ("REPLAN","TRANSITION","REVISION")):
+                        reasons.append("DISCONTINUOUS_HISTORY")
+                        break
+                if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
+                        task[k] for k in ("revision","state","attempts","head")):
+                    reasons.append("CURRENT_STATE_MISMATCH")
+            return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
+                    "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
+
+    def plan_next(self, session_key, *, worker_id, observed_head, authorized,
+                  priorities=None, remaining_seconds=None, estimates=None,
+                  reserve_seconds=0, remaining_starts=None):
+        """Select one advisory candidate with dependency, branch and HEAD gates.
+
+        No task is claimed here. The caller must pass the returned revision
+        and a fresh observed HEAD to claim; the claim repeats all hard gates.
+        Priority is an explicit caller policy, not hidden host telemetry.
+        """
+        _authorized(authorized)
+        _sha(observed_head)
+        for name, value in (("remaining_seconds", remaining_seconds),
+                            ("remaining_starts", remaining_starts)):
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError("Invalid observed " + name)
+        if type(reserve_seconds) is not int or reserve_seconds < 0:
+            raise ValueError("Invalid reserve")
+        estimates = {} if estimates is None else estimates
+        if not isinstance(estimates, dict):
+            raise ValueError("Expected estimates map")
+        for key, value in estimates.items():
+            _key(key)
+            if type(value) is not int or value <= 0:
+                raise ValueError("Expected positive estimated seconds")
+        priorities = {} if priorities is None else priorities
+        if not isinstance(priorities, dict):
+            raise ValueError("Expected explicit priority map")
+        for key, value in priorities.items():
+            _key(key)
+            if type(value) is not int or not 0 <= value <= 100:
+                raise ValueError("Expected integer priority 0–100")
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
+                              (session["repository"], session["branch"])).fetchall()
+            by_key = {row["key"]: row for row in rows}
+            if not (set(priorities) | set(estimates)) <= set(by_key):
+                raise ValueError("Priority or estimate outside authorized scope")
+            occupied = next((row for row in rows if row["state"] in
+                             ("CLAIMED","VERIFY","QUARANTINED")), None)
+            if occupied is not None:
+                return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
+                                   "QUARANTINED":"RECONCILE"}[occupied["state"]],
+                        "task": self._view(occupied), "excluded": {}}
+            excluded, candidates = {}, []
+            for row in rows:
+                if row["state"] != "READY":
+                    continue
+                key = row["key"]
+                deps = json.loads(row["dependencies"])
+                if row["attempts"] >= 3:
+                    excluded[key] = "ATTEMPTS_EXHAUSTED"
+                elif row["head"] != observed_head:
+                    excluded[key] = "HEAD_CHANGED"
+                elif any(dep not in by_key or by_key[dep]["state"] != "DONE" for dep in deps):
+                    excluded[key] = "DEPENDENCY_UNVERIFIED"
+                elif remaining_starts == 0:
+                    excluded[key] = "START_LIMIT"
+                elif remaining_seconds is not None and remaining_seconds <= reserve_seconds:
+                    excluded[key] = "TIME_DRAIN"
+                elif remaining_seconds is not None and key not in estimates:
+                    excluded[key] = "ESTIMATE_MISSING"
+                elif remaining_seconds is not None and estimates[key]+reserve_seconds > remaining_seconds:
+                    excluded[key] = "TIME_FIT"
+                else:
+                    candidates.append(row)
+            chosen = max(candidates, key=lambda row: priorities.get(row["key"],0), default=None)
+            if chosen is None:
+                return {"action": "COMPLETE" if rows and all(r["state"]=="DONE" for r in rows)
+                        else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
+            return {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
+
+    def dashboard(self, session_key, *, worker_id, authorized):
+        """One scoped aggregate snapshot; no host metrics or raw IDs."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            scope = (session["repository"], session["branch"])
+            counts = dict.fromkeys(("READY","CLAIMED","VERIFY","QUARANTINED","DONE","BLOCKED"),0)
+            for state, count in db.execute("SELECT state,COUNT(*) FROM tasks WHERE "
+                                           "repository=? AND branch=? GROUP BY state", scope):
+                if state not in counts:
+                    raise CoordinatorConflict("Unknown stored task state")
+                counts[state] = count
+            sessions = db.execute("SELECT COUNT(*) FROM sessions WHERE repository=? AND branch=?",
+                                  scope).fetchone()[0]
+            attempts = db.execute("SELECT COALESCE(SUM(attempts),0) FROM tasks WHERE repository=? AND branch=?",
+                                  scope).fetchone()[0]
+            events = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                                "WHERE t.repository=? AND t.branch=?", scope).fetchone()[0]
+            verified = db.execute("SELECT COUNT(*) FROM task_results r JOIN tasks t ON r.task=t.key "
+                                  "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
+                                  "AND r.evidence IS NOT NULL AND r.verifier IS NOT NULL", scope).fetchone()[0]
+            return {"repository": scope[0], "branch": scope[1], "states": counts,
+                    "registeredSessions": sessions, "reservedAttempts": attempts,
+                    "retainedEvents": events, "verifiedResults": verified,
+                    "scope": "LOCAL_DATABASE_ONLY"}
