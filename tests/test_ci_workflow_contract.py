@@ -183,3 +183,15 @@ class PerformanceBenchmarkCIContractTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 2",step)
         self.assertNotIn("continue-on-error",step)
         self.assertIn("path: .autopilot-state/",verify)
+
+
+    def test_ci_benchmark_checks_source_and_run_provenance(self):
+        verify=WORKFLOW.read_text(encoding="utf-8").split("\n  bwe-cpu:",1)[0]
+        start=verify.index("- name: Verify synthetic benchmark provenance")
+        end=verify.index("- name: Install audio test dependencies",start)
+        step=verify[start:end]
+        for marker in ('provenance["headSha"]','GITHUB_RUN_ID','GITHUB_RUN_ATTEMPT',
+                       '["equivalent"] is True','["hostSpeedup"] is None',
+                       '["providerCallSavings"] is None','[3, 9, 27]'):
+            self.assertIn(marker,step)
+        self.assertNotIn("continue-on-error",step)
