@@ -131,3 +131,16 @@ class CodeRepairTests(unittest.TestCase):
                    {"planned_changed_paths": (SOURCE, SOURCE)}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 self.plan(**kw)
+
+    def test_empty_read_scope_cannot_authorize_source_discovery(self):
+        for tests in ((), (TEST,)):
+            with self.subTest(tests=tests):
+                result = self.plan(source_paths=(), test_paths=tests,
+                                   allowed_read_paths=())
+                self.assertEqual(result["nextAction"], "BLOCKED_SCOPE")
+                self.assertIsNone(result["path"])
+
+    def test_nonempty_read_scope_allows_source_location(self):
+        result = self.plan(source_paths=(), test_paths=(),
+                           allowed_read_paths=("src",))
+        self.assertEqual(result["nextAction"], "LOCATE_SOURCE")
