@@ -55,7 +55,7 @@ class NativeIdentityReferenceTests(unittest.TestCase):
                 "pythonMemoized":{"medianNs":100,"p95Ns":120,"samples":7},
                 "rustProcess":{"medianNs":median,"p95Ns":p95,"samples":samples}}}
         self.assertEqual(local_review(report(),115),"REPEAT_LOCAL_EXPERIMENT")
-        self.assertEqual(local_review(report(median=90),115),"KEEP_PYTHON")
+        self.assertEqual(local_review(report(median=90,p95=100),115),"KEEP_PYTHON")
         self.assertEqual(local_review(report(p95=121),115),"KEEP_PYTHON")
         self.assertEqual(local_review(report(samples=6),115),"PARTIAL")
         self.assertEqual(local_review(report(equivalent=False),115),"PARTIAL")
