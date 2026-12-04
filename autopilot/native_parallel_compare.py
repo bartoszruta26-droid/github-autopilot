@@ -58,6 +58,12 @@ def verified_batch(fn, frames, expected, workers, *, pool=None):
 
 
 def benchmark(backends, jobs, rows, unique, repeats):
+    if type(repeats) is not int or not 1<=repeats<=31:
+        raise ValueError("Invalid sample budget")
+    if (not isinstance(backends,dict) or not 1<=len(backends)<=8
+            or any(not isinstance(name,str) or not name.strip() or len(name)>64
+                   or not callable(fn) for name,fn in backends.items())):
+        raise ValueError("Invalid benchmark backends")
     frames = fixtures(jobs, rows, unique)
     expected = tuple(canonicalize_frame(frame) for frame in frames)
     expected_bytes = sum(map(len, expected))

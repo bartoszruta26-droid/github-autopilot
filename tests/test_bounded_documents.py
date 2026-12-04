@@ -79,3 +79,43 @@ class BoundedDocumentsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     benchmark("markdown",repeats)
             fixture.assert_not_called()
+
+
+    def test_entry_budget_is_checked_before_zipfile_allocates_inventory(self):
+        from unittest.mock import patch
+        raw=archive([("a",b"x"),("b",b"y")])
+        with patch("autopilot.bounded_documents.zipfile.ZipFile") as reader:
+            with self.assertRaises(ValueError):
+                inspect_zip(raw,limits=ArchiveLimits(entries=1))
+            reader.assert_not_called()
+
+    def test_forged_eocd_entry_count_rejected_before_inventory(self):
+        import struct
+        from unittest.mock import patch
+        raw=bytearray(archive([("a",b"x"),("b",b"y")]))
+        struct.pack_into("<HH",raw,len(raw)-22+8,1,1)
+        with patch("autopilot.bounded_documents.zipfile.ZipFile") as reader:
+            with self.assertRaises(ValueError):
+                inspect_zip(bytes(raw))
+            reader.assert_not_called()
+
+    def test_trailing_or_split_archive_rejected(self):
+        import struct
+        raw=archive([("a",b"x")])
+        with self.assertRaises(ValueError):
+            inspect_zip(raw+b"trailing")
+        split=bytearray(raw)
+        struct.pack_into("<H",split,len(split)-22+4,1)
+        with self.assertRaises(ValueError):
+            inspect_zip(bytes(split))
+
+    def test_portable_names_and_standard_comments(self):
+        for name in ('a?b','a*b','a|b','a"b','a<b','a>b','CON.txt','a/NUL','COM1.py','LPT9','aux.md'):
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                inspect_zip(archive([(name,b"x")]))
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,"w") as z:
+            z.comment=b"standard comment"
+            z.writestr("żółć/plik 1.txt",b"x")
+        self.assertIn("żółć/plik 1.txt",inspect_zip(out.getvalue()))
+        self.assertEqual(inspect_zip(archive([])),{})
