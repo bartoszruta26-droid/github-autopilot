@@ -619,9 +619,12 @@ class LocalCoordinator:
                           "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
                           (row["repository"], row["branch"])).fetchone():
                 raise CoordinatorConflict("Branch has an unresolved claim")
+            receipt = _digest("replan-v1", evidence_id)
+            if db.execute("SELECT 1 FROM task_replans WHERE evidence=?", (receipt,)).fetchone():
+                raise CoordinatorConflict("Replan evidence already consumed")
             db.execute("INSERT INTO task_replans VALUES (?,?,?,?,?,?)",
                        (row["key"], expected_revision+1, expected_head, observed_head,
-                        _digest("replan-v1", evidence_id), session["key"]))
+                        receipt, session["key"]))
             db.execute("UPDATE tasks SET head=?, revision=revision+1 WHERE key=?",
                        (observed_head, row["key"]))
             return self._view(self._task(db, task_key, session))
@@ -649,3 +652,14 @@ class LocalCoordinator:
                 edges[row["key"]] = sorted(waits)
             return {"edges": edges, "occupiedBy": occupied,
                     "cycles": _wait_cycles(edges)}
+
+    def replan_history(self, session_key, task_key, *, worker_id, authorized):
+        """Read retained plan revisions without exposing raw receipt or actor IDs."""
+        _authorized(authorized)
+        with self._transaction() as db:
+            session = self._session(db, session_key, worker_id)
+            row = self._task(db, task_key, session)
+            return [dict(revision=r["revision"], oldHead=r["old_head"],
+                         newHead=r["new_head"], evidenceDigest=r["evidence"])
+                    for r in db.execute("SELECT * FROM task_replans WHERE task=? ORDER BY revision",
+                                        (row["key"],))]

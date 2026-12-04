@@ -552,3 +552,21 @@ class ConflictPlanningTests(unittest.TestCase):
                          [["a","b"],["c"]])
         chain = {str(i): [str(i+1)] for i in range(2500)}
         self.assertEqual(_wait_cycles(chain), [])
+
+    def test_replan_history_survives_restart_and_receipt_reuse_fails(self):
+        a = self.task_record()
+        self.replan(a["taskKey"])
+        self.store = LocalCoordinator(self.path)
+        with self.assertRaisesRegex(CoordinatorConflict, "consumed"):
+            self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+                        observed_head="c"*40)
+        self.replan(a["taskKey"], expected_revision=1, expected_head="b"*40",
+                    observed_head="c"*40, evidence_id="second-proof")
+        history = self.store.replan_history(self.register(), a["taskKey"],
+                                           worker_id="worker-a", authorized=True)
+        self.assertEqual([x["revision"] for x in history], [1,2])
+        self.assertEqual([x["newHead"] for x in history], ["b"*40,"c"*40])
+        self.assertNotIn("second-proof", str(history))
+        with self.assertRaises(PermissionError):
+            self.store.replan_history(self.register(), a["taskKey"],
+                                      worker_id="worker-a", authorized=False)
