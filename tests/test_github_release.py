@@ -119,6 +119,40 @@ class GitHubReleaseTests(unittest.TestCase):
     def test_unsafe_outer_path(self):
         r,i,o,f=fixture();f["../bad"]=b"x";o=packed(f);r["artifactSha256"]=sha256(o)
         with self.assertRaises(ValueError):verify_package(r,o)
+
+    def test_receipt_file_count_requires_an_integer(self):
+        r, _, _, outer_files = fixture()
+        receipt = json.loads(outer_files["private-package.json"])
+        receipt["files"] = float(receipt["files"])
+        outer_files["private-package.json"] = json.dumps(receipt)
+        outer = packed(outer_files)
+        r["artifactSha256"] = sha256(outer)
+        with self.assertRaisesRegex(ValueError, "Package inventory mismatch"):
+            verify_package(r, outer)
+
+    def test_asset_size_requires_an_integer(self):
+        r, *_ = fixture()
+        files = {"sample.zip": b"x"}
+        for size in (True, 1.0):
+            observation = release(r, files)
+            observation["assets"][0]["size"] = size
+            with self.subTest(size=size), self.assertRaisesRegex(
+                ValueError, "Release asset metadata mismatch"
+            ):
+                check_release(r, observation, files, draft=True)
+
+    def test_ci_total_count_requires_an_integer_before_artifact_read(self):
+        r, *_ = fixture()
+        run, jobs, _ = observations(r)
+        with patch("publication.github_release.main_head"), patch(
+            "publication.github_release.api",
+            side_effect=[run, {"total_count": float(len(jobs)), "jobs": jobs}],
+        ) as api_mock, patch("publication.github_release.gh") as gh_mock:
+            with self.assertRaisesRegex(ValueError, "Unexpected CI job count"):
+                publish(r)
+            self.assertEqual(api_mock.call_count, 2)
+            gh_mock.assert_not_called()
+
     def test_release_identity_and_assets(self):
         r,i,*_=fixture();files=release_files(r,i);d=release(r,files);check_release(r,d,files,draft=True)
         for change in ({"draft":False},{"prerelease":False},{"target_commitish":TREE},{"assets":[]}):

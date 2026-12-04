@@ -123,7 +123,7 @@ def verify_package(r, outer):
     with zipfile.ZipFile(io.BytesIO(package)) as z:
         names = _entries(z, MAX_UNPACKED)
         hashes = receipt.get("fileSha256")
-        require(isinstance(hashes, dict) and set(hashes) == names and receipt.get("files") == len(names),
+        require(isinstance(hashes, dict) and set(hashes) == names and _exact_int(receipt.get("files"), len(names)),
                 "Package inventory mismatch")
         require(all(n in ("plugin.json", ".codex-plugin/plugin.json") or n.startswith(("skills/", "assets/"))
                     for n in names), "Unexpected package path")
@@ -151,7 +151,7 @@ def check_release(r, release, files, *, draft):
     for a in assets:
         data = files[a["name"]]
         require(type(a.get("id")) is int and a["id"] > 0 and a.get("state") == "uploaded"
-                and a.get("size") == len(data) and a.get("digest") == "sha256:" + sha256(data),
+                and _exact_int(a.get("size"), len(data)) and a.get("digest") == "sha256:" + sha256(data),
                 "Release asset metadata mismatch")
 
 
@@ -195,7 +195,7 @@ def publish(r):
     main_head(r)
     run = api("actions/runs/" + str(r["runId"]))
     jobs = api("actions/runs/" + str(r["runId"]) + "/attempts/" + str(r["runAttempt"]) + "/jobs?per_page=100")
-    require(jobs.get("total_count") == len(REQUIRED_JOBS), "Unexpected CI job count")
+    require(_exact_int(jobs.get("total_count"), len(REQUIRED_JOBS)), "Unexpected CI job count")
     artifact = api("actions/artifacts/" + str(r["artifactId"]))
     validate_ci(r, run, jobs["jobs"], artifact)
     outer = gh("api", "repos/" + REPO + "/actions/artifacts/" + str(r["artifactId"]) + "/zip")
