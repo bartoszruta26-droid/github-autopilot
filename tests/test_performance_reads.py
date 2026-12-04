@@ -66,3 +66,14 @@ class ReadOptimizationTests(unittest.TestCase):
         cache=ImmutableReadCache("scope")
         with self.assertRaises(ValueError):
             cache.get("owner/repo","a"*40,"a",blob_sha="HEAD",authorized=True,scope_id="scope")
+
+
+    def test_context_required_paths_and_path_budget(self):
+        from autopilot.performance_reads import deduplicate_context,git_blob_sha
+        row={**req(),"blobSha":git_blob_sha(b"x"),"data":b"x","complete":True}
+        args=dict(authorized=True,scope_id="s",budget_bytes=10)
+        self.assertEqual(deduplicate_context([row],required_paths=["missing"],**args)["reason"],
+                         "MISSING_REQUIRED")
+        self.assertTrue(deduplicate_context([row],required_paths=["a.py"],**args)["ready"])
+        with self.assertRaises(ValueError):
+            deduplicate_context([row],max_paths=0,**args)

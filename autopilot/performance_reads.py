@@ -110,7 +110,8 @@ class ImmutableReadCache:
         self._used=0
 
 
-def deduplicate_context(sources, *, authorized, scope_id, budget_bytes):
+def deduplicate_context(sources, *, authorized, scope_id, budget_bytes,
+                        required_paths=(), max_paths=1000):
     """Deduplicate verified identical bytes while retaining every path reference.
 
     This is lossless content grouping, not semantic summarization or token counts.
@@ -121,6 +122,12 @@ def deduplicate_context(sources, *, authorized, scope_id, budget_bytes):
     _scope(scope_id)
     if type(budget_bytes) is not int or budget_bytes<0 or not isinstance(sources,(list,tuple)):
         raise ValueError("Invalid context budget or sources")
+    if (type(max_paths) is not int or not 1<=max_paths<=10000 or len(sources)>max_paths
+            or not isinstance(required_paths,(list,tuple))):
+        raise ValueError("Invalid context path budget")
+    required={immutable_read_key("local/repo","a"*40,p)[2] for p in required_paths}
+    if len(required)!=len(required_paths):
+        raise ValueError("Duplicate required context path")
     groups, paths, scope = OrderedDict(),set(),None
     for s in sources:
         if not isinstance(s,dict) or set(s)!={"repository","commit","path","blobSha","data","complete"}:
@@ -138,6 +145,8 @@ def deduplicate_context(sources, *, authorized, scope_id, budget_bytes):
         if group["data"]!=s["data"]:
             raise ValueError("Conflicting content identity")
         group["paths"].append(key[2])
+    if required-{key[2] for key in paths}:
+        return {"ready":False,"usedBytes":0,"sources":[],"reason":"MISSING_REQUIRED"}
     used=sum(len(g["data"]) for g in groups.values())
     if used>budget_bytes:
         return {"ready":False,"usedBytes":0,"sources":[],"reason":"REQUIRED_BUDGET"}
