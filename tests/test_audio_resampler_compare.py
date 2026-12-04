@@ -1,0 +1,25 @@
+import math
+import unittest
+from array import array
+from autopilot.audio_resampler_compare import analyze, fixture, encode
+
+class ResamplerEvidenceTests(unittest.TestCase):
+    def test_exact_tone_amplitude_and_length(self):
+        samples=array("f",(.5*math.sin(2*math.pi*1000*i/16000) for i in range(16000)))
+        r=analyze(encode(samples),16000,1,(1000,4000))
+        self.assertAlmostEqual(r["amplitudes"]["1000"],.5,places=5)
+        self.assertLess(r["amplitudes"]["4000"],1e-6)
+        self.assertEqual(r["frames"],16000)
+    def test_wrong_length_nonfinite_clipping(self):
+        for samples in (array("f",[0])*15999,array("f",[float("nan")])*16000,array("f",[1])*16000):
+            with self.assertRaises(ValueError):
+                analyze(encode(samples),16000,1,(1000,))
+    def test_fixture_is_deterministic(self):
+        a,b=fixture("upsample96"),fixture("upsample96")
+        self.assertEqual(a,b)
+        self.assertEqual(len(a[0]),16000*4)
+        with self.assertRaises(ValueError): fixture("unknown")
+    def test_invalid_frequency_and_contract(self):
+        raw=encode(array("f",[0])*16000)
+        for rate,seconds,freq in ((16000,True,(1000,)),(16000,1,(8000,)),(16000,1,(-1,)),(0,1,(1000,))):
+            with self.assertRaises(ValueError): analyze(raw,rate,seconds,freq)
