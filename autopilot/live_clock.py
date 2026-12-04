@@ -6,7 +6,7 @@ fresh real clock observations and persists the last emitted marker.
 from zoneinfo import ZoneInfo
 from autopilot.time_budget import _instant, observe_budget
 
-DEFAULT_INTERVAL_MINUTES = 3
+DEFAULT_INTERVAL_MINUTES = 1
 DEFAULT_ZONE = "Europe/Warsaw"
 
 
@@ -32,8 +32,8 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     """Return at most one marker at a real observation, without replaying missed ticks."""
     if type(ascii_only) is not bool:
         raise ValueError("Expected explicit ASCII preference")
-    if type(interval_minutes) is not int or not 2 <= interval_minutes <= 5:
-        raise ValueError("Expected marker interval of 2–5 whole minutes")
+    if type(interval_minutes) is not int or not 1 <= interval_minutes <= 5:
+        raise ValueError("Expected marker interval of 1–5 whole minutes")
     observation = observe_budget(budget, observed_at)
     state = observation["state"]
     start = _instant(budget["startedAt"])
@@ -55,3 +55,34 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
+
+def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
+                  interval_seconds=60, enabled=True, ascii_only=False):
+    """Decide at a real observation; caller records actual delivery separately."""
+    if type(enabled) is not bool or type(ascii_only) is not bool:
+        raise ValueError("Explicit reporting preferences required")
+    if type(interval_seconds) is not int or interval_seconds < 1:
+        raise ValueError("Expected positive interval")
+    start = _instant(started_at)
+    last = _instant(last_emitted_at) if last_emitted_at is not None else start
+    previous = _instant(last_observed_at)
+    if not start <= last <= previous:
+        raise ValueError("Invalid heartbeat observation order")
+    result = {"state":"NOT_DUE","marker":None,"gapSeconds":None,
+              "lastObservedAt":previous.isoformat()}
+    if not enabled:
+        return {**result,"state":"DISABLED"}
+    if observed_at is None:
+        return {**result,"state":"TIME_UNKNOWN"}
+    now = _instant(observed_at)
+    if now < previous:
+        return {**result,"state":"CLOCK_REGRESSED"}
+    gap = (now-last).total_seconds()
+    result.update(gapSeconds=gap,lastObservedAt=now.isoformat())
+    if gap < interval_seconds:
+        return result
+    stamp = timestamp(observed_at)
+    prefix = "[AP]" if ascii_only else "🤖 [AP]"
+    return {**result,"state":"DUE","marker":{**stamp,
+            "text":prefix+" [TIME] "+stamp["localTime"],
+            "delivery":"UNCONFIRMED"}}

@@ -14,13 +14,13 @@ class LiveClockTests(unittest.TestCase):
                          "2026-07-01T13:00:00+02:00")
         with self.assertRaises(ValueError): timestamp("2026-12-03T11:00:00")
     def test_marker_default_and_no_duplicate(self):
-        early=time_marker(self.budget,"2026-12-03T11:02:59Z")
+        early=time_marker(self.budget,"2026-12-03T11:00:59Z")
         self.assertIsNone(early["marker"])
-        due=time_marker(early["budget"],"2026-12-03T11:03:00Z")
-        self.assertEqual(due["marker"]["text"],"🤖 🕒 2026-12-03T12:03:00+01:00")
-        self.assertEqual(due["marker"]["remainingSeconds"],420)
+        due=time_marker(early["budget"],"2026-12-03T11:01:00Z")
+        self.assertEqual(due["marker"]["text"],"🤖 🕒 2026-12-03T12:01:00+01:00")
+        self.assertEqual(due["marker"]["remainingSeconds"],540)
         self.assertEqual(due["budget"]["deadlineAt"],self.budget["deadlineAt"])
-        again=time_marker(due["budget"],"2026-12-03T11:03:00Z",last_marker_at=due["lastMarkerAt"])
+        again=time_marker(due["budget"],"2026-12-03T11:01:00Z",last_marker_at=due["lastMarkerAt"])
         self.assertIsNone(again["marker"])
         late=time_marker(again["budget"],"2026-12-03T11:09:59Z",last_marker_at=due["lastMarkerAt"])
         self.assertEqual(late["marker"]["elapsedSeconds"],599)
@@ -32,7 +32,7 @@ class LiveClockTests(unittest.TestCase):
             self.assertEqual(r["state"],state)
             self.assertIsNone(r["marker"])
     def test_valid_intervals_and_marker_bounds(self):
-        for interval in (True,1,6,2.5):
+        for interval in (True,0,6,2.5):
             with self.assertRaises(ValueError): time_marker(self.budget,None,interval_minutes=interval)
         self.assertIsNotNone(time_marker(self.budget,"2026-12-03T11:02:00Z",interval_minutes=2)["marker"])
         self.assertIsNone(time_marker(self.budget,"2026-12-03T11:04:59Z",interval_minutes=5)["marker"])
@@ -65,3 +65,30 @@ class LiveClockTests(unittest.TestCase):
         for value in (1,"yes",None):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 time_marker(self.budget,None,ascii_only=value)
+
+class CooperativeHeartbeatTests(unittest.TestCase):
+    def due(self, now, **kw):
+        from autopilot.live_clock import heartbeat_due
+        return heartbeat_due(**{"started_at":"2026-12-04T16:00:00Z",
+            "last_emitted_at":"2026-12-04T16:00:00Z",
+            "last_observed_at":"2026-12-04T16:00:00Z","observed_at":now,**kw})
+
+    def test_sixty_seconds_and_late_gap_single_unconfirmed_marker(self):
+        self.assertEqual(self.due("2026-12-04T16:00:59Z")["state"],"NOT_DUE")
+        for now,gap in (("2026-12-04T16:01:00Z",60),("2026-12-04T16:10:00Z",600)):
+            r=self.due(now)
+            self.assertEqual((r["state"],r["gapSeconds"]),("DUE",gap))
+            self.assertEqual(r["marker"]["delivery"],"UNCONFIRMED")
+
+    def test_actual_message_resets_gap_not_observation(self):
+        r=self.due("2026-12-04T16:01:00Z",last_emitted_at="2026-12-04T16:00:40Z",
+                   last_observed_at="2026-12-04T16:00:50Z")
+        self.assertEqual(r["state"],"NOT_DUE")
+
+    def test_missing_regressed_disabled_and_ascii(self):
+        self.assertEqual(self.due(None)["state"],"TIME_UNKNOWN")
+        self.assertEqual(self.due("2026-12-04T15:59:59Z")["state"],"CLOCK_REGRESSED")
+        self.assertEqual(self.due(None,enabled=False)["state"],"DISABLED")
+        self.assertEqual(self.due("2026-12-04T16:01:00Z",ascii_only=True)["marker"]["text"],
+                         "[AP] [TIME] 2026-12-04T17:01:00+01:00")
+        self.assertEqual(self.due("2026-12-04T16:01:00Z",interval_seconds=120)["state"],"NOT_DUE")

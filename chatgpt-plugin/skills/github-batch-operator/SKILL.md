@@ -2,15 +2,15 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.39.9-9
+# AutoPilot 0.41.2-1
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 
 ## DEFAULT-PROFILE-V1 — profil domyślny
-Odczytaj references/default-profile.md przed inicjalizacją. Domyślnie stosuj 1 przebieg × 3 wersje × 3 prace × 3 zadania × 3 commity (27 zadań, do 81 merytorycznych commitów), 180 s na commit, VERBOSE 4 / DEBUG 4, przerywnik po 60 s bez widocznego komunikatu przy najbliższej możliwej obserwacji. Jawne wytyczne i zapisane jawne ustawienia mają pierwszeństwo. Zgłoś efektywną konfigurację i statusy wszystkich pozycji listy; nie deklaruj automatycznej aktywacji. Profil ma pierwszeństwo przed historycznymi domyślnymi 24 jednostkami i 3 minutami odstępu; starsze jawne profile pozostają zgodne. Każdy komunikat: 🤖 [AP] [rzeczywisty czas ISO 8601 albo TIME_UNKNOWN] [ASCII status], z wyjątkiem jawnego trybu ASCII bez emoji. Nie obiecuj emisji podczas blokującego wywołania. Nie twórz kluczy, projektów ani nowych połączeń wyłącznie dlatego, że są na liście.
+Odczytaj references/default-profile.md przed inicjalizacją. Domyślnie stosuj 1 przebieg × 3 bezpośrednio kolejne wersje roadmapy × 3 prace × 3 zadania × 3 commity (27 zadań, do 81 merytorycznych commitów), 180 s na commit, VERBOSE 4 / DEBUG 4, przerywnik po 60 s bez widocznego komunikatu przy najbliższej możliwej obserwacji. Jawne wytyczne i zapisane jawne ustawienia mają pierwszeństwo. Zgłoś efektywną konfigurację i statusy wszystkich pozycji listy; nie deklaruj automatycznej aktywacji. Profil ma pierwszeństwo przed historycznymi domyślnymi 24 jednostkami i 3 minutami odstępu; starsze jawne profile pozostają zgodne. Każdy komunikat: 🤖 [AP] [rzeczywisty czas ISO 8601 albo TIME_UNKNOWN] [ASCII status], z wyjątkiem jawnego trybu ASCII bez emoji. Nie obiecuj emisji podczas blokującego wywołania. Nie twórz kluczy, projektów ani nowych połączeń wyłącznie dlatego, że są na liście.
 
 ## Pierwsza czynność inicjalizacji
-Przy rozpoczęciu autoryzowanego przebiegu wyświetl jako pierwszy komunikat, przed raportem i właściwą pracą, w formacie:
+Pierwszy komunikat DEFAULT-PROFILE-V1 zawiera czas i ustawienia oraz deklarację dostępnego rdzenia. Historyczny skrócony wzór (pomijaj jawnie wyłączone):
 
 🤖 @GitHub @Superpowers @Replit @Context7
 
