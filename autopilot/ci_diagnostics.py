@@ -176,6 +176,7 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
     results = []
     run_ids = set()
     for identity in sorted(requirements):
+        pagination_reason = None
         observation = observations.get(identity)
         if observation is None:
             diagnosis = diagnose_ci(expected_head, None, [],
@@ -187,6 +188,7 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
             if keys == {"run", "jobPages", "pageSize"}:
                 listing = assemble_job_pages(observation["jobPages"],
                                              page_size=observation["pageSize"])
+                pagination_reason = listing["reason"]
                 observation = {"run": observation["run"], "jobs": listing["jobs"],
                                "jobsComplete": listing["jobsComplete"],
                                "failureCause": observation.get("failureCause")}
@@ -207,6 +209,9 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                                         required_jobs=requirements[identity],
                                         jobs_complete=observation["jobsComplete"],
                                         failure_cause=observation.get("failureCause"))
+                if (pagination_reason is not None
+                        and diagnosis["reason"] == "JOB_LIST_INCOMPLETE"):
+                    diagnosis["reason"] = pagination_reason
                 rid = diagnosis["runId"]
                 if rid is not None:
                     if rid in run_ids:
