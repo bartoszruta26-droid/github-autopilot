@@ -1,4 +1,11 @@
-# GitHub AutoPilot 0.39.8-1 — kandydat 0.39.8
+# GitHub AutoPilot 0.39.9-1 — kandydat 0.39.9
+
+- Zachowuje integrację 0.39.8-1 i dodaje oddzielny audyt macierzy hostów związany z dokładną wersją i SHA.
+- Raportuje PASS, FAIL, BLOCKED, NOT_RUN oraz odrębne listy nierozstrzygniętych kryteriów; nie uznaje nawet pełnego rejestru PASS za dowód zweryfikowanej autentyczności wykonania.
+- Siedem nowych testów regresji; wymagane CI konkretnego drzewa, niezależne dowody hostów i kontrola pakietu.
+- AP-025 pozostaje BLOCKED: brak pełnych testów rzeczywistych hostów, A/B, wytrenowanych modeli i dużego transportu. Kandydat nie stanowi stabilnego wydania 0.39.9.
+
+## Historia 0.39.8-1
 
 - Integracja PR #43–46 z zachowaniem historii; każdy źródłowy PR zaliczył wymagane zadania verify i bwe-cpu.
 - ROBOT-ALWAYS, domyślne VERBOSE 4 / DEBUG 4, kompatybilność poziomów 0–3 i ASCII.
