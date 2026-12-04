@@ -361,3 +361,36 @@ def committed_repair_decision(*, repository, branch, commit_sha, observed_commit
             "commitSha": commit_sha, "state": state, "nextAction": action,
             "verified": evidence["verified"],
             "eligibleForVerifiedCount": evidence["verified"], "reasons": reasons}
+
+
+def committed_repair_with_ci(*, repository, branch, commit_sha, observed_commit,
+                             content_match, diff_in_scope, requirements,
+                             observations):
+    """Strict CI-required repair decision; never use an isolated green job as DONE.
+
+    Requirements and observations must come from the authorized project's
+    independently verified rules and current applicable workflow attempts.
+    This adapter is pure and does not authenticate remote observations.
+    """
+    from autopilot.ci_diagnostics import diagnose_required_workflows
+
+    diagnosis = diagnose_required_workflows(commit_sha,
+        requirements=requirements, observations=observations)
+    # Preserve the readback and diff precedence from the legacy adapter.
+    result = committed_repair_decision(repository=repository, branch=branch,
+        commit_sha=commit_sha, observed_commit=observed_commit,
+        content_match=content_match, diff_in_scope=diff_in_scope,
+        tests_required=True, ci_head=commit_sha,
+        ci_status="success" if diagnosis["allRequiredPassed"] else None)
+    if result["nextAction"] == "OBSERVE_EXACT_CI":
+        states = {row["state"] for row in diagnosis["workflows"]}
+        if states & {"MISSING", "STALE", "INCOMPLETE"}:
+            action = "OBSERVE_EXACT_CI"
+        elif states & {"CODE_FAILURE", "INFRA_FAILURE", "UNKNOWN_FAILURE"}:
+            action = "DIAGNOSE_CI"
+        elif "INTERRUPTED" in states:
+            action = "REVIEW_CI_BLOCKER"
+        else:
+            action = "WAIT_VERIFY"
+        result["nextAction"] = action
+    return {**result, "ciEvidence": diagnosis}
