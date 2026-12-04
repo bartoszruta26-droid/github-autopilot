@@ -37,3 +37,12 @@ class IncrementalAnalysisTests(unittest.TestCase):
         self.assertFalse(p["dispatchAuthorized"])
         with self.assertRaises(ValueError):
             independent_wave([a,dict(b,operation="op-a")],authorized=True,max_workers=3)
+
+
+    def test_reverse_impact_traverses_transitive_cycles_and_falls_back(self):
+        from autopilot.incremental_analysis import affected_paths
+        graph={"a.py":["b.py"],"b.py":["a.py"],"c.py":["b.py"],"d.py":[]}
+        args=dict(complete=True,authorized=True)
+        self.assertEqual(affected_paths(["a.py"],graph,**args)["paths"],["a.py","b.py","c.py"])
+        self.assertTrue(affected_paths(["deleted.py"],graph,**args)["fallback"])
+        self.assertTrue(affected_paths(["a.py"],dict(graph,**{"d.py":["missing.py"]}),**args)["fallback"])

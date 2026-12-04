@@ -95,3 +95,42 @@ def independent_wave(tasks, *, authorized, max_workers):
             selected.append(dict(t))
             resources.add(resource)
     return {"selected":selected,"excluded":excluded,"dispatchAuthorized":False}
+
+
+def affected_paths(changed, dependencies, *, complete, authorized, max_nodes=10000):
+    """Traverse caller-verified reverse dependency edges; cycles are finite.
+
+    Static dependencies are not proof of full runtime impact. Missing nodes,
+    deleted/unmapped files or incomplete inventory require the full fallback.
+    """
+    if authorized is not True:
+        raise PermissionError("Impact analysis not authorized")
+    if (type(complete) is not bool or not isinstance(dependencies,dict)
+            or not isinstance(changed,(tuple,list)) or type(max_nodes) is not int
+            or not 1<=max_nodes<=100000 or len(dependencies)>max_nodes):
+        raise ValueError("Invalid impact graph")
+    def path(p):
+        return immutable_read_key("local/repo","a"*40,p)[2]
+    graph={path(p):set() for p in dependencies}
+    incomplete=not complete
+    for p,imports in dependencies.items():
+        if not isinstance(imports,(tuple,list)):
+            raise ValueError("Invalid dependency entries")
+        for dep in imports:
+            path(dep)
+            if dep not in graph:
+                incomplete=True
+            else:
+                graph[dep].add(p)
+    pending=[path(p) for p in changed]
+    if not pending or any(p not in graph for p in pending):
+        incomplete=True
+    if incomplete:
+        return {"paths":sorted(graph),"fallback":True}
+    seen=set()
+    while pending:
+        p=pending.pop()
+        if p not in seen:
+            seen.add(p)
+            pending.extend(graph[p]-seen)
+    return {"paths":sorted(seen),"fallback":False}
