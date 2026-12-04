@@ -881,3 +881,19 @@ class LeaseIntegrityTests(unittest.TestCase):
             self.claim(a["taskKey"], expected_revision=2)
         self.assertEqual(self.store.task(self.register(), a["taskKey"],
             worker_id="worker-a", authorized=True)["attempts"], 1)
+
+    def test_missing_clock_watermark_cannot_be_reset_on_restart(self):
+        a = self.task_record()
+        self.claim(a["taskKey"])
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM coordinator_clock")
+        with self.assertRaisesRegex(CoordinatorConflict, "watermark missing"):
+            LocalCoordinator(self.path)
+
+    def test_initialized_lease_table_cannot_be_recreated_on_restart(self):
+        import sqlite3
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TABLE branch_fences")
+        with self.assertRaisesRegex(CoordinatorConflict, "Lease schema"):
+            LocalCoordinator(self.path)

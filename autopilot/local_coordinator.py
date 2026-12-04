@@ -190,9 +190,18 @@ class LocalCoordinator:
                        "(task TEXT REFERENCES tasks(key), attempt INTEGER NOT NULL, "
                        "evidence TEXT NOT NULL, verifier TEXT NOT NULL REFERENCES sessions(key), "
                        "PRIMARY KEY(task,attempt))")
+            lease_version = db.execute("SELECT version FROM coordinator_meta WHERE name='leases-v1'").fetchone()
+            lease_tables = {"coordinator_clock","branch_fences","task_leases"}
+            if lease_version is not None and (lease_version[0] != 1 or not lease_tables <= tables):
+                raise CoordinatorConflict("Lease schema missing or unsupported")
+            if lease_version is None and tables & lease_tables and not lease_tables <= tables:
+                raise CoordinatorConflict("Incomplete legacy lease schema")
             db.execute("CREATE TABLE IF NOT EXISTS coordinator_clock "
                        "(singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_ns INTEGER NOT NULL)")
-            db.execute("INSERT OR IGNORE INTO coordinator_clock VALUES (1,0)")
+            if "coordinator_clock" not in tables:
+                db.execute("INSERT INTO coordinator_clock VALUES (1,0)")
+            if db.execute("SELECT 1 FROM coordinator_clock WHERE singleton=1").fetchone() is None:
+                raise CoordinatorConflict("Coordinator clock watermark missing")
             db.execute("CREATE TABLE IF NOT EXISTS branch_fences "
                        "(repository TEXT NOT NULL, branch TEXT NOT NULL, "
                        "generation INTEGER NOT NULL, PRIMARY KEY(repository,branch))")
@@ -201,6 +210,8 @@ class LocalCoordinator:
                        "attempt INTEGER NOT NULL, generation INTEGER NOT NULL, "
                        "issued_ns INTEGER NOT NULL, heartbeat_ns INTEGER NOT NULL, "
                        "expires_ns INTEGER NOT NULL)")
+            if lease_version is None:
+                db.execute("INSERT INTO coordinator_meta VALUES ('leases-v1',1)")
             db.execute("CREATE TABLE IF NOT EXISTS task_replans "
                        "(task TEXT REFERENCES tasks(key), revision INTEGER NOT NULL, "
                        "old_head TEXT NOT NULL, new_head TEXT NOT NULL, "
@@ -268,6 +279,8 @@ class LocalCoordinator:
         if type(now) is not int or not 0 < now < 2**63 - 3600*10**9:
             raise ValueError("Invalid coordinator clock")
         last = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()[0]
+        if type(last) is not int or last < 0:
+            raise CoordinatorConflict("Invalid persisted clock watermark")
         if now < last:
             raise CoordinatorConflict("Coordinator clock regressed")
         db.execute("UPDATE coordinator_clock SET last_ns=? WHERE singleton=1", (now,))
