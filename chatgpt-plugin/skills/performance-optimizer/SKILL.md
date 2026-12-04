@@ -16,3 +16,9 @@ The github-batch-operator owns the execution scope, queue and deadline. This pro
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
 Acceptance scenarios: stale mutable cache; truncated source; incomparable workload; unobserved timing; reduced test coverage; rate limit; regression despite fewer reads.
+
+AP-097–099 reference helpers: benchmark.py reports paired medians, nearest-rank p95 and verified units/hour; performance_trace.py partitions exclusive observed wall intervals and bounds hypothetical Amdahl gains; performance_gate.py evaluates a pre-run policy digest against complete comparable evidence. See repository docs/development/PERFORMANCE_BASELINE_041.md. Never infer hidden reasoning time from gaps or treat REVIEW_READY as release permission. These helpers require a supported execution environment; instruction presence is not execution evidence.
+
+AP-100–102 local reference: immutable_cache.py checks scope, exact blob identity and bounded retention; read_batch.py plans and reconciles deduplicated immutable reads (including rechecked cache hits); context_bundle.py preserves all selected path identities while deduplicating verified bytes. A plan is not a host call. Always refresh mutable state and measure actual round trips and verified output before reporting improvement.
+
+AP-103–105 local reference: incremental_analysis.py derives conservative static Python import impact and compares old/new graphs; test_selection.py chooses advisory early suites, never suppresses required full CI; parallel_wave.py plans independent branch assignments only from observed authorized workers and supplied budgets. Unknown coverage falls back to full analysis. Assignments are not actual execution, and fresh coordinator claim and independent verification remain mandatory.

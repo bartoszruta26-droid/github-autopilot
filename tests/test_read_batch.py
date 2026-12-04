@@ -1,0 +1,76 @@
+import unittest
+from autopilot.read_batch import plan_reads
+
+def request(request_id,**kw):
+    return {"requestId":request_id,"repository":"Owner/Repo","head":"a"*40,
+            "path":"src/a.py","blobSha":"b"*40,"size":4,"required":False,**kw}
+
+class ReadBatchTests(unittest.TestCase):
+    def plan(self,rows,**kw):
+        return plan_reads(rows,**{"max_reads":2,"max_bytes":8,"authorized":True,**kw})
+
+    def test_identical_reads_are_deduplicated_and_required_propagates(self):
+        p=self.plan([request("a"),request("b",required=True)])
+        self.assertEqual(len(p["reads"]),1)
+        self.assertEqual(p["reads"][0]["requestIds"],["a","b"])
+        self.assertTrue(p["reads"][0]["required"])
+        self.assertEqual(p["plannedBytes"],4)
+
+    def test_required_budget_blocks_entire_plan(self):
+        p=self.plan([request("a",required=True),request("b",path="b",required=True)],max_reads=1)
+        self.assertFalse(p["ready"])
+        self.assertEqual(p["reads"],[])
+
+    def test_conflicting_blob_or_size_is_not_deduplicated(self):
+        for kw in ({"blobSha":"c"*40},{"size":5}):
+            with self.subTest(kw=kw),self.assertRaisesRegex(ValueError,"Conflicting"):
+                self.plan([request("a"),request("b",**kw)])
+
+    def test_authorization_and_excluded_paths(self):
+        with self.assertRaises(PermissionError):
+            self.plan([request("a")],authorized=False)
+        with self.assertRaises(PermissionError):
+            self.plan([request("a",path=".env")])
+
+    def test_verified_cache_hits_do_not_consume_remote_read_budget(self):
+        from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
+        cache=ImmutableReadCache(scope_id="session")
+        digest=git_blob_sha(b"1234")
+        cache.put("Owner/Repo","a"*40,"src/a.py",data=b"1234",blob_sha=digest,
+                  observed_size=4,complete=True,regular=True,scope_id="session",authorized=True)
+        a=request("a",required=True,blobSha=digest)
+        p=self.plan([a],max_reads=0,max_bytes=0,cache=cache,scope_id="session")
+        self.assertTrue(p["ready"])
+        self.assertEqual(p["reads"],[])
+        self.assertEqual(p["cacheHits"][0]["requestIds"],["a"])
+        with self.assertRaises(PermissionError):
+            self.plan([a],cache=cache,scope_id="foreign")
+
+    def test_readback_requires_exact_complete_observations(self):
+        from autopilot.read_batch import reconcile_reads
+        from autopilot.immutable_cache import git_blob_sha
+        p=self.plan([request("a",blobSha=git_blob_sha(b"1234")),request("b",blobSha=git_blob_sha(b"1234"))])
+        item=dict(repository="Owner/Repo",head="a"*40,path="src/a.py",data=b"1234",
+                  complete=True,regular=True,evidenceRef="proof")
+        self.assertFalse(reconcile_reads(p,[])["complete"])
+        self.assertEqual(reconcile_reads(p,[item])["verifiedRequestIds"],["a","b"])
+        for bad in ([{**item,"data":b"4321"}],[item,item],[{**item,"complete":False}]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                reconcile_reads(p,bad)
+
+    def test_planned_cache_hit_is_rechecked_before_credit(self):
+        from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
+        from autopilot.read_batch import reconcile_reads
+        cache=ImmutableReadCache(scope_id="session",max_entries=1)
+        data=b"1234"
+        digest=git_blob_sha(data)
+        def put(path):
+            cache.put("Owner/Repo","a"*40,path,data=data,blob_sha=digest,
+                      observed_size=4,complete=True,regular=True,scope_id="session",authorized=True)
+        put("src/a.py")
+        plan=self.plan([request("a",required=True,blobSha=digest)],cache=cache,scope_id="session")
+        kw=dict(cache=cache,scope_id="session",authorized=True)
+        self.assertEqual(reconcile_reads(plan,[],**kw)["verifiedRequestIds"],["a"])
+        self.assertFalse(reconcile_reads(plan,[])["complete"])
+        put("other")
+        self.assertFalse(reconcile_reads(plan,[],**kw)["complete"])
