@@ -6,7 +6,7 @@ import json
 import platform
 import time
 from pathlib import Path
-from autopilot.native_compare import fixtures, WORKLOADS, summarize
+from autopilot.native_compare import fixtures, WORKLOADS, summarize, benchmark_frame
 from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized, MAGIC, MAX_INPUT
 from autopilot.native_identity_check import record
 from autopilot.native_ffi import NativeIdentity, FfiWorkspace
@@ -76,7 +76,7 @@ def legacy_copy(native,frame):
 
 def benchmark(backends, n, unique, width, repeats, *, asm):
 
-    frame=MAGIC+b"".join(record(i%unique,path=f"src/{i%unique:05}-".encode()+b"x"*width) for i in range(n))
+    frame=benchmark_frame(n,unique,width,repeats)
     expected=canonicalize_frame(frame)
     loops=max(2,min(200,1000//n))
     workspace=FfiWorkspace(asm,capacity=len(frame))

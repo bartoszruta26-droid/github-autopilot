@@ -27,3 +27,18 @@ class NativeCompareEvidenceTests(unittest.TestCase):
         self.assertTrue(any(canonicalize_frame(f)==f.replace(b"Owner/Repo",b"owner/repo",1)
                             for f in accepted))
         self.assertTrue(any(len(f)==MAX_INPUT+1 for f in frames))
+
+    def test_workload_limits_are_checked_before_allocation(self):
+        from autopilot.native_compare import benchmark_frame, WORKLOADS
+        from unittest.mock import patch
+        for work in WORKLOADS:
+            frame=benchmark_frame(*work,7)
+            self.assertLessEqual(len(frame),MAX_INPUT)
+            self.assertTrue(canonicalize_frame(frame).startswith(MAGIC))
+        with patch("autopilot.native_compare.record",wraps=__import__(
+                "autopilot.native_identity_check",fromlist=["record"]).record) as record:
+            for args in ((True,1,1,7),(0,1,0,7),(3,4,0,7),(3,1,-1,7),
+                         (10001,1,0,7),(2,1,MAX_INPUT,7),(3,1,0,101)):
+                with self.subTest(args=args), self.assertRaises(ValueError):
+                    benchmark_frame(*args)
+            self.assertEqual(record.call_count,1)  # Size calculation only.
