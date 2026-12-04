@@ -44,6 +44,8 @@ def select_fast_tests(changed, mapping, *, inventory, complete, authorized):
     def path(p):
         return immutable_read_key("local/repo","a"*40,p)[2]
     all_tests={path(p) for p in inventory}
+    if not all_tests or len(all_tests)!=len(inventory):
+        raise ValueError("Expected complete unique test inventory")
     if any(not p.startswith("tests/") or not p.endswith(".py") for p in all_tests):
         raise ValueError("Invalid test inventory")
     for p,suites in mapping.items():
@@ -62,6 +64,9 @@ def select_fast_tests(changed, mapping, *, inventory, complete, authorized):
             selected.update(mapping[p])
     if not changed:
         reasons.append("NO_OBSERVED_DIFF")
+    if any(p.startswith((".github/","publication/")) or p in ("pyproject.toml","setup.py","setup.cfg")
+           or p.rsplit("/",1)[-1].startswith("requirements") for p in changed):
+        reasons.append("BUILD_OR_CI_CHANGE")
     return {"fastTests":sorted(all_tests if reasons else selected),
             "fallback":bool(reasons),"reasons":sorted(set(reasons)),
             "fullCIRequired":True}

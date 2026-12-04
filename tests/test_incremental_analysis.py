@@ -46,3 +46,14 @@ class IncrementalAnalysisTests(unittest.TestCase):
         self.assertEqual(affected_paths(["a.py"],graph,**args)["paths"],["a.py","b.py","c.py"])
         self.assertTrue(affected_paths(["deleted.py"],graph,**args)["fallback"])
         self.assertTrue(affected_paths(["a.py"],dict(graph,**{"d.py":["missing.py"]}),**args)["fallback"])
+
+
+    def test_ci_or_build_change_requires_full_early_test_inventory(self):
+        from autopilot.incremental_analysis import select_fast_tests
+        args=dict(mapping={".github/workflows/ci.yml":["tests/test_a.py"]},
+                  inventory=["tests/test_a.py","tests/test_b.py"],complete=True,authorized=True)
+        result=select_fast_tests([".github/workflows/ci.yml"],**args)
+        self.assertEqual(len(result["fastTests"]),2)
+        self.assertIn("BUILD_OR_CI_CHANGE",result["reasons"])
+        with self.assertRaises(ValueError):
+            select_fast_tests([],**dict(args,inventory=[]))
