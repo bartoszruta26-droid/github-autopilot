@@ -419,7 +419,8 @@ class LocalCoordinator:
             return {**self._view(row), "lease": self._lease(db, row["key"])}
 
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
-              observed_head, authorized, lease_seconds=300):
+              observed_head, authorized, lease_seconds=300, window_key=None,
+              estimated_seconds=None):
         """Atomically reserve one task and branch; no external effect is invoked."""
         _authorized(authorized)
         _revision(expected_revision)
@@ -439,6 +440,7 @@ class LocalCoordinator:
                 (row["repository"], row["branch"])).fetchone()
             if occupied is not None:
                 raise CoordinatorConflict("Branch already reserved")
+            self._charge_admission(db, row, window_key, estimated_seconds)
             changed = db.execute("UPDATE tasks SET state='CLAIMED', owner=?, "
                 "revision=revision+1, attempts=attempts+1 WHERE key=? AND revision=?",
                 (session["key"], row["key"], expected_revision))
@@ -989,3 +991,22 @@ class LocalCoordinator:
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             return self._admission_view(self._active_admission(db, session), self._now(db))
+
+    def _charge_admission(self, db, row, window_key, estimated_seconds):
+        """Apply configured branch policy in the same transaction as claim."""
+        window = self._active_admission(db, row)
+        if window is None:
+            if window_key is not None or estimated_seconds is not None:
+                raise CoordinatorConflict("Admission window not configured")
+            return
+        if _key(window_key) != window["key"]:
+            raise CoordinatorConflict("Admission window identity changed")
+        if type(estimated_seconds) is not int or not 1 <= estimated_seconds <= 3600:
+            raise ValueError("Expected bounded positive estimate")
+        state = self._admission_view(window, self._now(db))
+        if state["remainingStarts"] == 0:
+            raise CoordinatorConflict("Admission start limit exhausted")
+        if estimated_seconds+state["reserveSeconds"] > state["remainingSeconds"]:
+            raise CoordinatorConflict("Task does not fit admission deadline")
+        db.execute("UPDATE admission_windows SET starts=starts+1 WHERE key=?",
+                   (window["key"],))

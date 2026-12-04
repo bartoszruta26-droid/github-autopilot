@@ -992,3 +992,32 @@ class AdmissionWindowTests(unittest.TestCase):
         self.open()
         with self.assertRaises(PermissionError):
             self.store.admission(self.register(), worker_id="worker-a", authorized=False)
+
+    def test_claim_charges_only_successful_reservation_and_cannot_bypass_window(self):
+        self.fake_clock()
+        key = self.open(start_limit=1)
+        a = self.task_record()
+        with self.assertRaises((ValueError, CoordinatorConflict)):
+            self.claim(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "does not fit"):
+            self.claim(a["taskKey"], window_key=key, estimated_seconds=56)
+        self.claim(a["taskKey"], window_key=key, estimated_seconds=20)
+        self.absence(a["taskKey"])
+        with self.assertRaisesRegex(CoordinatorConflict, "start limit"):
+            self.claim(a["taskKey"], expected_revision=2, window_key=key,
+                       estimated_seconds=20)
+        state = self.store.admission(self.register(), worker_id="worker-a", authorized=True)
+        self.assertEqual(state["remainingStarts"],0)
+
+    def test_expired_window_cannot_be_bypassed_by_another_session(self):
+        self.fake_clock()
+        key = self.open()
+        a = self.task_record()
+        self.now += 60*10**9
+        other = self.register(session_id="other", worker_id="other")
+        with self.assertRaisesRegex(CoordinatorConflict, "deadline"):
+            self.store.claim(other, a["taskKey"], worker_id="other", expected_revision=0,
+                observed_head="a"*40, authorized=True, window_key=key, estimated_seconds=1)
+        with self.assertRaises((ValueError, CoordinatorConflict)):
+            self.store.claim(other, a["taskKey"], worker_id="other", expected_revision=0,
+                observed_head="a"*40, authorized=True)
