@@ -11,3 +11,6 @@ Status: PARTIAL, reference implementation only. No host benchmark collected in t
 
 ## Current evidence
 PR #83 exact-head CI passed before this branch. Existing private release remains 0.39.9-9. Local tests of the new helpers are separate from AP-025 and actual host acceptance. No 0.41 release is implied.
+
+## AP-100–102 — immutable communication reference
+Cache exact bytes only under one authorized caller scope, immutable repo/commit/path, regular complete blob, expected size and Git digest. Limit entries and bytes; verify against observed tree on every credited hit. Cache misses and evictions remain outstanding reads. The read planner groups duplicate immutable reads under budgets, reserves mandatory sources first, and reconciles each planned remote response by exact byte identity. Context packaging deduplicates identical payloads while retaining every source path and commit. Required missing data blocks, optional missing data remains explicit. Counts describe payload bytes and planned reads, not token savings or actual network calls. No mutable-state cache, actual batch transport, automatic summarization, provider quota change or independent host access is supplied. Caller authorization and provenance are external. AP-100–102 remain PARTIAL until real measurements and supported host transport.
