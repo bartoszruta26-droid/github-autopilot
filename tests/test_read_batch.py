@@ -45,3 +45,15 @@ class ReadBatchTests(unittest.TestCase):
         self.assertEqual(p["cacheHits"][0]["requestIds"],["a"])
         with self.assertRaises(PermissionError):
             self.plan([a],cache=cache,scope_id="foreign")
+
+    def test_readback_requires_exact_complete_observations(self):
+        from autopilot.read_batch import reconcile_reads
+        from autopilot.immutable_cache import git_blob_sha
+        p=self.plan([request("a",blobSha=git_blob_sha(b"1234")),request("b",blobSha=git_blob_sha(b"1234"))])
+        item=dict(repository="Owner/Repo",head="a"*40,path="src/a.py",data=b"1234",
+                  complete=True,regular=True,evidenceRef="proof")
+        self.assertFalse(reconcile_reads(p,[])["complete"])
+        self.assertEqual(reconcile_reads(p,[item])["verifiedRequestIds"],["a","b"])
+        for bad in ([{**item,"data":b"4321"}],[item,item],[{**item,"complete":False}]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                reconcile_reads(p,bad)

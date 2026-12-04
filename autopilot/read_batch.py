@@ -57,3 +57,37 @@ def plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None, scope_
         else:
             deferred.append(item)
     return {"ready":True,"reads":chosen,"deferred":deferred,"plannedBytes":used,"cacheHits":hits}
+
+def reconcile_reads(plan, observations):
+    """Match complete remote read observations exactly to the selected plan.
+
+    Data is validated by Git blob identity; evidence and transport authenticity
+    are externally established. The result is a receipt summary, not execution.
+    """
+    from autopilot.immutable_cache import git_blob_sha
+    if not isinstance(plan,dict) or plan.get("ready") is not True:
+        raise ValueError("Ready read plan required")
+    if not isinstance(observations,(list,tuple)):
+        raise ValueError("Expected read observations")
+    expected={immutable_read_key(x["repository"],x["head"],x["path"]):x for x in plan["reads"]}
+    seen,receipts,verified=set(),set(),[]
+    for item in observations:
+        if not isinstance(item,dict) or set(item)!={"repository","head","path","data","complete","regular","evidenceRef"}:
+            raise ValueError("Invalid read observation")
+        key=immutable_read_key(item["repository"],item["head"],item["path"])
+        if key not in expected or key in seen:
+            raise ValueError("Unexpected or duplicate read observation")
+        ref=item["evidenceRef"]
+        if not isinstance(ref,str) or not ref.strip() or ref in receipts:
+            raise ValueError("Duplicate or missing evidence reference")
+        receipts.add(ref)
+        seen.add(key)
+        planned=expected[key]
+        if (item["complete"] is not True or item["regular"] is not True
+                or not isinstance(item["data"],bytes)
+                or len(item["data"])!=planned["size"]
+                or git_blob_sha(item["data"])!=planned["blobSha"]):
+            raise ValueError("Read result differs from immutable plan")
+        verified.extend(planned["requestIds"])
+    return {"complete":seen==set(expected),"verifiedRequestIds":sorted(verified),
+            "missingPaths":[expected[k]["path"] for k in sorted(set(expected)-seen)]}
