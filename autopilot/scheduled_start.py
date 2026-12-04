@@ -200,11 +200,11 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
         return result("RECONCILE_WRITE")
     if failure == "INVALID_INPUT":
         return result("REVIEW_INPUT")
+    if attempts >= MAX_OPERATION_ATTEMPTS:
+        return result("CHANGE_STRATEGY")
     if stage == "WRITE":
         if failure == "CONFLICT" or not head_fresh:
             return result("REPLAN_WRITE")
-    if attempts >= MAX_OPERATION_ATTEMPTS:
-        return result("CHANGE_STRATEGY")
     if failure in ("UNKNOWN", "CONFLICT"):
         return result("INSPECT")
     return result("RETRY", next_attempt=attempts + 1)
