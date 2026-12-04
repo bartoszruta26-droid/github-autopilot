@@ -48,3 +48,20 @@ class NativeProcessAdapterTests(unittest.TestCase):
         target.symlink_to(self.binary)
         with self.assertRaises(ValueError):
             dispatch(MAGIC,binary=target,expected_sha256=self.sha,authorized=True)
+
+    def test_execute_timeout_terminates_isolated_process_group(self):
+        from autopilot.native_process_adapter import _execute
+        from unittest.mock import MagicMock
+        import signal
+        proc=MagicMock()
+        proc.pid=4321
+        proc.communicate.side_effect=[subprocess.TimeoutExpired("fixture",1),(None,None)]
+        with patch("autopilot.native_process_adapter.subprocess.Popen") as popen, \
+             patch("autopilot.native_process_adapter.os.killpg") as killpg:
+            popen.return_value.__enter__.return_value=proc
+            with self.assertRaises(subprocess.TimeoutExpired):
+                _execute(self.binary,MAGIC,1)
+            self.assertTrue(popen.call_args.kwargs["start_new_session"])
+            killpg.assert_called_once_with(4321,signal.SIGKILL)
+            proc.kill.assert_called_once()
+            self.assertEqual(proc.communicate.call_count,2)

@@ -8,6 +8,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -42,9 +43,23 @@ def _execute(path,frame,timeout):
     # writes before direct exec. The trusted launcher imports no user modules.
     launcher=Path(__file__).with_name("native_process_worker.py").resolve(strict=True)
     with tempfile.TemporaryFile() as output,tempfile.TemporaryFile() as error:
-        r=subprocess.run([sys.executable,"-I",str(launcher),str(path)],
-            input=frame,stdout=output,stderr=error,timeout=timeout,check=False,
-            cwd=str(path.parent),env={"LANG":"C","LC_ALL":"C","PATH":"/usr/bin:/bin"})
+        with subprocess.Popen([sys.executable,"-I",str(launcher),str(path)],
+                stdin=subprocess.PIPE,stdout=output,stderr=error,start_new_session=True,
+                cwd=str(path.parent),env={"LANG":"C","LC_ALL":"C","PATH":"/usr/bin:/bin"}) as r:
+            try:
+                r.communicate(input=frame,timeout=timeout)
+            except BaseException:
+                # The child has a dedicated process group. Kill it before
+                # reaping the launcher on timeout or caller interruption.
+                # This does not confine a trusted program that creates new sessions.
+                try:
+                    os.killpg(r.pid,signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                finally:
+                    r.kill()
+                    r.communicate()
+                raise
         output.seek(0)
         data=output.read(MAX_INPUT+1)
         if len(data)>MAX_INPUT:
