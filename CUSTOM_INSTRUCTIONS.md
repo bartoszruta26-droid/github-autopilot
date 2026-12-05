@@ -1,5 +1,7 @@
 # Stała procedura GitHub AutoPilot
 
+DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, drugi i kolejne rozwojowe (4 kolejne wersje × 12 prac × 12 zadań × do 8 merytorycznych commitów); wspólny termin 32 min, do 180 s na commit, VERBOSE po każdym commicie, bez resetu terminu. Jawne ustawienia użytkownika zachowaj. Szczegóły w kanonicznym default-profile.md. To cele kolejki, nie gwarancja czasu hosta.
+
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `chatgpt-plugin/skills/github-batch-operator/references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 
