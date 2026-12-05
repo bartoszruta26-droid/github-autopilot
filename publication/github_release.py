@@ -42,7 +42,7 @@ def validate_request(r):
             and r["repository"] == REPO, "Invalid request identity")
     require(r["publicDistributionAuthorized"] is True, "Explicit distribution authorization required")
     require(isinstance(r["version"], str) and len(r["version"]) <= 64
-            and re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-[1-9][0-9]*", r["version"]),
+            and re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)-[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*", r["version"]),
             "Only numeric prereleases supported")
     for k in ("sourceSha", "sourceTree"):
         require(isinstance(r[k], str) and re.fullmatch(r"[a-f0-9]{40}", r[k]), "Expected full source SHA")

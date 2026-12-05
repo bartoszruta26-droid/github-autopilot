@@ -144,3 +144,19 @@ class PrivatePackageTests(unittest.TestCase):
         from publication.prepare_private import _manifest
         self.assertEqual(_manifest(b'{"a":1e308,"b":-0.25,"c":4}'),
                          {"a":1e308,"b":-0.25,"c":4})
+
+    def test_numeric_hotfix_manifest_roundtrip_and_rejection(self):
+        for version in ("0.43.3-6.1", "0.43.3-6.10", "0.43.3-6.01", "0.43.3-6."):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as d:
+                root=Path(d); source=self.fixture(root)
+                for name in ("plugin.json", ".codex-plugin/plugin.json"):
+                    p=source/name
+                    row=json.loads(p.read_text(encoding="utf-8"))
+                    row["version"]=version
+                    p.write_text(json.dumps(row),encoding="utf-8")
+                if version in ("0.43.3-6.1", "0.43.3-6.10"):
+                    result=prepare_private(source,root/"hotfix.zip")
+                    self.assertEqual(result["version"],version)
+                else:
+                    with self.assertRaises(ValueError):
+                        prepare_private(source,root/"hotfix.zip")

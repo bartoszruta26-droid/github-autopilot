@@ -19,7 +19,7 @@ PROFILE = "chatgpt-plugin/skills/github-batch-operator/references/default-profil
 SKILL = "chatgpt-plugin/skills/github-batch-operator/SKILL.md"
 ROOT_FILES = {"AGENTS.md", "BOOTSTRAP.md", "CUSTOM_INSTRUCTIONS.md",
               "README.md", "RELEASE_NOTES.md"}
-VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([1-9][0-9]*))?")
+VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*))?")
 SHA = re.compile(r"[a-f0-9]{40}")
 PROMPT_TERMS = ("w pierwszym przebiegu", "4 kolejne wersje", "12 prac",
                 "12 zadań", "8 merytorycznych commitów", "180 sekund",
@@ -33,7 +33,8 @@ def _version(value):
     m = VERSION.fullmatch(value) if isinstance(value, str) else None
     if not m:
         raise ValueError("Invalid package version")
-    return (*map(int, m.groups()[:3]), m[4] is None, int(m[4] or 0))
+    return (*map(int, m.groups()[:3]), m[4] is None,
+            tuple(map(int, m[4].split("."))) if m[4] is not None else ())
 
 
 def _pairs(items):

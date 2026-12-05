@@ -14,7 +14,7 @@ class PluginPackageTests(unittest.TestCase):
         for key in ("name", "version", "description", "author"):
             self.assertEqual(a[key], b[key])
         self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
-        self.assertRegex(a["version"], r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[1-9]\d*)?$")
+        self.assertRegex(a["version"], r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*)?$")
 
     def test_repository_readme_consistent_with_chatgpt_plugin(self):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")

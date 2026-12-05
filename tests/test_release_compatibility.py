@@ -55,3 +55,21 @@ class ReleaseCompatibilityTests(unittest.TestCase):
     def test_manifest_version_mismatch_is_rejected(self):
         self.rewrite(COMPAT, lambda m: m.update(version="0.44.0"))
         self.assertIn("MANIFEST_VERSION_MISMATCH", self.audit())
+
+    def test_numeric_hotfix_versions_are_ordered_without_downgrade(self):
+        from autopilot.release_compatibility import _version
+        self.assertLess(_version("0.43.3-6"), _version("0.43.3-6.1"))
+        self.assertLess(_version("0.43.3-6.2"), _version("0.43.3-6.10"))
+        self.assertLess(_version("0.43.3-6.10"), _version("0.43.3-7"))
+        self.assertLess(_version("0.43.3-7"), _version("0.43.3"))
+        for path in (MANIFEST, COMPAT):
+            self.rewrite(path, lambda v: v.update(version="0.43.3-6.1"))
+        self.assertEqual(self.audit(), [])
+        self.prior = self.contents.copy()
+        for path in (MANIFEST, COMPAT):
+            self.rewrite(path, lambda v: v.update(version="0.43.3-6"))
+        self.assertIn("PACKAGE_VERSION_DOWNGRADE", self.audit())
+        for bad in ("0.43.3-6.01", "0.43.3-6.", "0.43.3-06.1",
+                    "0.43.3-6.rc", "0.43.3-6.1+build", "0.43.3-6.١"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                _version(bad)
