@@ -267,3 +267,28 @@ class TwoLineTelemetryTests(unittest.TestCase):
             with self.subTest(detail=detail), self.assertRaises(ValueError):
                 two_line_message("OK",detail)
         self.assertTrue(two_line_message("ERR","failure",ascii_only=True).isascii())
+
+
+    def test_existing_diagnostic_formatter_uses_debug_and_two_lines(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        for status in ("STARTED","SUCCESS","FAILURE","WAITING","SKIPPED","BLOCKED","RETRY","CACHE_HIT","UNKNOWN"):
+            event=debug_event(sequence=1,stage="CI",status=status,code="OBSERVED",
+                              attempted=True,attempt=1)
+            header,body=diagnostic_message(event).splitlines()
+            self.assertIn("[DEBUG 4]",header)
+            self.assertIn(status,body)
+            self.assertNotIn("[VERBOSE",header)
+        event=debug_event(sequence=1,stage="CI",status="FAILURE",code="OBSERVED",
+                          attempted=True,attempt=1)
+        self.assertTrue(diagnostic_message(event,ansi=True).splitlines()[1].startswith("\x1b[97m"))
+
+    def test_wait_end_does_not_report_ci_success(self):
+        import io
+        from unittest.mock import patch
+        from autopilot.runner import emit_ci_wait
+        out=io.StringIO()
+        with patch("sys.stderr",out):
+            emit_ci_wait({"status":"WAIT_FINISHED","observedAt":"2026-12-05T12:00:00Z",
+                          "nextCheckAt":"2026-12-05T12:00:00Z"})
+        self.assertIn("[DEBUG 4] [WAIT_END]",out.getvalue())
+        self.assertIn("CI result not yet verified",out.getvalue())

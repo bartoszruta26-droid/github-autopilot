@@ -34,6 +34,8 @@ def emit_ci_wait(event):
     detail = (" elapsed=" + str(event["waitingSeconds"]) + "s"
               if "waitingSeconds" in event else "")
     body = f"GitHub CI{detail}; nextCheckAt={event['nextCheckAt']}"
+    if marker == "WAIT_END":
+        body += "; CI result not yet verified"
     ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
     print(two_line_message(marker, body, observed_at=event["observedAt"], ansi=ansi),
           file=sys.stderr, flush=True)

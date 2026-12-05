@@ -149,7 +149,7 @@ def message_marker(status=None, *, ascii_only=False):
     return identity + " " + status_marker(status, ascii_only=ascii_only)
 
 
-def diagnostic_message(event, *, debug=None, ascii_only=False):
+def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False):
     """Render only validated diagnostic fields; never echo raw payloads.
 
     Filtering delivery is the caller's responsibility. Level 4 exposes all
@@ -183,7 +183,11 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         parts.extend(f"{k}={field(k)}" for k in ("commitSha", "runId", "elapsedMs"))
     if level >= 4:
         parts.extend(f"{k}={field(k)}" for k in ("sequence", "observedAt", "localTime"))
-    return " | ".join(parts)
+    marker = {"STARTED": "ACTIVE", "SUCCESS": "OK", "FAILURE": "ERR",
+              "WAITING": "WAIT", "SKIPPED": "SKIP", "BLOCKED": "BLOCKED",
+              "RETRY": "RETRY", "CACHE_HIT": "CACHE", "UNKNOWN": "UNKNOWN"}[row["status"]]
+    return two_line_message(marker, " | ".join(parts[1:]), observed_at=row["observedAt"],
+                            level=level, ascii_only=ascii_only, ansi=ansi)
 
 
 # Only known read operations are eligible. Unknown operations, even ones
@@ -253,7 +257,10 @@ _TWO_LINE_STYLES = {
     "OK": ("DEBUG", "32", "✅", "WYKONANO"),
     "ERR": ("DEBUG", "31", "❌", "BŁĄD"),
     "WAIT": ("DEBUG", "33", "⏳", "OCZEKIWANIE"),
-    "WAIT_END": ("DEBUG", "32", "✅", "KONIEC OCZEKIWANIA"),
+    "WAIT_END": ("DEBUG", "33", "⏳", "KONIEC OCZEKIWANIA"),
+    "ACTIVE": ("DEBUG", "36", "▶️", "ROZPOCZĘTO"),
+    "SKIP": ("DEBUG", "90", "⏭️", "POMINIĘTO"),
+    "CACHE": ("DEBUG", "32", "📚", "ODCZYT CACHE"),
     "BLOCKED": ("DEBUG", "33", "⚠️", "BLOKADA"),
     "UNKNOWN": ("DEBUG", "90", "❔", "NIEZNANY WYNIK"),
     "RETRY": ("DEBUG", "35", "🔄", "PONOWIENIE"),
