@@ -51,3 +51,10 @@ class CILaneTests(unittest.TestCase):
         self.assertEqual(self.plan(observed_at=None)["action"],"OBSERVE_CLOCK")
         with self.assertRaises(PermissionError):
             self.plan(authorized=False)
+
+
+    def test_alias_and_next_check_window_cannot_bypass_isolation(self):
+        with self.assertRaises(ValueError):
+            self.plan([{**self.ready,"branch":"refs/heads/one"}])
+        self.assertEqual(self.plan([{**self.ready,"estimatedSeconds":55}])["action"],
+                         "PRESERVE_PENDING_CI")

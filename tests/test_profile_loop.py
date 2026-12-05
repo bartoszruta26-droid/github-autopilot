@@ -92,3 +92,19 @@ class ProfileLoopTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_loop(verify_effect=self.receipt)
             invoked.assert_not_called()
+
+
+    def test_real_loop_measurement_separates_units_and_verifier(self):
+        from autopilot.operation_profiler import OperationProfiler
+        profiler=OperationProfiler()
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=self.run_loop(verify_effect=self.receipt,verification_authorized=True,
+                                 profiler=profiler,report=lambda *args:None)
+        self.assertEqual(result["status"],"COMPLETE")
+        metrics=result["localMeasurements"]
+        self.assertFalse(metrics["hostEvidenceReady"])
+        self.assertIsNotNone(metrics["firstLocalEmissionMs"])
+        rows={r["operation"]:r for r in metrics["operations"]}
+        self.assertEqual(rows["independent-verification"]["count"],2)
+        self.assertEqual(rows["checkpoint-acceptance"]["count"],2)
+        self.assertGreaterEqual(rows["profile-unit"]["count"],3)

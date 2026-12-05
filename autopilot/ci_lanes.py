@@ -11,6 +11,8 @@ from autopilot.time_budget import _instant, observe_budget, validate_budget
 def _identity(repository, branch, head):
     repo,_,_=immutable_read_key(repository,head,"AGENTS.md")
     validate_branch_name(branch)
+    if branch.startswith('refs/'):
+        raise ValueError('Use canonical short branch names for isolation')
     return repo,branch
 
 
@@ -65,6 +67,7 @@ def select_ci_lane(pending, candidates, *, observed_at, observed_head,
         return result("RECONCILE_PENDING")
     if check_at is None or _instant(observed_at)>=check_at:
         return result("RECHECK_CI")
+    window_seconds=int((check_at-_instant(observed_at)).total_seconds())
     if not isinstance(candidates,(list,tuple)):
         raise ValueError("Expected candidate lane inventory")
     seen=set()
@@ -93,7 +96,7 @@ def select_ci_lane(pending, candidates, *, observed_at, observed_head,
                 or locked & resources or row["state"]!="READY"
                 or not row["authorized"] or not row["isolationVerified"]
                 or not row["dependenciesSatisfied"] or row["providerEmbargo"]
-                or row["estimatedSeconds"]+reserve_seconds>clock["remainingSeconds"]):
+                or row["estimatedSeconds"]+reserve_seconds>min(clock["remainingSeconds"],window_seconds)):
             continue
         ready.append(row)
     if not ready:
