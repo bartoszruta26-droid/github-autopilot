@@ -1,11 +1,12 @@
 """Pure multi-repository planner. No GitHub writes or implicit authorization."""
 
 import re
+from .time_budget import observe_retry_after
 from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS, requires_verification
 
 
 def select_next(projects, last_repository=None, observed_heads=None,
-                confirmed_dependencies=(), confirmed_operations=(), execute_keys=None):
+                confirmed_dependencies=(), confirmed_operations=(), execute_keys=None, *, observed_at=None):
     """Select one action. External evidence must be verified by the caller.
 
     Project entries contain resolved checkpoint objects, not checkpoint paths.
@@ -96,6 +97,15 @@ def select_next(projects, last_repository=None, observed_heads=None,
 
     def stale(key):
         return key in heads and heads[key] != by_repo[key]["checkpoint"]["head"]
+
+    # All included projects use GitHub; conservatively gate every remote
+    # action while any observed provider hold remains active. A different
+    # repository is not proof of an independent provider quota.
+    holds = {observe_retry_after(p["checkpoint"]["retryAfter"], observed_at)
+             for p in projects if "retryAfter" in p["checkpoint"]}
+    for gate in ("OBSERVE_CLOCK", "CLOCK_REGRESSED", "WAIT_RETRY_AFTER"):
+        if gate in holds:
+            return result(gate)
 
     # Recover unfinished mutation before switching projects.
     if active:
