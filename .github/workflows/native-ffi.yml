@@ -14,7 +14,7 @@ on:
       - 'autopilot/native_build_evidence.py'
       - 'tests/test_native_evidence.py'
       - 'autopilot/native_identity*.py'
-      - 'tests/test_native_ffi.py'
+      - 'tests/test_native_ffi*.py'
       - 'tests/test_native_compare_evidence.py'
       - 'tests/test_native_identity.py'
       - '.github/workflows/native-ffi.yml'
