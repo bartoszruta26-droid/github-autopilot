@@ -55,3 +55,14 @@ class HandoffRecoveryTests(unittest.TestCase):
         c=make()
         for kwargs in ({"effect":"MAYBE"},{"authenticated":1},{"executor_stopped":1}):
             with self.assertRaises(ValueError):self.decision(c,c,**kwargs)
+
+    def test_retained_handoff_cannot_bypass_scalar_bounds_by_rehashing(self):
+        for value in (2**31,-2**31-1,"x"*1025,"bad\ncontrol"):
+            with self.subTest(value_type=type(value).__name__):
+                c=make(payload={"n":0},contract={"id":"health-v1","fields":{"n":"integer"}})
+                c["payload"]={"n":value}
+                c["payloadSha256"]=app._hash(c["payload"])
+                c["commandId"]=app._command_id(c)
+                c["handoffSha256"]=app._hash({k:v for k,v in c.items() if k!="handoffSha256"})
+                with self.assertRaises(ValueError):
+                    self.decision(c,c)
