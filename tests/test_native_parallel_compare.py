@@ -60,3 +60,16 @@ class ParallelFixtureTests(unittest.TestCase):
         from autopilot.native_parallel_compare import fixture_digest
         frames = fixtures(3, 27, 3)
         self.assertEqual(fixture_digest(frames), hashlib.sha256(b"".join(frames)).hexdigest())
+
+
+    def test_historical_backend_label_bounds_before_fixture_allocation(self):
+        from unittest.mock import patch
+        from autopilot.native_parallel_compare import benchmark
+        with patch("autopilot.native_parallel_compare.fixtures") as build:
+            for label in (""," ","\t","x"*65,"x\ny"):
+                with self.subTest(label=label),self.assertRaises(ValueError):
+                    benchmark({label:canonicalize_frame},3,27,3,7)
+            for repeats in (False,0,32,1.5):
+                with self.subTest(repeats=repeats),self.assertRaises(ValueError):
+                    benchmark({"python":canonicalize_frame},3,27,3,repeats)
+            build.assert_not_called()

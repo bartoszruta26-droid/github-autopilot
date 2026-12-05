@@ -63,3 +63,35 @@ class ResamplerEvidenceTests(unittest.TestCase):
         for amps in ({"1000":.3},{"1000":.3,"4000":float("nan")},{"1000":True,"4000":0}):
             with self.assertRaises(ValueError):
                 spectral_contract("downsample16",{"sampleRate":16000,"amplitudes":amps})
+
+
+    def test_strict_historical_gate_distinguishes_gross_acceptance(self):
+        from autopilot.audio_resampler_compare import spectral_contract
+        for rate,name in ((192000,"upsample192"),(320000,"upsample320")):
+            good={"sampleRate":rate,"amplitudes":{"1000":.3,"18000":.2,
+                                                   "26100":.00001,"43100":.00001}}
+            self.assertTrue(spectral_contract(name,good,strict=True)["strictSpectralChecksPassed"])
+            for key,value in (("18000",.22),("26100",.006),("43100",.006)):
+                evidence={**good,"amplitudes":{**good["amplitudes"],key:value}}
+                with self.subTest(name=name,key=key):
+                    result=spectral_contract(name,evidence)
+                    self.assertTrue(result["grossSpectralChecksPassed"])
+                    self.assertFalse(result["strictSpectralChecksPassed"])
+                    with self.assertRaises(RuntimeError):
+                        spectral_contract(name,evidence,strict=True)
+            missing={**good,"amplitudes":dict(good["amplitudes"])}
+            del missing["amplitudes"]["43100"]
+            with self.assertRaises(ValueError):
+                spectral_contract(name,missing,strict=True)
+
+    def test_strict_downsample_alias_gate(self):
+        from autopilot.audio_resampler_compare import spectral_contract
+        evidence={"sampleRate":16000,"amplitudes":{"1000":.3,"4000":.00001}}
+        self.assertTrue(spectral_contract("downsample16",evidence,strict=True)
+                        ["strictSpectralChecksPassed"])
+        evidence["amplitudes"]["4000"]=.006
+        self.assertFalse(spectral_contract("downsample16",evidence)["strictSpectralChecksPassed"])
+        with self.assertRaises(RuntimeError):
+            spectral_contract("downsample16",evidence,strict=True)
+        with self.assertRaises(ValueError):
+            spectral_contract("downsample16",evidence,strict=1)
