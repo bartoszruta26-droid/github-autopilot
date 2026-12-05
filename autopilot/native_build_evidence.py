@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import re
 import subprocess
+import tempfile
 
 MAX_BINARY=64*1024*1024
 MAX_METADATA=1024*1024
@@ -66,6 +67,29 @@ def compare_pair(a,b):
     x,y=_digest(a),_digest(b)
     return {"buildA":x,"buildB":y,"identical":x==y}
 
+def inspect_pair(a,b):
+    """Tie ELF dependency inspection to the exact hashed primary bytes.
+
+    readelf sees a private snapshot, never the mutable original path. This
+    records the primary artifact only, not transitive library resolution.
+    """
+    primary,raw=_digest(a,collect=True)
+    secondary=_digest(b)
+    with tempfile.TemporaryDirectory(prefix="ap-build-") as directory:
+        snapshot=Path(directory)/"artifact.elf"
+        with snapshot.open("xb") as stream:
+            stream.write(raw)
+        snapshot.chmod(0o400)
+        del raw
+        result=subprocess.run(["readelf","-d",str(snapshot)],capture_output=True,check=True,
+                              text=True,timeout=10,env={"LC_ALL":"C","PATH":"/usr/bin:/bin"})
+        needed=needed_sonames(result.stdout)
+        if _digest(snapshot)!=primary:
+            raise ValueError("Inspected ELF snapshot changed")
+    return {"buildA":primary,"buildB":secondary,"identical":primary==secondary,
+            "directElfNeeded":needed}
+
+
 def _unique_pairs(pairs):
     out={}
     for key,value in pairs:
@@ -114,10 +138,8 @@ def main():
     dependencies=set()
     for index,name in enumerate(ARTIFACTS):
         path=a.a/name
-        pair=compare_pair(path,a.b/name)
-        result=subprocess.run(["readelf","-d",str(path)],capture_output=True,check=True,text=True,timeout=10,
-                              env={"LC_ALL":"C","PATH":"/usr/bin:/bin"})
-        needed=needed_sonames(result.stdout)
+        pair=inspect_pair(path,a.b/name)
+        needed=pair["directElfNeeded"]
         dependencies.update(needed)
         ref=f"SPDXRef-Artifact-{index}"
         spdx_packages.append({"SPDXID":ref,"name":name,"downloadLocation":"NOASSERTION","filesAnalyzed":False,
@@ -128,7 +150,7 @@ def main():
         for dep in needed:
             dep_id="SPDXRef-SONAME-"+hashlib.sha256(dep.encode()).hexdigest()[:20]
             relationships.append({"spdxElementId":ref,"relationshipType":"DEPENDS_ON","relatedSpdxElement":dep_id})
-        reports.append({"name":name,**pair,"directElfNeeded":needed})
+        reports.append({"name":name,**pair})
     for dep in sorted(dependencies):
         spdx_packages.append({"SPDXID":"SPDXRef-SONAME-"+hashlib.sha256(dep.encode()).hexdigest()[:20],
             "name":dep,"downloadLocation":"NOASSERTION","filesAnalyzed":False,

@@ -97,3 +97,42 @@ class BuildEvidenceTests(unittest.TestCase):
                 p.write_bytes(raw)
                 with self.subTest(raw=raw),self.assertRaises(ValueError):
                     read_cargo_package(p)
+
+
+    def test_dependency_inspection_uses_exact_hashed_private_bytes(self):
+        from types import SimpleNamespace
+        from autopilot.native_build_evidence import inspect_pair
+        with tempfile.TemporaryDirectory() as tmp:
+            a,b=Path(tmp)/"a",Path(tmp)/"b"
+            original=b"native artifact"
+            a.write_bytes(original);b.write_bytes(original)
+            seen=[]
+            def inspect(command,**kwargs):
+                snapshot=Path(command[-1])
+                self.assertNotEqual(snapshot,a)
+                self.assertEqual(snapshot.read_bytes(),original)
+                self.assertEqual(snapshot.stat().st_mode & 0o777,0o400)
+                a.write_bytes(b"substituted source")
+                seen.append(snapshot)
+                return SimpleNamespace(stdout="(NEEDED) Shared library: [libc.so.6]")
+            with patch("autopilot.native_build_evidence.subprocess.run",side_effect=inspect):
+                result=inspect_pair(a,b)
+            self.assertTrue(result["identical"])
+            self.assertEqual(result["buildA"]["sha256"],hashlib.sha256(original).hexdigest())
+            self.assertEqual(result["directElfNeeded"],["libc.so.6"])
+            self.assertFalse(seen[0].exists())
+
+    def test_mutated_inspected_snapshot_is_rejected(self):
+        from types import SimpleNamespace
+        from autopilot.native_build_evidence import inspect_pair
+        with tempfile.TemporaryDirectory() as tmp:
+            a,b=Path(tmp)/"a",Path(tmp)/"b"
+            a.write_bytes(b"same");b.write_bytes(b"same")
+            def inspect(command,**kwargs):
+                snapshot=Path(command[-1])
+                snapshot.chmod(0o600)
+                snapshot.write_bytes(b"different")
+                return SimpleNamespace(stdout="")
+            with patch("autopilot.native_build_evidence.subprocess.run",side_effect=inspect):
+                with self.assertRaisesRegex(ValueError,"snapshot changed"):
+                    inspect_pair(a,b)
