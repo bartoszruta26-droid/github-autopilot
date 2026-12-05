@@ -408,5 +408,62 @@ class RunnerTests(unittest.TestCase):
         invoked.assert_not_called()
 
 
+    def test_explicit_ci_adapter_resumes_next_launch_only_after_pass(self):
+        from autopilot.runner import LocalCIAdapter
+        import datetime as dt
+        now=dt.datetime(2026,12,5,tzinfo=dt.timezone.utc)
+        seen=[]
+        reads=[]
+        def executor(prompt,cwd):
+            seen.append("execute")
+            (cwd/"README.md").write_text(str(len(seen)))
+            return {"summary":"edit","changed":True}
+        def ref(repo, branch, timeout):
+            return tuple(subprocess.check_output(["git","rev-parse",key],
+                cwd=self.root,text=True).strip() for key in ("HEAD","HEAD^{tree}"))
+        def observe(repo,branch,sha,timeout):
+            reads.append(sha)
+            pending=reads.count(sha)==1
+            r=dict(id=101+len(seen),workflow_id=11,head_sha=sha,run_attempt=1,
+                   status="queued" if pending else "completed",
+                   conclusion=None if pending else "success",updated_at=now.isoformat())
+            j=dict(id=201+len(seen),name="unit",run_id=r["id"],run_attempt=1,
+                   head_sha=sha,status=r["status"],conclusion=r["conclusion"])
+            return {11:dict(run=r,runAfter=dict(r),jobs=[j],jobsComplete=True)}
+        def sleep(seconds):
+            nonlocal now
+            self.assertEqual(seconds,15)
+            now+=dt.timedelta(seconds=seconds)
+        adapter=LocalCIAdapter(requirements={11:["unit"]},observe=observe,read_ref=ref)
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
+                patch("autopilot.runner.invoke",side_effect=executor), \
+                patch("autopilot.runner.stamp",side_effect=lambda:now.isoformat()), \
+                patch("autopilot.runner.time.sleep",side_effect=sleep):
+            result=run(self.root,"a/b","task",1,1,2,dry_run=False,ci_adapter=adapter)
+        self.assertEqual(result["status"],"completed")
+        self.assertEqual(result["committed"],2)
+        self.assertEqual(reads,[reads[0],reads[0],reads[2],reads[2]])
+        self.assertNotEqual(reads[0],reads[2])
+        self.assertTrue(all(x["test_evidence"]=="EXACT_REQUIRED_CI_PASS" for x in result["results"]))
+
+    def test_ci_adapter_stale_remote_stops_before_second_commit(self):
+        from autopilot.runner import LocalCIAdapter
+        def executor(prompt,cwd):
+            (cwd/"README.md").write_text("new")
+            return {"summary":"edit","changed":True}
+        adapter=LocalCIAdapter(requirements={11:["unit"]},observe=lambda *args:{},
+                               read_ref=lambda *args:("a"*40,"b"*40))
+        with tempfile.TemporaryDirectory() as state,patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
+                patch("autopilot.runner.invoke",side_effect=executor) as invoked:
+            result=run(self.root,"a/b","task",1,1,2,dry_run=False,ci_adapter=adapter)
+            import json
+            cp=json.loads((Path(state)/"checkpoint.json").read_text())
+        self.assertEqual(result["reason"],"STALE")
+        self.assertEqual(result["committed"],1)
+        self.assertEqual(cp["phase"],"WAIT_CI")
+        self.assertEqual(cp["ci"]["state"],"STALE")
+        invoked.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
