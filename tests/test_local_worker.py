@@ -48,3 +48,20 @@ class LocalWorkerTests(unittest.TestCase):
             self.run_child("import time; time.sleep(5)",on_event=observer)
         self.assertEqual(events[0],"WAIT_INTENT")
         self.assertNotIn("WAIT_END",events)
+
+    def test_output_overflow_is_detected_before_long_heartbeat_or_deadline(self):
+        for stream in ("stdout","stderr"):
+            with self.subTest(stream=stream),self.assertRaisesRegex(ValueError,"output exceeds"):
+                self.run_child("import sys,time; sys."+stream+
+                               ".buffer.write(b'x'*1100000); sys."+stream+
+                               ".flush(); time.sleep(10)",
+                               interval_seconds=60,timeout_seconds=3)
+            self.assertNotIn("WAIT_END",[e["status"] for e in self.events])
+
+    def test_both_pipes_drained_without_deadlock_and_exact_bound_accepted(self):
+        out=self.run_child("import sys; sys.stderr.buffer.write(b'e'*1048576); "
+                           "sys.stdout.buffer.write(b'o'*1048576)")
+        self.assertEqual(len(out),1048576)
+        self.assertEqual(out,"o"*1048576)
+        self.assertEqual(self.events[-1]["status"],"WAIT_END")
+        self.assertTrue(all("eeee" not in repr(e) for e in self.events))
