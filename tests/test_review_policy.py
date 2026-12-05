@@ -26,3 +26,25 @@ class ReviewPolicyTests(unittest.TestCase):
             self.plan(minimum_seconds=0)
         with self.assertRaises(ValueError):
             self.plan(mutation=1)
+
+    def test_adapter_tracks_canonical_policy_without_second_decision(self):
+        from itertools import product
+        from autopilot.adaptive_review import select_review
+        for mutation,reversible,public,multi,authorized in product((False,True),repeat=5):
+            for uncertainty,seconds in product(("LOW","MEDIUM","HIGH"),(0,29,30,40)):
+                with self.subTest(mutation=mutation,reversible=reversible,public=public,
+                                  multi=multi,authorized=authorized,uncertainty=uncertainty,seconds=seconds):
+                    result=self.plan(mutation=mutation,reversible=reversible,public_contract=public,
+                                     multi_module=multi,uncertainty=uncertainty,
+                                     remaining_seconds=seconds,authorized=authorized)
+                    canonical=select_review(read_only=not mutation,high_risk=False,
+                        public_contract=public,cross_module=multi,uncertain=False,
+                        reversible=reversible,authorized=authorized,required_checks=(),
+                        available_seconds=seconds,minimum_stage_seconds=10,
+                        uncertainty_level=uncertainty)
+                    self.assertEqual(len(result["stages"]),len(canonical["stages"]))
+                    self.assertEqual(result["minimumSeconds"],canonical["minimumSeconds"])
+                    self.assertEqual(result["nextAction"],
+                        {"PRESERVE_AND_RESUME":"DEFER"}.get(canonical["action"],canonical["action"]))
+                    self.assertFalse(result["mutationAuthorized"])
+                    self.assertIsNone(result["modelEffort"])
