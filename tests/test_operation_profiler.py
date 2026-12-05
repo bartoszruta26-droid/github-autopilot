@@ -40,3 +40,31 @@ class OperationProfilerTests(unittest.TestCase):
         now[0]=4
         with self.assertRaises(ValueError):
             profiler.summary()
+
+    def test_bad_end_clock_does_not_mask_executor_failure(self):
+        now=[10]
+        profiler=OperationProfiler(clock_ns=lambda:now[0])
+        failure=RuntimeError("executor failed")
+        with self.assertRaises(RuntimeError) as caught:
+            with profiler.measure("local","executor"):
+                now[0]=9
+                raise failure
+        self.assertIs(caught.exception,failure)
+        now[0]=20
+        summary=profiler.summary()
+        self.assertEqual(summary["invalidMeasurements"],1)
+        self.assertEqual(summary["operations"],[])
+        self.assertFalse(summary["activeMeasurement"])
+        self.assertFalse(summary["hostEvidenceReady"])
+
+    def test_bad_end_clock_on_return_fails_closed(self):
+        now=[10]
+        profiler=OperationProfiler(clock_ns=lambda:now[0])
+        with self.assertRaises(ValueError):
+            with profiler.measure("local","executor"):
+                now[0]=9
+        now[0]=20
+        summary=profiler.summary()
+        self.assertEqual(summary["invalidMeasurements"],1)
+        self.assertEqual(summary["operations"],[])
+        self.assertFalse(summary["activeMeasurement"])
