@@ -199,3 +199,59 @@ class WaitTests(unittest.TestCase):
         result,_,_=self.execute([{}],sleep=lambda seconds:None,on_wait=events.append)
         self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
         self.assertEqual([e["status"] for e in events],["WAIT_INTENT"])
+
+    def test_slow_intent_reporting_does_not_extend_provider_wait(self):
+        clock=Clock()
+        events=[]
+        def report(event):
+            events.append(event)
+            if event["status"]=="WAIT_INTENT":
+                clock.now+=timedelta(seconds=9)
+        result,_,_=self.execute([{},observation()], clock=clock.stamp,
+                                sleep=clock.sleep,on_wait=report)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[6])
+        self.assertEqual([x["status"] for x in events],["WAIT_INTENT","WAIT_FINISHED"])
+        self.assertEqual(events[-1]["observedAt"],events[-1]["nextCheckAt"])
+
+    def test_expired_budget_after_intent_does_not_call_timer(self):
+        clock=Clock()
+        events=[]
+        def report(event):
+            events.append(event)
+            clock.now+=timedelta(seconds=65)
+        result,_,_=self.execute([{}],clock=clock.stamp,sleep=clock.sleep,
+                                on_wait=report,budget=start_budget(START,minutes=1))
+        self.assertEqual(result["reason"],"TIME_END")
+        self.assertEqual(clock.delays,[])
+        self.assertEqual([x["status"] for x in events],["WAIT_INTENT"])
+
+    def test_slow_checkpoint_write_does_not_report_a_pause_already_elapsed(self):
+        clock=Clock()
+        events=[]
+        def persist(snapshot):
+            if snapshot["reason"]=="PAUSE":
+                clock.now+=timedelta(seconds=15)
+        result,_,_=self.execute([{},observation()],clock=clock.stamp,sleep=clock.sleep,
+                                persist=persist,on_wait=events.append)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[])
+        self.assertEqual(events,[])
+
+    def test_timer_failure_preserves_next_check_without_retrying_provider(self):
+        events, reads, saved = [], [], []
+        def read(timeout):
+            reads.append(timeout)
+            return {}
+        def broken_timer(seconds):
+            raise OSError("synthetic timer unavailable")
+        result,_,_=self.execute([],observe=read,sleep=broken_timer,
+                                persist=saved.append,on_wait=events.append)
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["reason"],"TIMER_FAILED")
+        self.assertEqual(result["checks"],1)
+        self.assertEqual(result["consecutiveObservationFailures"],0)
+        self.assertEqual(len(reads),1)
+        self.assertEqual([x["status"] for x in events],["WAIT_INTENT"])
+        self.assertEqual(result["nextCheckAt"],events[0]["nextCheckAt"])
+        self.assertEqual(saved[-1],result)
