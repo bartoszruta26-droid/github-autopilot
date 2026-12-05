@@ -38,3 +38,6 @@ FAST-BOOT-V1 / LAZY-LOADING-V1: w bieżącym przebiegu sprawdź GitHub i autoryz
 
 ## Lokalny wykonawca profilu (AP-133/AP-135)
 `python -m autopilot.profile_runner --repo OWNER/REPO --worktree PATH --checkpoint PRIVATE/checkpoint.json --roadmap PLAN.json` zapisuje wybór jednostki; `--execute` jawnie dopuszcza wywołanie skonfigurowanego lokalnego wykonawcy. PLAN.json zawiera `roadmap` (trójki wersja/praca/zadanie) i `repairIds`. Wspólna blokada worktree, CAS, pierwotny deadline, ACTIVE przed efektem i VERIFY po lokalnym odczycie. Nie wypycha zmian, nie zatwierdza kryteriów i nie jest transportem ChatGPT. VERBOSE plan, DEBUG stan, dwuwierszowe komunikaty na stderr; brak niezależnego heartbeat podczas blokującego wykonawcy. Stary CLI 2×2×2 zachowuje zgodność.
+
+
+LIVENESS-CONTINUITY-V3: stosuj kanoniczny kontrakt host-execution-contract.md. Lokalna pętla wymaga niezależnego weryfikatora; nieznany efekt, niezweryfikowane CI lub niespełnione kryteria pozostają ACTIVE/VERIFY. Pomiary lokalne nie są pomiarami hosta. Nie kończ na samym odczycie, jeżeli istnieje autoryzowana gotowa jednostka.
