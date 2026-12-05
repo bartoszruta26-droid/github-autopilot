@@ -128,12 +128,30 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 if delay>=seconds:
                     return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                 save("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
-                if on_wait is not None:
+                available,why=remaining()
+                if not available:
+                    return pending(why,state["nextCheckAt"])
+                now=_instant(state["budget"]["lastObservedAt"])
+                delay=max(0,math.ceil((target-now).total_seconds()))
+                if delay>=available:
+                    return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
+                reported=on_wait is not None and delay>0
+                if reported:
                     on_wait({"status":"WAIT_INTENT","observedAt":now.isoformat(),
                              "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay})
                 while delay>0:
-                    chunk=min(60,delay) if on_wait is not None else delay
+                    # Checkpoint persistence and reporting are caller callbacks.
+                    # They may consume time that was previously budgeted for sleep.
+                    available,why=remaining()
+                    if not available:
+                        return pending(why,state["nextCheckAt"])
                     chunk_start=_instant(state["budget"]["lastObservedAt"])
+                    delay=max(0,math.ceil((target-chunk_start).total_seconds()))
+                    if not delay:
+                        break
+                    if delay>=available:
+                        return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
+                    chunk=min(60,delay) if on_wait is not None else delay
                     sleep(chunk)
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
@@ -142,12 +160,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     actual=_instant(state["budget"]["lastObservedAt"])
                     if actual<chunk_start+timedelta(seconds=chunk):
                         return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
-                    if on_wait is not None and chunk==60 and actual<target:
+                    if reported and chunk==60 and actual<target:
                         on_wait({"status":"WAITING","observedAt":actual.isoformat(),
                                  "nextCheckAt":state["nextCheckAt"],
                                  "waitingSeconds":int((actual-now).total_seconds())})
                     delay=max(0,math.ceil((target-actual).total_seconds()))
-                if on_wait is not None:
+                if reported:
                     on_wait({"status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
                              "nextCheckAt":state["nextCheckAt"]})
             state["nextCheckAt"]=None
