@@ -25,3 +25,5 @@ CI-WAIT-RESUME-V1: po zapisie i odczycie commitu utrzymuj zadanie VERIFY, zapisz
 
 ## DEFAULT-PROFILE-V2 / HOST-EXECUTION-CONTRACT-V6
 Stosuj aktualny kanoniczny profil github-batch-operator. Pierwszy przebieg naprawczy, drugi i kolejne rozwojowe: 4 wersje × 12 prac × 12 zadań × do 8 merytorycznych commitów. Jeden termin 32 min (jawne ustawienie ma pierwszeństwo), do 180 s na commit, VERBOSE po każdym rzeczywistym commicie z SHA, statusem readback/CI i następnym krokiem. Nie resetuj terminu, nie twórz sztucznych commitów; zachowaj checkpoint i kontynuuj w granicach zakresu i możliwości wykonawcy. Domyślne błędy przejściowe: do trzech prób, przerwy 5/15 s; błąd utrwalenia stanu nie jest błędem dostawcy. Brak rzeczywistego timera oznacza brak potwierdzonej pauzy.
+
+Stosuj INTERACTIVE-LIVENESS-V1 z kanonicznego host-execution-contract.md: osobny WAIT_INTENT przed oczekiwaniem, WAIT co 60 s na rzeczywistej obserwacji, wynik po odzyskaniu sterowania; domyślnie jedno wywołanie zewnętrzne naraz w Chat. Nie obiecuj emisji podczas blokady hosta.
