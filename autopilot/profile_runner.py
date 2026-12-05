@@ -120,8 +120,8 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         task = next(row for row in claimed["tasks"] if row["id"] == decision["taskId"])
         if task["state"] != "READY" or task.get("attempts", 0) >= 3:
             raise RuntimeError("Selected task is no longer claimable")
-        identity = [repository, ref, cp.get("sessionId"), task["id"]]
-        key = hashlib.sha256(json.dumps(identity, ensure_ascii=True,
+        operation_identity = [repository, ref, cp.get("sessionId"), task["id"]]
+        key = hashlib.sha256(json.dumps(operation_identity, ensure_ascii=True,
                              separators=(",", ":")).encode("ascii")).hexdigest()
         task.setdefault("operationKey", "profile:" + key)
         task["state"] = "ACTIVE"
