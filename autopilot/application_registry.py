@@ -134,7 +134,7 @@ _MAX_PAYLOAD = 16384
 _BINDING = _IDENTITIES + ("session", "revision", "protocolVersion", "capability",
                          "scope", "operation", "contract", "operationKey")
 _COMMAND_FIELDS = set(_BINDING) | {"status", "commandId", "payload", "payloadSha256",
-    "contractSha256", "discoveryEvidenceId", "evidenceId", "observedAt", "expiresAt"}
+    "contractSha256", "discoveryEvidenceId", "evidenceId", "observedAt", "expiresAt", "handoffSha256"}
 _RECEIPT_FIELDS = set(_BINDING) | {"commandId", "payloadSha256", "status",
                                    "evidenceId", "observedAt"}
 
@@ -192,6 +192,7 @@ def prepare_command(rows, grant, *, session, observed_at, authenticated,
                    payload=deepcopy(payload), payloadSha256=_hash(payload),
                    contractSha256=_hash(contract))
     command["commandId"] = _command_id(command)
+    command["handoffSha256"] = _hash(command)
     return command
 
 
@@ -204,7 +205,7 @@ def _validate_command(command):
             or any(not _id(command[k]) for k in ("capability", "scope", "contract"))
             or any(not _opaque(command[k]) for k in ("evidenceId", "discoveryEvidenceId"))
             or any(not isinstance(command[k], str) or not re.fullmatch(r"[a-f0-9]{64}", command[k])
-                   for k in ("commandId", "payloadSha256", "contractSha256"))):
+                   for k in ("commandId", "payloadSha256", "contractSha256", "handoffSha256"))):
         raise ValueError("Invalid handoff identity")
     payload = command["payload"]
     if (not isinstance(payload, dict) or len(payload) > 32
@@ -212,6 +213,7 @@ def _validate_command(command):
             or len(_canonical(payload)) > _MAX_PAYLOAD
             or _hash(payload) != command["payloadSha256"]
             or _command_id(command) != command["commandId"]
+            or _hash({k: v for k, v in command.items() if k != "handoffSha256"}) != command["handoffSha256"]
             or _instant(command["observedAt"]) >= _instant(command["expiresAt"])):
         raise ValueError("Handoff content or interval changed")
 
@@ -251,3 +253,30 @@ def verify_receipt(command, receipt, *, authenticated, independent_readback,
         return reconcile("INDEPENDENT_READBACK_REQUIRED")
     return {"status": "VERIFIED", "commandId": command["commandId"],
             "receiptEvidenceId": receipt["evidenceId"], "readbackEvidenceId": readback_evidence}
+
+
+def handoff_recovery_decision(prior, new, *, effect, executor_stopped, authenticated):
+    """Advisory classification of a retained handoff; never execute or retry.
+
+    The caller must retain the original in trusted storage, authenticate the
+    effect observation and independently confirm executor termination. A fresh
+    authorization and clock check, retry budget and atomic reservation remain
+    mandatory before any subsequent dispatch. Hashes detect inconsistent data;
+    they do not authenticate an attacker-controlled record.
+    """
+    _validate_command(prior)
+    if (effect not in ("UNKNOWN", "PRESENT", "ABSENT")
+            or type(executor_stopped) is not bool or type(authenticated) is not bool):
+        raise ValueError("Invalid recovery observation")
+    if not authenticated or not isinstance(new, dict) or new.get("status") != "HANDOFF_READY":
+        return "BLOCKED"
+    _validate_command(new)
+    if prior["commandId"] != new["commandId"]:
+        return "IDENTITY_CONFLICT"
+    if _instant(new["observedAt"]) < _instant(prior["observedAt"]):
+        return "BLOCKED"
+    if effect == "PRESENT":
+        return "VERIFY_EXISTING"
+    if effect != "ABSENT" or not executor_stopped:
+        return "RECONCILE"
+    return "RETRY_CANDIDATE"
