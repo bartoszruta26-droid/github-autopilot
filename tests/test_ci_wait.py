@@ -78,3 +78,41 @@ class WaitTests(unittest.TestCase):
         del obs[11]["runAfter"]
         result,_,_=self.execute([obs],max_checks=1)
         self.assertEqual(result["state"],"PENDING_CI")
+
+
+    def test_resume_preserves_next_check_and_original_deadline(self):
+        from autopilot.ci_wait import wait_for_ci
+        initial,_,_=self.execute([{}],sleep=None)
+        result,clock,saved=self.execute([observation()],resume=initial)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[15])
+        self.assertEqual(result["checks"],2)
+        self.assertEqual(result["budget"]["deadlineAt"],initial["budget"]["deadlineAt"])
+
+    def test_retry_after_is_respected(self):
+        from autopilot.ci_wait import RetryAfter
+        calls=[]
+        def read(timeout):
+            calls.append(timeout)
+            if len(calls)==1:
+                raise RetryAfter(45)
+            return observation()
+        result,clock,_=self.execute([],observe=read)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[45])
+
+    def test_invalid_remote_evidence_retains_checkpoint(self):
+        result,_,saved=self.execute([{"unknown":{}}])
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["reason"],"INVALID_OBSERVATION")
+        self.assertEqual(saved[-1],result)
+
+    def test_timer_that_returns_early_never_spins(self):
+        result,_,_=self.execute([{}],sleep=lambda seconds:None)
+        self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
+        self.assertEqual(result["checks"],1)
+
+    def test_resume_cannot_change_deadline(self):
+        initial,_,_=self.execute([{}],sleep=None)
+        with self.assertRaises(ValueError):
+            self.execute([observation()],resume=initial,budget=start_budget(START,minutes=33))
