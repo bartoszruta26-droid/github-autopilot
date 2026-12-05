@@ -204,8 +204,10 @@ class MaximumReportingTests(unittest.TestCase):
                          "🤖 [AP] [2026-07-01T12:00:00+02:00] [START]")
         self.assertEqual(message_marker(observed_at="2026-12-05T03:12:34Z", ascii_only=True),
                          "[AP] [2026-12-05T04:12:34+01:00]")
-        with self.assertRaises(ValueError):
-            message_marker("SUCCESS", observed_at="2026-12-05T03:12:34")
+        for invalid in ("2026-12-05T03:12:34", "not a clock", 42, "9999-12-31T23:59:59Z"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(message_marker("SUCCESS", observed_at=invalid),
+                                 "🤖 [AP] [TIME_UNKNOWN] [OK]")
 
     def test_debug_four_renders_only_validated_structured_evidence(self):
         from autopilot.verbose import debug_event, diagnostic_message
@@ -261,3 +263,7 @@ class MandatoryTimestampTests(unittest.TestCase):
         self.assertIn("observedAt=2026-10-25T00:30:00+00:00", delayed)
         self.assertIn("localTime=2026-10-25T02:30:00+02:00", delayed)
         self.assertTrue(diagnostic_message(event, debug=0).startswith("🤖 [AP] [TIME_UNKNOWN]"))
+        self.assertTrue(diagnostic_message(event, debug=0, emitted_at="bad").startswith(
+            "🤖 [AP] [TIME_UNKNOWN]"))
+        with self.assertRaises(ValueError):
+            diagnostic_message(dict(event, observedAt="bad"), emitted_at="bad")

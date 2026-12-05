@@ -140,10 +140,18 @@ def status_marker(status, *, ascii_only=False):
     return _STATUS_MARKERS[status][1 if ascii_only else 0]
 
 
+def _emission_prefix(emitted_at, *, ascii_only):
+    # Presentation can continue with an unknown clock; event validation stays strict.
+    try:
+        local_time = timestamp(emitted_at)["localTime"]
+    except (ValueError, OverflowError):
+        local_time = None
+    return message_prefix(local_time, ascii_only=ascii_only)
+
+
 def message_marker(status=None, *, ascii_only=False, observed_at=None):
     """Prefix an announcement using the caller's actual clock observation."""
-    stamp = timestamp(observed_at)
-    prefix = message_prefix(stamp["localTime"], ascii_only=ascii_only)
+    prefix = _emission_prefix(observed_at, ascii_only=ascii_only)
     if status is None:
         return prefix
     return prefix + " " + status_marker(status, ascii_only=True)
@@ -172,7 +180,7 @@ def diagnostic_message(event, *, debug=None, ascii_only=False, emitted_at=None):
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    prefix = message_prefix(timestamp(emitted_at)["localTime"], ascii_only=ascii_only)
+    prefix = _emission_prefix(emitted_at, ascii_only=ascii_only)
     parts = [f"{prefix} {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
