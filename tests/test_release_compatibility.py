@@ -46,6 +46,25 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         self.rewrite(COMPAT, lambda m: m["interface"].update(defaultPrompt=["Old profile"]))
         self.assertIn("DEFAULT_PROFILE_REGRESSION", self.audit())
 
+    def test_equal_but_invalid_secondary_starters_are_rejected(self):
+        for starter in (None, 42, "   "):
+            with self.subTest(starter=starter):
+                self.contents = self.prior.copy()
+                self.rewrite(MANIFEST, lambda m: m["extensions"]["com.openai"]["interface"]["defaultPrompt"].append(starter))
+                self.rewrite(COMPAT, lambda m: m["interface"]["defaultPrompt"].append(starter))
+                self.assertIn("DEFAULT_PROMPT_INVALID", self.audit())
+
+    def test_valid_secondary_starter_can_be_added_in_both_manifests(self):
+        starter = "Sprawdź zakres gotowej pracy."
+        self.rewrite(MANIFEST, lambda m: m["extensions"]["com.openai"]["interface"]["defaultPrompt"].append(starter))
+        self.rewrite(COMPAT, lambda m: m["interface"]["defaultPrompt"].append(starter))
+        self.assertEqual(self.audit(), [])
+
+    def test_distinct_valid_starters_still_report_manifest_mismatch(self):
+        self.rewrite(COMPAT, lambda m: m["interface"]["defaultPrompt"].append("Inne polecenie"))
+        self.assertIn("DEFAULT_PROMPT_MISMATCH", self.audit())
+        self.assertNotIn("DEFAULT_PROMPT_INVALID", self.audit())
+
     def test_contract_and_per_commit_report_cannot_disappear(self):
         self.contents[CONTRACT] = "# obsolete"
         self.contents[PROFILE] = "# old profile"

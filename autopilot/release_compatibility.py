@@ -78,7 +78,12 @@ def evaluate(base_tree, head_tree, read, base, head):
         if a["version"] != b["version"]:
             issues.append("MANIFEST_VERSION_MISMATCH")
         pa, pb = _interface(a)["defaultPrompt"], _interface(b)["defaultPrompt"]
-        if not isinstance(pa, list) or not pa or pa != pb or not isinstance(pa[0], str):
+        # Equal manifests can still carry non-text or empty starter entries.
+        if any(not isinstance(prompts, list) or not prompts or any(
+                not isinstance(text, str) or not text.strip() for text in prompts)
+                for prompts in (pa, pb)):
+            issues.append("DEFAULT_PROMPT_INVALID")
+        elif pa != pb:
             issues.append("DEFAULT_PROMPT_MISMATCH")
         elif any(term not in pa[0].casefold() for term in PROMPT_TERMS):
             issues.append("DEFAULT_PROFILE_REGRESSION")
