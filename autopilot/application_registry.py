@@ -209,7 +209,11 @@ def _validate_command(command):
         raise ValueError("Invalid handoff identity")
     payload = command["payload"]
     if (not isinstance(payload, dict) or len(payload) > 32
-            or any(not _id(k) or type(v) not in (str, int, bool) for k, v in payload.items())
+            or any(not _id(k) or type(v) not in (str, int, bool)
+                   or (type(v) is int and not -(2**31) <= v < 2**31)
+                   or (isinstance(v, str) and (len(v)>1024
+                       or any(ord(c)<32 or ord(c)==127 for c in v)))
+                   for k, v in payload.items())
             or len(_canonical(payload)) > _MAX_PAYLOAD
             or _hash(payload) != command["payloadSha256"]
             or _command_id(command) != command["commandId"]
