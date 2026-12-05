@@ -177,3 +177,25 @@ class WaitTests(unittest.TestCase):
         with self.assertRaises((OSError,RuntimeError)):
             self.execute([observation()],persist=persist)
         self.assertEqual(written[-1],"CI_PASS")
+
+    def test_long_embargo_wait_reports_without_early_provider_read(self):
+        from autopilot.ci_wait import RetryAfter
+        calls, events = [], []
+        def read(timeout):
+            calls.append(len(events))
+            if len(calls)==1:
+                raise RetryAfter(145)
+            return observation()
+        result,clock,_=self.execute([],observe=read,on_wait=events.append)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[60,60,25])
+        self.assertEqual([e["status"] for e in events],
+                         ["WAIT_INTENT","WAITING","WAITING","WAIT_FINISHED"])
+        self.assertEqual([e["waitingSeconds"] for e in events if e["status"]=="WAITING"],[60,120])
+        self.assertEqual(calls,[0,4])
+
+    def test_early_timer_does_not_emit_false_wait_finished(self):
+        events=[]
+        result,_,_=self.execute([{}],sleep=lambda seconds:None,on_wait=events.append)
+        self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
+        self.assertEqual([e["status"] for e in events],["WAIT_INTENT"])

@@ -35,3 +35,6 @@ Stosuj scheduled-bootstrap.md w sesjach automatycznych i delegowanych. Brak naty
 
 ## Izolacja równoległych harmonogramów 0.39.4
 Stosuj concurrency.md. Tożsamość logicznej kolejki (sessionId) pozostaje stała przy wznowieniu; identyfikator pojedynczego wywołania harmonogramu może się zmieniać. Każdy odrębny harmonogram lub niezależna rozmowa ma własny checkpoint. Nie wznawiaj cudzej kolejki tylko na podstawie wspólnego repozytorium. Nowy termin wymaga osobnego autoryzowanego przebiegu i odpowiedniego stanu. Współdzielony zapis wymaga CAS; nie używaj force ani nie zmieniaj cudzego harmonogramu.
+
+## Stabilność interaktywna
+INTERACTIVE-LIVENESS-V1: w Chat domyślnie jedno aktywne wywołanie zewnętrzne. Przed oczekiwaniem [WAIT_INTENT], przy rzeczywistych obserwacjach co 60 s [WAIT], po powrocie [OK]/[ERR]/[UNKNOWN]. Każdy komunikat z 🤖 [AP], świeżym czasem lub TIME_UNKNOWN i ASCII; domyślnie VERBOSE 4 / DEBUG 4. Nie obiecuj emisji podczas blokady hosta; uzgodnij nieznany skutek przed ponowieniem. 

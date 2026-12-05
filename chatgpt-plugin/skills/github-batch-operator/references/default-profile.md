@@ -26,3 +26,6 @@ Stosuj do autoryzowanych przebiegów AutoPilot, w tym ręcznych i delegowanych, 
 - Zapisuj każdy spójny wynik na bieżąco, sprawdzaj HEAD i readback, testy oraz checkpoint. Przed końcem podaj efektywny profil, liczniki, SHA, CI, status integracji i rzeczywistą przyczynę niedokończenia. Nie zmieniaj istniejących harmonogramów bez osobnej autoryzacji.
 
 Pomocniki repozytorium są lokalnymi funkcjami referencyjnymi, nie wykonują automatycznie operacji hosta. Brak ich runtime nie blokuje stosowania instrukcji tekstowo.
+
+## Stabilność interaktywna
+INTERACTIVE-LIVENESS-V1: w Chat domyślnie jedno aktywne wywołanie zewnętrzne. Przed oczekiwaniem [WAIT_INTENT], przy rzeczywistych obserwacjach co 60 s [WAIT], po powrocie [OK]/[ERR]/[UNKNOWN]. Każdy komunikat z 🤖 [AP], świeżym czasem lub TIME_UNKNOWN i ASCII; domyślnie VERBOSE 4 / DEBUG 4. Nie obiecuj emisji podczas blokady hosta; uzgodnij nieznany skutek przed ponowieniem. 

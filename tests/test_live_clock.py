@@ -92,3 +92,24 @@ class CooperativeHeartbeatTests(unittest.TestCase):
         self.assertEqual(self.due("2026-12-04T16:01:00Z",ascii_only=True)["marker"]["text"],
                          "[AP] [TIME] 2026-12-04T17:01:00+01:00")
         self.assertEqual(self.due("2026-12-04T16:01:00Z",interval_seconds=120)["state"],"NOT_DUE")
+
+
+class WaitHeartbeatTests(unittest.TestCase):
+    def test_wait_marker_truthful_and_not_replayed(self):
+        from autopilot.live_clock import wait_heartbeat
+        base = dict(wait_started_at="2026-12-05T10:00:00Z", integration="GitHub",
+                    last_emitted_at="2026-12-05T10:00:00Z",
+                    last_observed_at="2026-12-05T10:00:00Z")
+        self.assertIsNone(wait_heartbeat(**base, observed_at="2026-12-05T10:00:59Z")["marker"])
+        result = wait_heartbeat(**base, observed_at="2026-12-05T10:04:00Z")
+        self.assertEqual(result["marker"]["waitingSeconds"], 240)
+        self.assertEqual(result["marker"]["transportState"], "UNKNOWN")
+        self.assertEqual(result["marker"]["delivery"], "UNCONFIRMED")
+        self.assertIn("[WAIT] GitHub", result["marker"]["text"])
+        base.update(last_emitted_at="2026-12-05T10:04:00Z",
+                    last_observed_at="2026-12-05T10:04:00Z")
+        self.assertIsNone(wait_heartbeat(**base, observed_at="2026-12-05T10:04:01Z")["marker"])
+        self.assertEqual(wait_heartbeat(**base, observed_at=None)["state"], "TIME_UNKNOWN")
+        base["integration"] = "GitHub\\nsecret"
+        with self.assertRaises(ValueError):
+            wait_heartbeat(**base, observed_at=None)

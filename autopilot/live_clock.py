@@ -86,3 +86,23 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     return {**result,"state":"DUE","marker":{**stamp,
             "text":prefix+" [TIME] "+stamp["localTime"],
             "delivery":"UNCONFIRMED"}}
+
+
+def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at,
+                   last_observed_at, interval_seconds=60, ascii_only=False):
+    """Cooperative wait-only heartbeat, not a timer or transport probe."""
+    if (not isinstance(integration, str) or not integration or len(integration) > 64
+            or not integration.isascii() or not all(c.isalnum() or c in " _.-" for c in integration)):
+        raise ValueError("Invalid safe integration label")
+    result = heartbeat_due(started_at=wait_started_at, last_emitted_at=last_emitted_at,
+                           last_observed_at=last_observed_at, observed_at=observed_at,
+                           interval_seconds=interval_seconds, ascii_only=ascii_only)
+    if result["marker"] is not None:
+        elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
+        marker = result["marker"]
+        prefix = "[AP]" if ascii_only else "🤖 [AP]"
+        marker.update(status="WAITING", integration=integration, waitingSeconds=elapsed,
+                      transportState="UNKNOWN", text=(prefix + " [" + marker["localTime"]
+                      + "] [WAIT] " + integration + " elapsed=" + str(elapsed)
+                      + "s [DEBUG] transport=UNKNOWN"))
+    return result

@@ -618,3 +618,14 @@ class ClockBudgetPackageTests(unittest.TestCase):
                 self.assertIn("180 s",text)
         self.assertIn("CLOCK-PREFIX-V2",skill)
         self.assertIn("DEFAULT-TIME-32-V1",skill)
+
+
+class InteractiveLivenessContractTests(unittest.TestCase):
+    def test_interactive_policy_consistent(self):
+        a=json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        b=json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        for interface in (a["extensions"]["com.openai"]["interface"], b["interface"]):
+            for token in ("INTERACTIVE-LIVENESS-V1","WAIT_INTENT","[WAIT]","60 s","TIME_UNKNOWN"):
+                self.assertIn(token, interface["defaultPrompt"][0])
+        for path in (ROOT / "skills/github-batch-operator/SKILL.md", REFS / "host-execution-contract.md", REFS / "default-profile.md", REFS / "reporting.md", REFS / "scheduled-bootstrap.md", REFS / "automation.md"):
+            self.assertIn("INTERACTIVE-LIVENESS-V1",path.read_text(encoding="utf-8"))

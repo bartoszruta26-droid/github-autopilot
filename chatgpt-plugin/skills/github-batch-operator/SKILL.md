@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-1
+# AutoPilot 0.43.3-2
 
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
@@ -162,3 +162,9 @@ Zachowaj ten skill jako jedyny właściciel kolejki, checkpointu, terminu, zgód
 Stosuj EXECUTION-GATE-V5 z references/scheduled-bootstrap.md również po nieudanym starcie natywnym. NO_VERIFIED_WORK nie jest decyzją stop; po udanych odczytach wybierz konkretny plik i kontynuuj autoryzowane etapy. Przed finalem rozstrzygnij nextAction i reportAllowed zgodnie z nową bramką; jeżeli Python niedostępny, zastosuj regułę tekstowo. Brak autoryzacji, rzeczywiste ograniczenia hosta i udokumentowane blokady pozostają nadrzędne.
 
 V5.1: brak dowodu wyczerpania budżetu lub zakresu wymaga OBSERVE_CLOCK albo REVIEW_SCOPE. Udowodnione wyczerpanie zakresu bez nowych zmian raportuj jako SCOPE_EXHAUSTED, nie jako błąd lub fikcyjny commit. Zachowuj pendingWrite i resumeAction przy przerwaniu; ponowna operacja wymaga autoryzacji i uzgodnienia.
+
+## INTERACTIVE-LIVENESS-V1
+Przed pierwszym wywołaniem zewnętrznym i podczas każdej pauzy stosuj reguły INTERACTIVE-LIVENESS-V1 z references/host-execution-contract.md. Priorytet: widoczność statusu, sekwencyjny transport w Chat i uzgodnienie nieznanego skutku przed ponowieniem. Nie zakładaj niezależnego timera hosta.
+
+## Stabilność interaktywna
+INTERACTIVE-LIVENESS-V1: w Chat domyślnie jedno aktywne wywołanie zewnętrzne. Przed oczekiwaniem [WAIT_INTENT], przy rzeczywistych obserwacjach co 60 s [WAIT], po powrocie [OK]/[ERR]/[UNKNOWN]. Każdy komunikat z 🤖 [AP], świeżym czasem lub TIME_UNKNOWN i ASCII; domyślnie VERBOSE 4 / DEBUG 4. Nie obiecuj emisji podczas blokady hosta; uzgodnij nieznany skutek przed ponowieniem. 

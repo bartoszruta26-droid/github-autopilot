@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-2 — prywatny kandydat naprawczy
+
+- INTERACTIVE-LIVENESS-V1: w Chat domyślnie jedno aktywne wywołanie zewnętrzne. Przed oczekiwaniem [WAIT_INTENT], przy rzeczywistych obserwacjach co 60 s [WAIT], po powrocie [OK]/[ERR]/[UNKNOWN]. Każdy komunikat z 🤖 [AP], świeżym czasem lub TIME_UNKNOWN i ASCII; domyślnie VERBOSE 4 / DEBUG 4. Nie obiecuj emisji podczas blokady hosta; uzgodnij nieznany skutek przed ponowieniem. 
+- Lokalne pauzy CI z obserwacjami co 60 s i wypisywaniem na stderr; nie odpytywać dostawcy przed Retry-After. Zachowano budżet, checkpoint i dotychczasowe bramki wydania.
+- Akceptacja zachowania aplikacji ChatGPT wymaga osobnego testu hosta.
+
 # GitHub AutoPilot 0.43.3-1 — prywatny kandydat rozwojowy
 
 - DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, kolejne rozwojowe 4 × 12 × 12 × do 8; wspólny budżet 32 min, 180 s na commit, VERBOSE po każdym commicie.
