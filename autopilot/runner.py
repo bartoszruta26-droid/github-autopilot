@@ -17,7 +17,7 @@ import contextvars
 from autopilot.concurrency import exclusive_file_lock, session_state_key
 from autopilot.time_budget import DEFAULT_COMMAND_MINUTES, DEFAULT_COMMIT_SECONDS, start_budget
 from autopilot.ci_wait import wait_for_ci
-from autopilot.live_clock import timestamp
+from autopilot.verbose import two_line_message
 from autopilot.ci_diagnostics import diagnose_required_workflows
 
 _EXECUTOR_TIMEOUT = contextvars.ContextVar('executor_timeout', default=DEFAULT_COMMIT_SECONDS)
@@ -28,14 +28,15 @@ def stamp():
 
 
 def emit_ci_wait(event):
-    """Local stderr telemetry; keep stdout machine-readable."""
-    local = timestamp(event["observedAt"])["localTime"]
+    """Flush two-line local telemetry; keep stdout machine-readable."""
     status = event["status"]
     marker = {"WAIT_INTENT":"WAIT_INTENT","WAITING":"WAIT","WAIT_FINISHED":"WAIT_END"}[status]
     detail = (" elapsed=" + str(event["waitingSeconds"]) + "s"
               if "waitingSeconds" in event else "")
-    print(f"🤖 [AP] [{local}] [{marker}] [VERBOSE 4] GitHub CI{detail} "
-          f"[DEBUG 4] nextCheckAt={event['nextCheckAt']}", file=sys.stderr, flush=True)
+    body = f"GitHub CI{detail}; nextCheckAt={event['nextCheckAt']}"
+    ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
+    print(two_line_message(marker, body, observed_at=event["observedAt"], ansi=ansi),
+          file=sys.stderr, flush=True)
 
 
 def git(cwd, *args):

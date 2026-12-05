@@ -1,5 +1,6 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
+import unicodedata
 from autopilot.live_clock import timestamp, autopilot_marker
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
@@ -244,3 +245,37 @@ def presentation_batches(events, *, verbose=None, debug=None,
         previous = event
     flush()
     return {"levels": levels, "summary": summary, "batches": batches}
+
+
+_TWO_LINE_STYLES = {
+    "PLAN": ("VERBOSE", "36", "📋", "PLANOWANA PRACA"),
+    "WAIT_INTENT": ("VERBOSE", "36", "⏳", "PLANOWANE OCZEKIWANIE"),
+    "OK": ("DEBUG", "32", "✅", "WYKONANO"),
+    "ERR": ("DEBUG", "31", "❌", "BŁĄD"),
+    "WAIT": ("DEBUG", "33", "⏳", "OCZEKIWANIE"),
+    "WAIT_END": ("DEBUG", "32", "✅", "KONIEC OCZEKIWANIA"),
+    "BLOCKED": ("DEBUG", "33", "⚠️", "BLOKADA"),
+    "UNKNOWN": ("DEBUG", "90", "❔", "NIEZNANY WYNIK"),
+    "RETRY": ("DEBUG", "35", "🔄", "PONOWIENIE"),
+}
+
+
+def two_line_message(status, detail, *, observed_at=None, level=4,
+                     ansi=False, ascii_only=False):
+    """Render a trusted, redacted single-line detail; no raw provider payload."""
+    if (not isinstance(status, str) or status not in _TWO_LINE_STYLES
+            or type(level) is not int or not 0 <= level <= 4
+            or type(ansi) is not bool or type(ascii_only) is not bool
+            or not isinstance(detail, str) or not detail.strip() or len(detail) > 4096
+            or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
+        raise ValueError("Invalid safe telemetry message")
+    channel, color, icon, title = _TWO_LINE_STYLES[status]
+    local = timestamp(observed_at)["localTime"] or "TIME_UNKNOWN"
+    if ascii_only:
+        title = unicodedata.normalize("NFKD", title.replace("Ł", "L")).encode("ascii", "ignore").decode("ascii")
+    prefix = "[AP]" if ascii_only else "🤖 [AP]"
+    header = f"{prefix} [{local}] [{channel} {level}] [{status}] "
+    header += title if ascii_only else f"{icon} {title}"
+    if ansi:
+        return f"\x1b[{color}m{header}\x1b[0m\n\x1b[97m{detail}\x1b[0m"
+    return header + "\n" + detail

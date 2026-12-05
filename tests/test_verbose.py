@@ -241,3 +241,29 @@ class MandatoryTimestampTests(unittest.TestCase):
         for value in (1,"yes",None):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 diagnostic_message(event,ascii_only=value)
+
+
+class TwoLineTelemetryTests(unittest.TestCase):
+    def test_channels_and_two_lines(self):
+        from autopilot.verbose import two_line_message
+        for status, channel in (("PLAN","VERBOSE"),("WAIT_INTENT","VERBOSE"),("OK","DEBUG"),("ERR","DEBUG"),("WAIT","DEBUG"),("WAIT_END","DEBUG"),("UNKNOWN","DEBUG")):
+            with self.subTest(status=status):
+                head, body = two_line_message(status,"GitHub CI",observed_at="2026-12-05T12:00:00Z").splitlines()
+                self.assertIn(f"[{channel} 4] [{status}]",head)
+                self.assertIn("2026-12-05T13:00:00+01:00",head)
+                self.assertEqual(body,"GitHub CI")
+                self.assertNotIn("\x1b",head)
+
+    def test_color_resets_and_white_body(self):
+        from autopilot.verbose import two_line_message
+        head,body=two_line_message("ERR","failure",ansi=True).splitlines()
+        self.assertTrue(head.startswith("\x1b[31m"))
+        self.assertTrue(head.endswith("\x1b[0m"))
+        self.assertEqual(body,"\x1b[97mfailure\x1b[0m")
+
+    def test_untrusted_control_characters_rejected(self):
+        from autopilot.verbose import two_line_message
+        for detail in ("x\ny", "x\r", "x\x1b[31m", "x\u202ey", ""):
+            with self.subTest(detail=detail), self.assertRaises(ValueError):
+                two_line_message("OK",detail)
+        self.assertTrue(two_line_message("ERR","failure",ascii_only=True).isascii())
