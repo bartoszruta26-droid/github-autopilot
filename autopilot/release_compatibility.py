@@ -69,6 +69,14 @@ def evaluate(base_tree, head_tree, read, base, head):
         return issues
     try:
         prior = _manifest(read, base, MANIFEST)
+        prior_compat = _manifest(read, base, COMPAT)
+        if prior["name"] != prior_compat["name"]:
+            issues.append("BASE_PLUGIN_IDENTITY_MISMATCH")
+        if prior["version"] != prior_compat["version"]:
+            issues.append("BASE_MANIFEST_VERSION_MISMATCH")
+        if issues:
+            # There is no single reviewed package version to compare against.
+            return issues
         a = _manifest(read, head, MANIFEST)
         b = _manifest(read, head, COMPAT)
         if a["name"] != prior["name"] or b["name"] != a["name"]:

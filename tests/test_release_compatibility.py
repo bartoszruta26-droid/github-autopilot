@@ -73,3 +73,15 @@ class ReleaseCompatibilityTests(unittest.TestCase):
                     "0.43.3-6.rc", "0.43.3-6.1+build", "0.43.3-6.١"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _version(bad)
+
+    def test_inconsistent_base_manifest_versions_are_reported(self):
+        prior_codex = json.loads(self.prior[COMPAT])
+        prior_codex["version"] = "0.43.3-7"
+        self.prior[COMPAT] = json.dumps(prior_codex)
+        self.assertEqual(self.audit(), ["BASE_MANIFEST_VERSION_MISMATCH"])
+
+    def test_inconsistent_base_manifest_names_are_reported(self):
+        prior_codex = json.loads(self.prior[COMPAT])
+        prior_codex["name"] = "other-plugin"
+        self.prior[COMPAT] = json.dumps(prior_codex)
+        self.assertEqual(self.audit(), ["BASE_PLUGIN_IDENTITY_MISMATCH"])
