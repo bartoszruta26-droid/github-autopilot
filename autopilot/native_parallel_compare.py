@@ -76,7 +76,8 @@ def benchmark(backends, jobs, rows, unique, repeats):
         raise ValueError("Invalid repeats")
     if not isinstance(backends, dict) or not 1 <= len(backends) <= MAX_BACKENDS:
         raise ValueError("Invalid backend count")
-    if any(not isinstance(name, str) or not name or not callable(fn)
+    if any(not isinstance(name, str) or not name.strip() or len(name)>64
+           or any(ord(c)<32 or ord(c)==127 for c in name) or not callable(fn)
            for name, fn in backends.items()):
         raise ValueError("Invalid backend")
     frames = fixtures(jobs, rows, unique)
