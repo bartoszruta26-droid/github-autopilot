@@ -9,3 +9,6 @@ Pomocnik autopilot.benchmark.analyze_benchmark porównuje pary A/B z tym samym S
 
 ## 0.39.5-5
 Stosuj android-measurement.md do osobnego porównania FULL/MOBILE. Nie mieszaj go z A/B AutoPilot ani wynikami syntetycznymi; nie deklaruj rzeczywistej poprawy bez pomiarów.
+
+
+LIVENESS-CONTINUITY-V3: stosuj kanoniczny kontrakt host-execution-contract.md. Lokalna pętla wymaga niezależnego weryfikatora; nieznany efekt, niezweryfikowane CI lub niespełnione kryteria pozostają ACTIVE/VERIFY. Pomiary lokalne nie są pomiarami hosta. Nie kończ na samym odczycie, jeżeli istnieje autoryzowana gotowa jednostka.

@@ -193,6 +193,7 @@ def emit_profile_status(status, detail, observed_at):
     print(two_line_message(status, detail, observed_at=observed_at, ansi=ansi,
                           dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
           file=sys.stderr, flush=True)
+    return True
 
 
 def main(argv=None):
