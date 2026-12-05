@@ -1,0 +1,46 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from autopilot.circuit_breaker import inspect_breaker
+
+
+class CircuitBreakerTests(unittest.TestCase):
+    def call(self, sec=0, **kw):
+        base = datetime(2026,12,5,16,tzinfo=timezone.utc)
+        return inspect_breaker(**{"session_id":"s","provider":"GitHub",
+            "scope_id":"owner/repo:read","authorized":True,
+            "observed_at":(base+timedelta(seconds=sec)).isoformat(),**kw})
+
+    def test_three_distinct_failures_and_safe_probe(self):
+        row = None
+        for n in range(3):
+            result = self.call(n,snapshot=row,event="TRANSIENT",event_id=str(n))
+            row = result["snapshot"]
+        self.assertEqual(result["action"],"ISOLATE_PROVIDER")
+        self.assertEqual(self.call(61,snapshot=row)["action"],"WAIT_RETRY_AFTER")
+        self.assertEqual(self.call(62,snapshot=row)["action"],"SAFE_READ_PROBE")
+        with self.assertRaises(ValueError):
+            self.call(62,snapshot=row,event="SUCCESS",event_id="new")
+        result = self.call(62,snapshot=row,event="SUCCESS",event_id="new",probe=True)
+        self.assertEqual(result["snapshot"]["failures"],0)
+        self.assertEqual(result["snapshot"]["state"],"CLOSED")
+
+    def test_same_receipt_not_counted_twice(self):
+        row = self.call(event="TIMEOUT",event_id="a")["snapshot"]
+        self.assertEqual(self.call(10,snapshot=row,event="TIMEOUT",event_id="a")["snapshot"]["failures"],1)
+
+    def test_embargo_and_missing_retry_after(self):
+        row = self.call(event="RATE_LIMIT",event_id="a",retry_after_seconds=90)["snapshot"]
+        self.assertEqual(self.call(89,snapshot=row)["action"],"WAIT_RETRY_AFTER")
+        self.assertEqual(self.call(90,snapshot=row)["action"],"SAFE_READ_PROBE")
+        row = self.call(event="RATE_LIMIT",event_id="b")["snapshot"]
+        self.assertEqual(self.call(90,snapshot=row)["action"],"OBSERVE_RETRY_AFTER")
+
+    def test_denial_scope_clock_and_authorization(self):
+        row = self.call(event="ACCESS_DENIED",event_id="a")["snapshot"]
+        self.assertEqual(self.call(100,snapshot=row)["action"],"REVIEW_AUTHORIZATION")
+        with self.assertRaises(ValueError):
+            self.call(snapshot=row,provider="Replit")
+        with self.assertRaises(PermissionError):
+            self.call(snapshot=row,authorized=False)
+        self.assertEqual(self.call(-1,snapshot=row)["action"],"CLOCK_REGRESSED")
+        self.assertEqual(self.call(snapshot=row,observed_at=None)["action"],"OBSERVE_CLOCK")

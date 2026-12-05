@@ -1,0 +1,100 @@
+"""Advisory scoped circuit breaker for observed integration failures.
+
+No timer, network, automatic retry, authorization or shared host state.
+A caller persists the private snapshot and independently verifies observations.
+"""
+from datetime import timedelta
+from autopilot.time_budget import _instant
+from autopilot.initialization import _key
+from autopilot.concurrency import validate_session_id
+
+_FIELDS = {"sessionId", "provider", "scopeId", "state", "failures",
+           "lastObservedAt", "retryAt", "lastEventId"}
+_TRANSIENT = {"TRANSIENT", "TIMEOUT", "RATE_LIMIT"}
+
+
+def _identity(value):
+    validate_session_id(value)
+    return value
+
+
+def inspect_breaker(*, session_id, provider, scope_id, observed_at,
+                    authorized, snapshot=None, event=None, event_id=None,
+                    retry_after_seconds=None, probe=False):
+    """Return one advisory decision and the next scope-bound snapshot.
+
+    Only actual, distinct completed observations count as failures. An open
+    breaker permits a safe read probe, never a write. Permission denials are
+    not retried. Retry-After embargoes apply to all calls to this scope.
+    """
+    if any(type(x) is not bool for x in (authorized, probe)):
+        raise ValueError("Explicit authorization and probe observation required")
+    if not authorized:
+        raise PermissionError("Circuit inspection not authorized")
+    identity = {"sessionId": _identity(session_id), "provider": _key(provider),
+                "scopeId": _identity(scope_id)}
+    if (event is None) != (event_id is None):
+        raise ValueError("Observation identity and result must be paired")
+    if event not in (None, "SUCCESS", "TRANSIENT", "TIMEOUT", "RATE_LIMIT", "ACCESS_DENIED"):
+        raise ValueError("Invalid observed outcome")
+    if event_id is not None:
+        _identity(event_id)
+    if retry_after_seconds is not None and (event != "RATE_LIMIT"
+            or type(retry_after_seconds) is not int or not 1 <= retry_after_seconds <= 86400):
+        raise ValueError("Invalid observed Retry-After")
+    if snapshot is not None:
+        if (not isinstance(snapshot, dict) or set(snapshot) != _FIELDS
+                or any(snapshot[k] != v for k,v in identity.items())
+                or snapshot["state"] not in {"CLOSED","OPEN","DENIED","EMBARGO_UNKNOWN"}
+                or type(snapshot["failures"]) is not int or not 0 <= snapshot["failures"] <= 3):
+            raise ValueError("Invalid circuit snapshot")
+        previous = _instant(snapshot["lastObservedAt"])
+        retry = None if snapshot["retryAt"] is None else _instant(snapshot["retryAt"])
+        if (snapshot["state"] == "OPEN") != (retry is not None):
+            raise ValueError("Inconsistent circuit retry instant")
+        if snapshot["lastEventId"] is not None:
+            _identity(snapshot["lastEventId"])
+    else:
+        previous = retry = None
+    def output(action, row):
+        return {"action":action,"snapshot":None if row is None else dict(row)}
+    if observed_at is None:
+        return output("OBSERVE_CLOCK", snapshot)
+    now = _instant(observed_at)
+    if previous is not None and now < previous:
+        return output("CLOCK_REGRESSED", snapshot)
+    row = dict(snapshot) if snapshot is not None else {
+        **identity,"state":"CLOSED","failures":0,"lastObservedAt":now.isoformat(),
+        "retryAt":None,"lastEventId":None}
+    row["lastObservedAt"] = now.isoformat()
+    state = row["state"]
+    if state == "DENIED":
+        return output("REVIEW_AUTHORIZATION",row)
+    if state == "EMBARGO_UNKNOWN":
+        # A later independently observed rate-limit receipt can establish the embargo.
+        if event != "RATE_LIMIT" or retry_after_seconds is None or event_id == row["lastEventId"]:
+            return output("OBSERVE_RETRY_AFTER",row)
+    elif state == "OPEN":
+        if now < retry:
+            return output("WAIT_RETRY_AFTER",row)
+        if event is not None and not probe:
+            raise ValueError("Only a safe read probe may resolve open circuit")
+    if event_id is not None and event_id != row["lastEventId"]:
+        row["lastEventId"] = event_id
+        if event == "ACCESS_DENIED":
+            row.update(state="DENIED",retryAt=None)
+            return output("REVIEW_AUTHORIZATION",row)
+        if event == "SUCCESS":
+            row.update(state="CLOSED",failures=0,retryAt=None)
+        elif event in _TRANSIENT:
+            row["failures"] = min(3,row["failures"]+1)
+            if event == "RATE_LIMIT" and retry_after_seconds is None:
+                row.update(state="EMBARGO_UNKNOWN",retryAt=None)
+                return output("OBSERVE_RETRY_AFTER",row)
+            if event == "RATE_LIMIT" or row["failures"] == 3:
+                delay = retry_after_seconds if event == "RATE_LIMIT" else 60
+                row.update(state="OPEN",retryAt=(now+timedelta(seconds=delay)).isoformat())
+                return output("WAIT_RETRY_AFTER" if event == "RATE_LIMIT" else "ISOLATE_PROVIDER",row)
+    if row["state"] == "OPEN":
+        return output("SAFE_READ_PROBE",row)
+    return output("AVAILABLE_FOR_POLICY_CHECK",row)
