@@ -101,8 +101,8 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
     def measure(operation):
         return profiler.measure('local',operation) if profiler is not None else nullcontext()
     def measured_report(status,detail,when):
-        report(status,detail,when)
-        if profiler is not None:
+        emitted=report(status,detail,when)
+        if profiler is not None and emitted is True:
             profiler.local_emission()
     reporter=measured_report if report is not None else None
     verified=[]

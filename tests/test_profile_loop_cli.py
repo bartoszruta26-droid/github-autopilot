@@ -1,0 +1,51 @@
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from autopilot.profile_loop_cli import main, make_local_verifier
+from autopilot.time_budget import start_budget
+
+START="2026-12-05T12:00:00Z"
+
+
+class ProfileLoopCLITests(unittest.TestCase):
+    def test_plan_and_explicit_later_commit_limit(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)
+            roadmap=path/"roadmap.json"
+            roadmap.write_text('{"roadmap":[],"repairIds":[]}')
+            args=["--repo","o/r","--worktree",cwd,"--checkpoint",str(path/"checkpoint.json"),
+                  "--roadmap",str(roadmap),"--later-commits","12"]
+            import io
+            with patch("autopilot.profile_loop_cli.run_profile_loop",return_value={"status":"PLAN_ONLY"}) as loop, \
+                    patch("sys.stdout",io.StringIO()),patch("sys.stderr",io.StringIO()):
+                self.assertEqual(main(args),0)
+                self.assertEqual(loop.call_args.kwargs["later_commits"],12)
+                self.assertFalse(loop.call_args.kwargs["execute"])
+                self.assertEqual(main(args+["--verify-executable","/missing"]),2)
+                loop.assert_called_once()
+
+    @unittest.skipUnless(os.name=="posix","POSIX verifier executable required")
+    def test_verifier_uses_minimal_bound_request_and_explicit_budget(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)/"verifier"
+            path.write_text("#!/bin/sh\nexit 0\n")
+            path.chmod(0o700)
+            cp={"repository":"o/r","branch":"work","head":"a"*40,"checkpointRevision":2,
+                "sessionId":"s","timeBudget":start_budget(START,minutes=32),
+                "tasks":[{"id":"a","operationKey":"key","commitSha":"a"*40,"acceptance":["criterion"]},
+                         {"id":"private-other","acceptance":["private"]}]}
+            with patch.dict(os.environ,{"AUTOPILOT_EXECUTOR":str(path)}):
+                with self.assertRaises(ValueError):
+                    make_local_verifier(path,worktree=cwd)
+            with patch.dict(os.environ,{"AUTOPILOT_EXECUTOR":""}), \
+                    patch("autopilot.profile_loop_cli.run_local_worker",return_value="null") as worker:
+                verifier=make_local_verifier(path,worktree=cwd,clock=lambda:START)
+                self.assertIsNone(verifier(cp,"a"))
+                req=json.loads(worker.call_args.kwargs["prompt"])["request"]
+                self.assertEqual(req["taskId"],"a")
+                self.assertEqual(req["deadlineAt"],cp["timeBudget"]["deadlineAt"])
+                self.assertNotIn("private-other",repr(req))
+                self.assertEqual(worker.call_args.kwargs["timeout_seconds"],180)

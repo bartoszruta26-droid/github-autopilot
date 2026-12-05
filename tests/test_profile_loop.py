@@ -97,9 +97,13 @@ class ProfileLoopTests(unittest.TestCase):
     def test_real_loop_measurement_separates_units_and_verifier(self):
         from autopilot.operation_profiler import OperationProfiler
         profiler=OperationProfiler()
+        emitted=[]
+        def reporter(*args):
+            emitted.append(args)
+            return True
         with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
             result=self.run_loop(verify_effect=self.receipt,verification_authorized=True,
-                                 profiler=profiler,report=lambda *args:None)
+                                 profiler=profiler,report=reporter)
         self.assertEqual(result["status"],"COMPLETE")
         metrics=result["localMeasurements"]
         self.assertFalse(metrics["hostEvidenceReady"])
@@ -108,3 +112,11 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(rows["independent-verification"]["count"],2)
         self.assertEqual(rows["checkpoint-acceptance"]["count"],2)
         self.assertGreaterEqual(rows["profile-unit"]["count"],3)
+
+
+    def test_unacknowledged_reporting_never_claims_local_emission(self):
+        from autopilot.operation_profiler import OperationProfiler
+        profiler=OperationProfiler()
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=self.run_loop(profiler=profiler,report=lambda *args:None)
+        self.assertIsNone(result["localMeasurements"]["firstLocalEmissionMs"])
