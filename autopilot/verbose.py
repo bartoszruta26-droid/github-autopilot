@@ -149,7 +149,7 @@ def message_marker(status=None, *, ascii_only=False):
     return identity + " " + status_marker(status, ascii_only=ascii_only)
 
 
-def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False):
+def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False, dark_background=False):
     """Render only validated diagnostic fields; never echo raw payloads.
 
     Filtering delivery is the caller's responsibility. Level 4 exposes all
@@ -187,7 +187,7 @@ def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False):
               "WAITING": "WAIT", "SKIPPED": "SKIP", "BLOCKED": "BLOCKED",
               "RETRY": "RETRY", "CACHE_HIT": "CACHE", "UNKNOWN": "UNKNOWN"}[row["status"]]
     return two_line_message(marker, " | ".join(parts[1:]), observed_at=row["observedAt"],
-                            level=level, ascii_only=ascii_only, ansi=ansi)
+                            level=level, ascii_only=ascii_only, ansi=ansi, dark_background=dark_background)
 
 
 # Only known read operations are eligible. Unknown operations, even ones
@@ -268,11 +268,11 @@ _TWO_LINE_STYLES = {
 
 
 def two_line_message(status, detail, *, observed_at=None, level=4,
-                     ansi=False, ascii_only=False):
+                     ansi=False, ascii_only=False, dark_background=False):
     """Render a trusted, redacted single-line detail; no raw provider payload."""
     if (not isinstance(status, str) or status not in _TWO_LINE_STYLES
             or type(level) is not int or not 0 <= level <= 4
-            or type(ansi) is not bool or type(ascii_only) is not bool
+            or type(ansi) is not bool or type(ascii_only) is not bool or type(dark_background) is not bool
             or not isinstance(detail, str) or not detail.strip() or len(detail) > 4096
             or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
         raise ValueError("Invalid safe telemetry message")
@@ -284,5 +284,6 @@ def two_line_message(status, detail, *, observed_at=None, level=4,
     header = f"{prefix} [{local}] [{channel} {level}] [{status}] "
     header += title if ascii_only else f"{icon} {title}"
     if ansi:
-        return f"\x1b[{color}m{header}\x1b[0m\n\x1b[97m{detail}\x1b[0m"
+        foreground = "\x1b[97m" if dark_background else "\x1b[39m"
+        return f"\x1b[{color}m{header}\x1b[0m\n{foreground}{detail}\x1b[0m"
     return header + "\n" + detail

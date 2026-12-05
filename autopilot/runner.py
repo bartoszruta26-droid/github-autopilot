@@ -37,7 +37,8 @@ def emit_ci_wait(event):
     if marker == "WAIT_END":
         body += "; CI result not yet verified"
     ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
-    print(two_line_message(marker, body, observed_at=event["observedAt"], ansi=ansi),
+    print(two_line_message(marker, body, observed_at=event["observedAt"], ansi=ansi,
+                           dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
           file=sys.stderr, flush=True)
 
 

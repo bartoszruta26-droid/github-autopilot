@@ -256,7 +256,7 @@ class TwoLineTelemetryTests(unittest.TestCase):
 
     def test_color_resets_and_white_body(self):
         from autopilot.verbose import two_line_message
-        head,body=two_line_message("ERR","failure",ansi=True).splitlines()
+        head,body=two_line_message("ERR","failure",ansi=True,dark_background=True).splitlines()
         self.assertTrue(head.startswith("\x1b[31m"))
         self.assertTrue(head.endswith("\x1b[0m"))
         self.assertEqual(body,"\x1b[97mfailure\x1b[0m")
@@ -280,7 +280,7 @@ class TwoLineTelemetryTests(unittest.TestCase):
             self.assertNotIn("[VERBOSE",header)
         event=debug_event(sequence=1,stage="CI",status="FAILURE",code="OBSERVED",
                           attempted=True,attempt=1)
-        self.assertTrue(diagnostic_message(event,ansi=True).splitlines()[1].startswith("\x1b[97m"))
+        self.assertTrue(diagnostic_message(event,ansi=True,dark_background=True).splitlines()[1].startswith("\x1b[97m"))
 
     def test_wait_end_does_not_report_ci_success(self):
         import io
@@ -292,3 +292,13 @@ class TwoLineTelemetryTests(unittest.TestCase):
                           "nextCheckAt":"2026-12-05T12:00:00Z"})
         self.assertIn("[DEBUG 4] [WAIT_END]",out.getvalue())
         self.assertIn("CI result not yet verified",out.getvalue())
+
+
+    def test_unknown_terminal_background_uses_default_foreground(self):
+        from autopilot.verbose import two_line_message
+        self.assertEqual(two_line_message("OK","detail",ansi=True).splitlines()[1],
+                         "\x1b[39mdetail\x1b[0m")
+        self.assertEqual(two_line_message("OK","detail",ansi=True,dark_background=True).splitlines()[1],
+                         "\x1b[97mdetail\x1b[0m")
+        with self.assertRaises(ValueError):
+            two_line_message("OK","detail",dark_background=1)
