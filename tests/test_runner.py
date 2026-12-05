@@ -196,7 +196,7 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse((self.root / ".git/state").exists())
 
     def test_tracked_state_file_is_not_overwritten(self):
-        self.state.mkdir()
+        self.state.mkdir(mode=0o700)
         original = "committed fixture\n"
         (self.state / "report.json").write_text(original)
         self.git("add", "state/report.json")
@@ -321,7 +321,7 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(state.exists())
 
     def test_dry_run_cannot_overwrite_tracked_private_state(self):
-        self.state.mkdir()
+        self.state.mkdir(mode=0o700)
         report=self.state/"report.json"
         report.write_text("tracked")
         report.chmod(0o600)
@@ -337,7 +337,7 @@ class RunnerTests(unittest.TestCase):
             target=root/"target"
             target.write_text("preserve")
             target.chmod(0o600)
-            state=root/"state";state.mkdir()
+            state=root/"state";state.mkdir(mode=0o700)
             p=state/"report.json"
             for kind in ("symlink","hardlink","readable"):
                 if kind=="symlink":p.symlink_to(target)

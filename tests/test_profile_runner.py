@@ -262,3 +262,19 @@ class ProfileRunnerTests(unittest.TestCase):
                 expected_operation_key=active["tasks"][0]["operationKey"],
                 observed_at=START,authorized=True)
         self.assertEqual(load_checkpoint_file(self.path),active)
+
+    def test_executor_cannot_replace_private_directory_with_copied_claim(self):
+        import shutil
+        backup = self.state.with_name("original-state")
+        def executor(prompt, cwd):
+            self.state.rename(backup)
+            shutil.copytree(backup, self.state)
+            (cwd / "README.md").write_text("changed")
+            return {"summary":"edit", "changed":True}
+        with patch("autopilot.profile_runner.invoke", side_effect=executor):
+            with self.assertRaisesRegex(ValueError, "replaced"):
+                self.call(execute=True)
+        self.assertEqual(git(self.worktree, "rev-parse", "HEAD"), self.head)
+        original = load_checkpoint_file(backup / "checkpoint.json")
+        self.assertEqual(original["tasks"][0]["state"], "ACTIVE")
+

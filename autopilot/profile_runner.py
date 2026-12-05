@@ -25,13 +25,13 @@ from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
 from autopilot.verbose import two_line_message
 
 
-def _private_scope(worktree, path, repository):
+def _private_scope(worktree, path, repository, *, expected_identity=None):
     if path.name != "checkpoint.json" or path != path.resolve():
         raise ValueError("Expected private checkpoint.json without symlink traversal")
     info = path.parent.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError("Expected owner-only checkpoint directory")
-    _check_state_location(worktree, path.parent)
+    _check_state_location(worktree, path.parent, expected_identity=expected_identity)
     cp = load_checkpoint_file(path)
     ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
     if (cp.get("repository") != repository or not ref.startswith("refs/heads/")
@@ -75,7 +75,10 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
     path = Path(checkpoint).absolute()
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
     with exclusive_file_lock(git_dir / "autopilot-run"):
-        cp, ref = _private_scope(worktree, path, repository)
+        identity = _check_state_location(worktree, path.parent)
+        if identity is None:
+            raise ValueError("Expected existing private checkpoint directory")
+        cp, ref = _private_scope(worktree, path, repository, expected_identity=identity)
         head = git(worktree, "rev-parse", "HEAD")
         if changes(worktree):
             raise RuntimeError("Dirty worktree requires reconciliation")
@@ -87,7 +90,7 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
             status = "WAIT" if decision["action"] in {"VERIFY_REMOTE", "RECONCILE_ACTIVE", "RECONCILE_HEAD", "VERIFY_EXISTING"} else "OK"
             emit(status, "Observed selector decision: " + decision["action"] + "; no executor invoked")
             return decision
-        cp, current_ref = _private_scope(worktree, path, repository)
+        cp, current_ref = _private_scope(worktree, path, repository, expected_identity=identity)
         revision = cp.get("checkpointRevision", 0)
         if (revision != decision["checkpointRevision"] or cp["head"] != head
                 or current_ref != ref or git(worktree, "rev-parse", "HEAD") != head):
@@ -117,8 +120,8 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         task = next(row for row in claimed["tasks"] if row["id"] == decision["taskId"])
         if task["state"] != "READY" or task.get("attempts", 0) >= 3:
             raise RuntimeError("Selected task is no longer claimable")
-        identity = [repository, ref, cp.get("sessionId"), task["id"]]
-        key = hashlib.sha256(json.dumps(identity, ensure_ascii=True,
+        operation_identity = [repository, ref, cp.get("sessionId"), task["id"]]
+        key = hashlib.sha256(json.dumps(operation_identity, ensure_ascii=True,
                              separators=(",", ":")).encode("ascii")).hexdigest()
         task.setdefault("operationKey", "profile:" + key)
         task["state"] = "ACTIVE"
@@ -143,7 +146,7 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         if remaining < 1:
             # This process has not called invoke. Only release the claim if
             # its durable identity and the clean worktree still agree.
-            _check_state_location(worktree, path.parent)
+            _check_state_location(worktree, path.parent, expected_identity=identity)
             if (load_checkpoint_file(path) != claimed
                     or git(worktree, "rev-parse", "HEAD") != head
                     or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref
@@ -181,7 +184,7 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         if (git(worktree, "rev-parse", "HEAD") != head
                 or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
             raise RuntimeError("Executor changed HEAD or branch")
-        _check_state_location(worktree, path.parent)
+        _check_state_location(worktree, path.parent, expected_identity=identity)
         # Re-read the claim before staging or creating a commit.
         if load_checkpoint_file(path) != claimed:
             raise RuntimeError("Claim changed during execution")
@@ -201,7 +204,7 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                 raise RuntimeError("Unexpected local commit parent")
         if changes(worktree) or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref:
             raise RuntimeError("Local effect requires reconciliation")
-        _check_state_location(worktree, path.parent)
+        _check_state_location(worktree, path.parent, expected_identity=identity)
         updated = advance_revision(claimed, claimed["checkpointRevision"])
         row = next(item for item in updated["tasks"] if item["id"] == task["id"])
         row["state"] = "VERIFY"
