@@ -1,0 +1,144 @@
+"""Advisory V2 pass selection over an authoritative, already authorized queue.
+
+No task creation, mutation, timer or host execution. A caller supplies the
+ordered roadmap, verified checkpoint, observed commit counts for this pass,
+and fresh clock. Keep all pass decisions under the same checkpoint lock.
+"""
+from autopilot.checkpoint import validate_checkpoint
+from autopilot.continuity import decide_run
+from autopilot.time_budget import observe_budget, commit_admission
+
+DEFAULT_VERSIONS=4
+DEFAULT_WORKS=12
+DEFAULT_TASKS=12
+DEFAULT_COMMITS=8
+
+
+def _positive(value, ceiling=10000):
+    if type(value) is not int or not 1<=value<=ceiling:
+        raise ValueError("Invalid profile bound")
+    return value
+
+
+def _key(value):
+    if not isinstance(value,str) or not value.strip() or len(value)>256:
+        raise ValueError("Invalid roadmap identity")
+    return value
+
+
+def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
+                      observed_head, observed_at, commit_counts=None,
+                      versions=DEFAULT_VERSIONS, works=DEFAULT_WORKS,
+                      tasks=DEFAULT_TASKS, commits=DEFAULT_COMMITS,
+                      reserve_seconds=10, blocked_tasks=(),
+                      confirmed_operations=()):
+    """Select one safe next action without resetting the command deadline.
+
+    roadmap is an ordered list of (version, work, task ID) triples covering
+    the existing checkpoint. Version and work labels must form contiguous
+    groups; completed tasks are never selected. Count targets are admission
+    bounds for a pass, not permission to create new work or skip a dependency.
+    An exhausted batch with remaining work is not COMPLETE.
+    """
+    validate_checkpoint(checkpoint)
+    _positive(pass_number,1000000)
+    for n in (versions,works,tasks,commits):
+        _positive(n)
+    if "timeBudget" not in checkpoint:
+        raise ValueError("Timed profile requires the original command budget")
+    by_id={row["id"]:row for row in checkpoint["tasks"]}
+    if not isinstance(roadmap,(list,tuple)) or len(roadmap)!=len(by_id):
+        raise ValueError("Roadmap must cover existing tasks exactly")
+    ids=set()
+    seen_versions=set()
+    seen_works=set()
+    previous_version=previous_work=None
+    ordered=[]
+    for row in roadmap:
+        if not isinstance(row,(list,tuple)) or len(row)!=3:
+            raise ValueError("Expected roadmap version/work/task triple")
+        version,work,task=map(_key,row)
+        if task not in by_id or task in ids:
+            raise ValueError("Unknown or duplicate roadmap task")
+        if version!=previous_version:
+            if version in seen_versions:
+                raise ValueError("Noncontiguous roadmap version")
+            seen_versions.add(version)
+            previous_version=version
+            previous_work=None
+        if work!=previous_work:
+            key=(version,work)
+            if key in seen_works:
+                raise ValueError("Noncontiguous roadmap work")
+            seen_works.add(key)
+            previous_work=work
+        ids.add(task)
+        ordered.append((version,work,task))
+    if ids!=set(by_id):
+        raise ValueError("Incomplete roadmap inventory")
+    for group in (repair_ids,blocked_tasks):
+        if (not isinstance(group,(list,tuple,set,frozenset))
+                or any(not isinstance(k,str) or k not in by_id for k in group)
+                or len(set(group))!=len(group)):
+            raise ValueError("Invalid profile task IDs")
+    if commit_counts is None:
+        commit_counts={}
+    if (not isinstance(commit_counts,dict) or any(
+            key not in by_id or type(count) is not int or count<0
+            for key,count in commit_counts.items())):
+        raise ValueError("Invalid observed commit counts")
+    observation=observe_budget(checkpoint["timeBudget"],observed_at,reserve_seconds=reserve_seconds)
+    phase="REPAIR" if pass_number==1 else "DEVELOPMENT"
+    remaining=[row for row in ordered if by_id[row[2]]["state"]!="DONE"]
+    repair_remaining=[row[2] for row in remaining if row[2] in repair_ids]
+    selected=[]
+    if phase=="REPAIR":
+        selected=repair_remaining
+    else:
+        version_slots={}
+        work_slots={}
+        for version,work,task in remaining:
+            if version not in version_slots:
+                if len(version_slots)>=versions:
+                    continue
+                version_slots[version]=set()
+            if work not in version_slots[version]:
+                if len(version_slots[version])>=works:
+                    continue
+                version_slots[version].add(work)
+            key=(version,work)
+            count=work_slots.get(key,0)
+            if count>=tasks:
+                continue
+            work_slots[key]=count+1
+            selected.append(task)
+    selected_set=set(selected)
+    excluded=set(by_id)-selected_set
+    capped={key for key in selected if commit_counts.get(key,0)>=commits}
+    effective_blocked=excluded|capped|set(blocked_tasks)
+    decision=decide_run(checkpoint,observed_head=observed_head,
+                        observed_at=observed_at,reserve_seconds=reserve_seconds,
+                        blocked_tasks=sorted(effective_blocked),
+                        confirmed_operations=confirmed_operations)
+    action=decision["action"]
+    # Reconciliation/verification deliberately remains higher priority than
+    # pass selection or the count of previously committed changes.
+    if observation["state"]!="RUNNING" and action=="EXECUTE":
+        action="TIME_DRAIN" if observation["state"]=="DRAIN" else observation["state"]
+    if action=="PLAN_NEXT_GOAL":
+        if not remaining:
+            action="COMPLETE"
+        elif phase=="REPAIR" and not repair_remaining:
+            action="NEXT_PASS"
+        elif capped and selected_set<=capped:
+            action="NEXT_PASS" if phase=="DEVELOPMENT" else "REVIEW_REPAIR_BLOCKERS"
+        else:
+            action="REVIEW_REPAIR_BLOCKERS" if phase=="REPAIR" else "REVIEW_BATCH_BLOCKERS"
+    admission=commit_admission(checkpoint["timeBudget"],observed_at,
+                                reserve_seconds=reserve_seconds)
+    return {**decision,"action":action,"terminal":action in ("COMPLETE","TIME_END","TIME_DRAIN","USER_STOP","HOST_LIMIT"),
+            "passNumber":pass_number,"phase":phase,"selectedTaskIds":selected,
+            "repairRemaining":repair_remaining,"cappedTaskIds":sorted(capped),
+            "nextPassNumber":pass_number+1 if action=="NEXT_PASS" else None,
+            "budget":observation["budget"],"commitTimeoutSeconds":admission["timeoutSeconds"] if action=="EXECUTE" else 0,
+            "reportAfterCommit":True,"profile":"DEFAULT-PROFILE-V2"}
