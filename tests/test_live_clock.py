@@ -82,6 +82,20 @@ class CooperativeHeartbeatTests(unittest.TestCase):
             stamp = r["marker"]["localTime"]
             self.assertEqual(r["marker"]["text"], f"🤖 [AP] [{stamp}] [TIME]")
 
+    def test_fall_back_repeat_has_distinct_explicit_offsets(self):
+        from autopilot.live_clock import heartbeat_due
+        start = "2026-10-25T00:00:00Z"
+        for observed, expected in (
+                ("2026-10-25T00:30:00Z", "2026-10-25T02:30:00+02:00"),
+                ("2026-10-25T01:30:00Z", "2026-10-25T02:30:00+01:00")):
+            with self.subTest(observed=observed):
+                result = heartbeat_due(started_at=start, last_emitted_at=None,
+                                       last_observed_at=start, observed_at=observed)
+                self.assertEqual(result["marker"]["text"], f"🤖 [AP] [{expected}] [TIME]")
+                budget = start_budget(start, minutes=120)
+                marker = time_marker(budget, observed, ascii_only=True)["marker"]
+                self.assertEqual(marker["text"], f"[AP] [{expected}] [TIME]")
+
     def test_actual_message_resets_gap_not_observation(self):
         r=self.due("2026-12-04T16:01:00Z",last_emitted_at="2026-12-04T16:00:40Z",
                    last_observed_at="2026-12-04T16:00:50Z")
