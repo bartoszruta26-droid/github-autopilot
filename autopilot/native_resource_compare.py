@@ -2,7 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import ctypes
-import hashlib
+import math
 import json
 import os
 from pathlib import Path
@@ -14,17 +14,22 @@ from autopilot.native_compare import summarize
 from autopilot.native_ffi import NativeIdentity
 from autopilot.native_ffi_compare import differential, boundary
 from autopilot.native_identity import canonicalize_frame, canonicalize_frame_memoized
-from autopilot.native_parallel_compare import fixtures, verified_batch
+from autopilot.native_parallel_compare import fixtures, verified_batch, fixture_digest
 
 WORKLOADS={"small":(27,27,3),"large":(27,2700,270)}
 
 def snapshot():
     r=resource.getrusage(resource.RUSAGE_SELF)
-    return r.ru_utime+r.ru_stime,r.ru_maxrss
+    cpu=r.ru_utime+r.ru_stime
+    if not math.isfinite(cpu) or cpu<0 or type(r.ru_maxrss) is not int or r.ru_maxrss<=0:
+        raise RuntimeError("Invalid resource observation")
+    return cpu,r.ru_maxrss
 
 def measure_resources(fn, dimensions, workers, repeats):
     if platform.system()!="Linux":
         raise RuntimeError("RSS units only defined here for Linux")
+    if not callable(fn):
+        raise ValueError("Callable backend required")
     affinity=len(os.sched_getaffinity(0))
     if type(workers) is not int or workers not in (1,4) or workers>affinity or type(repeats) is not int or not 11<=repeats<=31:
         raise ValueError("Invalid worker count or sample budget")
@@ -55,14 +60,15 @@ def measure_resources(fn, dimensions, workers, repeats):
             pool.shutdown(wait=True)
         shutdown=time.perf_counter_ns()-start
     _,peak=snapshot()
-    if cpu_after<cpu_before or peak<initial_peak:
+    if (not all(math.isfinite(x) and x>=0 for x in (cpu_before,cpu_after))
+        or cpu_after<cpu_before or peak<initial_peak or warmup<=0 or shutdown<0):
         raise RuntimeError("Invalid resource observation")
     stats=summarize(samples)
     return {"framesPerBatch":dimensions[0],"rowsPerFrame":dimensions[1],
             "uniquePerFrame":dimensions[2],"workers":workers,
             "mode":"serial" if workers==1 else "persistent",
             "timings":stats,"medianVerifiedFramesPerSecond":dimensions[0]*1e9/stats["medianNs"],
-            "fixtureSha256":hashlib.sha256(b"".join(frames)).hexdigest(),
+            "fixtureSha256":fixture_digest(frames),
             "equivalent":True,"startupAndWarmupNs":warmup,"shutdownNs":shutdown,
             "cpuSeconds":cpu_after-cpu_before,"initialPeakRssKiB":initial_peak,
             "peakRssKiB":peak,"rssScope":"whole isolated Linux process, includes interpreter, library and fixtures",
@@ -102,6 +108,8 @@ def main():
         lib=NativeIdentity(args.library,expected_sha256=args.sha256)
         fn=lib.canonicalize
         if args.backend=="optimized":
+            if arch not in ("aarch64","x86_64"):
+                raise RuntimeError("Unverified optimized architecture")
             cap=lib.lib.apnc_neon_scan_capabilities if arch=="aarch64" else lib.lib.apnc_experimental_scan_capabilities
             cap.argtypes=[];cap.restype=ctypes.c_uint
             capabilities=cap()

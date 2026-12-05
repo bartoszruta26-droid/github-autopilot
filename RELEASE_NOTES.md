@@ -1,3 +1,17 @@
+# GitHub AutoPilot 0.43.3-1 — prywatny kandydat rozwojowy
+
+- DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, kolejne rozwojowe 4 × 12 × 12 × do 8; wspólny budżet 32 min, 180 s na commit, VERBOSE po każdym commicie.
+- HOST-EXECUTION-CONTRACT-V6: wspólne instrukcje dla Chat, Work i harmonogramów, migracja V2/V3 bez zmiany zakresu, domyślne 40 odczytów CI i maksymalnie 35 min w granicach pierwotnego terminu, trzy próby przejściowego błędu, odrębne błędy checkpointu.
+- Zintegrowane kandydaty PR #183 i #184: lokalny runner, ograniczony transport gh GET, odczyt GitHub Actions, uwierzytelniony smoke, dowody natywne PGO/LTO, archiwa i audio. Nie deklaruje pełnej akceptacji stabilnej wersji, natywnego transportu MCP ani działania hosta przez 32 min.
+- Wymagane CI dokładnego drzewa, niezależna weryfikacja pakietu i jawna autoryzacja aktualizacji prywatnego wydania. Nie zmieniono aktywnych harmonogramów.
+
+# GitHub AutoPilot 0.42.1-1 — prywatny kandydat rozwojowy
+
+- Zintegrowane poprawki AP-105–112 i AP-111 z PR #161–162; bounded evidence, stable executable and FFI snapshots, wspólny korpus testowy oraz metadane kompilacji.
+- PR #163–164: plan CI-WAIT-RESUME i synchroniczny lokalny moduł z callbackami, sześć testów kontraktu; CI poprzedniego kandydata 47490424570 SUCCESS.
+- Instrukcje hosta: pauza 15/30/60 s, maks. 12 odczytów, Retry-After, zachowanie terminu, checkpoint i powrót do kolejki po niezależnej weryfikacji. Integracja rzeczywistego wykonawcy/runnera oraz test hosta pozostają otwarte. Nie deklaruje pracy w tle.
+- Wymagane CI dokładnego drzewa, weryfikacja pakietu i prywatna aktualizacja; pełna akceptacja stabilnego 0.42.1 niepotwierdzona.
+
 # GitHub AutoPilot 0.42.0-2 — prywatny kandydat rozwojowy
 
 - Naprawa brakującego znacznika czasu w renderowaniu diagnostyki dla DEBUG 0–4; test RED na ff8b60741d654f63fac812ebc12ca0eb8ccef677, GREEN na f59bb920d0ca9ebcaafda39f5067b911c43b8c9a (CI 47437882048).

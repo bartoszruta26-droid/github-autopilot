@@ -1,4 +1,7 @@
 # Raportowanie 0.22
+
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+
 Domyślnie VERBOSE 4 i DEBUG 4. Rozpoznawaj jawne polecenia VERBOSE 0–4, także w trakcie sesji; ostatni jawny wybór ma pierwszeństwo. Samo VERBOSE oznacza VERBOSE 4, MOBILE-VERBOSE oznacza VERBOSE 1.
 - VERBOSE 0: raport końcowy i krytyczne błędy.
 - VERBOSE 1: MOBILE-VERBOSE, komunikaty w punktach kontrolnych, do trzech krótkich zdań, bez dużych tabel.

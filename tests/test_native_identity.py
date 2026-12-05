@@ -101,3 +101,29 @@ class NativeIdentityReferenceTests(unittest.TestCase):
                 encode_identities([row])
         with self.assertRaises(ValueError):
             encode_identities(good for _ in range(MAX_ROWS+1))
+
+
+    def test_identity_experiment_uses_shared_corpus(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from autopilot.native_identity_check import differential
+        frames=[MAGIC, MAGIC+row(path="Łódź.py".encode()),b"INVALID"]
+        def respond(binary,frame):
+            try:
+                result=canonicalize_frame(frame)
+            except ValueError:
+                return SimpleNamespace(returncode=2,stdout=b"")
+            return SimpleNamespace(returncode=0,stdout=result)
+        with patch("autopilot.native_compare.fixtures",return_value=iter(frames)), \
+             patch("autopilot.native_identity_check.invoke",side_effect=respond) as run:
+            self.assertEqual(differential("fixture"),len(frames))
+            self.assertEqual(run.call_count,len(frames))
+
+    def test_identity_benchmark_preflights_parameters(self):
+        from unittest.mock import patch
+        from autopilot.native_identity_check import benchmark
+        with patch("autopilot.native_identity_check.invoke") as run:
+            for n,u,r in ((True,1,1),(1,0,1),(MAX_ROWS+1,1,1),(1,1,101),(1,1,0)):
+                with self.assertRaises(ValueError):
+                    benchmark("fixture",n,u,r)
+            run.assert_not_called()
