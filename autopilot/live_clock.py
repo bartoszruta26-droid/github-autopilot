@@ -17,6 +17,13 @@ def autopilot_marker(*, ascii_only=False):
     return "[AP]" if ascii_only else "🤖"
 
 
+def message_prefix(local_time, *, ascii_only=False):
+    """Render the common clock field without substituting an invented time."""
+    identity = autopilot_marker(ascii_only=ascii_only)
+    prefix = identity if ascii_only else identity + " [AP]"
+    return f"{prefix} [{local_time or 'TIME_UNKNOWN'}]"
+
+
 def timestamp(observed_at, *, zone=DEFAULT_ZONE):
     """Normalize observed instants; an unavailable clock is explicit."""
     if observed_at is None:
@@ -50,8 +57,8 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
-    prefix = autopilot_marker(ascii_only=ascii_only) + (" [TIME] " if ascii_only else " 🕒 ")
-    result["marker"] = {**stamp, "text": prefix + stamp["localTime"],
+    prefix = message_prefix(stamp["localTime"], ascii_only=ascii_only)
+    result["marker"] = {**stamp, "text": prefix + " [TIME]",
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
@@ -82,7 +89,7 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     if gap < interval_seconds:
         return result
     stamp = timestamp(observed_at)
-    prefix = "[AP]" if ascii_only else "🤖 [AP]"
+    prefix = message_prefix(stamp["localTime"], ascii_only=ascii_only)
     return {**result,"state":"DUE","marker":{**stamp,
-            "text":prefix+" [TIME] "+stamp["localTime"],
+            "text":prefix+" [TIME]",
             "delivery":"UNCONFIRMED"}}

@@ -1,6 +1,6 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
-from autopilot.live_clock import timestamp, autopilot_marker
+from autopilot.live_clock import timestamp, autopilot_marker, message_prefix
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -169,10 +169,8 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    identity = autopilot_marker(ascii_only=ascii_only)
-    prefix = identity if ascii_only else identity + " [AP]"
-    stamp = row["localTime"] or "TIME_UNKNOWN"
-    parts = [f"{prefix} [{stamp}] {status_marker(row['status'], ascii_only=True)}",
+    prefix = message_prefix(row["localTime"], ascii_only=ascii_only)
+    parts = [f"{prefix} {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
         parts.append(row["stage"])
