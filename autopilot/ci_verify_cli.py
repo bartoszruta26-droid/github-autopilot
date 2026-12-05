@@ -58,7 +58,7 @@ def _load(path):
 
 
 def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=False,
-                     clock=stamp, sleep=time.sleep, max_checks=12):
+                     clock=stamp, sleep=time.sleep, max_checks=None):
     if not isinstance(reader,GitHubCIReader) or type(resume) is not bool:
         raise ValueError("Explicit scoped reader and resume choice required")
     if resume and minutes is not None:
