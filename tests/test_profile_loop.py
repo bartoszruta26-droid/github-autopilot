@@ -47,7 +47,8 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(git(self.wt,"rev-parse","HEAD"),cp["head"])
         self.assertEqual(git(self.wt,"show","HEAD:README.md"),str(self.calls))
         return {"repository":cp["repository"],"branch":cp["branch"],"head":cp["head"],
-                "revision":cp["checkpointRevision"],"taskId":task,
+                "revision":cp["checkpointRevision"],"sessionId":cp.get("sessionId"),
+                "deadlineAt":cp["timeBudget"]["deadlineAt"],"taskId":task,
                 "operationKey":row["operationKey"],"commitSha":row.get("commitSha"),
                 "criteria":[{"criterion":c,"evidence":"fixture-read:"+task+":"+c} for c in row["acceptance"]]}
 
@@ -78,7 +79,8 @@ class ProfileLoopTests(unittest.TestCase):
         cp=load_checkpoint_file(self.path)
         receipt=self.receipt(cp,"a")
         for change in ({"head":"f"*40},{"criteria":[]},{"operationKey":"other"},
-                       {"revision":cp["checkpointRevision"]-1}):
+                       {"revision":cp["checkpointRevision"]-1},{"sessionId":"other"},
+                       {"deadlineAt":"2026-12-05T12:33:00Z"}):
             with self.subTest(change=change),self.assertRaises(ValueError):
                 accept_verified_effect(self.wt,"o/r",self.path,{**receipt,**change},
                     authorized=True,observed_at=START)

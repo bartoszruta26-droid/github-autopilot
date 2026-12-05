@@ -104,7 +104,7 @@
           "id": "AP-172",
           "title": "CONTEXT-COMPACTOR",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Kompaktować raport i kontekst bez utraty scope, deadline, operationKey, SHA, prób i kryteriów; test wznowienia.",
           "depends": [
@@ -114,7 +114,15 @@
             "AP-079/AP-104",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-4"
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "88a52609d7648605a19b8a96c0a7ffc7659b8c28"
+          ],
+          "remainingAcceptance": "Private compact view; full host integration and actual context measurement pending.",
+          "observedIntegration": {
+            "pr": 196,
+            "ciRun": 47543720391
+          }
         }
       ]
     },
@@ -145,7 +153,7 @@
           "id": "AP-174",
           "title": "DIRECT-FALLBACK",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Po potwierdzeniu dostępności i zgód wykonać bezpośrednio GitHub; uzgodnić nieznany zapis przed powtórką, zachować zakres i deadline.",
           "depends": [
@@ -155,13 +163,21 @@
             "AP-004",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-5"
+          "targetVersion": "0.43.3-5",
+          "candidateEvidence": [
+            "7ef319b3facb0d086de9da392ebbe0dcca11fd83"
+          ],
+          "remainingAcceptance": "Canonical recovery decision; real transport fallback observation pending.",
+          "observedIntegration": {
+            "pr": 196,
+            "ciRun": 47543720391
+          }
         },
         {
           "id": "AP-175",
           "title": "CIRCUIT-BREAKER",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Izolować niedostępny transport, ograniczyć próby do 3, respektować Retry-After; half-open tylko przez bezpieczny odczyt; test stanów i izolacji.",
           "depends": [
@@ -171,13 +187,21 @@
             "AP-007/AP-081",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-5"
+          "targetVersion": "0.43.3-5",
+          "candidateEvidence": [
+            "7ef319b3facb0d086de9da392ebbe0dcca11fd83"
+          ],
+          "remainingAcceptance": "Scoped breaker with replay protection; real host circuit integration pending.",
+          "observedIntegration": {
+            "pr": 196,
+            "ciRun": 47543720391
+          }
         },
         {
           "id": "AP-176",
           "title": "LIVE-STREAM",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Dwie linie, VERBOSE plan/DEBUG dowody; cel aktualizacji 20 s przy dostępnym sterowaniu, WAIT co 60 s rzeczywistej obserwacji; bez fikcyjnych heartbeat.",
           "depends": [
@@ -187,7 +211,15 @@
             "AP-135",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-5"
+          "targetVersion": "0.43.3-5",
+          "candidateEvidence": [
+            "dd3198efdc5b7652259864f3010101d6d70fd389"
+          ],
+          "remainingAcceptance": "Local POSIX worker and stderr observations; Chat delivery timing not verified.",
+          "observedIntegration": {
+            "pr": 197,
+            "ciRun": 47544171535
+          }
         }
       ]
     },
@@ -199,7 +231,7 @@
           "id": "AP-177",
           "title": "FINAL-GATE",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Przed finalem rozstrzygnąć READY/VERIFY/blocked, budżet i nextAction; test odczyt bez zapisu, pending CI i częściowe ukończenie. Hostowa ewaluacja osobno.",
           "depends": [],
@@ -207,13 +239,21 @@
             "AP-133/AP-137",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-6"
+          "targetVersion": "0.43.3-6",
+          "candidateEvidence": [
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+          ],
+          "remainingAcceptance": "Local profile loop; actual host final gate and pending CI evaluation pending.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         },
         {
           "id": "AP-178",
           "title": "MICRO-BATCH",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Małe jednostki: jeden cel, atomowy zapis, niezależny odczyt, checkpoint; nie zaniżać wymaganych testów; test restartu między krokami.",
           "depends": [
@@ -223,7 +263,15 @@
             "AP-005/AP-134",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-6"
+          "targetVersion": "0.43.3-6",
+          "candidateEvidence": [
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+          ],
+          "remainingAcceptance": "Sequential local acceptance loop; independent remote evidence and host tests pending.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         },
         {
           "id": "AP-179",
@@ -245,7 +293,7 @@
           "id": "AP-180",
           "title": "AUTO-RECOVERY",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Odtwarzać kolejkę, deadline, próbę i nieznany skutek z CAS checkpointu; test utraty procesu i wyścigu.",
           "depends": [
@@ -256,7 +304,15 @@
             "AP-134/AP-081",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-6"
+          "targetVersion": "0.43.3-6",
+          "candidateEvidence": [
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+          ],
+          "remainingAcceptance": "Durable checkpoint and resume with exact criterion receipt; real transport recovery pending.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         }
       ]
     },
@@ -268,7 +324,7 @@
           "id": "AP-181",
           "title": "ASYNC-WORKER",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Niezależny autoryzowany runner z trwałym rejestrem, limitem czasu, izolacją i readback; test utraty UI; nie deklarować aktywacji bez rzeczywistego transportu.",
           "depends": [
@@ -278,7 +334,15 @@
             "AP-159/AP-160",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-7"
+          "targetVersion": "0.43.3-7",
+          "candidateEvidence": [
+            "404f069c7af04787fcf4d519b3c6db0119f65038"
+          ],
+          "remainingAcceptance": "Bounded local child process; separate durable remote worker and UI-loss host pilot pending.",
+          "observedIntegration": {
+            "pr": 197,
+            "ciRun": 47544171535
+          }
         },
         {
           "id": "AP-182",
@@ -396,7 +460,7 @@
           "id": "AP-133",
           "title": "Integracja DEFAULT-PROFILE-V2 z runnerem",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Podłączyć plan_profile_pass do rzeczywistej kolejki i CLI; pierwszy przebieg naprawczy, następne 4×12×12×8, powtarzanie do wspólnego terminu; testy starego 2×2×2, okna przebiegu, nieukończonego celu i jawnych starych trybów.",
           "depends": [],
@@ -405,13 +469,21 @@
             "AP-005/077",
             "runner.py:181–235"
           ],
-          "targetVersion": "0.43.4"
+          "targetVersion": "0.43.4",
+          "candidateEvidence": [
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+          ],
+          "remainingAcceptance": "Durable local profile execution and repeated units with explicit verifier; host integration pending.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         },
         {
           "id": "AP-134",
           "title": "Trwałe wznowienie runnera i oryginalnego budżetu",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Odtwarzać kolejkę, operationKey, revision, zakres, passWindow i pierwotny deadline; test restartu po commicie, nieznanego zapisu, CAS, blokady stanu i braku duplikacji.",
           "depends": [
@@ -421,7 +493,15 @@
             "AP-004/023",
             "runner.py:203–235"
           ],
-          "targetVersion": "0.43.4"
+          "targetVersion": "0.43.4",
+          "candidateEvidence": [
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+          ],
+          "remainingAcceptance": "CAS profile checkpoint integrated; remote resume and interruption validation pending.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         },
         {
           "id": "AP-135",
@@ -464,7 +544,7 @@
           "id": "AP-139",
           "title": "Diagnostyka kompatybilności i bramka przed scaleniem",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Wyjaśnić startup_failure, rozróżnić infrastrukturę i regresję; exact-head CI i preserve-release, świeży HEAD, chronione ścieżki i historia; nie osłabiać testów.",
           "depends": [],
@@ -473,7 +553,15 @@
             "run 47518763625",
             "AGENTS.md"
           ],
-          "targetVersion": "0.43.5"
+          "targetVersion": "0.43.5",
+          "candidateEvidence": [
+            "93c43f891e6249fbd1dd5eb5dd95a5514aef0f5e"
+          ],
+          "remainingAcceptance": "Startup failure classification recovered; complete CI acceptance scope pending.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         },
         {
           "id": "AP-136",
@@ -533,14 +621,22 @@
           "id": "AP-140",
           "title": "Inwentaryzacja wszystkich otwartych PR i gałęzi",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Odświeżyć paginowaną listę; numer, head/base/merge-base, unikalny diff i CI; klasyfikacja ALREADY_INTEGRATED, UNIQUE, SUPERSEDED, CONFLICT, VERIFY/BLOCKED; zachować dowody, nie zamykać automatycznie.",
           "depends": [],
           "sourceIds": [
             "Audyt: 97 otwartych PR"
           ],
-          "targetVersion": "0.43.6"
+          "targetVersion": "0.43.6",
+          "candidateEvidence": [
+            "0462bb76354296749e12f34947edad08789e32fd"
+          ],
+          "remainingAcceptance": "Historical inventory recovered; remaining PRs still need fresh reconciliation.",
+          "observedIntegration": {
+            "pr": 198,
+            "ciRun": 47544638786
+          }
         },
         {
           "id": "AP-141",

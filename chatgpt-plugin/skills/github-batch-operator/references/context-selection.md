@@ -14,3 +14,6 @@ Ustal wymagane ścieżki niezależnie od listy otrzymanych metadanych. Pomocnik 
 
 ## Integralność przodków ścieżki 0.39.5
 Metadane tego samego repozytorium i aktualnego commitu nie mogą wskazywać potomka zwykłego pliku, dowiązania, submodułu ani sprzecznego wpisu przodka. Jeżeli przodek jest obserwowany, musi mieć type=tree i mode=040000. Brak przodka na częściowej liście metadanych nie oznacza kompletności; obce i przestarzałe wpisy nie są dowodem aktualnego drzewa. Nie pobieraj zawartości na podstawie sprzecznych metadanych.
+
+
+LIVENESS-RECOVERY-V2: stosuj kanoniczny kontrakt host-execution-contract.md. Odroczenie opcjonalnych integracji, kontrolowane odzyskiwanie DIRECT_GITHUB, izolacja awarii i prywatny skrót nie zastępują aktualnych uprawnień, niezależnej weryfikacji ani pełnego checkpointu. W lokalnym runnerze obserwuj faktyczne oczekiwanie; w Chat brak sterowania nie daje niezależnego timera.

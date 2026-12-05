@@ -427,6 +427,7 @@ def direct_recovery_plan(*, stage, attempts, failure, github_available,
         head_fresh=head_fresh, retry_after_seconds=retry_after_seconds)
     def result(action, mode="BLOCKED"):
         return {**decision, "action": action, "mode": mode,
+                "nextAttempt": decision["nextAttempt"] if action == "DIRECT_GITHUB_RETRY" else None,
                 "sameOperationRequired": True}
     if not direct_authorized or not direct_scope_complete:
         return result("REVIEW_AUTHORIZATION")

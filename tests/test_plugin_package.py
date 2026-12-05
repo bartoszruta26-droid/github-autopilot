@@ -655,3 +655,17 @@ class FastBootPackageTests(unittest.TestCase):
                 self.assertIn("LAZY-LOADING-V1", text)
         a = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         self.assertIn("FAST-BOOT-V1", a["extensions"]["com.openai"]["interface"]["longDescription"])
+
+
+class LivenessRecoveryPackageTests(unittest.TestCase):
+    def test_recovery_contract_and_profile_remain_consistent(self):
+        for path in (ROOT / "skills/github-batch-operator/SKILL.md",
+                     REFS / "host-execution-contract.md", REFS / "initialization.md",
+                     REFS / "recovery.md", REFS / "watchdog.md",
+                     REFS / "context-selection.md", REFS / "scheduled-bootstrap.md"):
+            with self.subTest(path=path):
+                self.assertIn("LIVENESS-RECOVERY-V2",path.read_text(encoding="utf-8"))
+        contract=(REFS / "host-execution-contract.md").read_text(encoding="utf-8")
+        for marker in ("DIRECT-FALLBACK","CIRCUIT-BREAKER","CONTEXT-COMPACTOR","LIVE-STREAM",
+                       "Retry-After","pełny checkpoint","DEFAULT-PROFILE-V2"):
+            self.assertIn(marker,contract)

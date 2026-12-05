@@ -48,3 +48,20 @@ Repair first; then four target versions per pass, up to 12 works per version, 12
 - Existing PR #191 includes local profile unit and checkpoint integration, not yet main runner wiring; #192 contains historical PR evidence; #193 contains CI startup diagnostics. Their previous exact-head CI is green but future merge bases must be reconciled. None is claimed merged here.
 
 - Candidate 0.43.3-4: FAST-BOOT-V1 / LAZY-LOADING-V1, one-action startup planner and optional-integration tests (cef4561852bdea95b61f6f130aff1c7997e92fa0), synchronized skill and manifest source (81ca8d858c921bc17c5a8d9a72b17c32d2733fc8). AP-169 and AP-171 remain PARTIAL pending actual host observations and CI.
+
+## Integrated repair evidence — 2026-12-05
+
+- AP-172: 88a52609d7648605a19b8a96c0a7ffc7659b8c28, PR #196, exact candidate CI 47543720391 passed and tested tree integrated. Private compact view; full host integration and actual context measurement pending.
+- AP-174: 7ef319b3facb0d086de9da392ebbe0dcca11fd83, PR #196, exact candidate CI 47543720391 passed and tested tree integrated. Canonical recovery decision; real transport fallback observation pending.
+- AP-175: 7ef319b3facb0d086de9da392ebbe0dcca11fd83, PR #196, exact candidate CI 47543720391 passed and tested tree integrated. Scoped breaker with replay protection; real host circuit integration pending.
+- AP-176: dd3198efdc5b7652259864f3010101d6d70fd389, PR #197, exact candidate CI 47544171535 passed and tested tree integrated. Local POSIX worker and stderr observations; Chat delivery timing not verified.
+- AP-177: d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Local profile loop; actual host final gate and pending CI evaluation pending.
+- AP-178: d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Sequential local acceptance loop; independent remote evidence and host tests pending.
+- AP-180: d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Durable checkpoint and resume with exact criterion receipt; real transport recovery pending.
+- AP-181: 404f069c7af04787fcf4d519b3c6db0119f65038, PR #197, exact candidate CI 47544171535 passed and tested tree integrated. Bounded local child process; separate durable remote worker and UI-loss host pilot pending.
+- AP-133: d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Durable local profile execution and repeated units with explicit verifier; host integration pending.
+- AP-134: d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. CAS profile checkpoint integrated; remote resume and interruption validation pending.
+- AP-139: 93c43f891e6249fbd1dd5eb5dd95a5514aef0f5e, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Startup failure classification recovered; complete CI acceptance scope pending.
+- AP-140: 0462bb76354296749e12f34947edad08789e32fd, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Historical inventory recovered; remaining PRs still need fresh reconciliation.
+
+Candidate 0.43.3-5 synchronizes recovery contract and manifests; later exact-head CI and release readback are separate requirements. No host speed improvement is inferred.
