@@ -131,6 +131,62 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["budget"]["deadlineAt"],initial["budget"]["deadlineAt"])
         self.assertEqual((datetime.fromisoformat(calls[1])-datetime.fromisoformat(calls[0])).total_seconds(),46)
 
+    def test_clock_io_error_persists_pending_without_attempting_provider(self):
+        saved, calls = [], []
+
+        def broken_clock():
+            raise OSError("host clock unavailable")
+
+        result, _, _ = self.execute(
+            [], clock=broken_clock, observe=lambda timeout: calls.append(timeout),
+            persist=saved.append,
+        )
+        self.assertEqual(result["state"], "PENDING_CI")
+        self.assertEqual(result["reason"], "OBSERVE_CLOCK")
+        self.assertEqual(result["checks"], 0)
+        self.assertEqual(result["budget"], start_budget(START, minutes=32))
+        self.assertEqual(saved[-1], result)
+        self.assertEqual(calls, [])
+
+    def test_invalid_clock_cannot_erase_or_shorten_retry_after(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        malformed = [False]
+        calls = []
+
+        def stamp():
+            return "2026-12-05T07:40:00" if malformed[0] else clock.stamp()
+
+        def rate_limited(timeout):
+            calls.append(clock.stamp())
+            malformed[0] = True
+            raise RetryAfter(45)
+
+        initial, _, saved = self.execute([], clock=stamp, sleep=clock.sleep, observe=rate_limited)
+        self.assertEqual(initial["state"], "PENDING_CI")
+        self.assertEqual(initial["reason"], "CLOCK_INVALID")
+        self.assertEqual(initial["pendingRetryAfterSeconds"], 45)
+        self.assertIsNone(initial["nextCheckAt"])
+        self.assertEqual(saved[-1], initial)
+        self.assertEqual(len(calls), 1)
+
+        malformed[0] = False
+        clock.now += timedelta(seconds=2)
+
+        def successful(timeout):
+            calls.append(clock.stamp())
+            return observation()
+
+        result, _, _ = self.execute(
+            [], clock=stamp, sleep=clock.sleep, observe=successful, resume=initial,
+        )
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(clock.delays, [45])
+        self.assertEqual(result["budget"]["deadlineAt"], initial["budget"]["deadlineAt"])
+        self.assertEqual((datetime.fromisoformat(calls[1]) -
+                          datetime.fromisoformat(calls[0])).total_seconds(), 47)
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")

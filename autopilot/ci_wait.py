@@ -101,7 +101,15 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         return deepcopy(state)
 
     def remaining():
-        result=observe_budget(state["budget"],clock(),reserve_seconds=reserve_seconds)
+        try:
+            observed = clock()
+        except OSError:
+            # Host clock I/O is not a failed GitHub observation.
+            return 0,"OBSERVE_CLOCK"
+        try:
+            result=observe_budget(state["budget"],observed,reserve_seconds=reserve_seconds)
+        except ValueError:
+            return 0,"CLOCK_INVALID"
         state["budget"]=result["budget"]
         if result["state"]!="RUNNING":
             return 0,result["state"]
@@ -115,7 +123,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
 
     while True:
         seconds,reason=remaining()
-        if state["pendingRetryAfterSeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
+        if state["pendingRetryAfterSeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED","CLOCK_INVALID"):
             # The first valid observation after receipt is conservative: never
             # derive a deadline from a timestamp preceding the rate-limit response.
             next_at=(_instant(state["budget"]["lastObservedAt"])+timedelta(
