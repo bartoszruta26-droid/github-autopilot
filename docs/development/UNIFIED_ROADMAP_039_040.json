@@ -21,7 +21,7 @@
   "groups": [
     {
       "version": "0.39.5-6",
-      "title": "Domknięcie aktualnego kandydata",
+      "title": "Historia — zachowane formalne domknięcie",
       "tasks": [
         {
           "id": "AP-001",
@@ -29,23 +29,14 @@
           "aliases": [],
           "status": "DONE",
           "acceptance": "Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji.",
-          "depends": []
-        },
-        {
-          "id": "AP-002",
-          "title": "Rzeczywisty transfer plików z generatorów",
-          "aliases": [],
-          "status": "PARTIAL",
-          "acceptance": "Zapis binarny PNG testowego już potwierdzony. Osobno potwierdzić oryginalne bajty Canva, SlideForge, ElevenLabs, Morphix i pozostałych dostępnych dostawców; odczyt GitHub, hash i odsyłacz. Brak autoryzacji lub eksportu = BLOCKED.",
-          "depends": [
-            "AP-001"
-          ]
+          "depends": [],
+          "originalVersion": "0.39.5-6"
         }
       ]
     },
     {
-      "version": "0.39.5",
-      "title": "Stabilizacja i dowody historyczne",
+      "version": "0.43.4",
+      "title": "Profil wykonawczy i wznowienie",
       "tasks": [
         {
           "id": "AP-003",
@@ -58,7 +49,9 @@
           ],
           "status": "REVIEW",
           "acceptance": "Zachować dowody historyczne, uzgodnić 872581d, historię scalania i publikacji. Nie powtarzać zaliczonych czynności bez potrzeby.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.4"
         },
         {
           "id": "AP-004",
@@ -73,7 +66,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "NATIVE/FALLBACK/DIRECT_GITHUB, rzeczywiste wielozadaniowe przebiegi, restart i nieznany skutek; kryteria H1 i źródłowe LEG zachowane.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.4"
         },
         {
           "id": "AP-005",
@@ -86,17 +81,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Utrwalone N, zmiany N+1/N-1 zgodnie z polityką, stabilne operationKey, zależności, brak podwójnego liczenia.",
-          "depends": []
-        },
-        {
-          "id": "AP-006",
-          "title": "Test współbieżności 3 i 6+ rzeczywistych sesji",
-          "aliases": [
-            "R39-05"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Izolacja sesji i CAS na własnych oraz wspólnych ref; jawny brak dostępności hosta.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.4"
         },
         {
           "id": "AP-007",
@@ -106,7 +93,239 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Timeout po zapisie, restart, zachowanie terminu i prób; dowody bez duplikacji.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.4"
+        },
+        {
+          "id": "AP-023",
+          "title": "Audyt runnera, locków i checkpointów",
+          "aliases": [
+            "R39-13"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Test awarii procesów, prywatne pliki, kompatybilność, trwałość i odtwarzanie.",
+          "depends": [],
+          "originalVersion": "0.39.8",
+          "targetVersion": "0.43.4"
+        },
+        {
+          "id": "AP-133",
+          "title": "Integracja DEFAULT-PROFILE-V2 z runnerem",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Podłączyć plan_profile_pass do rzeczywistej kolejki i CLI; pierwszy przebieg naprawczy, następne 4×12×12×8, powtarzanie do wspólnego terminu; testy starego 2×2×2, okna przebiegu, nieukończonego celu i jawnych starych trybów.",
+          "depends": [],
+          "sourceIds": [
+            "PR #186",
+            "AP-005/077",
+            "runner.py:181–235"
+          ],
+          "targetVersion": "0.43.4"
+        },
+        {
+          "id": "AP-134",
+          "title": "Trwałe wznowienie runnera i oryginalnego budżetu",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Odtwarzać kolejkę, operationKey, revision, zakres, passWindow i pierwotny deadline; test restartu po commicie, nieznanego zapisu, CAS, blokady stanu i braku duplikacji.",
+          "depends": [
+            "AP-133"
+          ],
+          "sourceIds": [
+            "AP-004/023",
+            "runner.py:203–235"
+          ],
+          "targetVersion": "0.43.4"
+        },
+        {
+          "id": "AP-135",
+          "title": "Telemetria V6 i zgodność punktów wejścia",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "CLOCK-PREFIX-V2, rzeczywisty zegar lub TIME_UNKNOWN, VERBOSE/DEBUG 0–4, raport po commicie, unikalne liczniki, 32 min/180 s, trzy próby w Chat/Work/schedule/CLI; niedostępne środowiska jawnie NOT_RUN.",
+          "depends": [
+            "AP-133",
+            "AP-134"
+          ],
+          "sourceIds": [
+            "AP-010/083",
+            "HOST-EXECUTION-CONTRACT-V6"
+          ],
+          "targetVersion": "0.43.4"
+        }
+      ]
+    },
+    {
+      "version": "0.43.5",
+      "title": "CI-WAIT, kontynuacja, harmonogramy",
+      "tasks": [
+        {
+          "id": "AP-013",
+          "title": "Diagnostyka CI i przegląd kodu",
+          "aliases": [
+            "L-06",
+            "LEG-19",
+            "LEG-20"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Run/job/SHA/próba, aktualny diff, rozróżnienie błędów kodu od awarii infrastruktury.",
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.5"
+        },
+        {
+          "id": "AP-139",
+          "title": "Diagnostyka kompatybilności i bramka przed scaleniem",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Wyjaśnić startup_failure, rozróżnić infrastrukturę i regresję; exact-head CI i preserve-release, świeży HEAD, chronione ścieżki i historia; nie osłabiać testów.",
+          "depends": [],
+          "sourceIds": [
+            "PR #186",
+            "run 47518763625",
+            "AGENTS.md"
+          ],
+          "targetVersion": "0.43.5"
+        },
+        {
+          "id": "AP-136",
+          "title": "CI-WAIT w podstawowym CLI i runnerze",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Jawny autoryzowany adapter read-only; exact SHA/tree/ref/workflow/job/run/attempt; WAIT_CI/PENDING_CI, 40 odczytów, 15/30/60 s, Retry-After i wspólny deadline; test brakującego workflow, stale SHA i limitów.",
+          "depends": [
+            "AP-134"
+          ],
+          "sourceIds": [
+            "CI-WAIT-01/02/03/05/08",
+            "runner.py:322–375"
+          ],
+          "targetVersion": "0.43.5"
+        },
+        {
+          "id": "AP-137",
+          "title": "Kontynuacja po CI i naprawa błędów",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "CI_PASS -> niezależna akceptacja -> DONE -> następne READY bez komendy; CI_FAIL -> logi, do 3 uzasadnionych prób i nowy SHA; bez timera niezależna praca lub trwały PENDING_CI; test restartu i timeoutu.",
+          "depends": [
+            "AP-136"
+          ],
+          "sourceIds": [
+            "CI-WAIT-04/06/07/09/10"
+          ],
+          "targetVersion": "0.43.5"
+        },
+        {
+          "id": "AP-138",
+          "title": "Rzeczywiste CI i migracja harmonogramów",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Obserwować queued/in_progress/success i następny commit, awarię i wznowienie; zachować częstotliwość, instrukcje i zakres harmonogramów, najpierw plan i readback; aktywne zmiany tylko po właściwej zgodzie; bez hosta NOT_RUN/BLOCKED.",
+          "depends": [
+            "AP-135",
+            "AP-137"
+          ],
+          "sourceIds": [
+            "CI-WAIT-11/12",
+            "AP-004/082"
+          ],
+          "targetVersion": "0.43.5"
+        }
+      ]
+    },
+    {
+      "version": "0.43.6",
+      "title": "Odzyskanie zmian i ochrona wydania",
+      "tasks": [
+        {
+          "id": "AP-140",
+          "title": "Inwentaryzacja wszystkich otwartych PR i gałęzi",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Odświeżyć paginowaną listę; numer, head/base/merge-base, unikalny diff i CI; klasyfikacja ALREADY_INTEGRATED, UNIQUE, SUPERSEDED, CONFLICT, VERIFY/BLOCKED; zachować dowody, nie zamykać automatycznie.",
+          "depends": [],
+          "sourceIds": [
+            "Audyt: 97 otwartych PR"
+          ],
+          "targetVersion": "0.43.6"
+        },
+        {
+          "id": "AP-141",
+          "title": "Odzyskanie historycznych zmian 0.39–0.40",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Uzgodnić trójstronne diff na świeżym main, chronić 0.43.3-1, zachować oba rodzice przy scalaniu gałęzi; odzyskać unikalne zmiany bez nieautoryzowanego merge main.",
+          "depends": [
+            "AP-140"
+          ],
+          "sourceIds": [
+            "PR #124/#134 i zależności #113–133",
+            "AP-026/028–041"
+          ],
+          "targetVersion": "0.43.6"
+        },
+        {
+          "id": "AP-142",
+          "title": "Odzyskanie niezintegrowanych zmian 0.41–0.44",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Sprawdzić blob/diff/test i deduplikację w aktualnym inwentarzu; zachować pozostałe kryteria natywne/CI/ONNX; nie powtarzać istniejących commitów.",
+          "depends": [
+            "AP-140"
+          ],
+          "sourceIds": [
+            "PR #84–186, w tym #148/#152/#177/#180",
+            "AP-097–123"
+          ],
+          "targetVersion": "0.43.6"
+        },
+        {
+          "id": "AP-143",
+          "title": "Kontrola regresji przy scalaniu starych gałęzi",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Pełna historia aktualnej bazy, zachowanie manifestów, skills, testów i workflow, V2/V6; exact tree i CI; ustawienia ochrony gałęzi tylko osobno autoryzowane.",
+          "depends": [
+            "AP-139",
+            "AP-141",
+            "AP-142"
+          ],
+          "sourceIds": [
+            "AGENTS.md",
+            "release-compatibility.yml"
+          ],
+          "targetVersion": "0.43.6"
+        }
+      ]
+    },
+    {
+      "version": "0.43.7",
+      "title": "Rejestr dowodów i historyczna akceptacja",
+      "tasks": [
+        {
+          "id": "AP-006",
+          "title": "Test współbieżności 3 i 6+ rzeczywistych sesji",
+          "aliases": [
+            "R39-05"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Izolacja sesji i CAS na własnych oraz wspólnych ref; jawny brak dostępności hosta.",
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-008",
@@ -118,7 +337,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Próby odmowy, brak zapisu poza zakresem, bez nieautoryzowanych harmonogramów, publikacji lub obejścia zgód.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-009",
@@ -132,7 +353,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Rzeczywiste wykrycie i wybór narzędzi, zastrzeżone przestrzenie dostawców, brak zbędnych wywołań; dowody H3.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-010",
@@ -146,7 +369,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "LIVE-STATUS/LIVE-CLOCK, TIME/HYBRID, VERBOSE/DEBUG, porównanie Android FULL/MOBILE; nie przypisywać symulacji do hosta.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-011",
@@ -158,7 +383,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Rozłączne kolejki, priorytet, zależności, odzyskanie skutku przed nową mutacją, brak sztucznych ukończeń.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-012",
@@ -171,19 +398,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Świeże SHA, odczyty wymagane, limit bajtów, ranking, zakres i pomiary; dowody H5.",
-          "depends": []
-        },
-        {
-          "id": "AP-013",
-          "title": "Diagnostyka CI i przegląd kodu",
-          "aliases": [
-            "L-06",
-            "LEG-19",
-            "LEG-20"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Run/job/SHA/próba, aktualny diff, rozróżnienie błędów kodu od awarii infrastruktury.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-014",
@@ -195,7 +412,84 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Odczyt aktualnego SHA, izolacja prywatna, prawdziwy receipt; brak natywnego transportu jawny.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
+        },
+        {
+          "id": "AP-144",
+          "title": "Aktualizacja rejestru AP i dowodów",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Uzgodnić AP-001–132 i nowe pakiety według pełnych kryteriów, SHA, CI i dowodów hosta; zachować historię statusów i aliasów; nie zaliczać pakietu po samym numerze wersji lub PR.",
+          "depends": [
+            "AP-140"
+          ],
+          "sourceIds": [
+            "AP_PROGRESS_039.json",
+            "UNIFIED_ROADMAP_039_040.json"
+          ],
+          "targetVersion": "0.43.7"
+        },
+        {
+          "id": "AP-145",
+          "title": "H1: rzeczywiste testy ciągłości",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Rozliczyć wszystkie 10 E-ID H1 wielozadaniowym przebiegiem, przerwaniem i wznowieniem, dowodami GitHub i CI.",
+          "depends": [
+            "AP-137"
+          ],
+          "sourceIds": [
+            "LEGACY_GAPS.md:H1"
+          ],
+          "targetVersion": "0.43.7"
+        },
+        {
+          "id": "AP-146",
+          "title": "H2–H3: zakres, zgody i wykrywanie integracji",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Rozliczyć 8 kryteriów H2 i 12 H3; dowody odmów, zakresu, rzeczywistych narzędzi i doboru po zmianie zadania; bez nieautoryzowanych operacji.",
+          "depends": [],
+          "sourceIds": [
+            "LEGACY_GAPS.md:H2/H3"
+          ],
+          "targetVersion": "0.43.7"
+        },
+        {
+          "id": "AP-147",
+          "title": "H4–H5: Android, raporty i kontekst",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Rozliczyć 1 kryterium H4 i 7 H5; FULL/MOBILE na urządzeniu, pomiary odczytów, świeży HEAD, cache blobów i kompletność kontekstu; bez dostępu NOT_RUN.",
+          "depends": [],
+          "sourceIds": [
+            "LEGACY_GAPS.md:H4/H5"
+          ],
+          "targetVersion": "0.43.7"
+        },
+        {
+          "id": "AP-148",
+          "title": "Macierz E01–E447 na rzeczywistych hostach",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Zachować 447 ID, oddzielne dowody wersji/SHA/hosta/czasu/operacji; 38 braków H1–H5; bez automatycznego PASS z CI. Etapowe testy, jawne braki.",
+          "depends": [
+            "AP-145",
+            "AP-146",
+            "AP-147"
+          ],
+          "sourceIds": [
+            "AP-015/025",
+            "HOST_EVALUATION.md"
+          ],
+          "targetVersion": "0.43.7"
         },
         {
           "id": "AP-015",
@@ -219,7 +513,69 @@
             "AP-012",
             "AP-013",
             "AP-014"
-          ]
+          ],
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.7"
+        }
+      ]
+    },
+    {
+      "version": "0.43.8",
+      "title": "Artefakty, pakiety, bramki wydawnicze",
+      "tasks": [
+        {
+          "id": "AP-002",
+          "title": "Rzeczywisty transfer plików z generatorów",
+          "aliases": [],
+          "status": "PARTIAL",
+          "acceptance": "Zapis binarny PNG testowego już potwierdzony. Osobno potwierdzić oryginalne bajty Canva, SlideForge, ElevenLabs, Morphix i pozostałych dostępnych dostawców; odczyt GitHub, hash i odsyłacz. Brak autoryzacji lub eksportu = BLOCKED.",
+          "depends": [
+            "AP-001"
+          ],
+          "originalVersion": "0.39.5-6",
+          "targetVersion": "0.43.8"
+        },
+        {
+          "id": "AP-024",
+          "title": "Transport dużych artefaktów",
+          "aliases": [],
+          "status": "PARTIAL",
+          "acceptance": "Bezpieczny dostęp do bajtów i transfer większych plików przez faktycznie dostępny mechanizm; pełny readback, brak wygasających URL i wskaźników jako dowodu.",
+          "depends": [
+            "AP-002"
+          ],
+          "originalVersion": "0.39.8",
+          "targetVersion": "0.43.8"
+        },
+        {
+          "id": "AP-149",
+          "title": "Transfer artefaktów rzeczywistych dostawców",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Prawa, autoryzowany eksport, bajty, SHA-256, rozmiar, transport, blob, readback; test małych i dużych plików, konfliktu i wznowienia; płatna generacja tylko po zgodzie.",
+          "depends": [],
+          "sourceIds": [
+            "AP-002/024"
+          ],
+          "targetVersion": "0.43.8"
+        },
+        {
+          "id": "AP-150",
+          "title": "Uzgodnienie źródła, pakietu i rejestrów wydań",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Porównać manifesty, ZIP, prywatny rejestr Plugin Creator, GitHub Release i tagi; bez downgrade, integralność, exact CI i readback; publikacja tylko po odrębnej zgodzie.",
+          "depends": [
+            "AP-143",
+            "AP-144"
+          ],
+          "sourceIds": [
+            "AP-016/087",
+            "AP_PROGRESS_039.json"
+          ],
+          "targetVersion": "0.43.8"
         },
         {
           "id": "AP-016",
@@ -233,23 +589,15 @@
             "AP-002",
             "AP-015",
             "AP-003"
-          ]
-        },
-        {
-          "id": "AP-017",
-          "title": "Katalog publiczny — oddzielna decyzja",
-          "aliases": [
-            "L-09"
           ],
-          "status": "CONDITIONAL",
-          "acceptance": "Metadane wydawcy, URL, grafika, host, jurysdykcje i portal; wyłącznie po osobnej zgodzie. Nie blokuje prywatnego wydania.",
-          "depends": []
+          "originalVersion": "0.39.5",
+          "targetVersion": "0.43.8"
         }
       ]
     },
     {
-      "version": "0.39.6",
-      "title": "Audio, eksport mowy i przeglądarka",
+      "version": "0.43.9",
+      "title": "Narracja, BrowserAct, Piper i BWE",
       "tasks": [
         {
           "id": "AP-018",
@@ -261,7 +609,9 @@
           "acceptance": "Potwierdzony dozwolony eksport konkretnej odpowiedzi, plik, SHA, parametry; nie deklarować dostępu bez interfejsu.",
           "depends": [
             "AP-016"
-          ]
+          ],
+          "originalVersion": "0.39.6",
+          "targetVersion": "0.43.9"
         },
         {
           "id": "AP-019",
@@ -273,7 +623,9 @@
           "acceptance": "Autoryzowany job, transfer, receipt i odzyskiwanie bez duplikacji.",
           "depends": [
             "AP-016"
-          ]
+          ],
+          "originalVersion": "0.39.6",
+          "targetVersion": "0.43.9"
         },
         {
           "id": "AP-020",
@@ -285,14 +637,10 @@
           "acceptance": "Legalny model, tempo, pauzy, MP3 CBR 320 kb/s; FFprobe WAV/FLAC/AAC, docelowe częstotliwości i głębie warunkowo.",
           "depends": [
             "AP-016"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.39.7",
-      "title": "Neuronowe audio",
-      "tasks": [
+          ],
+          "originalVersion": "0.39.6",
+          "targetVersion": "0.43.9"
+        },
         {
           "id": "AP-021",
           "title": "HiFi-GAN BWE ONNX i jakość pasma",
@@ -301,7 +649,9 @@
           ],
           "status": "PARTIAL",
           "acceptance": "Legalne wytrenowane wagi, kontrakt tensorów, porównanie SoXR, rzeczywisty zakres pasma i koszt. Upsampling nie odzyskuje automatycznie informacji.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.7",
+          "targetVersion": "0.43.9"
         },
         {
           "id": "AP-022",
@@ -311,40 +661,62 @@
           ],
           "status": "PARTIAL",
           "acceptance": "CPU i rzeczywiście dostępne providery, RAM, kontrola modeli oraz fallback.",
-          "depends": []
-        }
-      ]
-    },
-    {
-      "version": "0.39.8",
-      "title": "Stabilność i transport",
-      "tasks": [
-        {
-          "id": "AP-023",
-          "title": "Audyt runnera, locków i checkpointów",
-          "aliases": [
-            "R39-13"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Test awarii procesów, prywatne pliki, kompatybilność, trwałość i odtwarzanie.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.39.7",
+          "targetVersion": "0.43.9"
         },
         {
-          "id": "AP-024",
-          "title": "Transport dużych artefaktów",
+          "id": "AP-151",
+          "title": "Rzeczywiste audio Read Aloud/BrowserAct/Piper",
           "aliases": [],
-          "status": "PARTIAL",
-          "acceptance": "Bezpieczny dostęp do bajtów i transfer większych plików przez faktycznie dostępny mechanizm; pełny readback, brak wygasających URL i wskaźników jako dowodu.",
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Autoryzowany eksport, bajty, responseId/job/receipt i odzyskanie; legalny polski Piper, prosodia, FFprobe, MP3 CBR 320 kb/s, SoXR VHQ; udokumentowana ocena jakości.",
           "depends": [
-            "AP-002"
-          ]
+            "AP-149"
+          ],
+          "sourceIds": [
+            "AP-018–020"
+          ],
+          "targetVersion": "0.43.9"
+        },
+        {
+          "id": "AP-152",
+          "title": "Ocena BWE na rzeczywistych modelach i sygnałach",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Legalne wytrenowane wagi, kontrakt tensorów, porównanie SoXR na oddzielonych danych, metryki pasma, odsłuch, koszt, RAM i rzeczywisty provider; resampling nie przywraca informacji.",
+          "depends": [
+            "AP-151"
+          ],
+          "sourceIds": [
+            "AP-021/022/116"
+          ],
+          "targetVersion": "0.43.9"
         }
       ]
     },
     {
-      "version": "0.39.9",
-      "title": "Zamknięcie linii 0.39",
+      "version": "0.43.10",
+      "title": "Domknięcie starszych wersji i E2E",
       "tasks": [
+        {
+          "id": "AP-154",
+          "title": "E2E równoległych sesji i zgodność mobilna",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Autoryzowane 3, następnie 6+ rzeczywistych sesji, CAS, izolacja, kolejka i brak duplikacji; FULL/MOBILE, restart i ograniczenia; bez symulowania hosta.",
+          "depends": [
+            "AP-138",
+            "AP-148"
+          ],
+          "sourceIds": [
+            "AP-006/010/067"
+          ],
+          "targetVersion": "0.43.10"
+        },
         {
           "id": "AP-025",
           "title": "E2E, A/B i decyzja o stabilności",
@@ -362,13 +734,33 @@
             "AP-022",
             "AP-023",
             "AP-024"
-          ]
+          ],
+          "originalVersion": "0.39.9",
+          "targetVersion": "0.43.10"
+        },
+        {
+          "id": "AP-153",
+          "title": "Bramka domknięcia historycznej stabilizacji",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Uzgodnić stare kryteria na aktualnej wersji bez downgrade; brak dowodów/autoryzacji utrzymuje BLOCKED; rejestr decyzji zgodności i pozostałych prac.",
+          "depends": [
+            "AP-148",
+            "AP-150",
+            "AP-152"
+          ],
+          "sourceIds": [
+            "AP-016/025",
+            "R39/LEG/H"
+          ],
+          "targetVersion": "0.43.10"
         }
       ]
     },
     {
-      "version": "0.40.0",
-      "title": "Uzgodnienie kodu, audyt i wspólny kontrakt",
+      "version": "0.44.0",
+      "title": "Protokół aplikacji, odkrywanie i skills",
       "tasks": [
         {
           "id": "AP-026",
@@ -380,7 +772,9 @@
           "acceptance": "Przenieść potrzebne zmiany z PR #36/gałęzi 0.40 bez utraty nowych commitów; osobna gałąź i pełne CI.",
           "depends": [
             "AP-025"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-027",
@@ -392,7 +786,9 @@
           "acceptance": "Istniejący skill_audit na rozbieżnej gałęzi, sprawdzić parser, frontmatter, referencje, false positives; zachować discovery.",
           "depends": [
             "AP-026"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-028",
@@ -404,7 +800,9 @@
           "acceptance": "Model zagrożeń, prywatność, API/MCP, GitHub CAS vs magazyn transakcyjny, manifest wersji i możliwości, decyzja GO/PARTIAL/NO-GO.",
           "depends": [
             "AP-026"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-029",
@@ -414,7 +812,9 @@
           "acceptance": "Rejestr jawnie autoryzowanych aplikacji, platform, transportów i wersji; schemat capabilities, command/receipt, uprawnienia; aktualny dowód możliwości.",
           "depends": [
             "AP-028"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-073",
@@ -427,7 +827,9 @@
           "depends": [
             "AP-026",
             "AP-028"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-074",
@@ -440,7 +842,9 @@
           "depends": [
             "AP-029",
             "AP-073"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-075",
@@ -453,7 +857,9 @@
           "depends": [
             "AP-027",
             "AP-073"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         },
         {
           "id": "AP-076",
@@ -465,13 +871,15 @@
           "acceptance": "Twórz SKILL.md, referencje, schematy, przykłady i testy na izolowanej gałęzi; waliduj format, nazwy, zakres i zgodność przed zapisaniem. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
           "depends": [
             "AP-075"
-          ]
+          ],
+          "originalVersion": "0.40.0",
+          "targetVersion": "0.44.0"
         }
       ]
     },
     {
-      "version": "0.40.1",
-      "title": "Rdzeń koordynatora i izolacja",
+      "version": "0.44.1",
+      "title": "Koordynator, recovery, telemetry, audyt i testy",
       "tasks": [
         {
           "id": "AP-030",
@@ -484,7 +892,9 @@
           "acceptance": "Trwały ID wykonawcy i zasobu, deduplikacja, zależności, dowody; wykorzystać kod lokalny 0.39.5.",
           "depends": [
             "AP-028"
-          ]
+          ],
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-031",
@@ -496,7 +906,9 @@
           "acceptance": "Test 3/6/12 wykonawców, kolejka i CAS, bez fikcyjnego uruchomienia hosta.",
           "depends": [
             "AP-030"
-          ]
+          ],
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-032",
@@ -509,7 +921,54 @@
           "acceptance": "Blokady repo/ref/path/PR/plugin-release, ustalony porządek, izolacja projektów, walidacja i brak sekretów.",
           "depends": [
             "AP-030"
-          ]
+          ],
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
+        },
+        {
+          "id": "AP-033",
+          "title": "Lease Manager i fencing tokens",
+          "aliases": [
+            "C40-09",
+            "C40-10"
+          ],
+          "status": "READY",
+          "acceptance": "Czas serwera, atomowe przedłużanie, wygaśnięcie i odrzucanie stale writer; brak obietnicy przy obejściu warstwy.",
+          "depends": [
+            "AP-032"
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
+        },
+        {
+          "id": "AP-034",
+          "title": "Heartbeat i rozproszony Recovery",
+          "aliases": [
+            "C40-11",
+            "C40-12"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Rzeczywiste obserwacje, porzucone zadania, uzgodnienie skutków przed claim, zachowanie prób i terminu.",
+          "depends": [
+            "AP-033"
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
+        },
+        {
+          "id": "AP-035",
+          "title": "Deadlock Detector i Conflict Resolver",
+          "aliases": [
+            "C40-13",
+            "C40-14"
+          ],
+          "status": "READY",
+          "acceptance": "Graf oczekiwania, deterministyczne rozwiązanie, świeży HEAD, replan i test stale writer bez force.",
+          "depends": [
+            "AP-033"
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-077",
@@ -523,7 +982,9 @@
             "AP-030",
             "AP-031",
             "AP-073"
-          ]
+          ],
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-078",
@@ -537,7 +998,9 @@
             "AP-030",
             "AP-032",
             "AP-077"
-          ]
+          ],
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-079",
@@ -550,7 +1013,9 @@
           "depends": [
             "AP-073",
             "AP-078"
-          ]
+          ],
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-080",
@@ -563,52 +1028,9 @@
           "depends": [
             "AP-073",
             "AP-079"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.40.2",
-      "title": "Niezawodność rozproszonego wykonania",
-      "tasks": [
-        {
-          "id": "AP-033",
-          "title": "Lease Manager i fencing tokens",
-          "aliases": [
-            "C40-09",
-            "C40-10"
           ],
-          "status": "READY",
-          "acceptance": "Czas serwera, atomowe przedłużanie, wygaśnięcie i odrzucanie stale writer; brak obietnicy przy obejściu warstwy.",
-          "depends": [
-            "AP-032"
-          ]
-        },
-        {
-          "id": "AP-034",
-          "title": "Heartbeat i rozproszony Recovery",
-          "aliases": [
-            "C40-11",
-            "C40-12"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Rzeczywiste obserwacje, porzucone zadania, uzgodnienie skutków przed claim, zachowanie prób i terminu.",
-          "depends": [
-            "AP-033"
-          ]
-        },
-        {
-          "id": "AP-035",
-          "title": "Deadlock Detector i Conflict Resolver",
-          "aliases": [
-            "C40-13",
-            "C40-14"
-          ],
-          "status": "READY",
-          "acceptance": "Graf oczekiwania, deterministyczne rozwiązanie, świeży HEAD, replan i test stale writer bez force.",
-          "depends": [
-            "AP-033"
-          ]
+          "originalVersion": "0.40.1",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-081",
@@ -622,7 +1044,9 @@
             "AP-034",
             "AP-035",
             "AP-077"
-          ]
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-082",
@@ -636,7 +1060,9 @@
             "AP-033",
             "AP-078",
             "AP-081"
-          ]
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-083",
@@ -649,7 +1075,9 @@
           "depends": [
             "AP-073",
             "AP-077"
-          ]
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-084",
@@ -662,74 +1090,9 @@
           "depends": [
             "AP-075",
             "AP-081"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.40.3",
-      "title": "Application Control Gateway — Linux i interfejsy",
-      "tasks": [
-        {
-          "id": "AP-036",
-          "title": "Wspólny gateway REST/MCP i autoryzowany relay",
-          "aliases": [],
-          "status": "READY",
-          "acceptance": "Typed command/status/cancel/verify, sesje, TLS, scope, idempotencja, bez arbitralnych poleceń; test kontrolowanego endpointu.",
-          "depends": [
-            "AP-029",
-            "AP-031"
-          ]
-        },
-        {
-          "id": "AP-037",
-          "title": "Linux Bridge: Gateway, SSH, CLI, systemd",
-          "aliases": [],
-          "status": "READY",
-          "acceptance": "Zarejestrowany własny serwer za zgodą, health i ograniczona komenda, rzeczywisty wynik; brak serwera = BLOCKED.",
-          "depends": [
-            "AP-036"
-          ]
-        },
-        {
-          "id": "AP-038",
-          "title": "WebSocket i zdarzenia aplikacji",
-          "aliases": [],
-          "status": "READY",
-          "acceptance": "Negocjacja, korelacja, reconnect, deduplikacja i limity; polling jako fallback.",
-          "depends": [
-            "AP-036"
-          ]
-        },
-        {
-          "id": "AP-039",
-          "title": "WebUI Bridge",
-          "aliases": [],
-          "status": "READY",
-          "acceptance": "Autoryzowana przeglądarka/Playwright i semantyczne testy UI, bez obchodzenia logowania.",
-          "depends": [
-            "AP-036"
-          ]
-        },
-        {
-          "id": "AP-040",
-          "title": "GUI/TUI Bridge",
-          "aliases": [],
-          "status": "READY",
-          "acceptance": "Preferować Qt IPC, D-Bus i CLI JSON, AT-SPI lub terminal tylko gdy potrzebne; test własnej aplikacji.",
-          "depends": [
-            "AP-036"
-          ]
-        },
-        {
-          "id": "AP-041",
-          "title": "Adaptery pierwszych aplikacji Linux",
-          "aliases": [],
-          "status": "READY",
-          "acceptance": "Moodle Maker, OfficeCLI, Book-parserX, MPD/Hifi, Hive Monitor; następnie Monitor i diagnostyka Biofeedback/Bioresonance tylko w bezpiecznym zakresie. Test na autoryzowanym środowisku.",
-          "depends": [
-            "AP-036"
-          ]
+          ],
+          "originalVersion": "0.40.2",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-085",
@@ -742,7 +1105,9 @@
           "depends": [
             "AP-079",
             "AP-084"
-          ]
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-086",
@@ -755,7 +1120,9 @@
           "depends": [
             "AP-084",
             "AP-085"
-          ]
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-087",
@@ -768,7 +1135,9 @@
           "depends": [
             "AP-084",
             "AP-086"
-          ]
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.1"
         },
         {
           "id": "AP-088",
@@ -781,13 +1150,141 @@
           "depends": [
             "AP-083",
             "AP-085"
-          ]
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.1"
         }
       ]
     },
     {
-      "version": "0.40.4",
-      "title": "Super Apka — Android Bridge",
+      "version": "0.44.2",
+      "title": "Gateway, Linux, WebSocket, WebUI i GUI/TUI",
+      "tasks": [
+        {
+          "id": "AP-036",
+          "title": "Wspólny gateway REST/MCP i autoryzowany relay",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Typed command/status/cancel/verify, sesje, TLS, scope, idempotencja, bez arbitralnych poleceń; test kontrolowanego endpointu.",
+          "depends": [
+            "AP-029",
+            "AP-031"
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-037",
+          "title": "Linux Bridge: Gateway, SSH, CLI, systemd",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Zarejestrowany własny serwer za zgodą, health i ograniczona komenda, rzeczywisty wynik; brak serwera = BLOCKED.",
+          "depends": [
+            "AP-036"
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-038",
+          "title": "WebSocket i zdarzenia aplikacji",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Negocjacja, korelacja, reconnect, deduplikacja i limity; polling jako fallback.",
+          "depends": [
+            "AP-036"
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-039",
+          "title": "WebUI Bridge",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Autoryzowana przeglądarka/Playwright i semantyczne testy UI, bez obchodzenia logowania.",
+          "depends": [
+            "AP-036"
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-040",
+          "title": "GUI/TUI Bridge",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Preferować Qt IPC, D-Bus i CLI JSON, AT-SPI lub terminal tylko gdy potrzebne; test własnej aplikacji.",
+          "depends": [
+            "AP-036"
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-041",
+          "title": "Adaptery pierwszych aplikacji Linux",
+          "aliases": [],
+          "status": "READY",
+          "acceptance": "Moodle Maker, OfficeCLI, Book-parserX, MPD/Hifi, Hive Monitor; następnie Monitor i diagnostyka Biofeedback/Bioresonance tylko w bezpiecznym zakresie. Test na autoryzowanym środowisku.",
+          "depends": [
+            "AP-036"
+          ],
+          "originalVersion": "0.40.3",
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-155",
+          "title": "Integracja unikalnego Application Registry i ledger",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Odzyskać application_registry, application_ledger, gateway_read_adapter, application_events; tożsamość handoff, uprawnienia, status, CAS i kompatybilność main.",
+          "depends": [
+            "AP-141"
+          ],
+          "sourceIds": [
+            "PR #124–134",
+            "AP-028–038"
+          ],
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-156",
+          "title": "Transport WSS i autoryzowany relay",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Bounded TLS/WSS, reconnect, ACK, cursor i polling; oddzielić endpoint, autoryzację, wysyłanie, odczyt skutku, brak replay; test loopback i odrębny rzeczywisty test przy uprawnieniach.",
+          "depends": [
+            "AP-155"
+          ],
+          "sourceIds": [
+            "PR #131–134",
+            "AP-036/038"
+          ],
+          "targetVersion": "0.44.2"
+        },
+        {
+          "id": "AP-157",
+          "title": "Adaptery aplikacji Linux/WebUI/GUI/TUI",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Typed capabilities, kontrolowany odczyt autoryzowanej aplikacji, receipt i brak skutku; mutacje tylko po odpowiedniej zgodzie; brak adaptera = HANDOFF_READY.",
+          "depends": [
+            "AP-155"
+          ],
+          "sourceIds": [
+            "AP-037/039/040/041"
+          ],
+          "targetVersion": "0.44.2"
+        }
+      ]
+    },
+    {
+      "version": "0.44.3",
+      "title": "Android i mObywatel — dwustronny Bridge",
       "tasks": [
         {
           "id": "AP-042",
@@ -804,7 +1301,9 @@
           "acceptance": "Realizacja AB-01–06 zgodnie z PR #289: inwentaryzacja, schema, Keystore, parowanie, scope, replay i prywatność.",
           "depends": [
             "AP-029"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-043",
@@ -822,7 +1321,9 @@
           "depends": [
             "AP-042",
             "AP-036"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-044",
@@ -839,7 +1340,9 @@
           "acceptance": "AB-13–18: health, intents, typowane funkcje, adaptery, testy UI debug i widoczne zgody/stop.",
           "depends": [
             "AP-043"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-045",
@@ -853,7 +1356,9 @@
           "depends": [
             "AP-043",
             "AP-002"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-046",
@@ -866,7 +1371,9 @@
           "depends": [
             "AP-043",
             "AP-036"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-047",
@@ -881,7 +1388,9 @@
             "AP-044",
             "AP-045",
             "AP-046"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-069",
@@ -893,7 +1402,9 @@
             "AP-043",
             "AP-046"
           ],
-          "acceptance": "AB-22/30/31: adapter MCP/HTTPS przez autoryzowany relay, discovery, handshake, scopes, status/cancel/verify i receipt; test zgodności, odwołania i odmowy. Brak dostępnego transportu = HANDOFF_READY."
+          "acceptance": "AB-22/30/31: adapter MCP/HTTPS przez autoryzowany relay, discovery, handshake, scopes, status/cancel/verify i receipt; test zgodności, odwołania i odmowy. Brak dostępnego transportu = HANDOFF_READY.",
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-070",
@@ -904,7 +1415,9 @@
             "AP-042",
             "AP-069"
           ],
-          "acceptance": "AB-25–29/33: audyt tuyafeng/Via (lokalizacje, brak potwierdzonego SDK/licencji), Lightning MPL-2.0 jako kandydat; własny WebView/AndroidX WebKit domyślnie. Test publicznej strony, izolacja od danych i bezpieczna nawigacja."
+          "acceptance": "AB-25–29/33: audyt tuyafeng/Via (lokalizacje, brak potwierdzonego SDK/licencji), Lightning MPL-2.0 jako kandydat; własny WebView/AndroidX WebKit domyślnie. Test publicznej strony, izolacja od danych i bezpieczna nawigacja.",
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-071",
@@ -916,7 +1429,9 @@
             "AP-070",
             "AP-045"
           ],
-          "acceptance": "AB-30–34: health/openPublicUrl/status/cancel, jawne zgody, allowlista publicznych/testowych domen, plik niesensytywny z SHA/receipt; bez skryptów dowolnych, prywatnego DOM, cookies, logowania lub OTP. Testy odmowy, injection, błędów i dostępności."
+          "acceptance": "AB-30–34: health/openPublicUrl/status/cancel, jawne zgody, allowlista publicznych/testowych domen, plik niesensytywny z SHA/receipt; bez skryptów dowolnych, prywatnego DOM, cookies, logowania lub OTP. Testy odmowy, injection, błędów i dostępności.",
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-072",
@@ -929,7 +1444,9 @@
             "AP-071",
             "AP-047"
           ],
-          "acceptance": "AB-35/36: rzeczywisty AutoPilot → relay → mObywatel → publiczna strona testowa → status/receipt → stop; zgodność wersji, korelacja i checkpoint obu repo. Brak hosta/relay = NOT_RUN, nie DONE; wydanie wyłącznie po CI i zgodzie."
+          "acceptance": "AB-35/36: rzeczywisty AutoPilot → relay → mObywatel → publiczna strona testowa → status/receipt → stop; zgodność wersji, korelacja i checkpoint obu repo. Brak hosta/relay = NOT_RUN, nie DONE; wydanie wyłącznie po CI i zgodzie.",
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-089",
@@ -944,7 +1461,9 @@
             "AP-046",
             "AP-069",
             "AP-074"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-090",
@@ -959,7 +1478,9 @@
             "AP-070",
             "AP-071",
             "AP-089"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-091",
@@ -972,7 +1493,9 @@
           "depends": [
             "AP-074",
             "AP-089"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
         },
         {
           "id": "AP-092",
@@ -987,13 +1510,31 @@
             "AP-033",
             "AP-035",
             "AP-077"
-          ]
+          ],
+          "originalVersion": "0.40.4",
+          "targetVersion": "0.44.3"
+        },
+        {
+          "id": "AP-158",
+          "title": "Pilotaż mObywatel/Super Apka i transport Android",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Dwustronny transport, Binder, pliki, ograniczone możliwości przeglądarki, uprawnienia, rzeczywiste urządzenie; uzgodnić odrębny backlog i dowody.",
+          "depends": [
+            "AP-155"
+          ],
+          "sourceIds": [
+            "AP-042–047/069–072",
+            "AB-01–36"
+          ],
+          "targetVersion": "0.44.3"
         }
       ]
     },
     {
-      "version": "0.40.5",
-      "title": "Julia, Work, Codex i zdarzenia",
+      "version": "0.44.4",
+      "title": "Julia, Work i Codex",
       "tasks": [
         {
           "id": "AP-048",
@@ -1007,7 +1548,9 @@
           "depends": [
             "AP-030",
             "AP-036"
-          ]
+          ],
+          "originalVersion": "0.40.5",
+          "targetVersion": "0.44.4"
         },
         {
           "id": "AP-049",
@@ -1020,7 +1563,9 @@
           "acceptance": "Autoryzowany kanał raportu, test awarii, trwałe zdarzenia, deduplikacja, odtworzenie.",
           "depends": [
             "AP-048"
-          ]
+          ],
+          "originalVersion": "0.40.5",
+          "targetVersion": "0.44.4"
         },
         {
           "id": "AP-050",
@@ -1033,13 +1578,30 @@
           "acceptance": "Wykorzystać V2, potwierdzony rzeczywisty adapter, scope, receipt, izolowana gałąź; brak transportu = HANDOFF_READY.",
           "depends": [
             "AP-048"
-          ]
+          ],
+          "originalVersion": "0.40.5",
+          "targetVersion": "0.44.4"
+        },
+        {
+          "id": "AP-159",
+          "title": "Rzeczywisty kanał Julia–AutoPilot–Work/Codex",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Obserwowany autoryzowany kanał, typed handoff, trwała rezerwacja, receipt, niezależna kontrola i fallback; nie uruchamiać nowych sesji bez zgody; rzeczywisty test lub HANDOFF_READY.",
+          "depends": [
+            "AP-155"
+          ],
+          "sourceIds": [
+            "AP-048–050"
+          ],
+          "targetVersion": "0.44.4"
         }
       ]
     },
     {
-      "version": "0.40.6",
-      "title": "EDGE-40 i lokalna AI",
+      "version": "0.44.5",
+      "title": "Hardware/Local AI, priorytety i dashboard",
       "tasks": [
         {
           "id": "AP-051",
@@ -1053,7 +1615,9 @@
           "acceptance": "WASM/SIMD, WebGPU/WebNN, rzeczywisty provider i mały model, bez wnioskowania o NPU z nazwy API.",
           "depends": [
             "AP-028"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
         },
         {
           "id": "AP-052",
@@ -1066,7 +1630,9 @@
           "acceptance": "Źródło, licencja, SHA, opset, tensory, cache, zgodność i RAM; lista modeli ze źródłowego EDGE-40.",
           "depends": [
             "AP-051"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
         },
         {
           "id": "AP-053",
@@ -1081,7 +1647,9 @@
           "depends": [
             "AP-052",
             "AP-046"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
         },
         {
           "id": "AP-054",
@@ -1093,7 +1661,9 @@
           "acceptance": "Dopuszczenie na podstawie pomiarów, RAM/energia, anulowanie, fallback; UNKNOWN dla nieobserwowalnych.",
           "depends": [
             "AP-053"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
         },
         {
           "id": "AP-055",
@@ -1105,7 +1675,9 @@
           "acceptance": "Ollama/Qwen/ONNX, embeddingi, pamięć, CI, narracja i audio; wynik nie autoryzuje zapisu.",
           "depends": [
             "AP-053"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
         },
         {
           "id": "AP-056",
@@ -1117,7 +1689,54 @@
           "acceptance": "Test błędów, braku GPU/NPU, uszkodzonych modeli, anulowania i izolacji; GO/PARTIAL/NO-GO z dowodami.",
           "depends": [
             "AP-053"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
+        },
+        {
+          "id": "AP-057",
+          "title": "Priority Scheduler i Load Balancer",
+          "aliases": [
+            "C40-21",
+            "C40-22"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Priorytety, zależności, starzenie, brak głodzenia, testy 3/6/12/24 symulowanych wykonawców; realne limity odrębnie.",
+          "depends": [
+            "AP-031",
+            "AP-033"
+          ],
+          "originalVersion": "0.40.7",
+          "targetVersion": "0.44.5"
+        },
+        {
+          "id": "AP-058",
+          "title": "Quota Manager i budżet globalny",
+          "aliases": [
+            "C40-23"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Tylko obserwowane limity i Retry-After; nie obchodzić limitów, nie deklarować oszczędności bez danych.",
+          "depends": [
+            "AP-031"
+          ],
+          "originalVersion": "0.40.7",
+          "targetVersion": "0.44.5"
+        },
+        {
+          "id": "AP-059",
+          "title": "Global Dashboard i Application Dashboard",
+          "aliases": [
+            "C40-24"
+          ],
+          "status": "PARTIAL",
+          "acceptance": "Projekty, sesje, aplikacje, kolejki, konflikty, opóźnienie, commit/CI, redakcja prywatnych danych.",
+          "depends": [
+            "AP-029",
+            "AP-031"
+          ],
+          "originalVersion": "0.40.7",
+          "targetVersion": "0.44.5"
         },
         {
           "id": "AP-093",
@@ -1133,159 +1752,15 @@
             "AP-053",
             "AP-056",
             "AP-089"
-          ]
+          ],
+          "originalVersion": "0.40.6",
+          "targetVersion": "0.44.5"
         }
       ]
     },
     {
-      "version": "0.40.7",
-      "title": "Planowanie globalne i panel",
-      "tasks": [
-        {
-          "id": "AP-057",
-          "title": "Priority Scheduler i Load Balancer",
-          "aliases": [
-            "C40-21",
-            "C40-22"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Priorytety, zależności, starzenie, brak głodzenia, testy 3/6/12/24 symulowanych wykonawców; realne limity odrębnie.",
-          "depends": [
-            "AP-031",
-            "AP-033"
-          ]
-        },
-        {
-          "id": "AP-058",
-          "title": "Quota Manager i budżet globalny",
-          "aliases": [
-            "C40-23"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Tylko obserwowane limity i Retry-After; nie obchodzić limitów, nie deklarować oszczędności bez danych.",
-          "depends": [
-            "AP-031"
-          ]
-        },
-        {
-          "id": "AP-059",
-          "title": "Global Dashboard i Application Dashboard",
-          "aliases": [
-            "C40-24"
-          ],
-          "status": "PARTIAL",
-          "acceptance": "Projekty, sesje, aplikacje, kolejki, konflikty, opóźnienie, commit/CI, redakcja prywatnych danych.",
-          "depends": [
-            "AP-029",
-            "AP-031"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.40.8",
-      "title": "Moodle i współpraca aplikacji",
-      "tasks": [
-        {
-          "id": "AP-060",
-          "title": "moodle-course-orchestrator i course-continuity-manager",
-          "aliases": [],
-          "status": "PROPOSED",
-          "acceptance": "Kolejka rozdziałów, program, checkpointy, zależności i przyrostowe zweryfikowane commity.",
-          "depends": []
-        },
-        {
-          "id": "AP-061",
-          "title": "academic-chapter-writer i scientific-source-verifier",
-          "aliases": [],
-          "status": "PROPOSED",
-          "acceptance": "Konspekt, naukowe źródła, sprawdzalne bibliografie, bez wymyślonych cytowań.",
-          "depends": []
-        },
-        {
-          "id": "AP-062",
-          "title": "medical-content-reviewer i theological-content-reviewer",
-          "aliases": [],
-          "status": "PROPOSED",
-          "acceptance": "Oddzielne profile audytu klinicznego i teologicznego, rozróżnienie opinii i źródeł.",
-          "depends": []
-        },
-        {
-          "id": "AP-063",
-          "title": "educational-media-builder i Application Artifact Bridge",
-          "aliases": [],
-          "status": "PROPOSED",
-          "acceptance": "Dynamiczny dobór generatorów, rzeczywisty transfer, prawa, hash, link i rejestr multimediów.",
-          "depends": [
-            "AP-002",
-            "AP-036"
-          ]
-        },
-        {
-          "id": "AP-064",
-          "title": "gift-exam-generator i moodle-package-validator",
-          "aliases": [],
-          "status": "PROPOSED",
-          "acceptance": "Test GIFT, Markdown/YAML, eksport i niezależny dowód importu.",
-          "depends": []
-        },
-        {
-          "id": "AP-065",
-          "title": "course-quality-auditor",
-          "aliases": [],
-          "status": "PROPOSED",
-          "acceptance": "Odrębne bramki ilościowe, merytoryczne, źródłowe, techniczne i importu; użyć 0.39.5-5.",
-          "depends": []
-        },
-        {
-          "id": "AP-094",
-          "title": "Skill: multimedia-production",
-          "aliases": [],
-          "status": "PARTIAL",
-          "priority": "P2",
-          "skill": "multimedia-production",
-          "acceptance": "Dobór dostępnych generatorów, prawa i zgody, kontrola audio/wideo/grafiki, pełny odczyt bajtów i hash, rejestr artefaktów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
-          "depends": [
-            "AP-002",
-            "AP-063",
-            "AP-091"
-          ]
-        },
-        {
-          "id": "AP-095",
-          "title": "Skill: course-production-engine",
-          "aliases": [],
-          "status": "PARTIAL",
-          "priority": "P1",
-          "skill": "course-production-engine",
-          "acceptance": "Program, rozdziały, bibliografia, GIFT/Moodle, multimedia, checkpointy i bramki jakości; używaj istniejących profili kursowych zamiast duplikować. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
-          "depends": [
-            "AP-060",
-            "AP-061",
-            "AP-064",
-            "AP-065",
-            "AP-078"
-          ]
-        },
-        {
-          "id": "AP-096",
-          "title": "Skill: knowledge-research-engine",
-          "aliases": [],
-          "status": "PARTIAL",
-          "priority": "P1",
-          "skill": "knowledge-research-engine",
-          "acceptance": "Dobór źródeł, daty i cytowania, rozróżnianie źródła od twierdzenia, weryfikacja dokumentacji; brak zmyślonych bibliografii. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
-          "depends": [
-            "AP-061",
-            "AP-074",
-            "AP-079"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.40.9",
-      "title": "Integracja, migracja i wydanie",
+      "version": "0.44.6",
+      "title": "Rozproszony Control Center i pilotaż",
       "tasks": [
         {
           "id": "AP-066",
@@ -1304,7 +1779,9 @@
             "AP-050",
             "AP-056",
             "AP-059"
-          ]
+          ],
+          "originalVersion": "0.40.9",
+          "targetVersion": "0.44.6"
         },
         {
           "id": "AP-067",
@@ -1316,7 +1793,9 @@
           "acceptance": "Autoryzowane sesje, rzeczywiste claim/receipt, brak duplikacji; niedostępność hosta = jawna blokada.",
           "depends": [
             "AP-066"
-          ]
+          ],
+          "originalVersion": "0.40.9",
+          "targetVersion": "0.44.6"
         },
         {
           "id": "AP-068",
@@ -1329,13 +1808,31 @@
           "depends": [
             "AP-066",
             "AP-067"
-          ]
+          ],
+          "originalVersion": "0.40.9",
+          "targetVersion": "0.44.6"
+        },
+        {
+          "id": "AP-160",
+          "title": "Rozproszony Control Center — integracja i pilotaż",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Kolejka, leasing/fencing, deadlock, dashboard, priorytet, quota i adaptery; testy procesów i rzeczywistych sesji oddzielnie, rollback, brak fikcyjnego globalnego locka.",
+          "depends": [
+            "AP-158",
+            "AP-159"
+          ],
+          "sourceIds": [
+            "AP-030–035/057–059/066–068"
+          ],
+          "targetVersion": "0.44.6"
         }
       ]
     },
     {
-      "version": "0.41.0",
-      "title": "Pomiary i profilowanie end-to-end",
+      "version": "0.45.0",
+      "title": "Rzeczywiste pomiary i bramki wydajności",
       "tasks": [
         {
           "id": "AP-097",
@@ -1344,7 +1841,9 @@
           "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Rejestrować obserwowalne czasy ścienne, wywołania, bajty, CI, błędy i zweryfikowane jednostki dla porównywalnych obciążeń. Czas rozumowania niedostępny w hoście oznaczać UNKNOWN, nie szacować jako fakt; nawiązać do AP-010/083/088.",
-          "depends": []
+          "depends": [],
+          "originalVersion": "0.41.0",
+          "targetVersion": "0.45.0"
         },
         {
           "id": "AP-098",
@@ -1355,7 +1854,9 @@
           "acceptance": "Zestawy małych, średnich i dużych zadań, cykle 3/9/27; raport mediany, p95, liczebności prób, kosztu i liczby ukończeń z dowodami. Rozdzielić lokalne obliczenia od I/O; 54/81 commitów wyłącznie jako hipotezy do pomiaru, nie gwarancja.",
           "depends": [
             "AP-097"
-          ]
+          ],
+          "originalVersion": "0.41.0",
+          "targetVersion": "0.45.0"
         },
         {
           "id": "AP-099",
@@ -1366,13 +1867,31 @@
           "acceptance": "Ustalić mierzalne kryteria przed zmianą; porównywalny SHA/host/obciążenie i powtórzenia, zero utraty wymaganych testów, autoryzacji lub dowodów. Zysk niepotwierdzony = NOT_RUN lub PARTIAL.",
           "depends": [
             "AP-098"
-          ]
+          ],
+          "originalVersion": "0.41.0",
+          "targetVersion": "0.45.0"
+        },
+        {
+          "id": "AP-161",
+          "title": "Pomiar całej sesji i rzeczywistej przepustowości",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Oddzielić czasy odczytu, generowania, GitHub, CI, transferu i obliczeń; zweryfikowane zadania/h, p50/p95, pamięć, trzy niezależne pary; bez wnioskowania o hoście z mikrobenchmarku.",
+          "depends": [
+            "AP-154"
+          ],
+          "sourceIds": [
+            "AP-097–099",
+            "HYBRID_ENGINE_EXECUTION_PLAN.md"
+          ],
+          "targetVersion": "0.45.0"
         }
       ]
     },
     {
-      "version": "0.41.1",
-      "title": "Optymalizacja komunikacji i kontekstu",
+      "version": "0.45.1",
+      "title": "Odczyty, cache, kontekst i równoległość",
       "tasks": [
         {
           "id": "AP-100",
@@ -1383,7 +1902,9 @@
           "acceptance": "Grupować dozwolone odczyty i operacje GitHub przy zachowaniu niezależnych logicznych zadań, CAS, weryfikacji każdej jednostki i limitów dostawcy. Mierzyć round-trips; bez wymyślonych wywołań lub obchodzenia limitów.",
           "depends": [
             "AP-097"
-          ]
+          ],
+          "originalVersion": "0.41.1",
+          "targetVersion": "0.45.1"
         },
         {
           "id": "AP-101",
@@ -1394,7 +1915,9 @@
           "acceptance": "Cache kompletnych niezmiennych treści repo/SHA/path w autoryzowanym zakresie; kontrola hash, pojemność i invalidacja; HEAD, CI, PR, uprawnienia i releaseId zawsze świeże. Rozwija AP-012/085/088.",
           "depends": [
             "AP-097"
-          ]
+          ],
+          "originalVersion": "0.41.1",
+          "targetVersion": "0.45.1"
         },
         {
           "id": "AP-102",
@@ -1405,14 +1928,10 @@
           "acceptance": "Selekcja kontekstu, streszczenia z referencjami do SHA/ścieżek, deduplikacja oraz zachowanie wymagań i dowodów. Test wierności, bezpieczeństwa i tokenów tylko gdy dostępne obserwacje; rozwija AP-079.",
           "depends": [
             "AP-097"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.41.2",
-      "title": "Przyrostowa analiza i bezpieczna równoległość",
-      "tasks": [
+          ],
+          "originalVersion": "0.41.1",
+          "targetVersion": "0.45.1"
+        },
         {
           "id": "AP-103",
           "title": "Incremental Code Analyzer",
@@ -1423,7 +1942,9 @@
           "depends": [
             "AP-101",
             "AP-102"
-          ]
+          ],
+          "originalVersion": "0.41.2",
+          "targetVersion": "0.45.1"
         },
         {
           "id": "AP-104",
@@ -1435,7 +1956,9 @@
           "depends": [
             "AP-099",
             "AP-103"
-          ]
+          ],
+          "originalVersion": "0.41.2",
+          "targetVersion": "0.45.1"
         },
         {
           "id": "AP-105",
@@ -1447,13 +1970,15 @@
           "depends": [
             "AP-100",
             "AP-099"
-          ]
+          ],
+          "originalVersion": "0.41.2",
+          "targetVersion": "0.45.1"
         }
       ]
     },
     {
-      "version": "0.42.0",
-      "title": "Rust Native Execution Core — projekt i prototyp",
+      "version": "0.45.2",
+      "title": "Rust, C++, Go, FFI i pakiety",
       "tasks": [
         {
           "id": "AP-106",
@@ -1465,7 +1990,9 @@
           "depends": [
             "AP-097",
             "AP-099"
-          ]
+          ],
+          "originalVersion": "0.42.0",
+          "targetVersion": "0.45.2"
         },
         {
           "id": "AP-107",
@@ -1476,7 +2003,9 @@
           "acceptance": "Zdefiniować wejścia/wyjścia, limity, błędy, anulowanie, SHA i deterministyczne wyniki; kompatybilność Python/Rust przez CLI/FFI/IPC tylko w obsługiwanym środowisku, brak dowolnego wykonania z hosta.",
           "depends": [
             "AP-106"
-          ]
+          ],
+          "originalVersion": "0.42.0",
+          "targetVersion": "0.45.2"
         },
         {
           "id": "AP-108",
@@ -1487,14 +2016,10 @@
           "acceptance": "Przenieść wyłącznie zmierzoną ścieżkę (np. parsowanie, haszowanie, graf) do bezpiecznego Rust; testy różnicowe i fuzz, release builds, pomiary całego wywołania z kosztami transferu.",
           "depends": [
             "AP-107"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.42.1",
-      "title": "Integracja natywna i wydania wieloplatformowe",
-      "tasks": [
+          ],
+          "originalVersion": "0.42.0",
+          "targetVersion": "0.45.2"
+        },
         {
           "id": "AP-109",
           "title": "Adapter Python i automatyczny fallback",
@@ -1504,7 +2029,9 @@
           "acceptance": "Bezpieczne wywołania rdzenia, kontrola wersji i dostępności, timeout, limity RAM, równoważne wyniki i brak niejawnego ponawiania skutków; niedostępny rdzeń wraca do Pythona.",
           "depends": [
             "AP-108"
-          ]
+          ],
+          "originalVersion": "0.42.1",
+          "targetVersion": "0.45.2"
         },
         {
           "id": "AP-110",
@@ -1516,7 +2043,9 @@
           "depends": [
             "AP-106",
             "AP-107"
-          ]
+          ],
+          "originalVersion": "0.42.1",
+          "targetVersion": "0.45.2"
         },
         {
           "id": "AP-111",
@@ -1527,13 +2056,31 @@
           "acceptance": "Macierz Linux x86-64/AArch64, opcjonalny Android/Windows według dostępności; SBOM, licencje, SHA, zależności przypięte, sanitizery i testy zgodności. Nie pakować binariów do hosta bez potwierdzonego wsparcia.",
           "depends": [
             "AP-109"
-          ]
+          ],
+          "originalVersion": "0.42.1",
+          "targetVersion": "0.45.2"
+        },
+        {
+          "id": "AP-162",
+          "title": "Pełny FFI i pakiety wieloplatformowe",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Python/Rust/C++/Go, proces/FFI, APNC1, fallback, cold/warm, batching, ABI, reprodukowalne x86-64/AArch64, warunkowo Windows, SBOM, licencje i zmierzone bramki promocji.",
+          "depends": [
+            "AP-142",
+            "AP-161"
+          ],
+          "sourceIds": [
+            "AP-109.a/b/111.a"
+          ],
+          "targetVersion": "0.45.2"
         }
       ]
     },
     {
-      "version": "0.43.0",
-      "title": "CPU, SIMD i selektywny ASM",
+      "version": "0.45.3",
+      "title": "SIMD, ASM, PGO, dokumenty, audio i WASM",
       "tasks": [
         {
           "id": "AP-112",
@@ -1545,7 +2092,9 @@
           "depends": [
             "AP-097",
             "AP-106"
-          ]
+          ],
+          "originalVersion": "0.43.0",
+          "targetVersion": "0.45.3"
         },
         {
           "id": "AP-113",
@@ -1557,7 +2106,9 @@
           "depends": [
             "AP-112",
             "AP-108"
-          ]
+          ],
+          "originalVersion": "0.43.0",
+          "targetVersion": "0.45.3"
         },
         {
           "id": "AP-114",
@@ -1569,14 +2120,10 @@
           "depends": [
             "AP-113",
             "AP-099"
-          ]
-        }
-      ]
-    },
-    {
-      "version": "0.43.1",
-      "title": "Dane binarne, dokumenty i audio",
-      "tasks": [
+          ],
+          "originalVersion": "0.43.0",
+          "targetVersion": "0.45.3"
+        },
         {
           "id": "AP-115",
           "title": "Przyspieszone parsowanie i kompresja",
@@ -1587,7 +2134,9 @@
           "depends": [
             "AP-109",
             "AP-113"
-          ]
+          ],
+          "originalVersion": "0.43.1",
+          "targetVersion": "0.45.3"
         },
         {
           "id": "AP-116",
@@ -1599,7 +2148,9 @@
           "depends": [
             "AP-110",
             "AP-113"
-          ]
+          ],
+          "originalVersion": "0.43.1",
+          "targetVersion": "0.45.3"
         },
         {
           "id": "AP-117",
@@ -1611,13 +2162,31 @@
           "depends": [
             "AP-107",
             "AP-108"
-          ]
+          ],
+          "originalVersion": "0.43.1",
+          "targetVersion": "0.45.3"
+        },
+        {
+          "id": "AP-163",
+          "title": "Domknięcie SIMD/ASM/PGO, ZIP, audio i WASM",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "O2/O3/LTO/PGO z oddzielnym treningiem/testem, AVX2/AVX512/NEON/scalar, granice, sanitizer i raw samples; ZIP, pasmo audio, WASM memory; produkcyjny dispatch tylko po kryteriach i autoryzacji.",
+          "depends": [
+            "AP-162"
+          ],
+          "sourceIds": [
+            "AP-105.a/112.a/b/113.a/114.a/115–117",
+            "PR #177/#180/#179/#181"
+          ],
+          "targetVersion": "0.45.3"
         }
       ]
     },
     {
-      "version": "0.44.0",
-      "title": "GPU, NPU i lokalna inferencja",
+      "version": "0.46.0",
+      "title": "ONNX i rzeczywiste GPU/NPU",
       "tasks": [
         {
           "id": "AP-118",
@@ -1629,7 +2198,9 @@
           "depends": [
             "AP-112",
             "AP-106"
-          ]
+          ],
+          "originalVersion": "0.44.0",
+          "targetVersion": "0.46.0"
         },
         {
           "id": "AP-119",
@@ -1640,7 +2211,9 @@
           "acceptance": "Porównać dostępne backendy na legalnym modelu/testowym jądrze; uwzględnić transfer, inicjalizację, energię i pamięć; brak obsługi sprzętu lub hosta = NO-GO dla danej ścieżki.",
           "depends": [
             "AP-118"
-          ]
+          ],
+          "originalVersion": "0.44.0",
+          "targetVersion": "0.46.0"
         },
         {
           "id": "AP-120",
@@ -1651,13 +2224,31 @@
           "acceptance": "Odczytać rzeczywistą dostępność API urządzenia, test autoryzowanego środowiska; wykazać wykonanie i poprawność, nie samą instalację providera. Osobna zgoda dla APK/relay; rozwija EDGE-40/AP-053.",
           "depends": [
             "AP-118"
-          ]
+          ],
+          "originalVersion": "0.44.0",
+          "targetVersion": "0.46.0"
+        },
+        {
+          "id": "AP-164",
+          "title": "Rzeczywiste ONNX CPU/GPU/NPU i fallback",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Placement i pełny profiler, faktyczny sprzęt/driver/provider, model/licencja, dokładność, transfer, init, RAM; Vulkan/CUDA/WebGPU/QNN/NNAPI warunkowo; jawny brak akceleracji.",
+          "depends": [
+            "AP-162"
+          ],
+          "sourceIds": [
+            "AP-118.a/118–120",
+            "PR #148/#152"
+          ],
+          "targetVersion": "0.46.0"
         }
       ]
     },
     {
-      "version": "0.44.1",
-      "title": "Adaptacyjny wybór runtime i pomiar mobilny",
+      "version": "0.46.1",
+      "title": "Adaptacyjny runtime i pomiar mobilny",
       "tasks": [
         {
           "id": "AP-121",
@@ -1670,7 +2261,9 @@
             "AP-109",
             "AP-112",
             "AP-118"
-          ]
+          ],
+          "originalVersion": "0.44.1",
+          "targetVersion": "0.46.1"
         },
         {
           "id": "AP-122",
@@ -1681,7 +2274,9 @@
           "acceptance": "Porównanie Chat/Work i dostępnych autoryzowanych urządzeń Android, mediany/p95, RAM, bateria/temperatura tylko przy pomiarze, limity i przerwanie. Zachować wcześniejszy zakres mobilny 0.44.",
           "depends": [
             "AP-121"
-          ]
+          ],
+          "originalVersion": "0.44.1",
+          "targetVersion": "0.46.1"
         },
         {
           "id": "AP-123",
@@ -1695,13 +2290,33 @@
             "AP-104",
             "AP-121",
             "AP-122"
-          ]
+          ],
+          "originalVersion": "0.44.1",
+          "targetVersion": "0.46.1"
+        },
+        {
+          "id": "AP-165",
+          "title": "Runtime adaptacyjny, energia i E2E benchmark",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Wybór per workload z pomiaru, 3/9/27 zadań, trzy niezależne pary, RSS, p50/p95, rzeczywiste czujniki energii/temperatury; rollback i brak niejawnej promocji.",
+          "depends": [
+            "AP-161",
+            "AP-163",
+            "AP-164"
+          ],
+          "sourceIds": [
+            "AP-121.a/122.a/123.a",
+            "AP-121–123"
+          ],
+          "targetVersion": "0.46.1"
         }
       ]
     },
     {
-      "version": "0.45.0",
-      "title": "Kontrolowane uczenie się procedur — dawny zakres 0.41",
+      "version": "0.47.0",
+      "title": "Kontrolowane uczenie się procedur",
       "tasks": [
         {
           "id": "AP-124",
@@ -1712,7 +2327,9 @@
           "acceptance": "Wersjonowane obserwacje, przyczyna, źródło, dowód i zakres; brak automatycznego podnoszenia uprawnień lub modyfikacji instrukcji bez autoryzacji.",
           "depends": [
             "AP-097"
-          ]
+          ],
+          "originalVersion": "0.45.0",
+          "targetVersion": "0.47.0"
         },
         {
           "id": "AP-125",
@@ -1724,7 +2341,9 @@
           "depends": [
             "AP-124",
             "AP-099"
-          ]
+          ],
+          "originalVersion": "0.45.0",
+          "targetVersion": "0.47.0"
         },
         {
           "id": "AP-126",
@@ -1735,14 +2354,129 @@
           "acceptance": "Review, zgodność z regułami, wersjonowanie, testy i oddzielna zgoda na wydanie; możliwość powrotu do poprzedniego profilu.",
           "depends": [
             "AP-125"
-          ]
+          ],
+          "originalVersion": "0.45.0",
+          "targetVersion": "0.47.0"
         }
       ]
     },
     {
-      "version": "0.46.0",
-      "title": "Profile programistyczne i edukacyjne — dawny zakres 0.42",
+      "version": "0.47.1",
+      "title": "Profile programistyczne, kursy i multimedia",
       "tasks": [
+        {
+          "id": "AP-060",
+          "title": "moodle-course-orchestrator i course-continuity-manager",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Kolejka rozdziałów, program, checkpointy, zależności i przyrostowe zweryfikowane commity.",
+          "depends": [],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-061",
+          "title": "academic-chapter-writer i scientific-source-verifier",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Konspekt, naukowe źródła, sprawdzalne bibliografie, bez wymyślonych cytowań.",
+          "depends": [],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-062",
+          "title": "medical-content-reviewer i theological-content-reviewer",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Oddzielne profile audytu klinicznego i teologicznego, rozróżnienie opinii i źródeł.",
+          "depends": [],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-063",
+          "title": "educational-media-builder i Application Artifact Bridge",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Dynamiczny dobór generatorów, rzeczywisty transfer, prawa, hash, link i rejestr multimediów.",
+          "depends": [
+            "AP-002",
+            "AP-036"
+          ],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-064",
+          "title": "gift-exam-generator i moodle-package-validator",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Test GIFT, Markdown/YAML, eksport i niezależny dowód importu.",
+          "depends": [],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-065",
+          "title": "course-quality-auditor",
+          "aliases": [],
+          "status": "PROPOSED",
+          "acceptance": "Odrębne bramki ilościowe, merytoryczne, źródłowe, techniczne i importu; użyć 0.39.5-5.",
+          "depends": [],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-094",
+          "title": "Skill: multimedia-production",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P2",
+          "skill": "multimedia-production",
+          "acceptance": "Dobór dostępnych generatorów, prawa i zgody, kontrola audio/wideo/grafiki, pełny odczyt bajtów i hash, rejestr artefaktów. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-002",
+            "AP-063",
+            "AP-091"
+          ],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-095",
+          "title": "Skill: course-production-engine",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P1",
+          "skill": "course-production-engine",
+          "acceptance": "Program, rozdziały, bibliografia, GIFT/Moodle, multimedia, checkpointy i bramki jakości; używaj istniejących profili kursowych zamiast duplikować. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-060",
+            "AP-061",
+            "AP-064",
+            "AP-065",
+            "AP-078"
+          ],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-096",
+          "title": "Skill: knowledge-research-engine",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P1",
+          "skill": "knowledge-research-engine",
+          "acceptance": "Dobór źródeł, daty i cytowania, rozróżnianie źródła od twierdzenia, weryfikacja dokumentacji; brak zmyślonych bibliografii. Wspólna bramka SKILL-ACCEPTANCE obowiązuje.",
+          "depends": [
+            "AP-061",
+            "AP-074",
+            "AP-079"
+          ],
+          "originalVersion": "0.40.8",
+          "targetVersion": "0.47.1"
+        },
         {
           "id": "AP-127",
           "title": "Profile programowania i naprawy kodu",
@@ -1752,7 +2486,9 @@
           "acceptance": "Uzgodnić AP-073–092, nie dublować skills; testować planowanie, TDD, audyt i weryfikację w faktycznie dostępnych integracjach.",
           "depends": [
             "AP-104"
-          ]
+          ],
+          "originalVersion": "0.46.0",
+          "targetVersion": "0.47.1"
         },
         {
           "id": "AP-128",
@@ -1763,7 +2499,9 @@
           "acceptance": "Uzgodnić AP-060–065/094–096, kontrakty jakości treści, cytowania, GIFT/Moodle, multimedia i checkpointy; testy oddzielne dla domen.",
           "depends": [
             "AP-127"
-          ]
+          ],
+          "originalVersion": "0.46.0",
+          "targetVersion": "0.47.1"
         },
         {
           "id": "AP-129",
@@ -1775,13 +2513,30 @@
           "depends": [
             "AP-128",
             "AP-126"
-          ]
+          ],
+          "originalVersion": "0.46.0",
+          "targetVersion": "0.47.1"
+        },
+        {
+          "id": "AP-166",
+          "title": "Wyspecjalizowana produkcja kursów i jakość profili",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Orkiestracja Moodle, ciągłość, źródła, recenzja medyczna/teologiczna, media/H5P, GIFT, pakiet i import z dowodami; jedna kolejka, testy profili i kryteria redakcyjne.",
+          "depends": [
+            "AP-149"
+          ],
+          "sourceIds": [
+            "AP-060–065/094–096/127–129"
+          ],
+          "targetVersion": "0.47.1"
         }
       ]
     },
     {
-      "version": "0.47.0",
-      "title": "Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43",
+      "version": "0.48.0",
+      "title": "Przenośne adaptery i warunkowy GitLab",
       "tasks": [
         {
           "id": "AP-130",
@@ -1792,7 +2547,9 @@
           "acceptance": "Zachować GitHub jako domyślny transport; jawne capabilities, identyczność zakresu, readback i CAS, mapowanie błędów oraz test kontraktowy.",
           "depends": [
             "AP-107"
-          ]
+          ],
+          "originalVersion": "0.47.0",
+          "targetVersion": "0.48.0"
         },
         {
           "id": "AP-131",
@@ -1803,8 +2560,16 @@
           "acceptance": "Integracja tylko przy rzeczywistych narzędziach, autoryzacji i testowym repo; brak dostępu = BLOCKED/HANDOFF_READY, bez fikcyjnych commitów.",
           "depends": [
             "AP-130"
-          ]
-        },
+          ],
+          "originalVersion": "0.47.0",
+          "targetVersion": "0.48.0"
+        }
+      ]
+    },
+    {
+      "version": "1.0.0-rc.1",
+      "title": "Pełna macierz E2E i akceptacja kandydata",
+      "tasks": [
         {
           "id": "AP-132",
           "title": "Macierz E2E i przygotowanie 1.0.0-rc.1",
@@ -1817,10 +2582,1163 @@
             "AP-126",
             "AP-129",
             "AP-130"
-          ]
+          ],
+          "originalVersion": "0.47.0",
+          "targetVersion": "1.0.0-rc.1"
+        },
+        {
+          "id": "AP-167",
+          "title": "Kandydat 1.0: pełna akceptacja i rollback",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Rozliczyć obowiązkowe AP i pierwotne bramki E2E, bezpieczeństwa, licencji, pomiarów, pakietu i migracji; wyjątki warunkowe (np. GitLab), exact CI i readback; brak dowodów blokuje stabilność.",
+          "depends": [
+            "AP-153",
+            "AP-160",
+            "AP-165",
+            "AP-166"
+          ],
+          "sourceIds": [
+            "AP-132/025/068"
+          ],
+          "targetVersion": "1.0.0-rc.1"
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "title": "Stabilne wydanie, opcjonalny katalog publiczny",
+      "tasks": [
+        {
+          "id": "AP-168",
+          "title": "Stabilne wydanie 1.0.0 i odrębna dystrybucja",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Po zaakceptowanym RC, osobnej zgodzie i świeżym SHA: pakiet, tag/release, ewentualny prywatny Plugin Creator, rollback i readback; publiczny katalog AP-017 tylko po odrębnej decyzji; bez downgrade.",
+          "depends": [
+            "AP-167"
+          ],
+          "sourceIds": [
+            "AP-017/132"
+          ],
+          "targetVersion": "1.0.0"
+        },
+        {
+          "id": "AP-017",
+          "title": "Katalog publiczny — oddzielna decyzja",
+          "aliases": [
+            "L-09"
+          ],
+          "status": "CONDITIONAL",
+          "acceptance": "Metadane wydawcy, URL, grafika, host, jurysdykcje i portal; wyłącznie po osobnej zgodzie. Nie blokuje prywatnego wydania.",
+          "depends": [],
+          "originalVersion": "0.39.5",
+          "targetVersion": "1.0.0"
         }
       ]
     }
   ],
-  "skillAcceptance": "SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatter, warunkami aktywacji, zakresem i zależnościami; potrzebne referencje, schematy, przykłady oraz testy; poziomy VERBOSE/DEBUG 0–4 i 🤖; kontrolę uprawnień, fallback i kryteria dowodu. Wydzielaj istniejący kod i instrukcje zamiast duplikować. Zachowaj github-batch-operator jako kompatybilny punkt wejścia, jeden właściciel koordynacji i źródło prawdy dla checkpointów. Testy statyczne/lokalne nie dowodzą wykonania przez hosta. DONE wymaga sprawdzonego zapisu, zgodności pakietu, CI i adekwatnych dowodów hosta. Brak rzeczywistego narzędzia = BLOCKED/HANDOFF_READY zgodnie z kontraktem. Status PROPOSED oznacza zaplanowanie, nie implementację. Priorytety P0 rdzeń, P1 podstawowy, P2 specjalistyczny; zależności mają pierwszeństwo przed numerem planowanego wydania."
+  "skillAcceptance": "SKILL-ACCEPTANCE: każdy nowy moduł posiada SKILL.md z jednoznacznym frontmatter, warunkami aktywacji, zakresem i zależnościami; potrzebne referencje, schematy, przykłady oraz testy; poziomy VERBOSE/DEBUG 0–4 i 🤖; kontrolę uprawnień, fallback i kryteria dowodu. Wydzielaj istniejący kod i instrukcje zamiast duplikować. Zachowaj github-batch-operator jako kompatybilny punkt wejścia, jeden właściciel koordynacji i źródło prawdy dla checkpointów. Testy statyczne/lokalne nie dowodzą wykonania przez hosta. DONE wymaga sprawdzonego zapisu, zgodności pakietu, CI i adekwatnych dowodów hosta. Brak rzeczywistego narzędzia = BLOCKED/HANDOFF_READY zgodnie z kontraktem. Status PROPOSED oznacza zaplanowanie, nie implementację. Priorytety P0 rdzeń, P1 podstawowy, P2 specjalistyczny; zależności mają pierwszeństwo przed numerem planowanego wydania.",
+  "previousGroups": [
+    {
+      "version": "0.39.5-6",
+      "title": "Domknięcie aktualnego kandydata",
+      "ids": [
+        "AP-001",
+        "AP-002"
+      ]
+    },
+    {
+      "version": "0.39.5",
+      "title": "Stabilizacja i dowody historyczne",
+      "ids": [
+        "AP-003",
+        "AP-004",
+        "AP-005",
+        "AP-006",
+        "AP-007",
+        "AP-008",
+        "AP-009",
+        "AP-010",
+        "AP-011",
+        "AP-012",
+        "AP-013",
+        "AP-014",
+        "AP-015",
+        "AP-016",
+        "AP-017"
+      ]
+    },
+    {
+      "version": "0.39.6",
+      "title": "Audio, eksport mowy i przeglądarka",
+      "ids": [
+        "AP-018",
+        "AP-019",
+        "AP-020"
+      ]
+    },
+    {
+      "version": "0.39.7",
+      "title": "Neuronowe audio",
+      "ids": [
+        "AP-021",
+        "AP-022"
+      ]
+    },
+    {
+      "version": "0.39.8",
+      "title": "Stabilność i transport",
+      "ids": [
+        "AP-023",
+        "AP-024"
+      ]
+    },
+    {
+      "version": "0.39.9",
+      "title": "Zamknięcie linii 0.39",
+      "ids": [
+        "AP-025"
+      ]
+    },
+    {
+      "version": "0.40.0",
+      "title": "Uzgodnienie kodu, audyt i wspólny kontrakt",
+      "ids": [
+        "AP-026",
+        "AP-027",
+        "AP-028",
+        "AP-029",
+        "AP-073",
+        "AP-074",
+        "AP-075",
+        "AP-076"
+      ]
+    },
+    {
+      "version": "0.40.1",
+      "title": "Rdzeń koordynatora i izolacja",
+      "ids": [
+        "AP-030",
+        "AP-031",
+        "AP-032",
+        "AP-077",
+        "AP-078",
+        "AP-079",
+        "AP-080"
+      ]
+    },
+    {
+      "version": "0.40.2",
+      "title": "Niezawodność rozproszonego wykonania",
+      "ids": [
+        "AP-033",
+        "AP-034",
+        "AP-035",
+        "AP-081",
+        "AP-082",
+        "AP-083",
+        "AP-084"
+      ]
+    },
+    {
+      "version": "0.40.3",
+      "title": "Application Control Gateway — Linux i interfejsy",
+      "ids": [
+        "AP-036",
+        "AP-037",
+        "AP-038",
+        "AP-039",
+        "AP-040",
+        "AP-041",
+        "AP-085",
+        "AP-086",
+        "AP-087",
+        "AP-088"
+      ]
+    },
+    {
+      "version": "0.40.4",
+      "title": "Super Apka — Android Bridge",
+      "ids": [
+        "AP-042",
+        "AP-043",
+        "AP-044",
+        "AP-045",
+        "AP-046",
+        "AP-047",
+        "AP-069",
+        "AP-070",
+        "AP-071",
+        "AP-072",
+        "AP-089",
+        "AP-090",
+        "AP-091",
+        "AP-092"
+      ]
+    },
+    {
+      "version": "0.40.5",
+      "title": "Julia, Work, Codex i zdarzenia",
+      "ids": [
+        "AP-048",
+        "AP-049",
+        "AP-050"
+      ]
+    },
+    {
+      "version": "0.40.6",
+      "title": "EDGE-40 i lokalna AI",
+      "ids": [
+        "AP-051",
+        "AP-052",
+        "AP-053",
+        "AP-054",
+        "AP-055",
+        "AP-056",
+        "AP-093"
+      ]
+    },
+    {
+      "version": "0.40.7",
+      "title": "Planowanie globalne i panel",
+      "ids": [
+        "AP-057",
+        "AP-058",
+        "AP-059"
+      ]
+    },
+    {
+      "version": "0.40.8",
+      "title": "Moodle i współpraca aplikacji",
+      "ids": [
+        "AP-060",
+        "AP-061",
+        "AP-062",
+        "AP-063",
+        "AP-064",
+        "AP-065",
+        "AP-094",
+        "AP-095",
+        "AP-096"
+      ]
+    },
+    {
+      "version": "0.40.9",
+      "title": "Integracja, migracja i wydanie",
+      "ids": [
+        "AP-066",
+        "AP-067",
+        "AP-068"
+      ]
+    },
+    {
+      "version": "0.41.0",
+      "title": "Pomiary i profilowanie end-to-end",
+      "ids": [
+        "AP-097",
+        "AP-098",
+        "AP-099"
+      ]
+    },
+    {
+      "version": "0.41.1",
+      "title": "Optymalizacja komunikacji i kontekstu",
+      "ids": [
+        "AP-100",
+        "AP-101",
+        "AP-102"
+      ]
+    },
+    {
+      "version": "0.41.2",
+      "title": "Przyrostowa analiza i bezpieczna równoległość",
+      "ids": [
+        "AP-103",
+        "AP-104",
+        "AP-105"
+      ]
+    },
+    {
+      "version": "0.42.0",
+      "title": "Rust Native Execution Core — projekt i prototyp",
+      "ids": [
+        "AP-106",
+        "AP-107",
+        "AP-108"
+      ]
+    },
+    {
+      "version": "0.42.1",
+      "title": "Integracja natywna i wydania wieloplatformowe",
+      "ids": [
+        "AP-109",
+        "AP-110",
+        "AP-111"
+      ]
+    },
+    {
+      "version": "0.43.0",
+      "title": "CPU, SIMD i selektywny ASM",
+      "ids": [
+        "AP-112",
+        "AP-113",
+        "AP-114"
+      ]
+    },
+    {
+      "version": "0.43.1",
+      "title": "Dane binarne, dokumenty i audio",
+      "ids": [
+        "AP-115",
+        "AP-116",
+        "AP-117"
+      ]
+    },
+    {
+      "version": "0.44.0",
+      "title": "GPU, NPU i lokalna inferencja",
+      "ids": [
+        "AP-118",
+        "AP-119",
+        "AP-120"
+      ]
+    },
+    {
+      "version": "0.44.1",
+      "title": "Adaptacyjny wybór runtime i pomiar mobilny",
+      "ids": [
+        "AP-121",
+        "AP-122",
+        "AP-123"
+      ]
+    },
+    {
+      "version": "0.45.0",
+      "title": "Kontrolowane uczenie się procedur — dawny zakres 0.41",
+      "ids": [
+        "AP-124",
+        "AP-125",
+        "AP-126"
+      ]
+    },
+    {
+      "version": "0.46.0",
+      "title": "Profile programistyczne i edukacyjne — dawny zakres 0.42",
+      "ids": [
+        "AP-127",
+        "AP-128",
+        "AP-129"
+      ]
+    },
+    {
+      "version": "0.47.0",
+      "title": "Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43",
+      "ids": [
+        "AP-130",
+        "AP-131",
+        "AP-132"
+      ]
+    }
+  ],
+  "executionRevision": {
+    "id": "ROADMAP-RECOVERY-20261205",
+    "observedOn": "2026-12-05",
+    "sourceHead": "33e88547aed5be5ee0fa59e4b0801155813b98e6",
+    "sourceTree": "5650d31ff153de2c002dc8f961e3f71c144e1f3f",
+    "sourceVersion": "0.43.3-1",
+    "firstTarget": "0.43.4",
+    "originalTaskCount": 132,
+    "newTaskCount": 36,
+    "totalTaskCount": 168,
+    "historicalDone": "AP-001",
+    "notes": [
+      "groups is the canonical ordered target-version queue; previousGroups and originalVersion preserve historical assignments. Target is not release or completion.",
+      "Existing statuses, dependencies, aliases and acceptance criteria remain unchanged. New READY means planning/reconciliation ready, not implemented or permission to mutate.",
+      "Historical release gates AP-016/025/068 remain binding: reconcile equivalent evidence without downgrade; if literal historical criterion cannot be satisfied preserve BLOCKED and seek authorized decision. Independent isolated work only as original policy permits.",
+      "First repair pass, later 4×12×12×8, 32 min, 180 s, V6 and AGENTS.md unchanged. Do not select solely by version or reset checkpoint.",
+      "CI-WAIT-01–12, H1–H5, E01–E447, R39/LEG/C40/EDGE-40 and AB-01–36 retain original identifiers and acceptance. New AP are explicit integration/evidence packages, not duplicate proof or credit."
+    ],
+    "openPullRequestsObserved": 97,
+    "openPullRequests": [
+      {
+        "number": 186,
+        "head": "f63cb4660587db212816f4ef23304dc16eeeee41",
+        "headRef": "feat/0.43.4-profile-pass-planner",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/186"
+      },
+      {
+        "number": 184,
+        "head": "05f640b6b7800cd00baed0c096b14ce8d81a0fe3",
+        "headRef": "feat/0.43.3-cross-host-recovery",
+        "baseRef": "candidate/0.43.2-cross-host-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/184"
+      },
+      {
+        "number": 182,
+        "head": "70a2b36b0c8d276007d852969febfc0bc7c2e543",
+        "headRef": "candidate/0.43.0-ci-native-integration",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/182"
+      },
+      {
+        "number": 181,
+        "head": "fa11f42a63c0c6e9e961acfe109d61ba91e12cca",
+        "headRef": "fix/0.43.1-audio-spectral-gates-20261205",
+        "baseRef": "candidate/0.43.0-ci-build-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/181"
+      },
+      {
+        "number": 180,
+        "head": "22dcf7a67f710d3c8b8382c6c8bc744b554c4943",
+        "headRef": "fix/0.43.2-pgo-evidence-gate-20261205",
+        "baseRef": "feat/0.43.2-pgo-lto-evidence-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/180"
+      },
+      {
+        "number": 179,
+        "head": "90788efb1acfb7e00082af21e96592b9c1d5876a",
+        "headRef": "fix/0.43.1-zip-central-preflight-20261205",
+        "baseRef": "candidate/0.43.0-ci-build-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/179"
+      },
+      {
+        "number": 177,
+        "head": "49e44dadf6fa347a1a791ed670cbb8b59a15986a",
+        "headRef": "feat/0.43.2-pgo-lto-evidence-20261205",
+        "baseRef": "candidate/0.43.0-ci-build-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/177"
+      },
+      {
+        "number": 176,
+        "head": "060a1dc82d2c1cfcb90468bf2f2223257c15ec1f",
+        "headRef": "feat/0.42.3-live-ci-wait-smoke-20261205",
+        "baseRef": "feat/0.42.3-published-ci-cli-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/176"
+      },
+      {
+        "number": 175,
+        "head": "56061fdd04ec340e0a5b9d12b2f6031146093bae",
+        "headRef": "feat/0.42.3-published-ci-cli-20261205",
+        "baseRef": "candidate/0.42.3-ci-transport",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/175"
+      },
+      {
+        "number": 169,
+        "head": "3a0c0e759f0e5e3bf48b296abe187adb159b01c1",
+        "headRef": "feat/0.42.3-local-ci-gate",
+        "baseRef": "candidate/0.42.2-runner-ci",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/169"
+      },
+      {
+        "number": 164,
+        "head": "7fe0e5cc960e283412ee0c6c7452a75a3b07570f",
+        "headRef": "feat/0.42.1-ci-wait-resume",
+        "baseRef": "plan/0.42.1-ci-wait-resume",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/164"
+      },
+      {
+        "number": 163,
+        "head": "1aaf7339f619d6c2bcb1ac07e3d555fb732a3c94",
+        "headRef": "plan/0.42.1-ci-wait-resume",
+        "baseRef": "fix/ap111-bound-build-metadata-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/163"
+      },
+      {
+        "number": 162,
+        "head": "0dcc7b821ba6752807b24c4b49846bff660d686f",
+        "headRef": "fix/ap111-bound-build-metadata-20261205",
+        "baseRef": "candidate/ap105-112-integration-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/162"
+      },
+      {
+        "number": 160,
+        "head": "9d8e9f9c6c85bce2a078af6fca01de322b53ae41",
+        "headRef": "fix/ap107-verified-ffi-snapshot-20261205",
+        "baseRef": "fix/ap109-stable-process-snapshot-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/160"
+      },
+      {
+        "number": 159,
+        "head": "731568de0535cdd21c7491ef111d4759d5525a45",
+        "headRef": "fix/ap108-shared-differential-corpus-20261205",
+        "baseRef": "fix/ap105-parallel-budget-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/159"
+      },
+      {
+        "number": 158,
+        "head": "e855e1d3e562084d68b11947092d3ae7591c8c0b",
+        "headRef": "fix/ap112-resource-evidence-20261205",
+        "baseRef": "fix/ap105-parallel-budget-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/158"
+      },
+      {
+        "number": 157,
+        "head": "519d8f282d384b03f505cce4890312283475bd5d",
+        "headRef": "fix/ap109-stable-process-snapshot-20261205",
+        "baseRef": "fix/ap105-parallel-budget-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/157"
+      },
+      {
+        "number": 156,
+        "head": "bb1b7cac27521c2a2cfe6dd470d70786b8063768",
+        "headRef": "fix/ap106-provenance-20261205",
+        "baseRef": "fix/ap105-parallel-budget-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/156"
+      },
+      {
+        "number": 154,
+        "head": "68d25f310a537acfc77bdd26707db5ecf2574f3c",
+        "headRef": "fix/ap112-simd-evidence-20261205",
+        "baseRef": "candidate/ap105-ap118-integration-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/154"
+      },
+      {
+        "number": 153,
+        "head": "fca51a039dfd3a657d213fb6bdc985b347efcfc3",
+        "headRef": "fix/ap108-report-input-bounds-20261205",
+        "baseRef": "candidate/ap105-ap118-integration-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/153"
+      },
+      {
+        "number": 152,
+        "head": "afc753b5325831514997300ef22caee3bed83bd8",
+        "headRef": "fix/ap118-profile-completeness-20261205",
+        "baseRef": "candidate/ap105-ap118-integration-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/152"
+      },
+      {
+        "number": 151,
+        "head": "fb0413034ec4a6044706b0d09e18885ccdd01196",
+        "headRef": "fix/ap115-local-zip-envelope-20261205",
+        "baseRef": "candidate/ap105-ap118-integration-20261205",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/151"
+      },
+      {
+        "number": 150,
+        "head": "adce1b176ee4e4f366328f96eb0b354036e1d563",
+        "headRef": "fix/ap115-exact-deflate-stream-20261205",
+        "baseRef": "fix/ap115-zip-preflight-20261204",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/150"
+      },
+      {
+        "number": 149,
+        "head": "53c540dc821a8de3b9b8850c5ae58a52dce5f95b",
+        "headRef": "candidate/ap105-ap118-integration-20261205",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/149"
+      },
+      {
+        "number": 148,
+        "head": "8f4a663f7d95e3d5fc173a776b1612e78d836f1c",
+        "headRef": "feat/ap118-onnx-placement-evidence-20261205",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/148"
+      },
+      {
+        "number": 147,
+        "head": "9cc76be744f55f5348ab13e5909ab3e85cf74f80",
+        "headRef": "fix/ap105-parallel-sample-bounds-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/147"
+      },
+      {
+        "number": 146,
+        "head": "fa2a825b68aa9dd07df50c22a0c43148d3f47ef8",
+        "headRef": "fix/ap116-spectrum-gates-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/146"
+      },
+      {
+        "number": 145,
+        "head": "c4d965f81dc671329e55556e2c13262e9863ea14",
+        "headRef": "test/ap110-go-fuzz-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/145"
+      },
+      {
+        "number": 144,
+        "head": "fa067725f226660553b84929a7809f6b7faf310c",
+        "headRef": "fix/ap117-wasm-evidence-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/144"
+      },
+      {
+        "number": 143,
+        "head": "b17ed0eb81a6da88afa84f61da759cdbbe16e558",
+        "headRef": "fix/ap115-zip-preflight-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/143"
+      },
+      {
+        "number": 142,
+        "head": "c777b6fb20a8bb32b9adb710550432f7fdbfe16a",
+        "headRef": "perf/ap112-pgo-heldout-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/142"
+      },
+      {
+        "number": 141,
+        "head": "4c1e28ab0f1a41179fc532996b749634a0188222",
+        "headRef": "fix/ap106-ap117-evidence-gates-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/141"
+      },
+      {
+        "number": 137,
+        "head": "a0ea1ba207d452aae32059a1f9ea181eb91d8105",
+        "headRef": "candidate/native-ap109-ap115-reconcile-20261204",
+        "baseRef": "fix/apnc-validation-followup-20261204",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/137"
+      },
+      {
+        "number": 136,
+        "head": "0d48193c1a6e378db37911b0cd77994a58a03c9b",
+        "headRef": "fix/apnc-validation-followup-20261204",
+        "baseRef": "fix/apnc-evidence-boundaries-20261204-2229",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/136"
+      },
+      {
+        "number": 135,
+        "head": "f00b6e3d075700cf00a9736b396d67973cd6d2f6",
+        "headRef": "fix/apnc-evidence-boundaries-20261204-2229",
+        "baseRef": "perf/0.42-ffi-buffer-efficiency",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/135"
+      },
+      {
+        "number": 134,
+        "head": "3814ffd32c808b17bcef0cdc65a2c9a1a4193c67",
+        "headRef": "feat/backlog-ap038-resume-wire",
+        "baseRef": "feat/backlog-ap038-loopback-wss",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/134"
+      },
+      {
+        "number": 133,
+        "head": "5f28ee0318fb380cb9f118ae367d7db03011c777",
+        "headRef": "feat/backlog-ap038-loopback-wss",
+        "baseRef": "feat/backlog-ap038-cursor-reconnect",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/133"
+      },
+      {
+        "number": 132,
+        "head": "4b8391c175d5da725ef338363d420f6e22176d7a",
+        "headRef": "feat/backlog-ap038-cursor-reconnect",
+        "baseRef": "feat/backlog-ap038-durable-cursor",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/132"
+      },
+      {
+        "number": 131,
+        "head": "2d5cf15fd93e8d339cc906e81670409d77e01526",
+        "headRef": "feat/backlog-ap038-durable-cursor",
+        "baseRef": "candidate/0.40.3-event-status-integrated",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/131"
+      },
+      {
+        "number": 130,
+        "head": "6f716d3216b171d80eab202573a506285f21d393",
+        "headRef": "candidate/0.40.3-event-status-integrated",
+        "baseRef": "feat/backlog-ap037-gateway-read-adapter",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/130"
+      },
+      {
+        "number": 129,
+        "head": "a4773b70db05cafd05f6976e9592731b53dfe573",
+        "headRef": "feat/backlog-ap038-bounded-event-wire",
+        "baseRef": "feat/backlog-ap038-event-stream",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/129"
+      },
+      {
+        "number": 128,
+        "head": "69bf49174bc737106f7dbad278c992d114936732",
+        "headRef": "feat/backlog-ap038-event-stream",
+        "baseRef": "feat/backlog-ap037-gateway-read-adapter",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/128"
+      },
+      {
+        "number": 127,
+        "head": "c14d321d4a312ef4526fe91f556df9e119a1ab0f",
+        "headRef": "feat/backlog-ap036-ledger-status",
+        "baseRef": "feat/backlog-ap037-gateway-read-adapter",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/127"
+      },
+      {
+        "number": 126,
+        "head": "2ccd0b8bdee695bfe5258216143c77836ee75e1a",
+        "headRef": "feat/backlog-ap037-gateway-read-adapter",
+        "baseRef": "feat/backlog-ap036-local-handoff-ledger",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/126"
+      },
+      {
+        "number": 125,
+        "head": "977c2cb5e6e037f76f123d73ebdc4ff795feaf37",
+        "headRef": "feat/backlog-ap036-local-handoff-ledger",
+        "baseRef": "candidate/0.40-backlog-integrated",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/125"
+      },
+      {
+        "number": 124,
+        "head": "cf34e93a4191d1ce1174d108519229da94ac62db",
+        "headRef": "candidate/0.40-backlog-integrated",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/124"
+      },
+      {
+        "number": 123,
+        "head": "1c28491757e4403d214f30ba012ea3f75524b256",
+        "headRef": "feat/backlog-ap029-handoff-reconciliation",
+        "baseRef": "feat/backlog-ap029-command-receipt",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/123"
+      },
+      {
+        "number": 122,
+        "head": "aa7870aecb33fe96cbb8df8ab79b7a04ec8212d7",
+        "headRef": "fix/backlog-ap035-evidence-consistent-diagnostics",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/122"
+      },
+      {
+        "number": 121,
+        "head": "89fb4549d65ec14a158656cec9eff83932a6a383",
+        "headRef": "fix/backlog-ap027-frontmatter-aliases",
+        "baseRef": "fix/backlog-ap026-reconcile-historical-branch",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/121"
+      },
+      {
+        "number": 120,
+        "head": "5e61ccf15b83a381ad8ea6f0a8b664e59a6312dc",
+        "headRef": "feat/backlog-ap029-command-receipt",
+        "baseRef": "feat/backlog-ap028-029-application-registry",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/120"
+      },
+      {
+        "number": 119,
+        "head": "2f88e6c11627696f51f596b5e5668bc658317924",
+        "headRef": "fix/backlog-ap026-reconcile-historical-branch",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/119"
+      },
+      {
+        "number": 118,
+        "head": "707a1562c73d1152d9b1f5bb55657edf5ba35c73",
+        "headRef": "feat/backlog-ap028-029-application-registry",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/118"
+      },
+      {
+        "number": 117,
+        "head": "243cfbcd9111bd99f23ef27a0b0f9b34163a2e59",
+        "headRef": "fix/backlog-ap024-retained-artifact",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/117"
+      },
+      {
+        "number": 116,
+        "head": "e8112d7a3cdb5e868c8f46075d8c4416682f7c96",
+        "headRef": "fix/backlog-ap023-private-runner-directory",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/116"
+      },
+      {
+        "number": 115,
+        "head": "d49c2219db7a9e3fe393ceb115c450fd2d513fa9",
+        "headRef": "fix/backlog-ap007-portfolio-retry-hold",
+        "baseRef": "fix/backlog-ap007-durable-retry-after",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/115"
+      },
+      {
+        "number": 114,
+        "head": "6264a3cd6322c19286eb3c34aaef2cc745f2f601",
+        "headRef": "test/backlog-ap006-process-contention",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/114"
+      },
+      {
+        "number": 113,
+        "head": "d150720d0fb26e950023a5670875b6cfc0f61920",
+        "headRef": "fix/backlog-ap007-durable-retry-after",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/113"
+      },
+      {
+        "number": 112,
+        "head": "d66f1124d50fcbe207ba738382824a9e94bc2ea7",
+        "headRef": "fix/backlog-ap111-build-evidence",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/112"
+      },
+      {
+        "number": 111,
+        "head": "18b2c62bbac282e3b937129e7103ea9c6177c6ee",
+        "headRef": "fix/backlog-ap110-go-comparison",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/111"
+      },
+      {
+        "number": 110,
+        "head": "04b6f4643c5ca36abdf58cee490bdbc11e50a076",
+        "headRef": "fix/backlog-reconciliation-20261204",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/110"
+      },
+      {
+        "number": 109,
+        "head": "18d655eeeb14d719591a5421e4ebedc53fa971e7",
+        "headRef": "fix/backlog-ap109-native-process-adapter",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/109"
+      },
+      {
+        "number": 108,
+        "head": "337046b3d8a9af6b1a4d1a4cd7f74bc19a9730fb",
+        "headRef": "fix/backlog-ap116-audio-quality",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/108"
+      },
+      {
+        "number": 107,
+        "head": "e435e57eb46e5747024e848e7d5fb91230b26ffa",
+        "headRef": "fix/backlog-ap117-wasm-core",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/107"
+      },
+      {
+        "number": 106,
+        "head": "fdf5817dcc7ab2746225e1dcfbc8aa2d6ec28542",
+        "headRef": "fix/backlog-ap115-bounded-documents",
+        "baseRef": "candidate/0.44.0-onnx-provider-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/106"
+      },
+      {
+        "number": 105,
+        "head": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+        "headRef": "candidate/0.44.0-onnx-provider-evidence",
+        "baseRef": "candidate/0.43.3-arm-neon-resources",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/105"
+      },
+      {
+        "number": 104,
+        "head": "eff8a0ba07367d9b9f14a76c23ec13b84dca7a02",
+        "headRef": "candidate/0.43.3-arm-neon-resources",
+        "baseRef": "candidate/0.43.2-full-ffi-compiler-profiles",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/104"
+      },
+      {
+        "number": 103,
+        "head": "bf58c78742b114c3504a25084a758ae206f0041f",
+        "headRef": "candidate/0.43.2-full-ffi-compiler-profiles",
+        "baseRef": "candidate/0.43.1-persistent-workers",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/103"
+      },
+      {
+        "number": 102,
+        "head": "1147dfd59d091c9e686de4bf59988b05168872ea",
+        "headRef": "candidate/0.43.1-persistent-workers",
+        "baseRef": "perf/0.43-adaptive-ffi-integration",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/102"
+      },
+      {
+        "number": 101,
+        "head": "e97889787ff2055db9d68bb34bc682b9262ee56c",
+        "headRef": "perf/0.43-adaptive-ffi-integration",
+        "baseRef": "perf/0.43-pgo-disjoint-training",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/101"
+      },
+      {
+        "number": 100,
+        "head": "2115fcb5aaee7c5031fe15bd370baea1dd06bba1",
+        "headRef": "perf/0.43-pgo-disjoint-training",
+        "baseRef": "perf/0.43-avx512-adaptive-scan",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/100"
+      },
+      {
+        "number": 99,
+        "head": "b25ffc1b82adbbc9e374761c3430d3ac67fc29dc",
+        "headRef": "perf/0.43-parallel-ffi-throughput",
+        "baseRef": "perf/0.43-hybrid-simd-roadmap",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/99"
+      },
+      {
+        "number": 98,
+        "head": "7e499fd41743928ff541e4cc566124135e30927e",
+        "headRef": "perf/0.43-avx512-adaptive-scan",
+        "baseRef": "perf/0.43-hybrid-simd-roadmap",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/98"
+      },
+      {
+        "number": 97,
+        "head": "f8627d0d7a7fe56e77ae54f9eaba2ca300eae178",
+        "headRef": "perf/0.43-hybrid-simd-roadmap",
+        "baseRef": "perf/0.42-ffi-buffer-efficiency",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/97"
+      },
+      {
+        "number": 96,
+        "head": "85c413aced74cc899624f59565d852f6f7ed0039",
+        "headRef": "perf/0.42-ffi-buffer-efficiency",
+        "baseRef": "feat/0.42-ffi-native-comparison",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/96"
+      },
+      {
+        "number": 95,
+        "head": "d11d438e0c279c347dbf05ed1c145f87fce16455",
+        "headRef": "fix/apnc1-ffi-rejection-parity",
+        "baseRef": "feat/0.42-ffi-native-comparison",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/95"
+      },
+      {
+        "number": 94,
+        "head": "13dd6d725c98b7e42c743b2641abb67eb838cbf6",
+        "headRef": "feat/0.42-ffi-native-comparison",
+        "baseRef": "feat/0.43-cpp-asm-apnc1-comparison",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/94"
+      },
+      {
+        "number": 93,
+        "head": "af4ad2c7f48ec0cec1814d20e1de97bfb6747b3c",
+        "headRef": "feat/0.43-cpp-asm-apnc1-comparison",
+        "baseRef": "feat/0.42-native-identity-experiment",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/93"
+      },
+      {
+        "number": 92,
+        "head": "32deba5b3cf4eee53d55b02d05868a86c4250bcb",
+        "headRef": "feat/0.42-native-identity-experiment",
+        "baseRef": "feat/0.41-validation-throughput-20261204",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/92"
+      },
+      {
+        "number": 91,
+        "head": "d599b1b1f8c01039d6e59c078002fc485f3c4a35",
+        "headRef": "feat/0.41-validation-throughput-20261204",
+        "baseRef": "feat/0.41-measured-reconciliation-20261204",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/91"
+      },
+      {
+        "number": 88,
+        "head": "ff0d4ae0f601a4299e99f50aaa4a4aaa4899bab2",
+        "headRef": "feat/0.41-incremental-analysis-and-selection",
+        "baseRef": "docs/roadmap-041-047-hybrid-performance",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/88"
+      },
+      {
+        "number": 87,
+        "head": "6e4499d50107f938d588cf3cec94c0a905251f18",
+        "headRef": "feat/0.41-measured-performance-foundation",
+        "baseRef": "docs/roadmap-041-047-hybrid-performance",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/87"
+      },
+      {
+        "number": 86,
+        "head": "345250b081d9a67db8d567136081fff8d6e72333",
+        "headRef": "feat/0.41-benchmark-ci-integration",
+        "baseRef": "feat/0.41-benchmark-hardening",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/86"
+      },
+      {
+        "number": 85,
+        "head": "6cbb8584a760b75f6ddf4d60e42ae66fd756a4a0",
+        "headRef": "feat/0.41-benchmark-hardening",
+        "baseRef": "feat/0.41-performance-evidence",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/85"
+      },
+      {
+        "number": 84,
+        "head": "b56539c55199644303e57350edf381683e571c37",
+        "headRef": "feat/0.41-performance-evidence",
+        "baseRef": "docs/roadmap-041-047-hybrid-performance",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/84"
+      },
+      {
+        "number": 83,
+        "head": "06513a21b4a22daf2edbc05690c59ed5d5e24f97",
+        "headRef": "docs/roadmap-041-047-hybrid-performance",
+        "baseRef": "feat/0.40-local-admission-and-fairness",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/83"
+      },
+      {
+        "number": 82,
+        "head": "d35cd557b9552afc5fe6081bf60220a4cb0df59f",
+        "headRef": "feat/0.40-local-admission-and-fairness",
+        "baseRef": "fix/0.40-coordinator-store-and-leases",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/82"
+      },
+      {
+        "number": 81,
+        "head": "7ef1ab5603c2f43ca31591e83b8eb345787700b8",
+        "headRef": "fix/0.40-coordinator-store-and-leases",
+        "baseRef": "fix/0.40-coordinator-integrity-20261204",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/81"
+      },
+      {
+        "number": 80,
+        "head": "ac09799b1796f9d1f0113480995700d203361df0",
+        "headRef": "fix/0.40-coordinator-integrity-20261204",
+        "baseRef": "feat/0.40-conflict-events-scheduler",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/80"
+      },
+      {
+        "number": 79,
+        "head": "257f91f22cc54a4110153d1f032a2d33d775cc7f",
+        "headRef": "feat/0.40-conflict-events-scheduler",
+        "baseRef": "feat/0.40-local-leases-fencing",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/79"
+      },
+      {
+        "number": 78,
+        "head": "27a95d4d4b08f272dbf6c9db8b50a4dc4e25b056",
+        "headRef": "feat/0.40-local-leases-fencing",
+        "baseRef": "feat/0.40-local-coordinator-foundation",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/78"
+      },
+      {
+        "number": 75,
+        "head": "d263551bb495caedee2249108fbe762803ee9a8e",
+        "headRef": "fix/0.39.9-9-coordination-integrity",
+        "baseRef": "fix/0.39.9-9-followup-integrity",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/75"
+      },
+      {
+        "number": 74,
+        "head": "4ddb1f284c56eee79585d4752fd0bbe5c4938c87",
+        "headRef": "fix/0.39.9-9-followup-integrity",
+        "baseRef": "feat/0.39.9-9-ci-skill-integrity",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/74"
+      },
+      {
+        "number": 68,
+        "head": "eee53e4747366bdc91531ee6609107a490ee2616",
+        "headRef": "release/0.39.9-8-20261204",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/68"
+      },
+      {
+        "number": 65,
+        "head": "c7941879f76ae42495601f13dcf499f017ac04bd",
+        "headRef": "feature/mobywatel-bridge-wire-v1",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/65"
+      },
+      {
+        "number": 40,
+        "head": "0755059beb59c0041ce398a294ac9c70be44d10c",
+        "headRef": "feat/0.39.5-reconcile-legacy-v2",
+        "baseRef": "feat/0.39.5-legacy-hardening",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/40"
+      },
+      {
+        "number": 39,
+        "head": "8e21551955cfee1d877fef74cc5e877d592ca177",
+        "headRef": "feat/julia-work-orchestration-v2",
+        "baseRef": "feat/0.40-skill-audit",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/39"
+      },
+      {
+        "number": 36,
+        "head": "4170b6d10e7b4e539693bbee8c29921e123e1df4",
+        "headRef": "feat/0.40-skill-audit",
+        "baseRef": "main",
+        "state": "RECONCILE_REQUIRED",
+        "url": "https://github.com/bartoszruta26-droid/github-autopilot/pull/36"
+      }
+    ]
+  }
 }
