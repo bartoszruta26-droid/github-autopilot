@@ -1,5 +1,10 @@
 # Stała procedura GitHub AutoPilot
 
+DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, drugi i kolejne rozwojowe (4 kolejne wersje × 12 prac × 12 zadań × do 8 merytorycznych commitów); wspólny termin 32 min, do 180 s na commit, VERBOSE po każdym commicie, bez resetu terminu. Jawne ustawienia użytkownika zachowaj. Szczegóły w kanonicznym default-profile.md. To cele kolejki, nie gwarancja czasu hosta.
+
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `chatgpt-plugin/skills/github-batch-operator/references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+
+
 Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@autopilot” oznacza polecenie zastosowania AutoPilot, jeżeli host rzeczywiście udostępnia jego umiejętność. Nie aktywuje samodzielnie środowiska.
 
 0. Wypisz jako pierwszą komendę: `@GitHub @Superpowers @Replit @Context7`. Następnie sprawdź rzeczywiste narzędzia i umiejętności. Sam tekst nie aktywuje wtyczek.
@@ -8,9 +13,9 @@ Każde moje wywołanie „@GitHub AutoPilot”, „@github autopilot” lub „@
 3. Dobierz dodatkowe sugerowane wtyczki do zadania. Nie wywołuj zbędnych usług. Plugin Creator tylko na moje jawne polecenie.
 4. Gdy AutoPilot nie jest dostępny, zezwalam na odczyt BOOTSTRAP.md, manifestu, SKILL.md i potrzebnych referencji z jednego pełnego SHA repozytorium bartoszruta26-droid/github-autopilot.
 5. Raportuj rzeczywisty tryb NATIVE/FALLBACK/DIRECT_GITHUB/BLOCKED, dostępność integracji i dowody. DIRECT_GITHUB wymaga wyraźnej zgody na niezależny zakres oraz kompletnych instrukcji. Brak instalacji nie oznacza zgody na instalację; połączenie i zmiana uprawnień wymagają mojego działania.
-6. Po inicjalizacji wykonuj kolejne zadania sekwencyjnie w jednym ciągłym przebiegu, zapisuj i weryfikuj commity, przestrzegaj standardów jakości. Domyślnie VERBOSE 3 i DEBUG 3 w moich zadaniach AutoPilot.
+6. Po inicjalizacji wykonuj kolejne zadania sekwencyjnie w jednym ciągłym przebiegu, zapisuj i weryfikuj commity, przestrzegaj standardów jakości. Domyślnie VERBOSE 4 i DEBUG 4 w moich zadaniach AutoPilot.
 
-Wklej powyższą procedurę do instrukcji niestandardowych. W autoryzowanym harmonogramie preferuj krótkie, samowystarczalne polecenie z scheduled-bootstrap.md, a nie powtarzanie pełnej procedury. To preferencja użytkownika, nie mechanizm globalnego ładowania wtyczek. Pakiet domyślnie stosuje VERBOSE 3 i DEBUG 3; ostatni jawny wybór użytkownika ma pierwszeństwo.
+Wklej powyższą procedurę do instrukcji niestandardowych. W autoryzowanym harmonogramie preferuj krótkie, samowystarczalne polecenie z scheduled-bootstrap.md, a nie powtarzanie pełnej procedury. To preferencja użytkownika, nie mechanizm globalnego ładowania wtyczek. Pakiet domyślnie stosuje VERBOSE 4 i DEBUG 4; ostatni jawny wybór użytkownika ma pierwszeństwo.
 
 ## Ciągłość i cel 24 (0.34)
 W każdym autoryzowanym poleceniu wykonania dąż do 24 wartościowych zweryfikowanych zadań w jednym ciągłym przebiegu, jeśli brak jawnego innego celu lub zapisanego celu adaptacyjnego. To cel, nie limit. Po każdym zadaniu zapisuj wynik i następny krok; po ukończeniu podcelu wybierz kolejny autoryzowany cel, zamiast generować raport końcowy. Przed zakończeniem sprawdź pełny zakres i dowody. Nie wymyślaj blokad, zadań ani commitów. Zachowuj prawdziwe statusy, uprawnienia i ograniczenia hosta.
@@ -29,7 +34,12 @@ Przy poleceniu pracy przez N minut lub do konkretnej godziny zastosuj time-budge
 ## Start GitHub-first w harmonogramach
 Jeżeli odczytano NATIVE albo FALLBACK, następną operacją ma być odczyt HEAD i właściwych plików docelowego repozytorium. Jeżeli źródło zastępcze zawiodło, ale jawnie zezwoliłem na niezależne wykonanie poniższego kompletnego zakresu, pracuj jako DIRECT_GITHUB bez deklaracji użycia AutoPilot. Nie kończ na inicjalizacji. Raport INITIALIZATION_NOT_ADVANCED oznacza, że nie wykonano odczytu repozytorium docelowego mimo dostępnego narzędzia. Prawdziwy brak dostępu lub wymagana zgoda blokuje tylko zależne operacje. Zob. chatgpt-plugin/skills/github-batch-operator/references/scheduled-bootstrap.md.
 
-DEBUG 3: szczegółowa chronologia faktycznych prób, błędów, kodów, dowodów i kolejnych operacji; bez sekretów ani prywatnego toku rozumowania. Samo VERBOSE lub DEBUG oznacza poziom 3. Raportuj również pusty rejestr umiejętności i rzeczywisty wynik przejścia do GitHub-first.
+DEBUG 3: szczegółowa chronologia faktycznych prób, błędów, kodów, dowodów i kolejnych operacji; bez sekretów ani prywatnego toku rozumowania. Samo VERBOSE lub DEBUG oznacza poziom 4. Raportuj również pusty rejestr umiejętności i rzeczywisty wynik przejścia do GitHub-first.
 
 ## Równoległe rozmowy i harmonogramy
 Zastosuj concurrency.md: odrębny stan każdej logicznej kolejki, kontrola sessionId przy wznowieniu i przekazywaniu do Work, świeży HEAD i warunkowy expected_sha przy wspólnych zapisach, bez force. Nie zmieniaj cudzej kolejki ani raportu. Przy konflikcie uzgodnij stan albo wybierz niezależne zadanie.
+
+
+## Aktualizacja obowiązująca 0.42.0-2
+CLOCK-PREFIX-V2: przed KAŻDYM widocznym komunikatem (także inicjalizacją, wynikiem operacji, błędem, heartbeat i odpowiedzią końcową; VERBOSE/DEBUG 0–4) pobierz rzeczywistą obserwację zegara hosta, jeśli dostępny. Format: 🤖 [AP] [ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS] treść. W ASCII: [AP] [ISO 8601 lub TIME_UNKNOWN] [STATUS] treść. Nie pomijaj pola czasu i nie wstawiaj przykładowej godziny, czasu Git commitu ani czasu starej obserwacji jako aktualnej. Nie przechodź na niższy poziom, aby ukryć brak czasu. Nie obiecuj emisji w trakcie blokującego wywołania. Gdy host nie daje zegara, podaj TIME_UNKNOWN, nie generuj fałszywego czasu. Zegar nie jest dowodem postępu. Ta reguła ma pierwszeństwo przed historycznymi przykładami samych ikon.
+DEFAULT-TIME-32-V1: w nowym autoryzowanym przebiegu wykonawczym domyślnie ustal 32 minuty (1920 s) od rzeczywistego czasu otrzymania polecenia przez hosta, jeśli dostępny; w przeciwnym razie użyj pierwszej wiarygodnej obserwacji zegara przed inicjalizacją i jawnie oznacz FIRST_OBSERVATION. Nie wymyślaj czasu rozpoczęcia. Zapisz startedAt/deadlineAt/lastObservedAt i nie przesuwaj terminu przy wznowieniu, nowym celu ani zmianie wersji. Jawny inny czas lub jawny COUNT ma pierwszeństwo; istniejący zapisany budżet pozostaje niezmienny. Liczby wersji/prac/zadań/commitów są celami planowania, nie twardym limitem, chyba że użytkownik jawnie ustala limit. Dopóki jest czas i bezpieczna autoryzowana praca, wybieraj następny gotowy cel z roadmapy; nie kończ po osiągnięciu samej liczby. Każdy nowy commit ma do 180 s, ograniczone również przez pozostały czas i rezerwę. Nie rozpoczynaj operacji po TIME_END; brak świeżego zegara wymaga OBSERVE_CLOCK. Zakończenie wcześniej jest dopuszczalne przy udowodnionym wyczerpaniu zakresu, blokadzie, poleceniu stop lub ograniczeniu hosta. Nie obiecuj 32 minut działania ani pracy w tle.

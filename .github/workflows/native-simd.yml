@@ -1,0 +1,96 @@
+name: APNC1 SIMD scanner experiment
+on:
+  pull_request:
+    paths:
+      - 'native/identity/cpp/**'
+      - '.github/workflows/native-simd.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record source and compiler
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = x86_64
+          mkdir -p .simd-evidence
+          git rev-parse HEAD > .simd-evidence/source-sha.txt
+          g++ --version > .simd-evidence/compiler.txt
+          lscpu > .simd-evidence/cpu.txt
+      - name: Compile and run equivalent scanners
+        run: |
+          set -euo pipefail
+          for profile in O2 O3 O3-lto; do
+            case "$profile" in
+              O2) flags=(-O2) ;;
+              O3) flags=(-O3) ;;
+              O3-lto) flags=(-O3 -flto) ;;
+            esac
+            /usr/bin/time -f '%e' -o ".simd-evidence/build-$profile.txt" g++ -std=c++20 "${flags[@]}" -Wall -Wextra -Werror native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd
+            sha256sum /tmp/apnc-simd > ".simd-evidence/binary-$profile.txt"
+            /tmp/apnc-simd > ".simd-evidence/samples-$profile.csv"
+          done
+          g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer native/identity/cpp/simd_scan_bench.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-simd-sanitized
+          ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/apnc-simd-sanitized > /tmp/apnc-sanitized.csv
+      - name: Summarize measured timings
+        run: |
+          python3 - <<'PY'
+          import csv, json, statistics, math
+          from pathlib import Path
+          root=Path(".simd-evidence")
+          profiles={}
+          for profile in ("O2","O3","O3-lto"):
+              lines=(root/f"samples-{profile}.csv").read_text().splitlines()
+              index=lines.index("length,variant,sample,ns_per_call")
+              assert lines[0] in ("avx2_available,0","avx2_available,1")
+              assert lines[1] in ("avx512bw_available,0","avx512bw_available,1")
+              available=lines[0].endswith(",1")
+              wide=lines[1].endswith(",1")
+              variants={"scalar","sse2_asm","adaptive_experiment"}
+              if available: variants.add("avx2_intrinsics")
+              if wide: variants.add("avx512_intrinsics")
+              counts={row[1]:int(row[2]) for row in csv.reader(lines[2:index]) if row[0]=="verified"}
+              expected_cases=64*(194+193*3*256)+194+193
+              assert set(counts)==variants and all(v==expected_cases for v in counts.values())
+              data={}
+              for row in csv.DictReader(lines[index:]):
+                  key=(int(row["length"]),row["variant"])
+                  sample=int(row["sample"]); ns=float(row["ns_per_call"])
+                  assert math.isfinite(ns) and ns>0
+                  group=data.setdefault(key,{})
+                  assert sample not in group
+                  group[sample]=ns
+              assert set(data)=={(n,v) for n in (16,32,48,63,64,65,128,256,1024,4096) for v in variants}
+              report=[]
+              for (n,v),samples in sorted(data.items()):
+                  assert set(samples)==set(range(11))
+                  values=sorted(samples.values())
+                  report.append({"length":n,"variant":v,"samples":11,"medianNs":statistics.median(values),"p95Ns":values[math.ceil(.95*len(values))-1]})
+              build=float((root/f"build-{profile}.txt").read_text())
+              assert math.isfinite(build) and build>=0
+              digest=(root/f"binary-{profile}.txt").read_text().split()[0]
+              assert len(digest)==64 and all(c in "0123456789abcdef" for c in digest)
+              profiles[profile]={"avx2Available":available,"avx512bwAvailable":wide,"verifiedCases":counts,"buildSeconds":build,"binarySha256":digest,"report":report}
+          assert len({(p["avx2Available"],p["avx512bwAvailable"]) for p in profiles.values()})==1
+          result={"schema":"APNC1-SIMD-2","observation":"SYNTHETIC","sourceSha":(root/"source-sha.txt").read_text().strip(),"profiles":profiles,"productionEnabled":False,"hostSpeedup":None,"adaptiveThresholdsExperimental":{"avx2":64,"avx512bw":256}}
+          (root/"report.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
+          print(json.dumps(result,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apnc1-simd-${{ github.run_id }}
+          path: .simd-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

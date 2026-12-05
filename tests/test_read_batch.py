@@ -52,11 +52,11 @@ class ReadBatchTests(unittest.TestCase):
         p=self.plan([request("a",blobSha=git_blob_sha(b"1234")),request("b",blobSha=git_blob_sha(b"1234"))])
         item=dict(repository="Owner/Repo",head="a"*40,path="src/a.py",data=b"1234",
                   complete=True,regular=True,evidenceRef="proof")
-        self.assertFalse(reconcile_reads(p,[])["complete"])
-        self.assertEqual(reconcile_reads(p,[item])["verifiedRequestIds"],["a","b"])
+        self.assertFalse(reconcile_reads(p,[],authorized=True)["complete"])
+        self.assertEqual(reconcile_reads(p,[item],authorized=True)["verifiedRequestIds"],["a","b"])
         for bad in ([{**item,"data":b"4321"}],[item,item],[{**item,"complete":False}]):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
-                reconcile_reads(p,bad)
+                reconcile_reads(p,bad,authorized=True)
 
     def test_planned_cache_hit_is_rechecked_before_credit(self):
         from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
@@ -71,6 +71,52 @@ class ReadBatchTests(unittest.TestCase):
         plan=self.plan([request("a",required=True,blobSha=digest)],cache=cache,scope_id="session")
         kw=dict(cache=cache,scope_id="session",authorized=True)
         self.assertEqual(reconcile_reads(plan,[],**kw)["verifiedRequestIds"],["a"])
-        self.assertFalse(reconcile_reads(plan,[])["complete"])
+        self.assertFalse(reconcile_reads(plan,[],authorized=True)["complete"])
         put("other")
         self.assertFalse(reconcile_reads(plan,[],**kw)["complete"])
+
+    def test_remote_and_cached_reconciliation_require_current_authorization(self):
+        from autopilot.read_batch import reconcile_reads
+        plan=self.plan([request("a")])
+        for kw in ({},{"authorized":False}):
+            with self.subTest(kw=kw),self.assertRaises(PermissionError):
+                reconcile_reads(plan,[],**kw)
+        with self.assertRaises(ValueError):
+            reconcile_reads(plan,[],authorized=1)
+
+    def test_deferred_optional_work_not_reported_as_complete_request_inventory(self):
+        from autopilot.read_batch import reconcile_reads
+        plan=self.plan([request("a")],max_reads=0)
+        r=reconcile_reads(plan,[],authorized=True)
+        self.assertTrue(r["complete"])
+        self.assertFalse(r["allRequestedComplete"])
+        self.assertEqual(r["deferredRequestIds"],["a"])
+        plan["deferred"][0]["required"]=True
+        with self.assertRaisesRegex(ValueError,"Required source"):
+            reconcile_reads(plan,[],authorized=True)
+
+    def test_reconciliation_rejects_duplicate_plan_identity_and_incorrect_budget(self):
+        from autopilot.read_batch import reconcile_reads
+        plan=self.plan([request("a")])
+        for bad in ({**plan,"reads":plan["reads"]*2},
+                    {**plan,"plannedBytes":0},
+                    {**plan,"deferred":plan["reads"]}):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                reconcile_reads(bad,[],authorized=True)
+
+    def test_memoized_identity_reduces_repeated_validation_without_skipping_row_checks(self):
+        from unittest.mock import patch
+        from autopilot import read_batch
+        rows=[request(str(i),required=i==4) for i in range(9)]
+        with patch.object(read_batch,"immutable_read_key",wraps=read_batch.immutable_read_key) as check:
+            result=self.plan(rows)
+            self.assertEqual(check.call_count,2)
+        baseline=read_batch._plan_reads(rows,max_reads=2,max_bytes=8,
+                                         authorized=True,reuse_validation=False)
+        self.assertEqual(result,baseline)
+        for changes in ({"size":5},{"blobSha":"c"*40},{"required":1},
+                        {"path":".env"},{"head":"HEAD"}):
+            with self.subTest(changes=changes),self.assertRaises((ValueError,PermissionError)):
+                self.plan(rows+[request("last",**changes)])
+        with self.assertRaises(ValueError):
+            self.plan(rows+[request("0")])
