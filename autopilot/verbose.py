@@ -1,5 +1,6 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
+import unicodedata
 from autopilot.live_clock import timestamp, autopilot_marker
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
@@ -148,7 +149,7 @@ def message_marker(status=None, *, ascii_only=False):
     return identity + " " + status_marker(status, ascii_only=ascii_only)
 
 
-def diagnostic_message(event, *, debug=None, ascii_only=False):
+def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False, dark_background=False):
     """Render only validated diagnostic fields; never echo raw payloads.
 
     Filtering delivery is the caller's responsibility. Level 4 exposes all
@@ -182,7 +183,11 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         parts.extend(f"{k}={field(k)}" for k in ("commitSha", "runId", "elapsedMs"))
     if level >= 4:
         parts.extend(f"{k}={field(k)}" for k in ("sequence", "observedAt", "localTime"))
-    return " | ".join(parts)
+    marker = {"STARTED": "ACTIVE", "SUCCESS": "OK", "FAILURE": "ERR",
+              "WAITING": "WAIT", "SKIPPED": "SKIP", "BLOCKED": "BLOCKED",
+              "RETRY": "RETRY", "CACHE_HIT": "CACHE", "UNKNOWN": "UNKNOWN"}[row["status"]]
+    return two_line_message(marker, " | ".join(parts[1:]), observed_at=row["observedAt"],
+                            level=level, ascii_only=ascii_only, ansi=ansi, dark_background=dark_background)
 
 
 # Only known read operations are eligible. Unknown operations, even ones
@@ -244,3 +249,41 @@ def presentation_batches(events, *, verbose=None, debug=None,
         previous = event
     flush()
     return {"levels": levels, "summary": summary, "batches": batches}
+
+
+_TWO_LINE_STYLES = {
+    "PLAN": ("VERBOSE", "36", "📋", "PLANOWANA PRACA"),
+    "WAIT_INTENT": ("VERBOSE", "36", "⏳", "PLANOWANE OCZEKIWANIE"),
+    "OK": ("DEBUG", "32", "✅", "WYKONANO"),
+    "ERR": ("DEBUG", "31", "❌", "BŁĄD"),
+    "WAIT": ("DEBUG", "33", "⏳", "OCZEKIWANIE"),
+    "WAIT_END": ("DEBUG", "33", "⏳", "KONIEC OCZEKIWANIA"),
+    "ACTIVE": ("DEBUG", "36", "▶️", "ROZPOCZĘTO"),
+    "SKIP": ("DEBUG", "90", "⏭️", "POMINIĘTO"),
+    "CACHE": ("DEBUG", "32", "📚", "ODCZYT CACHE"),
+    "BLOCKED": ("DEBUG", "33", "⚠️", "BLOKADA"),
+    "UNKNOWN": ("DEBUG", "90", "❔", "NIEZNANY WYNIK"),
+    "RETRY": ("DEBUG", "35", "🔄", "PONOWIENIE"),
+}
+
+
+def two_line_message(status, detail, *, observed_at=None, level=4,
+                     ansi=False, ascii_only=False, dark_background=False):
+    """Render a trusted, redacted single-line detail; no raw provider payload."""
+    if (not isinstance(status, str) or status not in _TWO_LINE_STYLES
+            or type(level) is not int or not 0 <= level <= 4
+            or type(ansi) is not bool or type(ascii_only) is not bool or type(dark_background) is not bool
+            or not isinstance(detail, str) or not detail.strip() or len(detail) > 4096
+            or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
+        raise ValueError("Invalid safe telemetry message")
+    channel, color, icon, title = _TWO_LINE_STYLES[status]
+    local = timestamp(observed_at)["localTime"] or "TIME_UNKNOWN"
+    if ascii_only:
+        title = unicodedata.normalize("NFKD", title.replace("Ł", "L")).encode("ascii", "ignore").decode("ascii")
+    prefix = "[AP]" if ascii_only else "🤖 [AP]"
+    header = f"{prefix} [{local}] [{channel} {level}] [{status}] "
+    header += title if ascii_only else f"{icon} {title}"
+    if ansi:
+        foreground = "\x1b[97m" if dark_background else "\x1b[39m"
+        return f"\x1b[{color}m{header}\x1b[0m\n{foreground}{detail}\x1b[0m"
+    return header + "\n" + detail

@@ -241,3 +241,64 @@ class MandatoryTimestampTests(unittest.TestCase):
         for value in (1,"yes",None):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 diagnostic_message(event,ascii_only=value)
+
+
+class TwoLineTelemetryTests(unittest.TestCase):
+    def test_channels_and_two_lines(self):
+        from autopilot.verbose import two_line_message
+        for status, channel in (("PLAN","VERBOSE"),("WAIT_INTENT","VERBOSE"),("OK","DEBUG"),("ERR","DEBUG"),("WAIT","DEBUG"),("WAIT_END","DEBUG"),("UNKNOWN","DEBUG")):
+            with self.subTest(status=status):
+                head, body = two_line_message(status,"GitHub CI",observed_at="2026-12-05T12:00:00Z").splitlines()
+                self.assertIn(f"[{channel} 4] [{status}]",head)
+                self.assertIn("2026-12-05T13:00:00+01:00",head)
+                self.assertEqual(body,"GitHub CI")
+                self.assertNotIn("\x1b",head)
+
+    def test_color_resets_and_white_body(self):
+        from autopilot.verbose import two_line_message
+        head,body=two_line_message("ERR","failure",ansi=True,dark_background=True).splitlines()
+        self.assertTrue(head.startswith("\x1b[31m"))
+        self.assertTrue(head.endswith("\x1b[0m"))
+        self.assertEqual(body,"\x1b[97mfailure\x1b[0m")
+
+    def test_untrusted_control_characters_rejected(self):
+        from autopilot.verbose import two_line_message
+        for detail in ("x\ny", "x\r", "x\x1b[31m", "x\u202ey", ""):
+            with self.subTest(detail=detail), self.assertRaises(ValueError):
+                two_line_message("OK",detail)
+        self.assertTrue(two_line_message("ERR","failure",ascii_only=True).isascii())
+
+
+    def test_existing_diagnostic_formatter_uses_debug_and_two_lines(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        for status in ("STARTED","SUCCESS","FAILURE","WAITING","SKIPPED","BLOCKED","RETRY","CACHE_HIT","UNKNOWN"):
+            event=debug_event(sequence=1,stage="CI",status=status,code="OBSERVED",
+                              attempted=True,attempt=1)
+            header,body=diagnostic_message(event).splitlines()
+            self.assertIn("[DEBUG 4]",header)
+            self.assertIn(status,body)
+            self.assertNotIn("[VERBOSE",header)
+        event=debug_event(sequence=1,stage="CI",status="FAILURE",code="OBSERVED",
+                          attempted=True,attempt=1)
+        self.assertTrue(diagnostic_message(event,ansi=True,dark_background=True).splitlines()[1].startswith("\x1b[97m"))
+
+    def test_wait_end_does_not_report_ci_success(self):
+        import io
+        from unittest.mock import patch
+        from autopilot.runner import emit_ci_wait
+        out=io.StringIO()
+        with patch("sys.stderr",out):
+            emit_ci_wait({"status":"WAIT_FINISHED","observedAt":"2026-12-05T12:00:00Z",
+                          "nextCheckAt":"2026-12-05T12:00:00Z"})
+        self.assertIn("[DEBUG 4] [WAIT_END]",out.getvalue())
+        self.assertIn("CI result not yet verified",out.getvalue())
+
+
+    def test_unknown_terminal_background_uses_default_foreground(self):
+        from autopilot.verbose import two_line_message
+        self.assertEqual(two_line_message("OK","detail",ansi=True).splitlines()[1],
+                         "\x1b[39mdetail\x1b[0m")
+        self.assertEqual(two_line_message("OK","detail",ansi=True,dark_background=True).splitlines()[1],
+                         "\x1b[97mdetail\x1b[0m")
+        with self.assertRaises(ValueError):
+            two_line_message("OK","detail",dark_background=1)

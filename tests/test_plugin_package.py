@@ -629,3 +629,14 @@ class InteractiveLivenessContractTests(unittest.TestCase):
                 self.assertIn(token, interface["defaultPrompt"][0])
         for path in (ROOT / "skills/github-batch-operator/SKILL.md", REFS / "host-execution-contract.md", REFS / "default-profile.md", REFS / "reporting.md", REFS / "scheduled-bootstrap.md", REFS / "automation.md"):
             self.assertIn("INTERACTIVE-LIVENESS-V1",path.read_text(encoding="utf-8"))
+
+
+class TwoLinePolicyTests(unittest.TestCase):
+    def test_manifest_and_contract_channel_split(self):
+        a=json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        b=json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+        for i in (a["extensions"]["com.openai"]["interface"],b["interface"]):
+            for token in ("TWO-LINE-TELEMETRY-V1","VERBOSE wyłącznie","DEBUG wyłącznie","[WAIT_INTENT]"):
+                self.assertIn(token,i["defaultPrompt"][0])
+        for path in (ROOT / "skills/github-batch-operator/SKILL.md",REFS/"host-execution-contract.md",REFS/"reporting.md",REFS/"default-profile.md",REFS/"automation.md"):
+            self.assertIn("TWO-LINE-TELEMETRY-V1",path.read_text(encoding="utf-8"))
