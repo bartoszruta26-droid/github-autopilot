@@ -17,6 +17,8 @@ from autopilot.native_ffi import NativeIdentity
 from autopilot.native_identity import MAGIC, MAX_INPUT, canonicalize_frame, canonicalize_frame_memoized
 from autopilot.native_identity_check import record
 
+MAX_BATCH_BYTES = 16 * 1024 * 1024
+MAX_BACKENDS = 8
 WORKERS = (1, 2, 4, 8, 16)
 WORKLOADS = ((27, 27, 3), (108, 270, 27), (27, 2700, 270))
 
@@ -26,6 +28,11 @@ def fixtures(jobs, rows, unique):
         raise ValueError("Integer fixture dimensions required")
     if not 1 <= jobs <= 108 or not 1 <= unique <= rows <= 2700:
         raise ValueError("Fixture outside bounds")
+    # Fixed-width fixture paths and bounded record indices make this exact.
+    row_bytes = len(record(0, path=b"src/job-000/item-00000.py"))
+    frame_bytes = len(MAGIC) + rows * row_bytes
+    if frame_bytes > MAX_INPUT or jobs * frame_bytes > MAX_BATCH_BYTES:
+        raise ValueError("Fixture byte budget exceeded")
     frames = tuple(MAGIC + b"".join(record(i % unique,
                   path=f"src/job-{j:03}/item-{i % unique:05}.py".encode())
                   for i in range(rows)) for j in range(jobs))
@@ -57,7 +64,21 @@ def verified_batch(fn, frames, expected, workers, *, pool=None):
         return sum(pool.map(check, pairs))
 
 
+def fixture_digest(frames):
+    digest = hashlib.sha256()
+    for frame in frames:
+        digest.update(frame)
+    return digest.hexdigest()
+
+
 def benchmark(backends, jobs, rows, unique, repeats):
+    if type(repeats) is not int or not 1 <= repeats <= 31:
+        raise ValueError("Invalid repeats")
+    if not isinstance(backends, dict) or not 1 <= len(backends) <= MAX_BACKENDS:
+        raise ValueError("Invalid backend count")
+    if any(not isinstance(name, str) or not name or not callable(fn)
+           for name, fn in backends.items()):
+        raise ValueError("Invalid backend")
     frames = fixtures(jobs, rows, unique)
     expected = tuple(canonicalize_frame(frame) for frame in frames)
     expected_bytes = sum(map(len, expected))
@@ -108,7 +129,7 @@ def benchmark(backends, jobs, rows, unique, repeats):
                         "medianVerifiedRowsPerSecond":jobs*rows*1e9/stats["medianNs"]})
     return {"framesPerBatch": jobs, "rowsPerFrame": rows, "uniquePerFrame": unique,
             "inputBytesPerBatch": sum(map(len, frames)), "verifiedOutputBytesPerBatch": expected_bytes,
-            "fixtureSha256": hashlib.sha256(b"".join(frames)).hexdigest(),
+            "fixtureSha256": fixture_digest(frames),
             "equivalent": True, "reports": reports}
 
 

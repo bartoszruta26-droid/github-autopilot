@@ -8,6 +8,7 @@ on:
     paths:
       - 'native/identity/**'
       - 'autopilot/native_identity*.py'
+      - 'autopilot/native_compare.py'
       - 'tests/test_native_identity.py'
       - '.github/workflows/native-identity-experiment.yml'
   workflow_dispatch:

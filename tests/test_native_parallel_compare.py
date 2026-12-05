@@ -37,3 +37,26 @@ class ParallelFixtureTests(unittest.TestCase):
             verified_batch(canonicalize_frame,frames,expected,2,pool=pool)
         with self.assertRaises(ValueError):
             verified_batch(canonicalize_frame,frames,expected,1,pool=pool)
+
+
+    def test_batch_byte_limit_precedes_allocation(self):
+        from unittest.mock import patch
+        with patch("autopilot.native_parallel_compare.MAX_BATCH_BYTES", 1):
+            with self.assertRaisesRegex(ValueError, "byte budget"):
+                fixtures(1, 1, 1)
+
+    def test_invalid_benchmark_parameters_precede_fixtures(self):
+        from unittest.mock import patch
+        from autopilot.native_parallel_compare import benchmark
+        with patch("autopilot.native_parallel_compare.fixtures") as build:
+            for backends, repeats in (({}, 1), ({"x": None}, 1),
+                    ({"x": canonicalize_frame}, True), ({"x": canonicalize_frame}, 32)):
+                with self.assertRaises(ValueError):
+                    benchmark(backends, 1, 1, 1, repeats)
+            build.assert_not_called()
+
+    def test_streaming_digest_preserves_fixture_identity(self):
+        import hashlib
+        from autopilot.native_parallel_compare import fixture_digest
+        frames = fixtures(3, 27, 3)
+        self.assertEqual(fixture_digest(frames), hashlib.sha256(b"".join(frames)).hexdigest())

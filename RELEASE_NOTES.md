@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.42.1-1 — prywatny kandydat rozwojowy
+
+- Zintegrowane poprawki AP-105–112 i AP-111 z PR #161–162; bounded evidence, stable executable and FFI snapshots, wspólny korpus testowy oraz metadane kompilacji.
+- PR #163–164: plan CI-WAIT-RESUME i synchroniczny lokalny moduł z callbackami, sześć testów kontraktu; CI poprzedniego kandydata 47490424570 SUCCESS.
+- Instrukcje hosta: pauza 15/30/60 s, maks. 12 odczytów, Retry-After, zachowanie terminu, checkpoint i powrót do kolejki po niezależnej weryfikacji. Integracja rzeczywistego wykonawcy/runnera oraz test hosta pozostają otwarte. Nie deklaruje pracy w tle.
+- Wymagane CI dokładnego drzewa, weryfikacja pakietu i prywatna aktualizacja; pełna akceptacja stabilnego 0.42.1 niepotwierdzona.
+
 # GitHub AutoPilot 0.42.0-2 — prywatny kandydat rozwojowy
 
 - Naprawa brakującego znacznika czasu w renderowaniu diagnostyki dla DEBUG 0–4; test RED na ff8b60741d654f63fac812ebc12ca0eb8ccef677, GREEN na f59bb920d0ca9ebcaafda39f5067b911c43b8c9a (CI 47437882048).
