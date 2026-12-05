@@ -224,6 +224,33 @@ class WaitTests(unittest.TestCase):
         self.assertEqual([e["waitingSeconds"] for e in events if e["status"]=="WAITING"],[60,120])
         self.assertEqual(calls,[0,4])
 
+    def test_slow_wait_reporter_cannot_sleep_after_deadline(self):
+        clock=Clock()
+        events=[]
+        def report(event):
+            events.append(event["status"])
+            if event["status"]=="WAIT_INTENT":
+                clock.now+=timedelta(seconds=60)
+        result,_,_=self.execute([{}],clock=clock.stamp,sleep=clock.sleep,
+            on_wait=report,budget=start_budget(START,minutes=1),reserve_seconds=10)
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["reason"],"TIME_END")
+        self.assertEqual(result["checks"],1)
+        self.assertEqual(clock.delays,[])
+        self.assertEqual(events,["WAIT_INTENT"])
+        self.assertIsNotNone(result["nextCheckAt"])
+
+    def test_elapsed_reporting_time_reduces_sleep_not_provider_hold(self):
+        clock=Clock()
+        def report(event):
+            if event["status"]=="WAIT_INTENT":
+                clock.now+=timedelta(seconds=5)
+        result,_,_=self.execute([{},observation()],clock=clock.stamp,
+            sleep=clock.sleep,on_wait=report)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[10])
+        self.assertEqual((clock.now-datetime.fromisoformat(START)).total_seconds(),15)
+
     def test_early_timer_does_not_emit_false_wait_finished(self):
         events=[]
         result,_,_=self.execute([{}],sleep=lambda seconds:None,on_wait=events.append)

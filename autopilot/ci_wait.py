@@ -144,8 +144,18 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     on_wait({"status":"WAIT_INTENT","observedAt":now.isoformat(),
                              "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay})
                 while delay>0:
-                    chunk=min(60,delay) if on_wait is not None else delay
+                    # Persistence and reporting callbacks may themselves take
+                    # time. Re-observe the original deadline before each sleep.
+                    available,why=remaining()
+                    if not available:
+                        return pending(why,state["nextCheckAt"])
                     chunk_start=_instant(state["budget"]["lastObservedAt"])
+                    delay=max(0,math.ceil((target-chunk_start).total_seconds()))
+                    if not delay:
+                        break
+                    if delay>=available:
+                        return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
+                    chunk=min(60,delay) if on_wait is not None else delay
                     sleep(chunk)
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
@@ -162,6 +172,9 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 if on_wait is not None:
                     on_wait({"status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
                              "nextCheckAt":state["nextCheckAt"]})
+            available,why=remaining()
+            if not available:
+                return pending(why,state["nextCheckAt"])
             state["nextCheckAt"]=None
 
         state["checks"]+=1
