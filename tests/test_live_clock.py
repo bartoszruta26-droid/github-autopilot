@@ -167,3 +167,20 @@ class StallDiagnosticTests(unittest.TestCase):
         self.assertEqual(row["marker"]["diagnosticPhase"],"CHECKPOINT")
         self.assertEqual(row["marker"]["nextAction"],"RECONCILE_WRITE")
         self.assertEqual(row["marker"]["transportState"],"UNKNOWN")
+
+    def test_wait_heartbeat_uses_two_line_debug_contract(self):
+        from autopilot.live_clock import wait_heartbeat
+        base=dict(wait_started_at="2026-12-05T10:00:00Z",integration="GitHub",
+                  last_emitted_at=None,last_observed_at="2026-12-05T10:00:00Z",
+                  observed_at="2026-12-05T10:01:00Z",write_pending=True)
+        for ascii_only,prefix in ((False,"🤖 [AP]"),(True,"[AP]")):
+            with self.subTest(ascii_only=ascii_only):
+                marker=wait_heartbeat(**base,ascii_only=ascii_only)["marker"]
+                header,detail=marker["text"].split("\n")
+                self.assertTrue(header.startswith(prefix+" [2026-12-05T11:01:00+01:00]"))
+                self.assertIn("[DEBUG 4] [WAIT]",header)
+                self.assertIn("[WAIT] GitHub elapsed=60s",detail)
+                self.assertIn("transport=UNKNOWN",detail)
+                self.assertIn("RECONCILE_WRITE",detail)
+                self.assertEqual(marker["delivery"],"UNCONFIRMED")
+                self.assertNotIn("\x1b",marker["text"])
