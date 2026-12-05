@@ -64,7 +64,8 @@ def spectral_contract(name,spectral,*,strict=False):
         raise ValueError("Invalid spectral fixture")
     src,dst,tones,freqs=WORKLOADS[name]
     amps=spectral.get("amplitudes")
-    if (spectral.get("sampleRate")!=dst or not isinstance(amps,dict)
+    if (type(spectral.get("sampleRate")) is not int or spectral["sampleRate"]!=dst
+            or not isinstance(amps,dict)
             or set(amps)!={str(f) for f in freqs}
             or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=2 for v in amps.values())):
         raise ValueError("Invalid spectral evidence")
