@@ -16,7 +16,8 @@
     "edge": "https://github.com/bartoszruta26-droid/github-autopilot/blob/4170b6d10e7b4e539693bbee8c29921e123e1df4/ROADMAP.md",
     "android": "https://github.com/bartoszruta26-droid/mObywatel-2.0/blob/70857205dd1aa48f95033ad74ce7135ae8131a73/docs/AUTOPILOT_ANDROID_BRIDGE_BACKLOG.md",
     "skillPlan": "AP-073–AP-096, decyzja użytkownika 2026-12-04",
-    "hybridPlan": "Decyzja użytkownika 2026-12-04; rozszerzenie AP-097–132, pomiary przed optymalizacją i zachowane wcześniejsze zakresy."
+    "hybridPlan": "Decyzja użytkownika 2026-12-04; rozszerzenie AP-097–132, pomiary przed optymalizacją i zachowane wcześniejsze zakresy.",
+    "livenessPlan": "docs/development/LIVENESS_REPAIR_20261205.md"
   },
   "groups": [
     {
@@ -31,6 +32,288 @@
           "acceptance": "Potwierdzić dokładny SHA 326651a1 i CI 47216040504, integralność pakietu, expected_release_id, odczyt nowej wersji.",
           "depends": [],
           "originalVersion": "0.39.5-6"
+        }
+      ]
+    },
+    {
+      "version": "0.43.3-4",
+      "title": "Minimalny start i kontekst",
+      "tasks": [
+        {
+          "id": "AP-169",
+          "title": "FAST-BOOT",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P0",
+          "acceptance": "Minimalny bootstrap: jedna obserwacja HEAD, wybór READY i pierwszy rzeczywisty krok; test porównawczy liczby wywołań i czasu, bez pomijania zgód.",
+          "depends": [],
+          "sourceIds": [
+            "AP-133/AP-135",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "cef4561852bdea95b61f6f130aff1c7997e92fa0",
+            "81ca8d858c921bc17c5a8d9a72b17c32d2733fc8"
+          ],
+          "remainingAcceptance": "Confirm actual host/runner integration and latency/call-count evidence; local planning and instruction candidate only."
+        },
+        {
+          "id": "AP-170",
+          "title": "SMART-CACHE",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P1",
+          "acceptance": "Cache tylko niezmiennych blobów według repo/SHA/ścieżki; nie buforować uprawnień, HEAD ani CI jako świeżego dowodu; test izolacji i unieważnienia.",
+          "depends": [
+            "AP-169"
+          ],
+          "sourceIds": [
+            "AP-100/AP-101",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "6995faf3e289800ddb42c4f32ee05f54f11c2150",
+            "71bc9514104ff925921948fe4d29c593bdd26057"
+          ],
+          "remainingAcceptance": "Integrate callback into a real authorized host/runner; measure actual remote read reductions."
+        },
+        {
+          "id": "AP-171",
+          "title": "LAZY-LOADING",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P1",
+          "acceptance": "Ładować wyłącznie profile potrzebne do konkretnej operacji; test minimalnej ścieżki i fallbacku.",
+          "depends": [
+            "AP-169"
+          ],
+          "sourceIds": [
+            "AP-074/AP-103",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "cef4561852bdea95b61f6f130aff1c7997e92fa0",
+            "81ca8d858c921bc17c5a8d9a72b17c32d2733fc8"
+          ],
+          "remainingAcceptance": "Confirm actual host/runner integration and latency/call-count evidence; local planning and instruction candidate only."
+        },
+        {
+          "id": "AP-172",
+          "title": "CONTEXT-COMPACTOR",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Kompaktować raport i kontekst bez utraty scope, deadline, operationKey, SHA, prób i kryteriów; test wznowienia.",
+          "depends": [
+            "AP-169"
+          ],
+          "sourceIds": [
+            "AP-079/AP-104",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-4"
+        }
+      ]
+    },
+    {
+      "version": "0.43.3-5",
+      "title": "Odporność na blokady",
+      "tasks": [
+        {
+          "id": "AP-173",
+          "title": "ANTI-STALL",
+          "aliases": [],
+          "status": "PARTIAL",
+          "priority": "P0",
+          "acceptance": "Kooperacyjne obserwacje 10/20/30/60/120/180 s; oddzielić brak postępu od nieznanego skutku; niezależny zegar wyłącznie u rzeczywistego wykonawcy; test sztucznego zegara i restartu.",
+          "depends": [],
+          "sourceIds": [
+            "AP-007/AP-023",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-5",
+          "candidateEvidence": [
+            "6995faf3e289800ddb42c4f32ee05f54f11c2150",
+            "71bc9514104ff925921948fe4d29c593bdd26057"
+          ],
+          "remainingAcceptance": "Integrate into actual runner/host observations; independently verify recovery and real latency; elapsed time does not reset the commit deadline."
+        },
+        {
+          "id": "AP-174",
+          "title": "DIRECT-FALLBACK",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Po potwierdzeniu dostępności i zgód wykonać bezpośrednio GitHub; uzgodnić nieznany zapis przed powtórką, zachować zakres i deadline.",
+          "depends": [
+            "AP-173"
+          ],
+          "sourceIds": [
+            "AP-004",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-5"
+        },
+        {
+          "id": "AP-175",
+          "title": "CIRCUIT-BREAKER",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Izolować niedostępny transport, ograniczyć próby do 3, respektować Retry-After; half-open tylko przez bezpieczny odczyt; test stanów i izolacji.",
+          "depends": [
+            "AP-173"
+          ],
+          "sourceIds": [
+            "AP-007/AP-081",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-5"
+        },
+        {
+          "id": "AP-176",
+          "title": "LIVE-STREAM",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Dwie linie, VERBOSE plan/DEBUG dowody; cel aktualizacji 20 s przy dostępnym sterowaniu, WAIT co 60 s rzeczywistej obserwacji; bez fikcyjnych heartbeat.",
+          "depends": [
+            "AP-173"
+          ],
+          "sourceIds": [
+            "AP-135",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-5"
+        }
+      ]
+    },
+    {
+      "version": "0.43.3-6",
+      "title": "Ciągłość wykonania",
+      "tasks": [
+        {
+          "id": "AP-177",
+          "title": "FINAL-GATE",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Przed finalem rozstrzygnąć READY/VERIFY/blocked, budżet i nextAction; test odczyt bez zapisu, pending CI i częściowe ukończenie. Hostowa ewaluacja osobno.",
+          "depends": [],
+          "sourceIds": [
+            "AP-133/AP-137",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-6"
+        },
+        {
+          "id": "AP-178",
+          "title": "MICRO-BATCH",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Małe jednostki: jeden cel, atomowy zapis, niezależny odczyt, checkpoint; nie zaniżać wymaganych testów; test restartu między krokami.",
+          "depends": [
+            "AP-177"
+          ],
+          "sourceIds": [
+            "AP-005/AP-134",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-6"
+        },
+        {
+          "id": "AP-179",
+          "title": "ADAPTIVE-REASONING",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Dobierać jawne etapy kontroli do ryzyka, bez deklaracji sterowania ukrytym rozumowaniem; test niskiego i wysokiego ryzyka.",
+          "depends": [
+            "AP-177"
+          ],
+          "sourceIds": [
+            "AP-080",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-6"
+        },
+        {
+          "id": "AP-180",
+          "title": "AUTO-RECOVERY",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Odtwarzać kolejkę, deadline, próbę i nieznany skutek z CAS checkpointu; test utraty procesu i wyścigu.",
+          "depends": [
+            "AP-177",
+            "AP-178"
+          ],
+          "sourceIds": [
+            "AP-134/AP-081",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-6"
+        }
+      ]
+    },
+    {
+      "version": "0.43.3-7",
+      "title": "Niezależny wykonawca i pomiary",
+      "tasks": [
+        {
+          "id": "AP-181",
+          "title": "ASYNC-WORKER",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P0",
+          "acceptance": "Niezależny autoryzowany runner z trwałym rejestrem, limitem czasu, izolacją i readback; test utraty UI; nie deklarować aktywacji bez rzeczywistego transportu.",
+          "depends": [
+            "AP-180"
+          ],
+          "sourceIds": [
+            "AP-159/AP-160",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-7"
+        },
+        {
+          "id": "AP-182",
+          "title": "NONBLOCKING-CI",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Przy pending CI wybrać niezależne READY na izolowanym ref; zachować dokładny SHA, limit odczytów i checkpoint; test CI pending/fail/pass.",
+          "depends": [
+            "AP-178",
+            "AP-180"
+          ],
+          "sourceIds": [
+            "AP-136/AP-137",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-7"
+        },
+        {
+          "id": "AP-183",
+          "title": "PERFORMANCE-PROFILER",
+          "aliases": [],
+          "status": "READY",
+          "priority": "P1",
+          "acceptance": "Pomiary monotoniczne per operacja/transport, p50/p95, próby, czas pierwszego komunikatu, rzeczywiste commity; porównanie przed/po i jawny brak dowodów hosta.",
+          "depends": [
+            "AP-169",
+            "AP-173",
+            "AP-177"
+          ],
+          "sourceIds": [
+            "AP-097/AP-161",
+            "User liveness repair plan 2026-12-05"
+          ],
+          "targetVersion": "0.43.3-7"
         }
       ]
     },
@@ -2949,17 +3232,18 @@
     "sourceHead": "33e88547aed5be5ee0fa59e4b0801155813b98e6",
     "sourceTree": "5650d31ff153de2c002dc8f961e3f71c144e1f3f",
     "sourceVersion": "0.43.3-1",
-    "firstTarget": "0.43.4",
+    "firstTarget": "0.43.3-4",
     "originalTaskCount": 132,
-    "newTaskCount": 36,
-    "totalTaskCount": 168,
+    "newTaskCount": 51,
+    "totalTaskCount": 183,
     "historicalDone": "AP-001",
     "notes": [
       "groups is the canonical ordered target-version queue; previousGroups and originalVersion preserve historical assignments. Target is not release or completion.",
       "Existing statuses, dependencies, aliases and acceptance criteria remain unchanged. New READY means planning/reconciliation ready, not implemented or permission to mutate.",
       "Historical release gates AP-016/025/068 remain binding: reconcile equivalent evidence without downgrade; if literal historical criterion cannot be satisfied preserve BLOCKED and seek authorized decision. Independent isolated work only as original policy permits.",
       "First repair pass, later 4×12×12×8, 32 min, 180 s, V6 and AGENTS.md unchanged. Do not select solely by version or reset checkpoint.",
-      "CI-WAIT-01–12, H1–H5, E01–E447, R39/LEG/C40/EDGE-40 and AB-01–36 retain original identifiers and acceptance. New AP are explicit integration/evidence packages, not duplicate proof or credit."
+      "CI-WAIT-01–12, H1–H5, E01–E447, R39/LEG/C40/EDGE-40 and AB-01–36 retain original identifiers and acceptance. New AP are explicit integration/evidence packages, not duplicate proof or credit.",
+      "LIVENESS-REPAIR-20261205: AP-169–183 in four hotfix targets; existing AP-001–168 unchanged. READY is not implemented."
     ],
     "openPullRequestsObserved": 97,
     "openPullRequests": [
