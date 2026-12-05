@@ -79,9 +79,24 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
             raise RuntimeError("Profile selection changed before claim")
         admission = commit_admission(cp["timeBudget"], clock(),
             reserve_seconds=10, per_commit_seconds=commit_seconds)
+        def decline(action):
+            # Persist the fresh wall-clock observation, not an ACTIVE claim.
+            # No executor has been invoked and no operation attempt was spent.
+            declined_revision = revision
+            if admission["budget"] != cp["timeBudget"]:
+                observed = advance_revision(cp, revision)
+                observed["timeBudget"] = admission["budget"]
+                save_checkpoint_file(observed, path, expected_revision=revision)
+                declined_revision = observed["checkpointRevision"]
+            return {**decision, "action": action,
+                    "terminal": action in {"TIME_DRAIN", "TIME_END"},
+                    "budget": admission["budget"],
+                    "time": {key: admission[key] for key in
+                             ("state", "budget", "elapsedSeconds", "remainingSeconds", "overrunSeconds")},
+                    "checkpointRevision": declined_revision, "commitTimeoutSeconds": 0}
         if not admission["admit"]:
-            return {**decision, "action": "TIME_DRAIN" if admission["state"] == "RUNNING"
-                    else admission["state"], "commitTimeoutSeconds": 0}
+            return decline("TIME_DRAIN" if admission["state"] in {"RUNNING", "DRAIN"}
+                           else admission["state"])
         deadline = time.monotonic() + min(admission["timeoutSeconds"], decision["commitTimeoutSeconds"])
         claimed = advance_revision(cp, revision)
         task = next(row for row in claimed["tasks"] if row["id"] == decision["taskId"])
@@ -101,13 +116,35 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                     "Return JSON with summary:string, changed:boolean and tests:string.")
         if len(prompt) > 16000:
             raise ValueError("Profile task prompt exceeds local bound")
+        # Preparation may consume the admission window. Before persisting
+        # ACTIVE we can safely re-admit: no executor or external effect exists.
+        if int(deadline - time.monotonic()) < 1:
+            return decline("RETRY_ADMISSION")
         save_checkpoint_file(claimed, path, expected_revision=revision)
         emit("OK", "ACTIVE claim persisted; no task completion asserted")
         emit("PLAN", "Invoke authorized local executor for one scoped unit")
         emit("WAIT_INTENT", "Executor may block; no independent host heartbeat is guaranteed")
         remaining = int(deadline - time.monotonic())
         if remaining < 1:
-            raise RuntimeError("Executor admission expired; reconcile ACTIVE task")
+            # This process has not called invoke. Only release the claim if
+            # its durable identity and the clean worktree still agree.
+            _check_state_location(worktree, path.parent)
+            if (load_checkpoint_file(path) != claimed
+                    or git(worktree, "rev-parse", "HEAD") != head
+                    or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref
+                    or changes(worktree)):
+                raise RuntimeError("Executor admission expired; reconcile ACTIVE task")
+            released = advance_revision(claimed, claimed["checkpointRevision"])
+            row = next(item for item in released["tasks"] if item["id"] == task["id"])
+            row["state"] = "READY"
+            # Retain the operation key and spent claim attempt. No executor
+            # evidence or acceptance is invented, and no unknown effect is replayed.
+            save_checkpoint_file(released, path, expected_revision=claimed["checkpointRevision"])
+            emit("OK", "Unstarted clean claim released; original deadline retained")
+            return {**decision, "action": "RETRY_ADMISSION", "terminal": False,
+                    "budget": released["timeBudget"],
+                    "checkpointRevision": released["checkpointRevision"],
+                    "commitTimeoutSeconds": 0}
         token = _EXECUTOR_TIMEOUT.set(remaining)
         def local_wait(event):
             if report is None:

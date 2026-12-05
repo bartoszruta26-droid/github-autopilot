@@ -120,3 +120,16 @@ class ProfileLoopTests(unittest.TestCase):
         with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
             result=self.run_loop(profiler=profiler,report=lambda *args:None)
         self.assertIsNone(result["localMeasurements"]["firstLocalEmissionMs"])
+
+    def test_expired_preclaim_admission_retries_are_bounded(self):
+        from types import SimpleNamespace
+        ticks=iter((0,181,200,381,400,581))
+        with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=ticks.__next__)), \
+                patch("autopilot.profile_runner.invoke") as invoked:
+            result=self.run_loop(max_steps=10)
+            invoked.assert_not_called()
+        self.assertEqual((result["status"],result["nextAction"],result["steps"]),
+                         ("PENDING","REVIEW_ADMISSION",3))
+        cp=load_checkpoint_file(self.path)
+        self.assertTrue(all(t["state"]=="READY" and t.get("attempts",0)==0 for t in cp["tasks"]))
+        self.assertEqual(cp["timeBudget"]["deadlineAt"],start_budget(START,minutes=32)["deadlineAt"])
