@@ -39,6 +39,8 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     """Render at most one marker and share the caller's commit drain window.
 
     The optional reserve changes readiness, never the deadline or observation.
+    Pass only a clock value whose delivery the caller has confirmed as
+    last_marker_at. A returned lastMarkerAt is a candidate, not confirmation.
     """
     if type(ascii_only) is not bool:
         raise ValueError("Expected explicit ASCII preference")
@@ -52,6 +54,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         raise ValueError("Marker outside saved observation interval")
     result = {"state": state, "budget": observation["budget"],
               "lastMarkerAt": None if last_marker_at is None else last.isoformat(),
+              "lastConfirmedMarkerAt": None if last_marker_at is None else last.isoformat(),
               "marker": None}
     if state not in ("RUNNING", "DRAIN"):
         return result
@@ -63,7 +66,8 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     prefix = message_prefix(stamp["localTime"], ascii_only=ascii_only)
     result["marker"] = {**stamp, "text": prefix + " [TIME]",
                         "elapsedSeconds": observation["elapsedSeconds"],
-                        "remainingSeconds": observation["remainingSeconds"]}
+                        "remainingSeconds": observation["remainingSeconds"],
+                        "delivery": "UNCONFIRMED"}
     return result
 
 def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,

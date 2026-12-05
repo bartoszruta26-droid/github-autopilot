@@ -24,6 +24,23 @@ class LiveClockTests(unittest.TestCase):
         self.assertIsNone(again["marker"])
         late=time_marker(again["budget"],"2026-12-03T11:09:59Z",last_marker_at=due["lastMarkerAt"])
         self.assertEqual(late["marker"]["elapsedSeconds"],599)
+    def test_proposed_time_marker_is_not_a_confirmed_delivery(self):
+        observed = "2026-12-03T11:01:00Z"
+        candidate = time_marker(self.budget, observed)
+        self.assertEqual(candidate["marker"]["delivery"], "UNCONFIRMED")
+        self.assertIsNone(candidate["lastConfirmedMarkerAt"])
+        self.assertEqual(candidate["lastMarkerAt"], "2026-12-03T11:01:00+00:00")
+
+        # A later observation with no delivery receipt does not reset the gap.
+        unconfirmed = time_marker(candidate["budget"], "2026-12-03T11:01:30Z",
+                                  last_marker_at=candidate["lastConfirmedMarkerAt"])
+        self.assertIsNotNone(unconfirmed["marker"])
+        confirmed = time_marker(candidate["budget"], "2026-12-03T11:01:30Z",
+                                last_marker_at=candidate["lastMarkerAt"])
+        self.assertIsNone(confirmed["marker"])
+        self.assertEqual(confirmed["lastConfirmedMarkerAt"], candidate["lastMarkerAt"])
+        self.assertEqual(confirmed["lastMarkerAt"], candidate["lastMarkerAt"])
+
     def test_regression_missing_and_deadline(self):
         first=time_marker(self.budget,"2026-12-03T11:03:00Z")
         for now,state in ((None,"OBSERVE_CLOCK"),("2026-12-03T11:02:00Z","CLOCK_REGRESSED"),
