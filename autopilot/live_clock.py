@@ -75,10 +75,14 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     return result
 
 def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
-                  interval_seconds=60, enabled=True, ascii_only=False, deadline_at=None):
+                  interval_seconds=60, enabled=True, ascii_only=False, deadline_at=None,
+                  pending_emission_at=None):
     """Decide at a real observation; optional deadline suppresses timed heartbeats.
 
     Callers pass the unchanged run deadline, and record actual delivery separately.
+    When delivery of a prior send is unknown, pass the saved observation that
+    accompanied it as pending_emission_at. A new marker is suppressed until
+    the caller reconciles delivery and clears that value.
     """
     if type(enabled) is not bool or type(ascii_only) is not bool:
         raise ValueError("Explicit reporting preferences required")
@@ -92,6 +96,9 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     previous = _instant(last_observed_at)
     if not start <= last <= previous:
         raise ValueError("Invalid heartbeat observation order")
+    pending = _instant(pending_emission_at) if pending_emission_at is not None else None
+    if pending is not None and not last < pending <= previous:
+        raise ValueError("Invalid pending heartbeat observation")
     result = {"state":"NOT_DUE","marker":None,"gapSeconds":None,
               "lastObservedAt":previous.isoformat()}
     if not enabled:
@@ -105,6 +112,8 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     result.update(gapSeconds=gap,lastObservedAt=now.isoformat())
     if deadline is not None and now >= deadline:
         return {**result,"state":"TIME_END"}
+    if pending is not None:
+        return {**result,"state":"DELIVERY_UNCONFIRMED"}
     if gap < interval_seconds:
         return result
     stamp = timestamp(observed_at)

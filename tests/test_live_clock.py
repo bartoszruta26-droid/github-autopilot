@@ -187,3 +187,31 @@ class MessagePrefixValidationTests(unittest.TestCase):
         for value in ("2026-10-25T02:30:00+02:00", "2026-10-25T02:30:00+01:00"):
             with self.subTest(value=value):
                 self.assertEqual(message_prefix(value), "🤖 [AP] [" + value + "]")
+
+
+class PendingHeartbeatTests(unittest.TestCase):
+    def heartbeat(self, now, **overrides):
+        from autopilot.live_clock import heartbeat_due
+        return heartbeat_due(**{
+            "started_at": "2026-12-05T10:00:00Z",
+            "last_emitted_at": "2026-12-05T10:00:00Z",
+            "last_observed_at": "2026-12-05T10:01:00Z",
+            "observed_at": now,
+            "pending_emission_at": "2026-12-05T10:01:00Z",
+            **overrides,
+        })
+
+    def test_unknown_delivery_preserves_observation_without_proposing_another_send(self):
+        r = self.heartbeat("2026-12-05T10:03:00Z")
+        self.assertEqual(r["state"], "DELIVERY_UNCONFIRMED")
+        self.assertIsNone(r["marker"])
+        self.assertEqual(r["lastObservedAt"], "2026-12-05T10:03:00+00:00")
+
+    def test_resolved_delivery_and_deadline_keep_existing_behavior(self):
+        self.assertEqual(self.heartbeat("2026-12-05T10:03:00Z",
+                         pending_emission_at=None)["state"], "DUE")
+        self.assertEqual(self.heartbeat("2026-12-05T10:03:00Z",
+                         deadline_at="2026-12-05T10:03:00Z")["state"], "TIME_END")
+        with self.assertRaises(ValueError):
+            self.heartbeat("2026-12-05T10:03:00Z",
+                           pending_emission_at="2026-12-05T10:02:00Z")
