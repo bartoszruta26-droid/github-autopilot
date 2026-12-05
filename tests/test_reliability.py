@@ -317,5 +317,48 @@ class ReliabilityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_checkpoint_file(path)
 
+
+    def test_checkpoint_syncs_directory_after_file_and_replace(self):
+        import os
+        import stat
+        from unittest.mock import patch
+        actual_fsync = os.fsync
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            events = []
+            def sync(fd):
+                directory = stat.S_ISDIR(os.fstat(fd).st_mode)
+                events.append("directory" if directory else "file")
+                if directory:
+                    self.assertTrue(path.is_file())
+                    self.assertEqual(load_checkpoint_file(path), checkpoint())
+                actual_fsync(fd)
+            with patch("autopilot.checkpoint.os.fsync", side_effect=sync):
+                save_checkpoint_file(checkpoint(), path)
+            self.assertEqual(events, ["file", "directory"])
+
+    def test_directory_sync_failure_is_not_reported_as_success(self):
+        import os
+        import stat
+        from unittest.mock import patch
+        actual_fsync = os.fsync
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "checkpoint.json"
+            original = checkpoint()
+            save_checkpoint_file(original, path)
+            updated = {**original, "checkpointRevision": 1}
+            def sync(fd):
+                if stat.S_ISDIR(os.fstat(fd).st_mode):
+                    raise OSError("directory sync failed")
+                actual_fsync(fd)
+            with patch("autopilot.checkpoint.os.fsync", side_effect=sync):
+                with self.assertRaisesRegex(OSError, "directory sync failed"):
+                    save_checkpoint_file(updated, path, expected_revision=0)
+            # Replace already happened; reconcile the observed revision instead
+            # of assuming no write or replaying the old CAS.
+            self.assertEqual(load_checkpoint_file(path), updated)
+            with self.assertRaisesRegex(ValueError, "Stale checkpoint revision"):
+                save_checkpoint_file(updated, path, expected_revision=0)
+
 if __name__ == "__main__":
     unittest.main()
