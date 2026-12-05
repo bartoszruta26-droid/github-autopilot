@@ -25,3 +25,21 @@ class AdaptiveReviewTests(unittest.TestCase):
         self.assertEqual(len(self.plan(cross_module=True,uncertain=True)["stages"]),4)
         self.assertEqual(self.plan(authorized=False)["action"],"REVIEW_AUTHORIZATION")
         self.assertEqual(self.plan(available_seconds=None)["action"],"OBSERVE_BUDGET")
+
+    def test_budget_admission_preserves_review_depth_and_mandatory_checks(self):
+        r=self.plan(high_risk=True,minimum_stage_seconds=10,available_seconds=39)
+        self.assertEqual(r["action"],"PRESERVE_AND_RESUME")
+        self.assertEqual(r["minimumSeconds"],40)
+        self.assertEqual(len(r["stages"]),4)
+        self.assertEqual(r["mandatoryChecks"],["CI"])
+        self.assertEqual(self.plan(high_risk=True,minimum_stage_seconds=10,
+                                   available_seconds=40)["action"],"REVIEW")
+
+    def test_review_budget_never_grants_authority(self):
+        r=self.plan(authorized=False,minimum_stage_seconds=10,available_seconds=0)
+        self.assertEqual(r["action"],"REVIEW_AUTHORIZATION")
+        self.assertEqual(self.plan(available_seconds=None,minimum_stage_seconds=10)["action"],
+                         "OBSERVE_BUDGET")
+        for value in (0,-1,True,1.5):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.plan(minimum_stage_seconds=value)

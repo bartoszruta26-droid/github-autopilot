@@ -3,7 +3,7 @@
 
 def select_review(*, read_only, high_risk, public_contract, cross_module,
                   uncertain, reversible, authorized, required_checks,
-                  requested_stages=None, available_seconds=None):
+                  requested_stages=None, available_seconds=None, minimum_stage_seconds=None):
     """Choose evidence stages without weakening mandatory checks or scope."""
     if any(type(x) is not bool for x in (read_only,high_risk,public_contract,
             cross_module,uncertain,reversible,authorized)):
@@ -16,6 +16,9 @@ def select_review(*, read_only, high_risk, public_contract, cross_module,
         raise ValueError("Invalid requested review depth")
     if available_seconds is not None and (type(available_seconds) is not int or available_seconds<0):
         raise ValueError("Invalid observed budget")
+    if minimum_stage_seconds is not None and (type(minimum_stage_seconds) is not int
+            or minimum_stage_seconds<1):
+        raise ValueError("Invalid minimum stage duration")
     count=1 if read_only and reversible and not uncertain else 2
     if public_contract or cross_module or not reversible:
         count=max(count,3)
@@ -26,8 +29,13 @@ def select_review(*, read_only, high_risk, public_contract, cross_module,
             2:["ANALYSIS","EVIDENCE"],
             3:["DESIGN","INDEPENDENT_REVIEW","EVIDENCE"],
             4:["DESIGN","INDEPENDENT_REVIEW","EDGE_CASE_REVIEW","EVIDENCE"]}[count]
-    return {"stages":stages,"mandatoryChecks":list(required_checks),
+    minimum_seconds=count*minimum_stage_seconds if minimum_stage_seconds is not None else None
+    result={"stages":stages,"mandatoryChecks":list(required_checks),
             "action":"REVIEW_AUTHORIZATION" if not authorized else
                 "OBSERVE_BUDGET" if available_seconds is None else
-                "PRESERVE_AND_RESUME" if available_seconds==0 else "REVIEW",
+                "PRESERVE_AND_RESUME" if (available_seconds==0 or
+                    (minimum_seconds is not None and available_seconds<minimum_seconds)) else "REVIEW",
             "controlsModelEffort":False}
+    if minimum_seconds is not None:
+        result["minimumSeconds"]=minimum_seconds
+    return result
