@@ -467,3 +467,30 @@ class RunnerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX worker adapter required")
+class ObservedExecutorAdapterTests(unittest.TestCase):
+    def test_invoke_routes_to_observed_worker_only_with_reporter(self):
+        from autopilot.runner import invoke, _EXECUTOR_REPORT, _EXECUTOR_TIMEOUT
+        callback = lambda event: None
+        rt = _EXECUTOR_REPORT.set(callback)
+        tt = _EXECUTOR_TIMEOUT.set(17)
+        try:
+            with patch.dict(os.environ, {"AUTOPILOT_EXECUTOR":"/authorized/executor"}), \
+                    patch("autopilot.runner.run_local_worker",return_value='{"summary":"no change","changed":false}') as worker:
+                self.assertFalse(invoke("task",Path.cwd())["changed"])
+                worker.assert_called_once_with(["/authorized/executor"],prompt="task",
+                    cwd=Path.cwd(),timeout_seconds=17,on_event=callback)
+        finally:
+            _EXECUTOR_TIMEOUT.reset(tt)
+            _EXECUTOR_REPORT.reset(rt)
+
+    def test_wait_end_is_not_acceptance_evidence(self):
+        from autopilot.runner import emit_executor_wait
+        import io
+        output=io.StringIO()
+        with patch("sys.stderr",output):
+            emit_executor_wait({"status":"WAIT_END","elapsedSeconds":10})
+        self.assertIn("[WAIT_END]",output.getvalue())
+        self.assertIn("not yet verified",output.getvalue())

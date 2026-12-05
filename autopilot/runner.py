@@ -18,9 +18,11 @@ from autopilot.concurrency import exclusive_file_lock, session_state_key
 from autopilot.time_budget import DEFAULT_COMMAND_MINUTES, DEFAULT_COMMIT_SECONDS, start_budget
 from autopilot.ci_wait import wait_for_ci
 from autopilot.verbose import two_line_message
+from autopilot.local_worker import run_local_worker
 from autopilot.ci_diagnostics import diagnose_required_workflows
 
 _EXECUTOR_TIMEOUT = contextvars.ContextVar('executor_timeout', default=DEFAULT_COMMIT_SECONDS)
+_EXECUTOR_REPORT = contextvars.ContextVar('executor_report', default=None)
 
 
 def stamp():
@@ -38,6 +40,22 @@ def emit_ci_wait(event):
         body += "; CI result not yet verified"
     ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
     print(two_line_message(marker, body, observed_at=event["observedAt"], ansi=ansi,
+                           dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
+          file=sys.stderr, flush=True)
+
+
+def emit_executor_wait(event):
+    """Report a real child-process observation without echoing its output."""
+    status = event["status"]
+    body = "Local executor elapsed=" + str(event["elapsedSeconds"]) + "s"
+    if status == "WAIT_END":
+        body += "; process exited, worktree effect not yet verified"
+    elif status == "WAIT":
+        body += "; process running or exiting, no verified result"
+    else:
+        body += "; local process admission"
+    ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
+    print(two_line_message(status, body, observed_at=stamp(), ansi=ansi,
                            dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
           file=sys.stderr, flush=True)
 
@@ -166,8 +184,15 @@ def invoke(prompt, cwd):
         raise RuntimeError("AUTOPILOT_EXECUTOR not configured; no AI work performed")
     if not Path(exe).is_absolute():
         raise ValueError("Executor must be an absolute path")
-    p = subprocess.run([exe], input=prompt, cwd=cwd, text=True, capture_output=True, timeout=_EXECUTOR_TIMEOUT.get(), check=True)
-    result = json.loads(p.stdout)
+    reporter = _EXECUTOR_REPORT.get()
+    if reporter is not None and os.name == "posix":
+        output = run_local_worker([exe], prompt=prompt, cwd=cwd,
+                                  timeout_seconds=_EXECUTOR_TIMEOUT.get(), on_event=reporter)
+    else:
+        p = subprocess.run([exe], input=prompt, cwd=cwd, text=True, capture_output=True,
+                           timeout=_EXECUTOR_TIMEOUT.get(), check=True)
+        output = p.stdout
+    result = json.loads(output)
     if not isinstance(result, dict) or not isinstance(result.get("summary"), str) or not isinstance(result.get("changed"), bool):
         raise ValueError("Executor response must be JSON with summary:string and changed:boolean")
     return result
@@ -278,9 +303,11 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                         if available < 1:
                             raise BudgetExhausted('No executor time remains')
                         token = _EXECUTOR_TIMEOUT.set(available)
+                        report_token = _EXECUTOR_REPORT.set(emit_executor_wait)
                         try:
                             response = invoke(prompt, worktree)
                         finally:
+                            _EXECUTOR_REPORT.reset(report_token)
                             _EXECUTOR_TIMEOUT.reset(token)
                         if time.monotonic() >= unit_deadline:
                             raise BudgetExhausted('Executor exhausted unit budget; retain changes for review')
