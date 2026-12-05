@@ -126,3 +126,25 @@ Dopisano AP-073–AP-096 do [jednolitej roadmapy](docs/development/UNIFIED_ROADM
 | 0.45.0 | Kontrolowane uczenie się procedur — dawny zakres 0.41 | AP-124–AP-126 | 3 |
 | 0.46.0 | Profile programistyczne i edukacyjne — dawny zakres 0.42 | AP-127–AP-129 | 3 |
 | 0.47.0 | Przenośność integracji i opcjonalny GitLab — dawny zakres 0.43 | AP-130–AP-132 | 3 |
+
+
+## P0 — 0.42.1: CI-WAIT-RESUME (AP-084/AP-077/AP-087)
+
+Polecenie właściciela z 2026-12-05: po commicie automatycznie czekać na CI, ponawiać odczyt i kontynuować bez interwencji użytkownika. Zakres obowiązkowy najbliższego wydania; wszystkie poniższe podzadania PLANNED, nie IMPLEMENTED. Nie usuwać starszych zadań ani nie zmieniać głównej numeracji AP.
+
+| ID | Kryterium akceptacji |
+|---|---|
+| CI-WAIT-01 | Stan WAIT_CI po potwierdzonym zapisie; odróżniać brak oczekiwanego przebiegu (oczekiwanie na rejestrację), queued, in_progress, completed i nieznany stan. |
+| CI-WAIT-02 | Przed oczekiwaniem utrwalić repo/ref, PR, pełny HEAD i tree SHA, wymagane workflow/jobs, identyfikatory run/attempt, stan kolejki, ostatni odczyt, licznik prób i pierwotny deadline. |
+| CI-WAIT-03 | Domyślny odstęp odczytu 15 s, adaptacyjnie 30/60 s, respektować Retry-After i rzeczywiste limity; bez aktywnego spinu i bez sztucznych operacji. Konfigurowalny limit prób (propozycja 12 kolejnych odczytów), nie zastępuje limitu sesji. |
+| CI-WAIT-04 | Rzeczywista pauza tylko w potwierdzonym wykonawcy z timerem; w Chat bez takiej możliwości wykonywać niezależne READY zadania na izolowanych ref i ponownie odczytać CI, nie udawać upływu czasu. |
+| CI-WAIT-05 | Nie modyfikować testowanego ref i nie zaliczać starego SHA, obcej próby, niepełnej macierzy lub pominiętych wymaganych jobów. Ponownie sprawdzić aktualność HEAD przed decyzją. |
+| CI-WAIT-06 | Po sukcesie wszystkich wymaganych kontroli automatycznie VERIFY -> DONE (jeśli pozostałe kryteria spełnione) -> SELECT_NEXT -> ACT. Bez nowej komendy użytkownika w aktywnej sesji. |
+| CI-WAIT-07 | Po failure: odczytać faktyczne logi, rozpoznać przyczynę, wykonać do 3 uzasadnionych prób naprawy, zapisać nowy commit i ponownie wejść w WAIT_CI dla nowego SHA. Cancelled, timed_out i action_required nie są sukcesem. |
+| CI-WAIT-08 | Budżet 32 min od przyjęcia komendy lub jawnie oznaczonej pierwszej obserwacji; 180 s na commit, rezerwa na zapis. Oczekiwanie wliczać do limitu; nie resetować terminu i nie przedłużać przy ponowieniu. |
+| CI-WAIT-09 | Po wyczerpaniu czasu/odczytów, braku timera, limicie API lub zakończeniu sesji zapisać PENDING_CI, nextCheckAt jeśli znany, i następny krok; wznowić z istniejącego autoryzowanego harmonogramu lub zweryfikowanego zdarzenia CI, jeśli rzeczywiście dostępne. Nie tworzyć nowych harmonogramów bez zgody. |
+| CI-WAIT-10 | Idempotentne wznowienie z checkpointu, ponowny odczyt ref/run przed mutacją, CAS/lock i brak podwójnego commitu przy restarcie lub konkurencyjnych sesjach. |
+| CI-WAIT-11 | Wszystkie komunikaty z rzeczywistym czasem ISO 8601 i strefą lub TIME_UNKNOWN: WAIT_CI, RECHECK_CI, CI_PASS, CI_FAIL, RESUME, TIME_END/PENDING_CI. Raport odróżnia nowe commity, poprzednie dowody i brak weryfikacji. |
+| CI-WAIT-12 | Testy jednostkowe z kontrolowanym zegarem, integracyjne lokalnego runnera i rzeczywisty test GitHub z opóźnionym CI (queued -> in_progress -> success -> następny commit bez interwencji); test awarii, braku workflow, zmiany SHA, timeout, 429/Retry-After, restartu, wyczerpania budżetu i braku timera. |
+
+Wdrożyć spójnie w runnerze, canonical github-batch-operator, autonomous-task-loop, automatic-test-engine, scheduler-recovery i live-telemetry-engine; testy pakietu i zgodności z polityką czasu. Scalenie/publikacja nadal wymagają właściwej autoryzacji; brak potwierdzenia CI nie jest podstawą do obejścia bramki wydania.

@@ -1,0 +1,151 @@
+"""Read-only, exact-source GitHub Actions observations for CI-WAIT.
+
+The explicitly authorized caller supplies a GET-only JSON transport that
+honors its timeout. No push, permission change, token discovery or execution.
+"""
+import re
+import time
+from urllib.parse import quote, urlencode
+from autopilot.ci_diagnostics import assemble_job_pages, diagnose_required_workflows
+
+MAX_PAGES=10
+PAGE_SIZE=100
+
+
+def _sha(value):
+    if not isinstance(value,str) or not re.fullmatch(r"[a-f0-9]{40}",value):
+        raise ValueError("Invalid source SHA")
+    return value
+
+
+def _positive(value):
+    if type(value) is not int or value<1:
+        raise ValueError("Invalid GitHub identity")
+    return value
+
+
+class GitHubCIReader:
+    def __init__(self, *, repo, ref, requirements, event, get_json, max_pages=MAX_PAGES):
+        if (not isinstance(repo,str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo)
+                or any(x in (".","..") for x in repo.split("/"))):
+            raise ValueError("Invalid repository scope")
+        if (not isinstance(ref,str) or not ref.startswith("refs/heads/")
+                or len(ref)>512 or not re.fullmatch(r"[A-Za-z0-9_./-]+",ref)
+                or any(x in ("",".","..") for x in ref.split("/")) or ".." in ref):
+            raise ValueError("Invalid branch scope")
+        if event not in ("push","pull_request","workflow_dispatch"):
+            raise ValueError("Explicit workflow event required")
+        diagnose_required_workflows("0"*40,requirements=requirements,observations={})
+        if not callable(get_json) or type(max_pages) is not int or not 1<=max_pages<=MAX_PAGES:
+            raise ValueError("Invalid observation transport or page bound")
+        self.repo,self.ref,self.branch=repo,ref,ref[len("refs/heads/"):]
+        self.requirements={k:tuple(v) for k,v in requirements.items()}
+        self.event,self.get_json,self.max_pages=event,get_json,max_pages
+        self.prefix="/repos/"+repo
+
+    def _scope(self,repo,ref):
+        if repo!=self.repo or ref!=self.ref:
+            raise ValueError("CI observation outside authorized scope")
+
+    def _request(self,timeout):
+        if type(timeout) is not int or not 1<=timeout<=180:
+            raise ValueError("Invalid observation timeout")
+        deadline=time.monotonic()+timeout
+        def get(path,params=None):
+            left=deadline-time.monotonic()
+            if left<=0:
+                raise TimeoutError("GitHub observation budget exhausted")
+            url=self.prefix+path+("?" + urlencode(params) if params else "")
+            result=self.get_json(url,left)
+            if time.monotonic()>=deadline:
+                raise TimeoutError("GitHub observation exceeded budget")
+            if not isinstance(result,dict):
+                raise ValueError("Expected GitHub JSON object")
+            return result
+        return get
+
+    def read_ref(self,repo,ref,timeout):
+        self._scope(repo,ref)
+        get=self._request(timeout)
+        path="/git/ref/heads/"+quote(self.branch,safe="")
+        def head():
+            record=get(path)
+            if record.get("ref")!=ref or record.get("object",{}).get("type")!="commit":
+                raise ValueError("Unconfirmed branch reference")
+            return _sha(record["object"]["sha"])
+        first=head()
+        commit=get("/git/commits/"+first)
+        if commit.get("sha")!=first:
+            raise ValueError("Unconfirmed commit object")
+        tree=_sha(commit.get("tree",{}).get("sha"))
+        if head()!=first:
+            raise ValueError("Branch changed during observation")
+        return first,tree
+
+    def _pages(self,get,path,key,params):
+        pages=[]
+        for page in range(1,self.max_pages+1):
+            response=get(path,{**params,"per_page":PAGE_SIZE,"page":page})
+            total,rows=response.get("total_count"),response.get(key)
+            if type(total) is not int or not 0<=total<=self.max_pages*PAGE_SIZE:
+                raise ValueError("Unbounded or invalid CI inventory")
+            if not isinstance(rows,list) or len(rows)!=min(PAGE_SIZE,max(0,total-(page-1)*PAGE_SIZE)):
+                raise ValueError("Incomplete CI inventory page")
+            if pages and total!=pages[0]["total_count"]:
+                raise ValueError("CI inventory changed")
+            pages.append({"page":page,"total_count":total,"jobs":rows})
+            if page*PAGE_SIZE>=total:
+                break
+        result=assemble_job_pages(pages,page_size=PAGE_SIZE)
+        if not result["jobsComplete"]:
+            raise ValueError("Incomplete CI inventory: "+result["reason"])
+        return pages,result["jobs"]
+
+    def _latest(self,get,workflow,sha):
+        path="/actions/workflows/"+str(workflow)+"/runs"
+        _,runs=self._pages(get,path,"workflow_runs",
+            {"head_sha":sha,"branch":self.branch,"event":self.event})
+        if not runs:
+            return None
+        numbers=set()
+        for row in runs:
+            if (row.get("workflow_id")!=workflow or row.get("head_sha")!=sha
+                    or row.get("head_branch")!=self.branch or row.get("event")!=self.event
+                    or row.get("head_repository",{}).get("full_name")!=self.repo
+                    or row.get("repository",{}).get("full_name")!=self.repo):
+                raise ValueError("Workflow outside exact source scope")
+            number=_positive(row.get("run_number"))
+            _positive(row.get("run_attempt"))
+            if number in numbers:
+                raise ValueError("Ambiguous workflow run number")
+            numbers.add(number)
+        return max(runs,key=lambda r:r["run_number"])
+
+    def observe(self,repo,ref,sha,timeout):
+        self._scope(repo,ref)
+        _sha(sha)
+        get=self._request(timeout)
+        observations={}
+        fields=("id","workflow_id","head_sha","run_attempt","status","conclusion","updated_at")
+        for workflow in sorted(self.requirements):
+            selected=self._latest(get,workflow,sha)
+            if selected is None:
+                continue
+            rid=_positive(selected.get("id"))
+            attempt=_positive(selected.get("run_attempt"))
+            path="/actions/runs/"+str(rid)
+            first=get(path)
+            def same(a,b):
+                return b is not None and all(a.get(k)==b.get(k) for k in fields)
+            if not same(selected,first):
+                continue
+            # Pending runs need no jobs yet; a stable run pair is still required.
+            pages=[]
+            if first.get("status")=="completed":
+                pages,_=self._pages(get,path+"/attempts/"+str(attempt)+"/jobs","jobs",{})
+            after=get(path)
+            latest=self._latest(get,workflow,sha)
+            if not same(first,after) or not same(after,latest):
+                continue
+            observations[workflow]={"run":first,"runAfter":after,"jobPages":pages,"pageSize":PAGE_SIZE}
+        return observations

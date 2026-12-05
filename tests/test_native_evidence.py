@@ -1,0 +1,93 @@
+"""Synthetic validator fixtures; no real benchmark claims."""
+import copy
+import unittest
+from autopilot.native_compare import WORKLOADS, benchmark_frame, fixtures, summarize
+from autopilot.native_evidence import (validate_report, PROCESS_BACKENDS, FFI_BACKENDS,
+                                        _unique_pairs, _invalid_constant)
+
+SHA="a"*40
+DIGESTS=dict.fromkeys(("rust","cpp","asm"),"b"*64)
+REPEATS=7
+
+
+def fixture(ffi=False):
+    reports=[]
+    for n,u,w in WORKLOADS:
+        row={"requests":n,"unique":u,"pathPayloadBytes":w,
+             "inputBytes":len(benchmark_frame(n,u,w,REPEATS)),"equivalent":True,
+             ("iterationsPerSample" if ffi else "iterationsPerKernelSample"):
+                 max(2,min(200,1000//n))}
+        for key in (("timings",) if ffi else ("endToEnd","kernel")):
+            row[key]={name:summarize(range(1,REPEATS+1))
+                      for name in (FFI_BACKENDS if ffi else PROCESS_BACKENDS)}
+        reports.append(row)
+    result={"schema":"APNC1-FFI-2" if ffi else "APNC1-COMPARE-1",
+            "sourceSha":SHA,"observation":"SYNTHETIC","productionEnabled":False,
+            "hostSpeedup":None,"differentialCasesPerBackend":sum(1 for _ in fixtures()),
+            ("librarySha256" if ffi else "binarySha256"):dict(DIGESTS),"reports":reports}
+    if ffi:
+        result.update(boundaryChecks=dict.fromkeys(DIGESTS,11),
+                      initialLoadIncludingDigestNs=dict.fromkeys(DIGESTS,1))
+    return result
+
+
+class NativeEvidenceTests(unittest.TestCase):
+    def validate(self,report):
+        validate_report(report,source_sha=SHA,digests=DIGESTS,repeats=REPEATS)
+
+    def test_complete_process_and_ffi_fixtures(self):
+        for ffi in (False,True):
+            self.validate(fixture(ffi))
+
+    def test_invalid_claims_and_missing_coverage(self):
+        baseline=fixture(True)
+        for key,value in (("sourceSha","c"*40),("productionEnabled",True),
+                          ("hostSpeedup",2),("observation","HOST"),
+                          ("librarySha256",{}),("boundaryChecks",{}),
+                          ("differentialCasesPerBackend",1),("reports",[])):
+            report=copy.deepcopy(baseline)
+            report[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                self.validate(report)
+
+    def test_inconsistent_samples_and_workloads(self):
+        baseline=fixture()
+        for key,value in (("medianNs",99),("p95Ns",99),("samples",True),("samples",7.0),
+                          ("rawNs",[0]*REPEATS),("rawNs",[1])):
+            report=copy.deepcopy(baseline)
+            report["reports"][0]["kernel"]["python"][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                self.validate(report)
+        for key,value in (("inputBytes",0),("requests",False),("equivalent",False)):
+            report=copy.deepcopy(baseline)
+            report["reports"][0][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                self.validate(report)
+        report=copy.deepcopy(baseline)
+        del report["reports"][0]["endToEnd"]["rust"]
+        with self.assertRaises(ValueError):
+            self.validate(report)
+
+    def test_strict_json_helpers(self):
+        with self.assertRaises(ValueError):
+            _unique_pairs([("sourceSha",SHA),("sourceSha","c"*40)])
+        with self.assertRaises(ValueError):
+            _invalid_constant("NaN")
+
+
+    def test_explicit_schema_cannot_be_substituted(self):
+        with self.assertRaises(ValueError):
+            validate_report(fixture(True),source_sha=SHA,digests=DIGESTS,repeats=REPEATS,
+                            expected_schema="APNC1-COMPARE-1")
+
+    def test_exact_provenance(self):
+        from autopilot.native_evidence import validate_provenance
+        kw=dict(head_sha=SHA,tree_sha="d"*40,run_id=123,run_attempt=2,job="compare")
+        record=dict(headSha=SHA,treeSha="d"*40,runId=123,runAttempt=2,job="compare")
+        validate_provenance(record,**kw)
+        for key,value in (("headSha","f"*40),("treeSha","f"*40),("runId",124),
+                          ("runAttempt",2.0),("job","other")):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_provenance(dict(record,**{key:value}),**kw)
+        with self.assertRaises(ValueError):
+            validate_provenance(dict(record,extra=True),**kw)

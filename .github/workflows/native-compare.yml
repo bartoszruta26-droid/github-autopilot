@@ -1,0 +1,67 @@
+name: APNC1 C++ ASM comparison
+on:
+  push:
+    branches:
+      - 'feat/0.43-cpp-asm-apnc1-comparison'
+  pull_request:
+    paths:
+      - 'native/identity/**'
+      - 'autopilot/native_compare.py'
+      - 'autopilot/native_identity*.py'
+      - 'autopilot/native_evidence.py'
+      - 'autopilot/native_build_evidence.py'
+      - 'tests/test_native_*.py'
+      - '.github/workflows/native-compare.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and toolchain
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          test "$(uname -m)" = x86_64
+          test -z "$(git status --porcelain --untracked-files=all)"
+          mkdir -p .compare-evidence
+          git rev-parse HEAD > .compare-evidence/source-sha.txt
+          python -c 'import json, os, sys; print(json.dumps({"headSha":sys.argv[1],"treeSha":sys.argv[2],"runId":int(os.environ["GITHUB_RUN_ID"]),"runAttempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),"job":os.environ["GITHUB_JOB"]},sort_keys=True))' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" > .compare-evidence/source-provenance.json
+          rustc --version --verbose > .compare-evidence/rustc.txt
+          g++ --version > .compare-evidence/gcc.txt
+          lscpu > .compare-evidence/cpu.txt
+          python --version > .compare-evidence/python.txt
+      - name: Compile equivalent native implementations
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_native_*.py' -v
+          cargo test --offline --locked --manifest-path native/identity/Cargo.toml
+          cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror native/identity/cpp/main.cpp -o .compare-evidence/cpp
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror -DAP_USE_ASM native/identity/cpp/main.cpp native/identity/cpp/path_scan_x86_64.S -o .compare-evidence/cpp-asm
+      - name: Differential tests and same-runner performance comparison
+        run: |
+          set -euo pipefail
+          python -m autopilot.native_compare --rust native/identity/target/release/autopilot-native-identity --cpp .compare-evidence/cpp --asm .compare-evidence/cpp-asm --source-sha "$(git rev-parse HEAD)" --repeats 11 > .compare-evidence/report.json
+          python -m autopilot.native_evidence --report .compare-evidence/report.json --schema APNC1-COMPARE-1 --provenance .compare-evidence/source-provenance.json --tree-sha "$(git rev-parse 'HEAD^{tree}')" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --job "$GITHUB_JOB" --source-sha "$(git rev-parse HEAD)" --repeats 11 --rust native/identity/target/release/autopilot-native-identity --cpp .compare-evidence/cpp --asm .compare-evidence/cpp-asm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apnc1-compare-${{ github.run_id }}
+          path: |
+            .compare-evidence/*.json
+            .compare-evidence/*.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
