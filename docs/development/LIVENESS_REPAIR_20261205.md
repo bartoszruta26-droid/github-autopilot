@@ -65,3 +65,14 @@ Repair first; then four target versions per pass, up to 12 works per version, 12
 - AP-140: 0462bb76354296749e12f34947edad08789e32fd, PR #198, exact candidate CI 47544638786 passed and tested tree integrated. Historical inventory recovered; remaining PRs still need fresh reconciliation.
 
 Candidate 0.43.3-5 synchronizes recovery contract and manifests; later exact-head CI and release readback are separate requirements. No host speed improvement is inferred.
+
+## Candidate 0.43.3-6
+
+- AP-179: candidate e4bad873566302c4fd687df4b1a12718474b0b1c, PR #199. Risk-stage selection helper; real host enforcement and observation pending.
+- AP-182: candidate ad8d80baf578518b605eb31751c12c4914b53e5f, PR #199. Isolated lane planning with exact pending SHA/tree, embargo and next check fit; actual remote orchestration pending.
+- AP-183: candidate ad8d80baf578518b605eb31751c12c4914b53e5f, PR #199. Local operation profiler integrated into profile loop; real paired host latency evidence pending.
+- AP-177: candidate 030a0c70852f206db5e611f91f0aa99ad69654e0, PR #199. Explicit bounded local profile loop CLI; actual Chat/Work final gate pending.
+- AP-178: candidate 030a0c70852f206db5e611f91f0aa99ad69654e0, PR #199. Explicit independent local verifier with criterion receipt; remote evidence pending.
+- AP-180: candidate 030a0c70852f206db5e611f91f0aa99ad69654e0, PR #199. Local resume loop and exact receipt bound to session/deadline; host restart tests pending.
+
+These are candidate source references, not a claim of final CI or host success. Independent verification and release readback remain required.

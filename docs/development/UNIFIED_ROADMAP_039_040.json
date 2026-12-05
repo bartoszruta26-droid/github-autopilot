@@ -241,13 +241,15 @@
           ],
           "targetVersion": "0.43.3-6",
           "candidateEvidence": [
-            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974",
+            "030a0c70852f206db5e611f91f0aa99ad69654e0"
           ],
-          "remainingAcceptance": "Local profile loop; actual host final gate and pending CI evaluation pending.",
+          "remainingAcceptance": "Explicit bounded local profile loop CLI; actual Chat/Work final gate pending.",
           "observedIntegration": {
             "pr": 198,
             "ciRun": 47544638786
-          }
+          },
+          "currentCandidatePr": 199
         },
         {
           "id": "AP-178",
@@ -265,19 +267,21 @@
           ],
           "targetVersion": "0.43.3-6",
           "candidateEvidence": [
-            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974",
+            "030a0c70852f206db5e611f91f0aa99ad69654e0"
           ],
-          "remainingAcceptance": "Sequential local acceptance loop; independent remote evidence and host tests pending.",
+          "remainingAcceptance": "Explicit independent local verifier with criterion receipt; remote evidence pending.",
           "observedIntegration": {
             "pr": 198,
             "ciRun": 47544638786
-          }
+          },
+          "currentCandidatePr": 199
         },
         {
           "id": "AP-179",
           "title": "ADAPTIVE-REASONING",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Dobierać jawne etapy kontroli do ryzyka, bez deklaracji sterowania ukrytym rozumowaniem; test niskiego i wysokiego ryzyka.",
           "depends": [
@@ -287,7 +291,12 @@
             "AP-080",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-6"
+          "targetVersion": "0.43.3-6",
+          "candidateEvidence": [
+            "e4bad873566302c4fd687df4b1a12718474b0b1c"
+          ],
+          "remainingAcceptance": "Risk-stage selection helper; real host enforcement and observation pending.",
+          "currentCandidatePr": 199
         },
         {
           "id": "AP-180",
@@ -306,13 +315,15 @@
           ],
           "targetVersion": "0.43.3-6",
           "candidateEvidence": [
-            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974"
+            "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974",
+            "030a0c70852f206db5e611f91f0aa99ad69654e0"
           ],
-          "remainingAcceptance": "Durable checkpoint and resume with exact criterion receipt; real transport recovery pending.",
+          "remainingAcceptance": "Local resume loop and exact receipt bound to session/deadline; host restart tests pending.",
           "observedIntegration": {
             "pr": 198,
             "ciRun": 47544638786
-          }
+          },
+          "currentCandidatePr": 199
         }
       ]
     },
@@ -348,7 +359,7 @@
           "id": "AP-182",
           "title": "NONBLOCKING-CI",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Przy pending CI wybrać niezależne READY na izolowanym ref; zachować dokładny SHA, limit odczytów i checkpoint; test CI pending/fail/pass.",
           "depends": [
@@ -359,13 +370,18 @@
             "AP-136/AP-137",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-7"
+          "targetVersion": "0.43.3-7",
+          "candidateEvidence": [
+            "ad8d80baf578518b605eb31751c12c4914b53e5f"
+          ],
+          "remainingAcceptance": "Isolated lane planning with exact pending SHA/tree, embargo and next check fit; actual remote orchestration pending.",
+          "currentCandidatePr": 199
         },
         {
           "id": "AP-183",
           "title": "PERFORMANCE-PROFILER",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Pomiary monotoniczne per operacja/transport, p50/p95, próby, czas pierwszego komunikatu, rzeczywiste commity; porównanie przed/po i jawny brak dowodów hosta.",
           "depends": [
@@ -377,7 +393,12 @@
             "AP-097/AP-161",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-7"
+          "targetVersion": "0.43.3-7",
+          "candidateEvidence": [
+            "ad8d80baf578518b605eb31751c12c4914b53e5f"
+          ],
+          "remainingAcceptance": "Local operation profiler integrated into profile loop; real paired host latency evidence pending.",
+          "currentCandidatePr": 199
         }
       ]
     },

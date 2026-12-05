@@ -4,6 +4,7 @@ The worktree and private checkpoint are the authority. No automatic remote
 verification, publication, background service or host control is provided.
 """
 from copy import deepcopy
+from contextlib import nullcontext
 from pathlib import Path
 from autopilot.checkpoint import (advance_revision, load_checkpoint_file,
                                   save_checkpoint_file)
@@ -11,6 +12,7 @@ from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
 from autopilot.runner import git, changes, stamp
 from autopilot.time_budget import observe_budget
+from autopilot.operation_profiler import OperationProfiler
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
 _TERMINAL = {"COMPLETE", "TIME_END", "TIME_DRAIN"}
@@ -80,7 +82,8 @@ def accept_verified_effect(worktree, repository, path, receipt, *, authorized, o
 def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
                      execute=False, verify_effect=None, verification_authorized=False,
                      max_steps=576, versions=4, works=12, tasks=12, commits=8,
-                     later_commits=None, commit_seconds=180, clock=stamp, report=None):
+                     later_commits=None, commit_seconds=180, clock=stamp, report=None,
+                     profiler=None):
     """Continue safe units and pass transitions until an observed boundary.
 
     verify_effect receives a private copy of the exact checkpoint and selected
@@ -93,21 +96,30 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
     if (verify_effect is not None and (not callable(verify_effect) or not verification_authorized)
             or type(max_steps) is not int or not 1<=max_steps<=10000
             or later_commits is not None and (type(later_commits) is not int or not 1<=later_commits<=10000)
-            or not callable(clock)):
+            or not callable(clock) or (profiler is not None and not isinstance(profiler,OperationProfiler))):
         raise ValueError("Invalid continuation policy")
+    def measure(operation):
+        return profiler.measure('local',operation) if profiler is not None else nullcontext()
+    def measured_report(status,detail,when):
+        emitted=report(status,detail,when)
+        if profiler is not None and emitted is True:
+            profiler.local_emission()
+    reporter=measured_report if report is not None else None
     verified=[]
     last=None
     for step in range(1,max_steps+1):
         before=load_checkpoint_file(path)
         number=before.get("profilePass",{}).get("passNumber",1)
         limit=later_commits if number>=3 and later_commits is not None else commits
-        last=run_profile_unit(worktree,repository,path,roadmap=roadmap,repair_ids=repair_ids,
-            execute=execute,versions=versions,works=works,tasks=tasks,commits=limit,
-            commit_seconds=commit_seconds,clock=clock,report=report)
+        with measure("profile-unit"):
+            last=run_profile_unit(worktree,repository,path,roadmap=roadmap,repair_ids=repair_ids,
+                execute=execute,versions=versions,works=works,tasks=tasks,commits=limit,
+                commit_seconds=commit_seconds,clock=clock,report=reporter)
         action=last["action"]
         def result(status, next_action):
             return {"status":status,"nextAction":next_action,"steps":step,
-                    "verifiedTaskIds":list(verified),"lastDecision":last}
+                    "verifiedTaskIds":list(verified),"lastDecision":last,
+                    "localMeasurements":profiler.summary() if profiler is not None else None}
         if action in _TERMINAL:
             return result(action,None if action=="COMPLETE" else "RESUME_CHECKPOINT")
         if not execute:
@@ -126,15 +138,18 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
         observed=observe_budget(cp["timeBudget"],clock(),reserve_seconds=10)
         if observed["state"]!="RUNNING":
             return result("PENDING","VERIFY_REMOTE")
-        receipt=verify_effect(deepcopy(cp),row["id"])
+        with measure('independent-verification'):
+            receipt=verify_effect(deepcopy(cp),row["id"])
         if receipt is None:
             return result("PENDING","VERIFY_REMOTE")
         if load_checkpoint_file(path)!=cp:
             return result("RECONCILE_REQUIRED","VERIFY_REMOTE")
-        accepted=accept_verified_effect(worktree,repository,path,receipt,
-                      authorized=verification_authorized,observed_at=clock())
+        with measure("checkpoint-acceptance"):
+            accepted=accept_verified_effect(worktree,repository,path,receipt,
+                          authorized=verification_authorized,observed_at=clock())
         verified.append(accepted["taskId"])
-        if report is not None:
-            report("OK","Independent criterion receipt recorded; select next unit",clock())
+        if reporter is not None:
+            reporter("OK","Independent criterion receipt recorded; select next unit",clock())
     return {"status":"STEP_LIMIT","nextAction":"RESUME_CHECKPOINT",
-            "steps":max_steps,"verifiedTaskIds":verified,"lastDecision":last}
+            "steps":max_steps,"verifiedTaskIds":verified,"lastDecision":last,
+            "localMeasurements":profiler.summary() if profiler is not None else None}
