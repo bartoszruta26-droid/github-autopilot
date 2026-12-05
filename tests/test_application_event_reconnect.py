@@ -18,7 +18,7 @@ class ReconnectTests(unittest.TestCase):
         self.running=fixture.advance()
     def drop(self,revision=1,**kw):
         result=self.store.disconnect_event_cursor(self.command,expected_revision=revision,
-                    **dict(self.auth,**kw))
+                    **dict(dict(self.auth,connection_closed=True),**kw))
         self.last_drop=result
         return result
     def ack(self,state=None,**kw):
@@ -64,7 +64,7 @@ class ReconnectTests(unittest.TestCase):
             fixture.reserve();fixture.start();fixture.advance()
             r=fixture.advance(1,raw=frame)
             d=fixture.store.disconnect_event_cursor(fixture.command,
-                      expected_revision=r["revision"],**fixture.auth)
+                      expected_revision=r["revision"],connection_closed=True,**fixture.auth)
             self.assertFalse(d["resumeEligible"])
             result=fixture.store.resume_event_cursor(fixture.command,self.ack(r["state"]),
                       expected_revision=d["revision"],previous_connection_closed=True,**fixture.auth)
@@ -96,3 +96,10 @@ class ReconnectTests(unittest.TestCase):
         d=self.drop(r["revision"])
         self.assertNotEqual(self.resume(old,revision=d["revision"])["action"],"RESUME_OBSERVATION")
         self.assertEqual(self.resume(revision=d["revision"])["action"],"RESUME_OBSERVATION")
+
+    def test_omitted_closure_observation_cannot_resume(self):
+        result=self.store.disconnect_event_cursor(self.command,expected_revision=1,**self.auth)
+        self.assertFalse(result["resumeEligible"])
+        self.assertEqual(self.resume(revision=result["revision"])["action"],"POLL_RECONCILE")
+        later=self.drop(revision=result["revision"],connection_closed=True)
+        self.assertFalse(later["resumeEligible"])

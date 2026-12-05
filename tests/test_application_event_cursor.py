@@ -93,3 +93,22 @@ class CursorTests(unittest.TestCase):
         self.store=ApplicationLedger(self.path)
         self.assertEqual(self.store.reserve(self.command,**self.auth)["status"],"RECONCILE")
         self.assertEqual(self.start()["revision"],0)
+
+    def test_v2_migration_retains_cursor_without_resume_eligibility(self):
+        import sqlite3
+        self.reserve();self.start();self.advance()
+        with sqlite3.connect(self.path) as db:
+            db.execute("ALTER TABLE event_cursors RENAME TO old_cursors")
+            db.execute("CREATE TABLE event_cursors (key TEXT PRIMARY KEY REFERENCES operations(key), revision INTEGER NOT NULL CHECK(revision>=0), state TEXT NOT NULL)")
+            db.execute("INSERT INTO event_cursors SELECT key,revision,state FROM old_cursors")
+            db.execute("DROP TABLE old_cursors")
+            db.execute("DROP TABLE ledger_meta")
+            db.execute("CREATE TABLE ledger_meta (version INTEGER PRIMARY KEY CHECK(version=2))")
+            db.execute("INSERT INTO ledger_meta VALUES (2)")
+        self.store=ApplicationLedger(self.path)
+        result=self.status()
+        self.assertEqual(result["revision"],1)
+        self.assertEqual(result["state"]["sequence"],1)
+        self.assertFalse(result["resumeEligible"])
+        self.assertEqual(result["resumeCount"],0)
+        self.assertEqual(self.store.reserve(self.command,**self.auth)["status"],"RECONCILE")

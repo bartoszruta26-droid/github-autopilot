@@ -6,6 +6,8 @@ authorized store; this ledger retains hashes, not payloads or credentials.
 """
 from contextlib import contextmanager
 import os
+import json
+from autopilot import application_events as events
 from pathlib import Path
 import sqlite3
 import stat
@@ -48,14 +50,32 @@ class ApplicationLedger:
         self._identity=self._check()
         with self._transaction() as db:
             tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-            if tables and tables!={"ledger_meta","operations"}:
+            if tables and tables not in ({"ledger_meta","operations"}, {"ledger_meta","operations","event_cursors"}):
                 raise LedgerConflict("Not an application ledger")
             if not tables:
                 db.execute("CREATE TABLE ledger_meta (version INTEGER PRIMARY KEY CHECK(version=1))")
                 db.execute("INSERT INTO ledger_meta VALUES (1)")
                 db.execute("CREATE TABLE operations (key TEXT PRIMARY KEY, command TEXT NOT NULL, handoff TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('RESERVED','VERIFIED')), verification TEXT, CHECK((state='RESERVED' AND verification IS NULL) OR (state='VERIFIED' AND verification IS NOT NULL)))")
-            if db.execute("SELECT version FROM ledger_meta").fetchall()!=[(1,)]:
-                raise LedgerConflict("Unknown ledger version")
+            version=db.execute("SELECT version FROM ledger_meta").fetchall()
+            if version==[(1,)] and "event_cursors" not in tables:
+                db.execute("CREATE TABLE event_cursors (key TEXT PRIMARY KEY REFERENCES operations(key), revision INTEGER NOT NULL CHECK(revision>=0), state TEXT NOT NULL)")
+                db.execute("DROP TABLE ledger_meta")
+                db.execute("CREATE TABLE ledger_meta (version INTEGER PRIMARY KEY CHECK(version=2))")
+                db.execute("INSERT INTO ledger_meta VALUES (2)")
+                version=[(2,)]
+            elif version not in ([(2,)],[(3,)]) or "event_cursors" not in tables:
+                raise LedgerConflict("Unknown or incomplete ledger version")
+            columns={r[1] for r in db.execute("PRAGMA table_info(event_cursors)")}
+            if version==[(2,)]:
+                if columns!={"key","revision","state"}:
+                    raise LedgerConflict("Unexpected v2 cursor schema")
+                db.execute("ALTER TABLE event_cursors ADD COLUMN resume_eligible INTEGER NOT NULL DEFAULT 0 CHECK(resume_eligible IN (0,1))")
+                db.execute("ALTER TABLE event_cursors ADD COLUMN resume_count INTEGER NOT NULL DEFAULT 0 CHECK(resume_count BETWEEN 0 AND 3)")
+                db.execute("DROP TABLE ledger_meta")
+                db.execute("CREATE TABLE ledger_meta (version INTEGER PRIMARY KEY CHECK(version=3))")
+                db.execute("INSERT INTO ledger_meta VALUES (3)")
+            elif columns!={"key","revision","state","resume_eligible","resume_count"}:
+                raise LedgerConflict("Unexpected v3 cursor schema")
     def _check(self):
         d=self.path.parent.lstat()
         if (not stat.S_ISDIR(d.st_mode) or d.st_uid!=os.geteuid() or d.st_mode&0o077
@@ -74,6 +94,7 @@ class ApplicationLedger:
         db=sqlite3.connect(str(self.path),timeout=5)
         try:
             db.execute("PRAGMA synchronous=FULL")
+            db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE")
             self._check()
             yield db
@@ -169,3 +190,172 @@ class ApplicationLedger:
                 return response("VERIFY_EXISTING",localState="VERIFIED",
                                 verificationSha256=row[3])
             return response("RECONCILE",localState="RESERVED")
+
+
+    @staticmethod
+    def _cursor_response(action,**fields):
+        return {"action":action,"remoteEffectVerified":False,
+                "dispatchAuthorized":False,**fields}
+
+    def _cursor_access(self,command,authorized,authenticated,observed_at):
+        _validate_command(command)
+        if not _allowed(authorized,authenticated) or observed_at is None:
+            return False
+        return _instant(observed_at)>=_instant(command["observedAt"])
+
+    def _cursor(self,db,command):
+        key=self._key(command)
+        row=self._read(db,key)
+        if row is None:
+            return None,"RECONCILE"
+        if row[:2]!=(command["commandId"],command["handoffSha256"]):
+            return None,"IDENTITY_CONFLICT"
+        retained=db.execute("SELECT revision,state,resume_eligible,resume_count FROM event_cursors WHERE key=?",(key,)).fetchone()
+        if retained is None:
+            return None,"VERIFY_EXISTING" if row[2]=="VERIFIED" else "NOT_RECORDED"
+        revision,raw,eligible,count=retained
+        if type(eligible) is not int or eligible not in (0,1) or type(count) is not int or not 0<=count<=3:
+            raise LedgerConflict("Invalid reconnect metadata")
+        if type(revision) is not int or not 0<=revision<=2**53-1 or not isinstance(raw,str) or len(raw)>8192:
+            raise LedgerConflict("Invalid retained cursor")
+        try:
+            state=json.loads(raw,object_pairs_hook=events._unique_pairs)
+            events._validate_state(state,command)
+        except (ValueError,TypeError,KeyError,RecursionError) as exc:
+            raise LedgerConflict("Invalid retained cursor state") from exc
+        if eligible and (state["state"]!="POLL" or count>=3):
+            raise LedgerConflict("Invalid reconnect eligibility")
+        return (revision,state,bool(eligible),count),"VERIFY_EXISTING" if row[2]=="VERIFIED" else "RECORDED"
+
+    def start_event_cursor(self,command,*,stream_id,protocol,authorized,authenticated,observed_at):
+        """Create a single cursor only for the exact existing reservation."""
+        if not self._cursor_access(command,authorized,authenticated,observed_at):
+            return self._cursor_response("BLOCKED")
+        proposed=events.start_stream(command,stream_id=stream_id,protocol=protocol,
+                         authorized=authorized,authenticated=authenticated,observed_at=observed_at)
+        if proposed["state"]!="OPEN":
+            return self._cursor_response("BLOCKED")
+        with self._transaction() as db:
+            prior,action=self._cursor(db,command)
+            if action=="RECORDED":
+                return self._cursor_response("RECONCILE")
+            if action!="NOT_RECORDED":
+                return self._cursor_response(action)
+            db.execute("INSERT INTO event_cursors (key,revision,state) VALUES (?,?,?)",
+                       (self._key(command),0,json.dumps(proposed,sort_keys=True)))
+            return self._cursor_response("CURSOR_CREATED",revision=0,state=proposed)
+
+    def event_cursor(self,command,*,authorized,authenticated,observed_at):
+        """Read an authenticated retained cursor without granting dispatch."""
+        if not self._cursor_access(command,authorized,authenticated,observed_at):
+            return self._cursor_response("BLOCKED")
+        with self._transaction() as db:
+            prior,action=self._cursor(db,command)
+            if prior is None:
+                return self._cursor_response(action)
+            revision,state,eligible,count=prior
+            if _instant(observed_at)<_instant(state["lastObservedAt"]):
+                return self._cursor_response("BLOCKED")
+            return self._cursor_response(action,revision=revision,state=state,resumeEligible=eligible,resumeCount=count)
+
+    def advance_event_cursor(self,command,raw,*,expected_revision,authorized,authenticated,observed_at):
+        """Atomically classify and retain the next event; malformed input polls."""
+        if type(expected_revision) is not int or not 0<=expected_revision<2**53-1:
+            raise ValueError("Expected bounded cursor revision")
+        if not self._cursor_access(command,authorized,authenticated,observed_at):
+            return self._cursor_response("BLOCKED")
+        with self._transaction() as db:
+            prior,action=self._cursor(db,command)
+            if prior is None or action!="RECORDED":
+                return self._cursor_response(action)
+            revision,state,eligible,count=prior
+            if revision!=expected_revision:
+                raise LedgerConflict("Stale cursor revision")
+            try:
+                result=events.observe_frame(state,command,raw,authorized=authorized,
+                          authenticated=authenticated,observed_at=observed_at)
+            except ValueError:
+                result=events.disconnect(state,command,authorized=authorized,authenticated=authenticated)
+            updated=result["state"]
+            if updated!=state:
+                revision+=1
+                changed=db.execute("UPDATE event_cursors SET revision=?,state=?,resume_eligible=0 WHERE key=? AND revision=?",
+                       (revision,json.dumps(updated,sort_keys=True),self._key(command),expected_revision))
+                if changed.rowcount!=1:
+                    raise LedgerConflict("Cursor revision changed")
+            return dict(result,revision=revision)
+
+
+    def _save_cursor_transition(self,db,command,revision,state,eligible,count):
+        if not 0<=revision<2**53-1:
+            raise LedgerConflict("Cursor revision exhausted")
+        changed=db.execute("UPDATE event_cursors SET revision=?,state=?,resume_eligible=?,resume_count=? WHERE key=? AND revision=?",
+                           (revision+1,json.dumps(state,sort_keys=True),int(eligible),count,
+                            self._key(command),revision))
+        if changed.rowcount!=1:
+            raise LedgerConflict("Cursor revision changed")
+        return revision+1
+
+    def disconnect_event_cursor(self,command,*,expected_revision,authorized,authenticated,observed_at,
+                                connection_closed=False):
+        """Persist a disconnect or uncertain receive; only confirmed closure may resume."""
+        if type(connection_closed) is not bool:
+            raise ValueError("Explicit connection closure observation required")
+        if type(expected_revision) is not int or not 0<=expected_revision<2**53-1:
+            raise ValueError("Expected bounded cursor revision")
+        if not self._cursor_access(command,authorized,authenticated,observed_at):
+            return self._cursor_response("BLOCKED")
+        now=_instant(observed_at)
+        with self._transaction() as db:
+            prior,action=self._cursor(db,command)
+            if prior is None or action!="RECORDED":
+                return self._cursor_response(action)
+            revision,state,eligible,count=prior
+            if revision!=expected_revision:
+                raise LedgerConflict("Stale cursor revision")
+            current=_instant(state["lastObservedAt"])<=now<_instant(command["expiresAt"])
+            candidate=connection_closed and (state["state"]=="OPEN" or eligible) and current and count<3
+            result=events.disconnect(state,command,authorized=authorized,authenticated=authenticated)
+            updated=result["state"]
+            if state["state"]=="OPEN" and current:
+                updated=events._seal(dict(updated,lastObservedAt=now.isoformat()))
+            if updated!=state or candidate!=eligible:
+                revision=self._save_cursor_transition(db,command,revision,updated,candidate,count)
+            return dict(result,state=updated,revision=revision,resumeEligible=candidate,resumeCount=count)
+
+    def resume_event_cursor(self,command,ack,*,expected_revision,previous_connection_closed,
+                            authorized,authenticated,observed_at):
+        """Accept only a fresh exact authenticated resume acknowledgement.
+
+        Caller actually verifies transport identity and prior connection closure.
+        This only reopens local observation, never executes or retries a command.
+        """
+        if (type(expected_revision) is not int or not 0<=expected_revision<2**53-1
+                or type(previous_connection_closed) is not bool):
+            raise ValueError("Invalid resume observation")
+        if not self._cursor_access(command,authorized,authenticated,observed_at):
+            return self._cursor_response("BLOCKED")
+        now=_instant(observed_at)
+        if now>=_instant(command["expiresAt"]) or not previous_connection_closed:
+            return self._cursor_response("BLOCKED")
+        with self._transaction() as db:
+            prior,action=self._cursor(db,command)
+            if prior is None or action!="RECORDED":
+                return self._cursor_response(action)
+            revision,state,eligible,count=prior
+            if revision!=expected_revision:
+                raise LedgerConflict("Stale cursor revision")
+            if not eligible or state["state"]!="POLL" or count>=3:
+                return self._cursor_response("POLL_RECONCILE",revision=revision,state=state)
+            keys=("streamId","commandId","handoffSha256","sequence","lastEventSha256","protocol")
+            events._shape(ack,set(keys)|{"evidenceId","observedAt","disconnectRevision"})
+            if (not events._opaque(ack["evidenceId"])
+                    or type(ack["disconnectRevision"]) is not int
+                    or ack["disconnectRevision"]!=revision
+                    or any(type(ack[k]) is not type(state[k]) or ack[k]!=state[k] for k in keys)
+                    or not _instant(state["lastObservedAt"])<=_instant(ack["observedAt"])<=now):
+                return self._cursor_response("POLL_RECONCILE",revision=revision,state=state)
+            updated=events._seal(dict(state,state="OPEN",lastObservedAt=now.isoformat()))
+            revision=self._save_cursor_transition(db,command,revision,updated,False,count+1)
+            return self._cursor_response("RESUME_OBSERVATION",revision=revision,state=updated,
+                         resumeEligible=False,resumeCount=count+1)
