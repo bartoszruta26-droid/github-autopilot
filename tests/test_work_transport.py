@@ -254,5 +254,69 @@ class TransportTests(unittest.TestCase):
         self.probe.assert_not_called()
         self.assertEqual(self.store.read(self.key),p)
 
+    def test_timed_dispatch_expiry_before_reservation_never_launches(self):
+        from autopilot.time_budget import start_budget
+        from autopilot.work_transport import DispatchAdmissionError
+        budget=start_budget("2026-12-05T10:00:00Z",minutes=1)
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        clock=Mock(side_effect=["2026-12-05T10:00:59Z","2026-12-05T10:01:00Z"])
+        with self.assertRaises(DispatchAdmissionError) as caught:
+            c.dispatch(self.key,initial["version"],confirmation_required=False,
+                       time_budget=budget,clock=clock)
+        self.assertEqual(caught.exception.state,"TIME_END")
+        self.assertEqual(caught.exception.budget["deadlineAt"],budget["deadlineAt"])
+        self.assertEqual(self.store.read(self.key),initial)
+        self.launch.assert_not_called()
+
+    def test_timed_dispatch_expiry_after_reservation_retains_claim(self):
+        from autopilot.time_budget import start_budget
+        from autopilot.work_transport import DispatchAdmissionError
+        budget=start_budget("2026-12-05T10:00:00Z",minutes=1)
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        clock=Mock(side_effect=["2026-12-05T10:00:57Z","2026-12-05T10:00:58Z",
+                                "2026-12-05T10:01:00Z"])
+        with self.assertRaises(DispatchAdmissionError):
+            c.dispatch(self.key,initial["version"],confirmation_required=False,
+                       time_budget=budget,clock=clock)
+        pending=self.store.read(self.key)
+        self.assertEqual(pending["packet"]["state"],"DISPATCH_PENDING")
+        self.assertEqual(pending["packet"]["attempts"],1)
+        self.launch.assert_not_called()
+        self.assertEqual(c.dispatch(self.key,pending["version"],confirmation_required=False,
+                                    time_budget=budget,clock=clock),pending)
+
+    def test_timed_dispatch_rejects_missing_or_regressed_clock(self):
+        from autopilot.time_budget import start_budget
+        from autopilot.work_transport import DispatchAdmissionError
+        initial=self.accept()
+        budget=start_budget("2026-12-05T10:00:00Z",minutes=1)
+        c=self.coordinator(self.adapter())
+        with self.assertRaises(ValueError):
+            c.dispatch(self.key,initial["version"],confirmation_required=False,time_budget=budget)
+        for observed,state in ((None,"OBSERVE_CLOCK"),("2026-12-05T09:59:59Z","CLOCK_REGRESSED")):
+            with self.subTest(state=state),self.assertRaises(DispatchAdmissionError) as caught:
+                c.dispatch(self.key,initial["version"],confirmation_required=False,
+                           time_budget=budget,clock=lambda:observed)
+            self.assertEqual(caught.exception.state,state)
+        self.assertEqual(self.store.read(self.key),initial)
+        self.head_reader.assert_not_called()
+        self.launch.assert_not_called()
+
+    def test_timed_dispatch_preserves_deadline_and_authorization(self):
+        from autopilot.time_budget import start_budget
+        budget=start_budget("2026-12-05T10:00:00Z",minutes=1)
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        observed=Mock(side_effect=["2026-12-05T10:00:01Z","2026-12-05T10:00:02Z",
+                                   "2026-12-05T10:00:03Z"])
+        record=c.dispatch(self.key,initial["version"],confirmation_required=False,
+                          time_budget=budget,clock=observed)
+        self.assertEqual(record["packet"]["state"],"RUNNING")
+        self.assertEqual(observed.call_count,3)
+        self.assertEqual(budget["lastObservedAt"],budget["startedAt"])
+        self.launch.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
