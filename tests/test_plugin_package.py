@@ -640,3 +640,16 @@ class TwoLinePolicyTests(unittest.TestCase):
                 self.assertIn(token,i["defaultPrompt"][0])
         for path in (ROOT / "skills/github-batch-operator/SKILL.md",REFS/"host-execution-contract.md",REFS/"reporting.md",REFS/"default-profile.md",REFS/"automation.md"):
             self.assertIn("TWO-LINE-TELEMETRY-V1",path.read_text(encoding="utf-8"))
+
+
+class FastBootPackageTests(unittest.TestCase):
+    def test_fast_boot_policy_is_consistent_across_core_entrypoints(self):
+        for path in (ROOT / "skills/github-batch-operator/SKILL.md",
+                     REFS / "host-execution-contract.md", REFS / "initialization.md",
+                     REFS / "integrations.md"):
+            with self.subTest(path=path):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("FAST-BOOT-V1", text)
+                self.assertIn("LAZY-LOADING-V1", text)
+        a = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        self.assertIn("FAST-BOOT-V1", a["extensions"]["com.openai"]["interface"]["longDescription"])

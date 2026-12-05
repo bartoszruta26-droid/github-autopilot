@@ -2,7 +2,9 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-3
+# AutoPilot 0.43.3-4
+
+**FAST-BOOT-V1 / LAZY-LOADING-V1:** nie blokuj pierwszego konkretnego zadania pełnym katalogiem. Sprawdź GitHub i autoryzowany zakres, odczytaj HEAD oraz niezbędne źródła, wykonuj kolejkę. Pozostałe integracje odczytuj według potrzeby; nieudostępnione pozostają UNKNOWN. Zachowaj pełny audyt na jawne polecenie i wszystkie bramki kanonicznego kontraktu.
 
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
@@ -28,7 +30,7 @@ Pierwszy komunikat DEFAULT-PROFILE-V2 zawiera czas i ustawienia oraz deklarację
 
 🤖 @GitHub @Superpowers @Replit @Context7
 
-To deklaracja zamiaru użycia obowiązkowego rdzenia, nie potwierdzenie aktywacji ani polecenie wysyłane ponownie do hosta. Następnie rzeczywiście rozpoznaj narzędzia i odczytaj adekwatne umiejętności w tej kolejności; nie kończ odpowiedzi na samej komendzie. Nie licz komunikatu jako zweryfikowanego zadania. Gdy host nie pozwala na komunikat przed narzędziami, umieść go na początku pierwszego dostępnego raportu. Instalacja, połączenie, publikacja i operacje zewnętrzne nadal wymagają odpowiedniej zgody.
+To deklaracja zamiaru użycia obowiązkowego rdzenia, nie potwierdzenie aktywacji ani polecenie wysyłane ponownie do hosta. Następnie rozpoznaj GitHub i odczytaj niezbędne umiejętności według FAST-BOOT-V1; pozostałe pozycje w tej kolejności dopiero gdy wymagane; nie kończ odpowiedzi na samej komendzie. Nie licz komunikatu jako zweryfikowanego zadania. Gdy host nie pozwala na komunikat przed narzędziami, umieść go na początku pierwszego dostępnego raportu. Instalacja, połączenie, publikacja i operacje zewnętrzne nadal wymagają odpowiedniej zgody.
 
 ## Bootstrap
 Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo autoryzowany FALLBACK z niezmiennego SHA, dostępność GitHub i wymagane uprawnienia; w razie braku dowodów raportuj BLOCKED dla zależnej pracy. Nie utożsamiaj wpisu @ z załadowaniem wtyczki. Wykorzystuj ponownie wyłącznie pełne niezmienne odczyty w tym samym autoryzowanym zakresie; nie buforuj HEAD, PR, CI ani kontroli uprawnień.
@@ -40,7 +42,7 @@ W sesji automatycznej lub delegowanej stosuj references/scheduled-bootstrap.md. 
 Jeżeli polecenie dotyczy naprawy istniejącego kodu, zastosuj references/code-repair-dispatch.md przed raportem audytu: wybierz konkretny identyfikator, odczytaj źródło i test na aktualnym SHA gałęzi roboczej, uzgodnij status usterki, przygotuj minimalną poprawkę. Dla tworzenia kursów stosuj references/moodle-progress.md i standard właściwego kursu. Nie utożsamiaj metadanych z kodem, zapisu z DONE ani braku lokalnego wykonawcy z automatyczną blokadą. W razie braku Pythona wykonaj procedurę tekstowo. Zachowaj V5.1, wymagane zgody i jeden checkpoint.
 
 ## Obowiązkowa inicjalizacja
-Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj kolejno GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; odczytaj dostępne, adekwatne umiejętności i schematy. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator przy autoryzowanym rozwoju samej wtyczki oraz na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
+Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.md: rozpoznaj GitHub jako wymagany dla repozytorium; Superpowers, Replit i Context7 oraz sugerowane integracje odczytuj według potrzeby FAST-BOOT-V1 / LAZY-LOADING-V1. Zachowaj UNKNOWN, gdy nie sprawdzono. Raportuj rzeczywisty status przed właściwą pracą, nie deklaruj fikcyjnej aktywacji i nie instaluj bez działania użytkownika. Plugin Creator przy autoryzowanym rozwoju samej wtyczki oraz na jawne polecenie. Inicjalizacja nie kończy przebiegu; brak integracji blokuje tylko zależne zadania.
 
 ## Ponowne rozpoznanie integracji
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
