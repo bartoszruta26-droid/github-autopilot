@@ -65,3 +65,16 @@ class LocalWorkerTests(unittest.TestCase):
         self.assertEqual(out,"o"*1048576)
         self.assertEqual(self.events[-1]["status"],"WAIT_END")
         self.assertTrue(all("eeee" not in repr(e) for e in self.events))
+
+    def test_slow_wait_observer_cannot_starve_pipe_draining(self):
+        import time
+        events=[]
+        def observer(row):
+            events.append(row["status"])
+            if row["status"]=="WAIT":
+                time.sleep(.08)
+        out=self.run_child("import time; time.sleep(.15); print('ready')",
+                           on_event=observer,interval_seconds=.02,timeout_seconds=3)
+        self.assertEqual(out.strip(),"ready")
+        self.assertIn("WAIT",events)
+        self.assertEqual(events[-1],"WAIT_END")
