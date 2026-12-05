@@ -116,3 +116,64 @@ class WaitTests(unittest.TestCase):
         initial,_,_=self.execute([{}],sleep=None)
         with self.assertRaises(ValueError):
             self.execute([observation()],resume=initial,budget=start_budget(START,minutes=33))
+
+
+    def test_default_polling_does_not_stop_after_nine_minutes(self):
+        result,clock,_=self.execute([{}]*30+[observation()])
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(result["checks"],31)
+        self.assertGreater(sum(clock.delays),1800-120)
+        self.assertLess(sum(clock.delays),1920)
+
+    def test_ci_wait_window_never_extends_command_deadline(self):
+        for minutes in (32,35,60):
+            with self.subTest(minutes=minutes):
+                result,clock,_=self.execute([{}]*50,budget=start_budget(START,minutes=minutes))
+                self.assertEqual(result["state"],"PENDING_CI")
+                self.assertGreater(sum(clock.delays),1700)
+                self.assertLessEqual(sum(clock.delays),min(minutes*60,2100)-10)
+                self.assertEqual(result["budget"]["deadlineAt"],
+                                 start_budget(START,minutes=minutes)["deadlineAt"])
+
+    def test_transient_observation_failure_retries_twice(self):
+        attempts=[]
+        def observe(timeout):
+            attempts.append(timeout)
+            if len(attempts)<3:
+                raise OSError("transient read")
+            return observation()
+        result,clock,saved=self.execute([],observe=observe)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(len(attempts),3)
+        self.assertEqual(clock.delays,[5,15])
+        self.assertEqual(result["consecutiveObservationFailures"],0)
+        self.assertTrue(any(x.get("consecutiveObservationFailures")==2 for x in saved))
+
+    def test_third_transient_failure_preserves_pending_evidence(self):
+        attempts=[]
+        def observe(timeout):
+            attempts.append(timeout)
+            raise TimeoutError("read")
+        result,clock,_=self.execute([],observe=observe)
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["reason"],"OBSERVATION_RETRY_LIMIT")
+        self.assertEqual(len(attempts),3)
+        self.assertEqual(clock.delays,[5,15])
+        self.assertEqual(result["consecutiveObservationFailures"],3)
+
+    def test_explicit_legacy_cap_remains_unchanged_on_resume(self):
+        initial,_,_=self.execute([{}],sleep=None,max_checks=12)
+        result,clock,_=self.execute([observation()],resume=initial)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(result["maxChecks"],12)
+        self.assertEqual(clock.delays,[15])
+
+    def test_persistence_failure_is_not_classified_as_provider_error(self):
+        written=[]
+        def persist(snapshot):
+            written.append(snapshot["state"])
+            if snapshot["state"]=="CI_PASS":
+                raise OSError("checkpoint unavailable")
+        with self.assertRaises((OSError,RuntimeError)):
+            self.execute([observation()],persist=persist)
+        self.assertEqual(written[-1],"CI_PASS")

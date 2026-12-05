@@ -1,0 +1,10 @@
+# Zasady utrzymania GitHub AutoPilot — ochrona wydania 0.43.3-1
+
+Obowiązuje wszystkie przyszłe autoryzowane prace nad tym repozytorium. Wersja referencyjna: `868e282b6cec1cafb9d460a6f305cbfe05e90719`.
+
+1. Przed zapisem odczytaj aktualny pełny HEAD main, HEAD gałęzi zadaniowej i ich wspólną bazę. Nowe gałęzie twórz od aktualnego main. Stare PR uzgadniaj przez jawne scalenie aktualnego main z zachowaniem obu rodziców i unikalnych zmian; nie resetuj gałęzi, nie używaj force push i nie zastępuj drzewa main starym drzewem. Konflikt rozwiązuj na podstawie trójstronnego diff i testów; nie wybieraj automatycznie całej starej wersji pliku.
+2. Zachowuj wydane funkcje: DEFAULT-PROFILE-V2, HOST-EXECUTION-CONTRACT-V6, CLOCK-PREFIX-V2, VERBOSE/DEBUG 4, pierwszy przebieg naprawczy, kolejne 4 × 12 × 12 × 8, 32 min, 180 s, raport po każdym commicie, kontrolę CI do 40 odczytów i do 35 min w granicach wspólnego terminu, trzy próby błędu i trwałe checkpointy. Jawne zmiany użytkownika wymagają zgodnego uaktualnienia kontraktu, obu manifestów, testów i dokumentacji.
+3. Nie usuwaj istniejących ścieżek pakietu, implementacji, testów ani workflow bez osobnej autoryzowanej migracji i weryfikacji równoważności. Nie obniżaj wersji wtyczki. Dla każdej zmiany chronionych plików sprawdź różnice semantyczne, testy regresji i dokładny SHA.
+4. Przed scaleniem: świeże base/head, pełna historia aktualnej bazy w głowie PR, kontrola `AutoPilot release compatibility / preserve-release`, wymagane CI i niezależny odczyt. Po scaleniu: porównaj rzeczywiste drzewo z testowanym drzewem. Zielony wynik na starym SHA nie jest dowodem nowej zgodności.
+5. PR już zawarty w historii main nie wymaga ponownego nakładania. Zachowaj gałąź i dowody; nie zamykaj automatycznie unikalnych prac ani nie usuwaj gałęzi. Zależne PR uzgadniaj bez powielania commitów.
+6. Kontrola CI jest wykrywalnym zabezpieczeniem, nie ustawieniem ochrony gałęzi. Wymaganie statusu i zakaz bezpośrednich zapisów do main muszą być skonfigurowane przez uprawnionego administratora GitHub; nie deklaruj ich bez obserwacji.
