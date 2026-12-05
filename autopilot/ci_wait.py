@@ -60,6 +60,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         if _instant(saved["lastObservedAt"])<_instant(budget["lastObservedAt"]):
             raise ValueError("CI checkpoint clock regressed")
         state["checks"]=resume["checks"]
+        if isinstance(resume.get("workflows"),list):
+            state["workflows"]=deepcopy(resume["workflows"])
         state["budget"]=dict(saved)
         state["nextCheckAt"]=resume.get("nextCheckAt")
         if state["nextCheckAt"] is not None:
@@ -78,7 +80,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         return max(0,result["remainingSeconds"]-reserve_seconds),result["state"]
 
     def pending(reason,next_at=None):
-        return save("PENDING_CI",reason,"RECHECK_CI",next_at)
+        return save("PENDING_CI",reason,"RECHECK_CI",next_at if next_at is not None else state["nextCheckAt"])
 
     while True:
         seconds,reason=remaining()
@@ -148,6 +150,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             delay=max(delay,exc.seconds)
         except (OSError,TimeoutError):
             return pending("OBSERVATION_UNAVAILABLE")
+        except ValueError:
+            return pending("INVALID_OBSERVATION")
         available,why=remaining()
         if not available:
             return pending(why)
