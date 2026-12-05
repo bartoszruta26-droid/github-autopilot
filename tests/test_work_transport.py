@@ -318,5 +318,24 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(budget["lastObservedAt"],budget["startedAt"])
         self.launch.assert_called_once()
 
+    def test_revocation_during_second_head_observation_stops_launch(self):
+        initial=self.accept()
+        def read_head(*_):
+            if self.head_reader.call_count==2:
+                self.authorize.return_value=False
+            return BASE
+        self.head_reader.side_effect=read_head
+        c=self.coordinator(self.adapter())
+        with self.assertRaises(PermissionError):
+            c.dispatch(self.key,initial["version"],confirmation_required=False)
+        self.launch.assert_not_called()
+        pending=self.store.read(self.key)
+        self.assertEqual(pending["packet"]["state"],"DISPATCH_PENDING")
+        self.assertEqual(pending["packet"]["attempts"],1)
+        self.authorize.return_value=True
+        self.assertEqual(c.dispatch(self.key,pending["version"],
+                                    confirmation_required=False),pending)
+        self.launch.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
