@@ -40,6 +40,8 @@ jobs:
           actual_tree="$(git rev-parse 'HEAD^{tree}')"
           mkdir -p .autopilot-state
           python -c 'import json, os, sys; print(json.dumps({"headSha": sys.argv[1], "treeSha": sys.argv[2], "runId": int(os.environ["GITHUB_RUN_ID"]), "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "job": os.environ["GITHUB_JOB"]}, sort_keys=True))' "$actual_sha" "$actual_tree" | tee .autopilot-state/source-provenance.json
+      - name: Compile Python sources and tests
+        run: python -m compileall -q autopilot tests publication
       - name: Core preflight (no audio dependencies)
         run: |
           set -euo pipefail
@@ -48,13 +50,18 @@ jobs:
                        test_plugin_package.py test_private_package.py test_public_draft.py \
                        test_ci_diagnostics.py test_release_gates.py test_adaptation.py \
                        test_evidence_ledger.py test_discovery.py test_work_orchestration.py \
-                       test_work_store.py test_work_evidence.py test_work_transport.py test_work_watchdog.py \
-                       test_multi_repo.py test_time_budget.py test_portfolio_budget.py \
+                       test_work_store.py test_work_evidence.py test_work_transport.py test_work_watchdog.py test_local_coordinator.py \
+                       test_multi_repo.py test_time_budget.py test_portfolio_budget.py test_benchmark.py test_performance_trace.py test_performance_gate.py test_performance_evidence.py test_performance_benchmark.py test_immutable_cache.py test_read_batch.py test_context_bundle.py test_incremental_analysis.py test_test_selection.py test_parallel_wave.py \
                        test_run_reporting.py test_android_benchmark.py test_course_progress.py test_artifact_transfer.py test_artifact_stream.py test_runner.py test_github_release.py test_github_release_workflow.py test_ci_workflow_contract.py \
                        test_scheduled_start.py test_scheduled_run_decision.py test_schedule_prompt.py \
                        test_code_repair.py test_scheduled_code_repair_flow.py test_skill_audit.py test_skill_generator.py test_modular_skills.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
+      - name: Measure synthetic immutable read planner (local only)
+        run: |
+          set -euo pipefail
+          python -m autopilot.performance_benchmark --source-sha "$(git rev-parse HEAD)" --repeats 7 > .autopilot-state/performance-benchmark.json
+          python -c 'import json; d=json.load(open(".autopilot-state/performance-benchmark.json")); assert d["observation"]=="SYNTHETIC" and len(d["reports"])==3 and len(d["validationComparisons"])==5 and all(r["equivalent"] and r["hostSpeedup"] is None and r["providerCallSavings"] is None for r in d["reports"]+d["validationComparisons"])'
       - name: Install audio test dependencies (ephemeral CI runner)
         timeout-minutes: 14
         run: |

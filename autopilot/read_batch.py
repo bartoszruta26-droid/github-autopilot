@@ -1,0 +1,149 @@
+"""Bounded immutable read plan; not an actual host batch invocation."""
+from autopilot.bootstrap import immutable_read_key
+from autopilot.repo_map import _excluded
+
+_FIELDS={"requestId","repository","head","path","blobSha","size","required"}
+
+
+def plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None, scope_id=None):
+    return _plan_reads(requests,max_reads=max_reads,max_bytes=max_bytes,
+                       authorized=authorized,cache=cache,scope_id=scope_id,
+                       reuse_validation=True)
+
+
+def _plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None,
+                scope_id=None, reuse_validation=True):
+    """Deduplicate identical immutable requests without dropping required reads."""
+    if type(authorized) is not bool:
+        raise ValueError("Explicit authorization observation required")
+    if not authorized:
+        raise PermissionError("Read plan not authorized")
+    if type(max_reads) is not int or max_reads<0 or type(max_bytes) is not int or max_bytes<0:
+        raise ValueError("Invalid read budget")
+    if not isinstance(requests,(list,tuple)):
+        raise ValueError("Expected read request list")
+    grouped,ids={},set()
+    validated={}
+    if type(reuse_validation) is not bool:
+        raise ValueError("Invalid local validation mode")
+    for row in requests:
+        if not isinstance(row,dict) or set(row)!=_FIELDS:
+            raise ValueError("Invalid read request fields")
+        identity=(row["repository"],row["head"],row["path"],row["blobSha"])
+        # Only exact built-in strings can reuse a previously validated tuple.
+        # No authorization, mutable state, request IDs or sizes are memoized.
+        memoizable=reuse_validation and all(type(value) is str for value in identity)
+        key=validated.get(identity) if memoizable else None
+        if key is None:
+            key=immutable_read_key(row["repository"],row["head"],row["path"])
+            immutable_read_key(row["repository"],row["blobSha"],row["path"])
+            if _excluded(row["path"]):
+                raise PermissionError("Excluded source path")
+            if memoizable:
+                validated[identity]=key
+        request=row["requestId"]
+        if not isinstance(request,str) or not request.strip() or request in ids:
+            raise ValueError("Invalid or duplicate request ID")
+        ids.add(request)
+        if type(row["size"]) is not int or row["size"]<0 or type(row["required"]) is not bool:
+            raise ValueError("Explicit observed size and requirement required")
+        if key in grouped:
+            item=grouped[key]
+            if (item["blobSha"],item["size"])!=(row["blobSha"],row["size"]):
+                raise ValueError("Conflicting immutable read identity")
+            item["requestIds"].append(request)
+            item["required"]|=row["required"]
+        else:
+            grouped[key]={**{k:row[k] for k in ("head","path","blobSha","size","required")},
+                          "repository":key[0],"requestIds":[request]}
+    hits, pending=[],[]
+    for item in grouped.values():
+        cached = None
+        if cache is not None:
+            cached=cache.get_verified(item["repository"],item["head"],item["path"],
+                                      expected_blob_sha=item["blobSha"],expected_size=item["size"],
+                                      scope_id=scope_id,authorized=authorized)
+        (hits if cached is not None else pending).append(item)
+    required=[item for item in pending if item["required"]]
+    if len(required)>max_reads or sum(item["size"] for item in required)>max_bytes:
+        return {"ready":False,"reads":[],"deferred":list(grouped.values()),"plannedBytes":0,"cacheHits":[]}
+    chosen, deferred, used=[],[],0
+    for item in required+[x for x in pending if not x["required"]]:
+        if len(chosen)<max_reads and used+item["size"]<=max_bytes:
+            chosen.append(item)
+            used+=item["size"]
+        else:
+            deferred.append(item)
+    return {"ready":True,"reads":chosen,"deferred":deferred,"plannedBytes":used,"cacheHits":hits}
+
+def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized=False):
+    """Match complete remote read observations exactly to the selected plan.
+
+    Data is validated by Git blob identity; evidence and transport authenticity
+    are externally established. The result is a receipt summary, not execution.
+    """
+    from autopilot.immutable_cache import git_blob_sha
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current authorization required")
+    if not authorized:
+        raise PermissionError("Read reconciliation not authorized")
+    if not isinstance(plan,dict) or plan.get("ready") is not True:
+        raise ValueError("Ready read plan required")
+    if not isinstance(observations,(list,tuple)):
+        raise ValueError("Expected read observations")
+    keys, request_ids = set(), set()
+    for category in ("reads","cacheHits","deferred"):
+        rows=plan.get(category)
+        if not isinstance(rows,list):
+            raise ValueError("Invalid read plan category")
+        for item in rows:
+            key=immutable_read_key(item["repository"],item["head"],item["path"])
+            immutable_read_key(item["repository"],item["blobSha"],item["path"])
+            ids=item["requestIds"]
+            if (key in keys or _excluded(key[2]) or type(item["size"]) is not int
+                    or item["size"]<0 or type(item["required"]) is not bool
+                    or not isinstance(ids,list) or not ids
+                    or any(not isinstance(i,str) or not i.strip() for i in ids)
+                    or len(ids)!=len(set(ids)) or request_ids.intersection(ids)):
+                raise ValueError("Invalid or duplicate planned identity")
+            if category=="deferred" and item["required"]:
+                raise ValueError("Required source cannot be deferred in a ready plan")
+            keys.add(key)
+            request_ids.update(ids)
+    if type(plan.get("plannedBytes")) is not int or plan["plannedBytes"]!=sum(x["size"] for x in plan["reads"]):
+        raise ValueError("Inconsistent planned byte budget")
+    expected={immutable_read_key(x["repository"],x["head"],x["path"]):x for x in plan["reads"]}
+    seen,receipts,verified=set(),set(),[]
+    for item in observations:
+        if not isinstance(item,dict) or set(item)!={"repository","head","path","data","complete","regular","evidenceRef"}:
+            raise ValueError("Invalid read observation")
+        key=immutable_read_key(item["repository"],item["head"],item["path"])
+        if key not in expected or key in seen:
+            raise ValueError("Unexpected or duplicate read observation")
+        ref=item["evidenceRef"]
+        if not isinstance(ref,str) or not ref.strip() or ref in receipts:
+            raise ValueError("Duplicate or missing evidence reference")
+        receipts.add(ref)
+        seen.add(key)
+        planned=expected[key]
+        if (item["complete"] is not True or item["regular"] is not True
+                or not isinstance(item["data"],bytes)
+                or len(item["data"])!=planned["size"]
+                or git_blob_sha(item["data"])!=planned["blobSha"]):
+            raise ValueError("Read result differs from immutable plan")
+        verified.extend(planned["requestIds"])
+    missing=[expected[k]["path"] for k in sorted(set(expected)-seen)]
+    for item in plan.get("cacheHits",[]):
+        hit=None
+        if cache is not None:
+            hit=cache.get_verified(item["repository"],item["head"],item["path"],
+                                   expected_blob_sha=item["blobSha"],expected_size=item["size"],
+                                   scope_id=scope_id,authorized=authorized)
+        if hit is None:
+            missing.append(item["path"])
+        else:
+            verified.extend(item["requestIds"])
+    deferred_ids=sorted(i for item in plan["deferred"] for i in item["requestIds"])
+    return {"complete":not missing,"verifiedRequestIds":sorted(verified),
+            "missingPaths":missing,"deferredRequestIds":deferred_ids,
+            "allRequestedComplete":not missing and not deferred_ids}
