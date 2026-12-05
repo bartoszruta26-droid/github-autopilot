@@ -54,6 +54,14 @@ class GitHubReleaseTests(unittest.TestCase):
                        {"publicDistributionAuthorized":False},{"publicDistributionAuthorized":1},
                        {"repository":"other/repo"},{"runId":True},{"sourceSha":"main"}):
             with self.subTest(change=change),self.assertRaises(ValueError):validate_request(dict(r,**change))
+    def test_numeric_hotfix_tag_preserves_explicit_publication_gate(self):
+        r,*_=fixture()
+        self.assertEqual(validate_request(dict(r,version="0.43.3-6.1")),"v0.43.3-6.1")
+        for version in ("0.43.3-6.01","0.43.3-6.","0.43.3-6.rc"):
+            with self.subTest(version=version),self.assertRaises(ValueError):
+                validate_request(dict(r,version=version))
+        with self.assertRaises(ValueError):
+            validate_request(dict(r,version="0.43.3-6.1",publicDistributionAuthorized=False))
     def test_ci_exact_attempt(self):
         r,*_=fixture();validate_ci(r,*observations(r))
         for change in ({"head_sha":TREE},{"head_branch":"other"},{"event":"pull_request"},
