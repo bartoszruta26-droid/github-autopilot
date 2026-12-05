@@ -144,3 +144,33 @@ class PrivatePackageTests(unittest.TestCase):
         from publication.prepare_private import _manifest
         self.assertEqual(_manifest(b'{"a":1e308,"b":-0.25,"c":4}'),
                          {"a":1e308,"b":-0.25,"c":4})
+
+
+    def test_manifest_interfaces_keep_json_types_at_any_depth(self):
+        for left, right in ((True, 1), (False, 0), (1, 1.0)):
+            with self.subTest(left=left, right=right), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                source = self.fixture(root)
+                a = source / "plugin.json"
+                b = source / ".codex-plugin/plugin.json"
+                manifest = json.loads(a.read_text(encoding="utf-8"))
+                compat = json.loads(b.read_text(encoding="utf-8"))
+                manifest["extensions"]["com.openai"]["interface"]["example"] = [{"value": left}]
+                compat["interface"]["example"] = [{"value": right}]
+                a.write_text(json.dumps(manifest), encoding="utf-8")
+                b.write_text(json.dumps(compat), encoding="utf-8")
+                output = root / "private.zip"
+                output.write_bytes(b"previous")
+                with self.assertRaisesRegex(ValueError, "mismatched manifest identity"):
+                    prepare_private(source, output)
+                self.assertEqual(output.read_bytes(), b"previous")
+
+    def test_interface_mapping_order_does_not_change_equivalence(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            compat_path = source / ".codex-plugin/plugin.json"
+            compat = json.loads(compat_path.read_text(encoding="utf-8"))
+            compat["interface"] = dict(reversed(list(compat["interface"].items())))
+            compat_path.write_text(json.dumps(compat), encoding="utf-8")
+            self.assertEqual(prepare_private(source, root / "out.zip")["status"], "PACKAGE_VERIFIED")

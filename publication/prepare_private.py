@@ -92,6 +92,10 @@ def _source_inventory(source):
 
 def _manifest_pair(files):
     """Validate the common identity and interface before any overlay."""
+    # Mapping order is immaterial, but Python equality equates true and 1.
+    def canonical_interface(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
     try:
         manifest = _manifest(files["plugin.json"])
         compat = _manifest(files[".codex-plugin/plugin.json"])
@@ -102,7 +106,7 @@ def _manifest_pair(files):
                     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[1-9][0-9]*)?", version)
                 or not isinstance(interface, dict) or not isinstance(compat["interface"], dict)
                 or name != compat["name"] or version != compat["version"]
-                or interface != compat["interface"]):
+                or canonical_interface(interface) != canonical_interface(compat["interface"])):
             raise ValueError("Invalid or mismatched manifest identity")
     except (KeyError, TypeError) as exc:
         raise ValueError("Missing or invalid manifests") from exc
