@@ -189,14 +189,23 @@ class MaximumReportingTests(unittest.TestCase):
     def test_robot_prefix_for_every_status_and_ascii_fallback(self):
         from autopilot.verbose import message_marker, STATUSES, status_marker
         for status in STATUSES:
-            self.assertEqual(message_marker(status), "🤖 "+status_marker(status))
+            self.assertEqual(message_marker(status), "🤖 [AP] [TIME_UNKNOWN] "+status_marker(status, ascii_only=True))
             self.assertEqual(message_marker(status,ascii_only=True),
-                             "[AP] "+status_marker(status,ascii_only=True))
+                             "[AP] [TIME_UNKNOWN] "+status_marker(status,ascii_only=True))
 
     def test_robot_prefix_for_nonstatus_messages(self):
         from autopilot.verbose import message_marker
-        self.assertEqual(message_marker(),"🤖")
-        self.assertEqual(message_marker(ascii_only=True),"[AP]")
+        self.assertEqual(message_marker(),"🤖 [AP] [TIME_UNKNOWN]")
+        self.assertEqual(message_marker(ascii_only=True),"[AP] [TIME_UNKNOWN]")
+
+    def test_generic_messages_use_fresh_observation_or_declared_unknown(self):
+        from autopilot.verbose import message_marker
+        self.assertEqual(message_marker("STARTED", observed_at="2026-07-01T10:00:00Z"),
+                         "🤖 [AP] [2026-07-01T12:00:00+02:00] [START]")
+        self.assertEqual(message_marker(observed_at="2026-12-05T03:12:34Z", ascii_only=True),
+                         "[AP] [2026-12-05T04:12:34+01:00]")
+        with self.assertRaises(ValueError):
+            message_marker("SUCCESS", observed_at="2026-12-05T03:12:34")
 
     def test_debug_four_renders_only_validated_structured_evidence(self):
         from autopilot.verbose import debug_event, diagnostic_message
