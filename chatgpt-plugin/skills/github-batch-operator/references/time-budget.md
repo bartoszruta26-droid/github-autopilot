@@ -19,6 +19,8 @@ Przykład: „@GitHub AutoPilot pracuj przez 8 minut, zapisuj wyniki na bieżąc
 
 Jeżeli wykonawca rezerwuje czas na bezpieczne zakończenie, przekazuje tę samą wartość `reserve_seconds` do `time_marker` i `commit_admission`. Podczas `DRAIN` znacznik może nadal pojawić się na podstawie świeżej obserwacji i zwykłego odstępu, ale nie jest zgodą na nowy commit. W chwili `TIME_END` nie ma znacznika okresowego; końcowy raport jest odrębnym komunikatem i używa świeżej obserwacji czasu. Domyślna rezerwa `0` zachowuje dotychczasowe zachowanie. Nie zmieniaj `deadlineAt`.
 
+Dla kooperacyjnego przerywnika `heartbeat_due` w trybie czasowym przekaż również zapisany `deadlineAt` jako `deadline_at`. Po osiągnięciu terminu wynik `TIME_END` nie niesie znacznika okresowego, ale nie blokuje odrębnego końcowego raportu. Bez jawnego terminu zachowanie pozostaje takie jak w trybie COUNT. Jeżeli obserwacja jest nieznana lub cofnięta, nie wnioskuj o upływie terminu na jej podstawie.
+
 ## Walidacja 0.39.4
 Odrzuć nieprawidłowe przesunięcia strefy, np. +00:60. Godziny przesunięcia 00–23, minuty 00–59. Przy aktualizacji istniejącego checkpointu zachowaj pierwotny start i termin oraz niemalejącą ostatnią obserwację. Nie usuwaj budżetu w celu kontynuacji po terminie.
 

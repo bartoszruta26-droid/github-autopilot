@@ -132,3 +132,24 @@ class CooperativeHeartbeatTests(unittest.TestCase):
         self.assertEqual(self.due("2026-12-04T16:01:00Z",ascii_only=True)["marker"]["text"],
                          "[AP] [2026-12-04T17:01:00+01:00] [TIME]")
         self.assertEqual(self.due("2026-12-04T16:01:00Z",interval_seconds=120)["state"],"NOT_DUE")
+
+    def test_timed_heartbeat_never_emits_at_or_after_deadline(self):
+        deadline = "2026-12-04T17:02:00+01:00"
+        before = self.due("2026-12-04T16:01:59.999999Z", deadline_at=deadline)
+        self.assertEqual(before["state"], "DUE")
+        for now in ("2026-12-04T16:02:00Z", "2026-12-04T16:02:00.000001Z"):
+            with self.subTest(now=now):
+                result = self.due(now, deadline_at=deadline)
+                self.assertEqual(result["state"], "TIME_END")
+                self.assertIsNone(result["marker"])
+                self.assertEqual(result["lastObservedAt"], timestamp(now)["observedAt"])
+        self.assertEqual(self.due("2026-12-04T16:02:00Z")["state"], "DUE")
+
+    def test_timed_heartbeat_does_not_infer_deadline_from_unknown_clock(self):
+        deadline = "2026-12-04T16:02:00Z"
+        self.assertEqual(self.due(None, deadline_at=deadline)["state"], "TIME_UNKNOWN")
+        self.assertEqual(self.due("2026-12-04T15:59:59Z", deadline_at=deadline)["state"],
+                         "CLOCK_REGRESSED")
+        for invalid in ("2026-12-04T16:00:00Z", "2026-12-04T16:02:00"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.due(None, deadline_at=invalid)

@@ -67,13 +67,19 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     return result
 
 def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
-                  interval_seconds=60, enabled=True, ascii_only=False):
-    """Decide at a real observation; caller records actual delivery separately."""
+                  interval_seconds=60, enabled=True, ascii_only=False, deadline_at=None):
+    """Decide at a real observation; optional deadline suppresses timed heartbeats.
+
+    Callers pass the unchanged run deadline, and record actual delivery separately.
+    """
     if type(enabled) is not bool or type(ascii_only) is not bool:
         raise ValueError("Explicit reporting preferences required")
     if type(interval_seconds) is not int or interval_seconds < 1:
         raise ValueError("Expected positive interval")
     start = _instant(started_at)
+    deadline = _instant(deadline_at) if deadline_at is not None else None
+    if deadline is not None and deadline <= start:
+        raise ValueError("Heartbeat deadline must be later than start")
     last = _instant(last_emitted_at) if last_emitted_at is not None else start
     previous = _instant(last_observed_at)
     if not start <= last <= previous:
@@ -89,6 +95,8 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
         return {**result,"state":"CLOCK_REGRESSED"}
     gap = (now-last).total_seconds()
     result.update(gapSeconds=gap,lastObservedAt=now.isoformat())
+    if deadline is not None and now >= deadline:
+        return {**result,"state":"TIME_END"}
     if gap < interval_seconds:
         return result
     stamp = timestamp(observed_at)
