@@ -493,6 +493,15 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
+        # A durable file alone does not guarantee persistence of the rename
+        # after power loss. Keep the CAS lock until the directory is synced.
+        # If this fails after replace, the outcome must be reconciled, not
+        # retried as if the previous revision were still authoritative.
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     finally:
         if temporary is not None and temporary.exists():
             temporary.unlink()
