@@ -43,3 +43,21 @@ class AdaptiveReviewTests(unittest.TestCase):
         for value in (0,-1,True,1.5):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 self.plan(minimum_stage_seconds=value)
+
+    def test_irreversible_or_public_contract_mutation_requires_edge_case_review(self):
+        for flags in ({"reversible":False}, {"public_contract":True}):
+            with self.subTest(flags=flags):
+                result=self.plan(read_only=False,minimum_stage_seconds=10,
+                                 available_seconds=39,**flags)
+                self.assertEqual(len(result["stages"]),4)
+                self.assertIn("EDGE_CASE_REVIEW",result["stages"])
+                self.assertEqual(result["action"],"PRESERVE_AND_RESUME")
+                self.assertEqual(result["minimumSeconds"],40)
+                self.assertEqual(result["mandatoryChecks"],["CI"])
+                self.assertEqual(self.plan(read_only=False,minimum_stage_seconds=10,
+                                           available_seconds=40,**flags)["action"],"REVIEW")
+                self.assertEqual(self.plan(read_only=False,authorized=False,**flags)["action"],
+                                 "REVIEW_AUTHORIZATION")
+
+    def test_reversible_low_risk_mutation_keeps_two_stages(self):
+        self.assertEqual(self.plan(read_only=False)["stages"],["ANALYSIS","EVIDENCE"])
