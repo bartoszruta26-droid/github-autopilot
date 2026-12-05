@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import sys
 
-from autopilot.checkpoint import advance_revision, load_checkpoint_file, save_checkpoint_file
+from autopilot.checkpoint import advance_revision, load_checkpoint_file, save_checkpoint_file, _identity
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import _private_scope, _profile_commit_message
 from autopilot.runner import git, changes, stamp, verify_repo, _check_state_location, _nul_paths, _protected
@@ -26,8 +26,7 @@ def recover_profile_commit(worktree, repository, checkpoint, *, expected_commit,
     if not authorized:
         raise PermissionError("Local commit reconciliation not authorized")
     if (not isinstance(expected_commit, str) or not re.fullmatch(r"[a-f0-9]{40}", expected_commit)
-            or not isinstance(expected_operation_key, str)
-            or not re.fullmatch(r"profile:[a-f0-9]{64}", expected_operation_key)):
+            or not _identity(expected_operation_key)):
         raise ValueError("Exact commit and operation identity required")
     worktree, path = Path(worktree).resolve(), Path(checkpoint).absolute()
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
