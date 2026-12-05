@@ -1,9 +1,15 @@
 # Obowiązująca kolejność przyszłych wersji — ROADMAP-RECOVERY-20261205
 
-Decyzja właściciela z 2026-12-05: po audycie odzyskać pominięte i niedokończone funkcje, następnie rozwijać projekt według nowej numeracji. Baza audytu: `33e88547aed5be5ee0fa59e4b0801155813b98e6`, tree `5650d31ff153de2c002dc8f961e3f71c144e1f3f`, wersja źródłowa 0.43.3-1. Zachowano wszystkie AP-001–132 i dodano AP-133–168 (36 nowych pakietów integracyjnych/naprawczych); razem 168, w tym AP-001 historycznie DONE. Stan nie jest dowodem ukończenia funkcji. Nowe wersje są celami przyszłymi; nie zmieniają tagów, manifestów ani opublikowanych wersji. Kanoniczna kolejka: [UNIFIED_ROADMAP_039_040.json](docs/development/UNIFIED_ROADMAP_039_040.json). Historyczne przypisania zachowane w `previousGroups` i `originalVersion`; oryginalne kryteria, zależności, statusy i aliasy pozostają w JSON. W razie kolizji z historyczną tabelą niżej stosować nowy target i pierwotne bramki. Nie wznawiać zakończonych prac bez dowodu regresji.
+Decyzja właściciela z 2026-12-05: po audycie odzyskać pominięte i niedokończone funkcje, następnie rozwijać projekt według nowej numeracji. Baza audytu: `33e88547aed5be5ee0fa59e4b0801155813b98e6`, tree `5650d31ff153de2c002dc8f961e3f71c144e1f3f`, wersja źródłowa 0.43.3-1. Zachowano wszystkie AP-001–132 i dodano AP-133–168 (36 nowych pakietów integracyjnych/naprawczych); razem 168 w historycznej rewizji, w tym AP-001 historycznie DONE. Stan nie jest dowodem ukończenia funkcji. Nowe wersje są celami przyszłymi; nie zmieniają tagów, manifestów ani opublikowanych wersji. Kanoniczna kolejka: [UNIFIED_ROADMAP_039_040.json](docs/development/UNIFIED_ROADMAP_039_040.json). Historyczne przypisania zachowane w `previousGroups` i `originalVersion`; oryginalne kryteria, zależności, statusy i aliasy pozostają w JSON. W razie kolizji z historyczną tabelą niżej stosować nowy target i pierwotne bramki. Nie wznawiać zakończonych prac bez dowodu regresji.
+
+**Aktualizacja LIVENESS-REPAIR-20261205:** dodano AP-169–183 (15 pakietów, łącznie 183) i cztery wersje 0.43.3-4–7 przed 0.43.4. [Plan naprawczy](docs/development/LIVENESS_REPAIR_20261205.md). Status READY nie oznacza wykonania.
 
 | Docelowa wersja | Zakres | Pakiety | Liczba |
 |---|---|---|---:|
+| 0.43.3-4 | Minimalny start i kontekst | AP-169, AP-170, AP-171, AP-172 | 4 |
+| 0.43.3-5 | Odporność na blokady | AP-173, AP-174, AP-175, AP-176 | 4 |
+| 0.43.3-6 | Ciągłość wykonania | AP-177, AP-178, AP-179, AP-180 | 4 |
+| 0.43.3-7 | Niezależny wykonawca i pomiary | AP-181, AP-182, AP-183 | 3 |
 | 0.43.4 | Profil wykonawczy i wznowienie | AP-003, AP-004, AP-005, AP-007, AP-023, AP-133, AP-134, AP-135 | 8 |
 | 0.43.5 | CI-WAIT, kontynuacja, harmonogramy | AP-013, AP-139, AP-136, AP-137, AP-138 | 5 |
 | 0.43.6 | Odzyskanie zmian i ochrona wydania | AP-140, AP-141, AP-142, AP-143 | 4 |

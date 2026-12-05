@@ -88,8 +88,56 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
             "delivery":"UNCONFIRMED"}}
 
 
+
+def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_at,
+                    planned_wait=False, write_pending=False):
+    """Classify a real observation without claiming a timeout or transport failure.
+
+    The caller owns authorization, real observation, persistence and recovery.
+    An intentional provider wait is never treated as a stalled operation.
+    """
+    if any(type(flag) is not bool for flag in (planned_wait, write_pending)):
+        raise ValueError("Explicit wait and pending-write observations required")
+    start = _instant(started_at)
+    progress = _instant(last_progress_at)
+    previous = _instant(last_observed_at)
+    if not start <= progress <= previous:
+        raise ValueError("Invalid wait observation order")
+    result = {"phase": "TIME_UNKNOWN", "idleSeconds": None, "elapsedSeconds": None,
+              "idleLimitReached": None,
+              "transportState": "UNKNOWN", "nextAction": "OBSERVE_CLOCK",
+              "lastObservedAt": previous.isoformat(), "failureProven": False}
+    if observed_at is None:
+        return result
+    current = _instant(observed_at)
+    if current < previous:
+        return {**result, "phase": "CLOCK_REGRESSED"}
+    idle = int((current - progress).total_seconds())
+    result.update(idleSeconds=idle, elapsedSeconds=int((current - start).total_seconds()),
+                  idleLimitReached=idle >= 180 and not planned_wait,
+                  lastObservedAt=current.isoformat())
+    if planned_wait:
+        phase, action = "PLANNED_WAIT", "RESPECT_WAIT"
+    elif idle >= 120:
+        phase, action = "CHECKPOINT", "PRESERVE_AND_REVIEW"
+    elif idle >= 60:
+        phase, action = "RECOVERY", "REVIEW_FALLBACK"
+    elif idle >= 30:
+        phase, action = "STALL", "DIAGNOSE_TRANSPORT"
+    elif idle >= 20:
+        phase, action = "WATCH", "INSPECT_STATE"
+    elif idle >= 10:
+        phase, action = "SLOW", "OBSERVE_STATE"
+    else:
+        phase, action = "ACTIVE", "OBSERVE_STATE"
+    if write_pending and not planned_wait and idle >= 30:
+        action = "RECONCILE_WRITE"
+    return {**result, "phase": phase, "nextAction": action}
+
+
 def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at,
-                   last_observed_at, interval_seconds=60, ascii_only=False):
+                   last_observed_at, interval_seconds=60, ascii_only=False,
+                   last_progress_at=None, planned_wait=False, write_pending=False):
     """Cooperative wait-only heartbeat, not a timer or transport probe."""
     if (not isinstance(integration, str) or not integration or len(integration) > 64
             or not integration.isascii() or not all(c.isalnum() or c in " _.-" for c in integration)):
@@ -97,12 +145,18 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
     result = heartbeat_due(started_at=wait_started_at, last_emitted_at=last_emitted_at,
                            last_observed_at=last_observed_at, observed_at=observed_at,
                            interval_seconds=interval_seconds, ascii_only=ascii_only)
+    diagnostic = wait_diagnostic(started_at=wait_started_at,
+                                 last_progress_at=wait_started_at if last_progress_at is None else last_progress_at,
+                                 last_observed_at=last_observed_at, observed_at=observed_at,
+                                 planned_wait=planned_wait, write_pending=write_pending)
+    result["diagnostic"] = diagnostic
     if result["marker"] is not None:
         elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
         marker = result["marker"]
         prefix = "[AP]" if ascii_only else "🤖 [AP]"
         marker.update(status="WAITING", integration=integration, waitingSeconds=elapsed,
-                      transportState="UNKNOWN", text=(prefix + " [" + marker["localTime"]
+                      transportState="UNKNOWN", diagnosticPhase=diagnostic["phase"],
+                      nextAction=diagnostic["nextAction"], text=(prefix + " [" + marker["localTime"]
                       + "] [WAIT] " + integration + " elapsed=" + str(elapsed)
-                      + "s [DEBUG] transport=UNKNOWN"))
+                      + "s [DEBUG] transport=UNKNOWN phase=" + diagnostic["phase"]))
     return result
