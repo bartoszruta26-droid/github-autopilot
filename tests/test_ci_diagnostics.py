@@ -404,3 +404,26 @@ class StableRunObservationTests(unittest.TestCase):
         obs["runAfter"]["run_attempt"] = 2
         self.assertEqual(self.aggregate(obs)["workflows"][0]["reason"],
                          "RUN_CHANGED_DURING_OBSERVATION")
+
+
+class StartupFailureTests(unittest.TestCase):
+    def test_complete_empty_startup_failure_is_not_code_failure(self):
+        for cause in (None, "TEST_FAILURE", "BUILD_FAILURE"):
+            with self.subTest(cause=cause):
+                result=diagnose_ci(SHA,run(conclusion="startup_failure"),[],
+                                   required_jobs=["unit"],failure_cause=cause)
+                self.assertEqual(result["state"],"UNKNOWN_FAILURE")
+                self.assertEqual(result["reason"],"STARTUP_FAILED_BEFORE_JOBS")
+                self.assertEqual(plan_repair(result,authorized=True)["action"],"INSPECT")
+                self.assertEqual(result["requiredJobIds"],[])
+
+    def test_infrastructure_cause_requires_observation(self):
+        result=diagnose_ci(SHA,run(conclusion="startup_failure"),[],
+                           required_jobs=["unit"],failure_cause="INFRASTRUCTURE")
+        self.assertEqual(result["state"],"INFRA_FAILURE")
+        self.assertEqual(plan_repair(result,authorized=True)["action"],"RETRY_CI")
+
+    def test_incomplete_listing_or_other_failure_is_not_startup_evidence(self):
+        for outcome,complete in (("startup_failure",False),("failure",True),("success",True)):
+            result=diagnose_ci(SHA,run(conclusion=outcome),[],required_jobs=["unit"],jobs_complete=complete)
+            self.assertEqual(result["state"],"INCOMPLETE")

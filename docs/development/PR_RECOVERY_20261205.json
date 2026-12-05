@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "scope": "AP-140 historical open PR inventory",
+  "mainSha": "da893436893cba1077868fa944b475a77c54bb92",
+  "mainTree": "ce9fbefde58309a65b6f5dac8ca797efc18a0f9c",
+  "observationDate": "2026-12-05",
+  "openAtRead": 19,
+  "historicalCandidates": [
+    {
+      "number": 149,
+      "title": "Integrated AP-105–118 candidate: verified native and evidence follow-ups",
+      "head": "76e7914c2dbd0bbcd06ad104dd0151be8278d536",
+      "headRef": "candidate/ap105-ap118-integration-20261205",
+      "declaredBaseRef": "main",
+      "declaredBaseSha": "b3f68b28669ee79253c73dd2fba6243de84e428b",
+      "mainMergeBase": "b3f68b28669ee79253c73dd2fba6243de84e428b",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 23,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 23,
+      "observedWorkflowRuns": [],
+      "observedRunStatus": "NO_RUN",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 134,
+      "title": "Backlog AP-038: strict resume ACK decoder and pinned receive",
+      "head": "3814ffd32c808b17bcef0cdc65a2c9a1a4193c67",
+      "headRef": "feat/backlog-ap038-resume-wire",
+      "declaredBaseRef": "feat/backlog-ap038-loopback-wss",
+      "declaredBaseSha": "5f28ee0318fb380cb9f118ae367d7db03011c777",
+      "mainMergeBase": "31265147bad8c0773a5736fa80a9b2d6c3fa5582",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 5,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 5,
+      "observedWorkflowRuns": [
+        47426134610,
+        47426134446
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 130,
+      "title": "Integrated 0.40.3 candidate: status, event correlation and wire boundary",
+      "head": "6f716d3216b171d80eab202573a506285f21d393",
+      "headRef": "candidate/0.40.3-event-status-integrated",
+      "declaredBaseRef": "feat/backlog-ap037-gateway-read-adapter",
+      "declaredBaseSha": "2ccd0b8bdee695bfe5258216143c77836ee75e1a",
+      "mainMergeBase": "31265147bad8c0773a5736fa80a9b2d6c3fa5582",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 8,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 8,
+      "observedWorkflowRuns": [
+        47422134790,
+        47422134918
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 124,
+      "title": "Integrated candidate: 0.39.5 recovery and 0.40 application/coordinator backlog",
+      "head": "cf34e93a4191d1ce1174d108519229da94ac62db",
+      "headRef": "candidate/0.40-backlog-integrated",
+      "declaredBaseRef": "main",
+      "declaredBaseSha": "31265147bad8c0773a5736fa80a9b2d6c3fa5582",
+      "mainMergeBase": "31265147bad8c0773a5736fa80a9b2d6c3fa5582",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 32,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 32,
+      "observedWorkflowRuns": [
+        47419070938,
+        47419070920
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 112,
+      "title": "Backlog AP-111: reproducible build and partial SPDX inventory",
+      "head": "d66f1124d50fcbe207ba738382824a9e94bc2ea7",
+      "headRef": "fix/backlog-ap111-build-evidence",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 3,
+      "exactBlobOrAbsenceMatches": 1,
+      "differentFileRows": 2,
+      "observedWorkflowRuns": [
+        47408851665,
+        47408851915
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 111,
+      "title": "Backlog AP-110: compare Go against Rust C++ ASM and Python",
+      "head": "18b2c62bbac282e3b937129e7103ea9c6177c6ee",
+      "headRef": "fix/backlog-ap110-go-comparison",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 4,
+      "exactBlobOrAbsenceMatches": 3,
+      "differentFileRows": 1,
+      "observedWorkflowRuns": [
+        47408399377,
+        47408399376,
+        47408399334,
+        47408399407,
+        47408399662,
+        47408399461,
+        47408399192
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 110,
+      "title": "Backlog reconciliation: restore original scope and evidence-bound AP statuses",
+      "head": "04b6f4643c5ca36abdf58cee490bdbc11e50a076",
+      "headRef": "fix/backlog-reconciliation-20261204",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 3,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 3,
+      "observedWorkflowRuns": [
+        47426328546
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 109,
+      "title": "Backlog AP-109: bounded native subprocess and explicit Python fallback",
+      "head": "18d655eeeb14d719591a5421e4ebedc53fa971e7",
+      "headRef": "fix/backlog-ap109-native-process-adapter",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 5,
+      "exactBlobOrAbsenceMatches": 2,
+      "differentFileRows": 3,
+      "observedWorkflowRuns": [
+        47407849673,
+        47407849480
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 108,
+      "title": "Backlog AP-116: native FFmpeg/SoXR resampling and spectral benchmark",
+      "head": "337046b3d8a9af6b1a4d1a4cd7f74bc19a9730fb",
+      "headRef": "fix/backlog-ap116-audio-quality",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 3,
+      "exactBlobOrAbsenceMatches": 1,
+      "differentFileRows": 2,
+      "observedWorkflowRuns": [
+        47407357247,
+        47407357125
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 107,
+      "title": "Backlog AP-117: bounded portable WebAssembly core",
+      "head": "e435e57eb46e5747024e848e7d5fb91230b26ffa",
+      "headRef": "fix/backlog-ap117-wasm-core",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 5,
+      "exactBlobOrAbsenceMatches": 3,
+      "differentFileRows": 2,
+      "observedWorkflowRuns": [
+        47407085598,
+        47407085668,
+        47407085620,
+        47407085683,
+        47407085625,
+        47407085880,
+        47407085669
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 106,
+      "title": "Backlog AP-115: bounded document archive inventory and compression comparison",
+      "head": "fdf5817dcc7ab2746225e1dcfbc8aa2d6ec28542",
+      "headRef": "fix/backlog-ap115-bounded-documents",
+      "declaredBaseRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseSha": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 4,
+      "exactBlobOrAbsenceMatches": 1,
+      "differentFileRows": 3,
+      "observedWorkflowRuns": [
+        47406675761,
+        47406674169
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 105,
+      "title": "0.44.0 candidate: ONNX provider placement and bounded runtime benchmark",
+      "head": "69a737b9dc196cfc2a647a8d38703c3bf6186334",
+      "headRef": "candidate/0.44.0-onnx-provider-evidence",
+      "declaredBaseRef": "candidate/0.43.3-arm-neon-resources",
+      "declaredBaseSha": "eff8a0ba07367d9b9f14a76c23ec13b84dca7a02",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 5,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 5,
+      "observedWorkflowRuns": [
+        47405160931,
+        47405161157
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 99,
+      "title": "AP-105.a: measured independent local FFI worker throughput",
+      "head": "b25ffc1b82adbbc9e374761c3430d3ac67fc29dc",
+      "headRef": "perf/0.43-parallel-ffi-throughput",
+      "declaredBaseRef": "perf/0.43-hybrid-simd-roadmap",
+      "declaredBaseSha": "f8627d0d7a7fe56e77ae54f9eaba2ca300eae178",
+      "mainMergeBase": "85c413aced74cc899624f59565d852f6f7ed0039",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 3,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 3,
+      "observedWorkflowRuns": [
+        47398492177,
+        47398492407
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 95,
+      "title": "AP-109/110: verify bounded APNC1 FFI rejection parity",
+      "head": "d11d438e0c279c347dbf05ed1c145f87fce16455",
+      "headRef": "fix/apnc1-ffi-rejection-parity",
+      "declaredBaseRef": "feat/0.42-ffi-native-comparison",
+      "declaredBaseSha": "13dd6d725c98b7e42c743b2641abb67eb838cbf6",
+      "mainMergeBase": "13dd6d725c98b7e42c743b2641abb67eb838cbf6",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 3,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 3,
+      "observedWorkflowRuns": [
+        47395677874,
+        47395678012
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 86,
+      "title": "0.41: synthetic benchmark and mandatory evidence gates (AP-097–105)",
+      "head": "345250b081d9a67db8d567136081fff8d6e72333",
+      "headRef": "feat/0.41-benchmark-ci-integration",
+      "declaredBaseRef": "feat/0.41-benchmark-hardening",
+      "declaredBaseSha": "6cbb8584a760b75f6ddf4d60e42ae66fd756a4a0",
+      "mainMergeBase": "06513a21b4a22daf2edbc05690c59ed5d5e24f97",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 9,
+      "exactBlobOrAbsenceMatches": 2,
+      "differentFileRows": 7,
+      "observedWorkflowRuns": [
+        47383082389
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 68,
+      "title": "0.39.9-8: complete stable CI evidence and unique job identity",
+      "head": "eee53e4747366bdc91531ee6609107a490ee2616",
+      "headRef": "release/0.39.9-8-20261204",
+      "declaredBaseRef": "main",
+      "declaredBaseSha": "e382cd094e61a0794fcf1ec6757cdddbb9d5052e",
+      "mainMergeBase": "e382cd094e61a0794fcf1ec6757cdddbb9d5052e",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 10,
+      "exactBlobOrAbsenceMatches": 0,
+      "differentFileRows": 10,
+      "observedWorkflowRuns": [
+        47304283762
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 40,
+      "title": "Integrate V2 Work orchestration without losing legacy 0.39.5",
+      "head": "0755059beb59c0041ce398a294ac9c70be44d10c",
+      "headRef": "feat/0.39.5-reconcile-legacy-v2",
+      "declaredBaseRef": "feat/0.39.5-legacy-hardening",
+      "declaredBaseSha": "d54a11fce56f241b147dfa3721c706854d91e978",
+      "mainMergeBase": "d95d27fdaa1ab9939962dc82fcf8c096c3afd541",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 14,
+      "exactBlobOrAbsenceMatches": 6,
+      "differentFileRows": 8,
+      "observedWorkflowRuns": [
+        47202714183
+      ],
+      "observedRunStatus": "FAILURE_INFRA_TIMEOUT",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    },
+    {
+      "number": 39,
+      "title": "AI Development Center V2: Julia → AutoPilot → Work",
+      "head": "8e21551955cfee1d877fef74cc5e877d592ca177",
+      "headRef": "feat/julia-work-orchestration-v2",
+      "declaredBaseRef": "feat/0.40-skill-audit",
+      "declaredBaseSha": "4170b6d10e7b4e539693bbee8c29921e123e1df4",
+      "mainMergeBase": "c547609e2a99533054c1ea830cf913223aec49fa",
+      "relationToMain": "diverged",
+      "fileRowsCompared": 8,
+      "exactBlobOrAbsenceMatches": 1,
+      "differentFileRows": 7,
+      "observedWorkflowRuns": [
+        47196117022
+      ],
+      "observedRunStatus": "SUCCESS",
+      "classification": "RECONCILE_REQUIRED",
+      "semanticUniqueness": "NOT_VERIFIED",
+      "mergeReady": false
+    }
+  ],
+  "activeSeparateCandidate": [
+    {
+      "number": 191,
+      "head": "b5f1386bc5a7854cb496aa43a17a400f9edcaccc",
+      "base": "main"
+    }
+  ],
+  "limitations": [
+    "File rows are PR diff paths relative to their declared base, compared with observed main blob hashes or deletion absence; not proof of semantic equivalence, ancestry or a safe merge.",
+    "All observed CI runs are pinned to historical head SHA, not current main. Missing runs are not failures or passes. Reconcile history and retest exact new tree.",
+    "PR #40 job 144598469532 timed out after 4 minutes installing audio conversion dependencies; verify job 144598470125 succeeded. Current main has a longer bounded installation and preinstalled capability check; no historical branch write attempted.",
+    "No PR closed, merged or rebased by this inventory; exact branch inventory outside listed PRs remains a separate task."
+  ]
+}

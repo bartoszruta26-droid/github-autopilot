@@ -35,3 +35,6 @@ TWO-LINE-TELEMETRY-V1: Każdy komunikat zawiera dwie linie. Pierwsza: 🤖 [AP] 
 
 
 FAST-BOOT-V1 / LAZY-LOADING-V1: w bieżącym przebiegu sprawdź GitHub i autoryzowany zakres, odczytaj konkretne źródło i wykonaj pierwszą gotową jednostkę. Pozostałe integracje rozpoznawaj przy zależnej czynności (pełny audyt tylko gdy zlecony). Nie powtarzaj inicjalizacji bez zmiany warunków, nie pomijaj bramek. Przy nieznanym skutku zapisu uzgodnij go przed ponowieniem. Reguła ma pierwszeństwo przed historycznymi przykładami pełnego katalogu; szczegóły w host-execution-contract.md.
+
+## Lokalny wykonawca profilu (AP-133/AP-135)
+`python -m autopilot.profile_runner --repo OWNER/REPO --worktree PATH --checkpoint PRIVATE/checkpoint.json --roadmap PLAN.json` zapisuje wybór jednostki; `--execute` jawnie dopuszcza wywołanie skonfigurowanego lokalnego wykonawcy. PLAN.json zawiera `roadmap` (trójki wersja/praca/zadanie) i `repairIds`. Wspólna blokada worktree, CAS, pierwotny deadline, ACTIVE przed efektem i VERIFY po lokalnym odczycie. Nie wypycha zmian, nie zatwierdza kryteriów i nie jest transportem ChatGPT. VERBOSE plan, DEBUG stan, dwuwierszowe komunikaty na stderr; brak niezależnego heartbeat podczas blokującego wykonawcy. Stary CLI 2×2×2 zachowuje zgodność.
