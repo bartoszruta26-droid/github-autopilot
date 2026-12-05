@@ -2,8 +2,6 @@
 import argparse
 import hashlib
 import json
-import random
-import statistics
 import subprocess
 import time
 from pathlib import Path
@@ -24,20 +22,10 @@ def invoke(binary, frame):
 
 
 def differential(binary):
-    rng=random.Random(108)
-    frames=[MAGIC, MAGIC+record(0,path="Łódź/źródło.py".encode()),
-            MAGIC+record(0)*MAX_ROWS, MAGIC+record(0)*(MAX_ROWS+1),
-            MAGIC+b"x"*MAX_INPUT, b"APNC2\n", MAGIC+b"\n",
-            MAGIC+record(0)[:-1], MAGIC+record(0,path=b"bad\xff"),
-            MAGIC+record(0,repo=b"../repo"), MAGIC+record(0,sha=b"A"*40),
-            MAGIC+record(0,path=b"a/../b"), MAGIC+record(0,path=b"a\0"),
-            MAGIC+record(0,path=b"a\tb"), MAGIC+record(0,path=b"a\rb")]
-    for _ in range(100):
-        n=rng.randrange(1,81)
-        items=[record(rng.randrange(1,17),repo=rng.choice((b"Owner/Repo",b"owner/repo",b"other/repo")))
-               for _ in range(n)]
-        frames.append(MAGIC+b"".join(items))
-    for frame in frames:
+    # Lazy import avoids the existing record helper dependency in native_compare.
+    from autopilot.native_compare import fixtures
+    count=0
+    for frame in fixtures():
         try:
             expected=canonicalize_frame(frame)
         except ValueError:
@@ -54,10 +42,17 @@ def differential(binary):
                 raise RuntimeError("APNC1 rejection mismatch")
         elif got.returncode!=0 or got.stdout!=expected:
             raise RuntimeError("APNC1 output mismatch")
-    return len(frames)
+        count+=1
+    return count
 
 
 def benchmark(binary, n, unique, repeats):
+    if any(type(x) is not int for x in (n,unique,repeats)):
+        raise ValueError("Integer benchmark parameters required")
+    if not 1<=unique<=n<=MAX_ROWS or not 1<=repeats<=100:
+        raise ValueError("Invalid benchmark workload")
+    if len(MAGIC)+n*len(record(0))>MAX_INPUT:
+        raise ValueError("Benchmark frame too large")
     frame=MAGIC+b"".join(record(i%unique) for i in range(n))
     expected=canonicalize_frame(frame)
     samples={"python":[],"pythonMemoized":[],"rustProcess":[]}
@@ -81,10 +76,8 @@ def benchmark(binary, n, unique, repeats):
             if value!=expected or elapsed<=0:
                 raise RuntimeError("Invalid benchmark observation")
             samples[name].append(elapsed)
-    def summary(v):
-        return {"samples":len(v),"medianNs":statistics.median(v),
-                "p95Ns":sorted(v)[(95*len(v)+99)//100-1],"rawNs":v}
-    timings={k:summary(v) for k,v in samples.items()}
+    from autopilot.native_compare import summarize
+    timings={k:summarize(v) for k,v in samples.items()}
     return {"requests":n,"unique":unique,"inputBytes":len(frame),"outputBytes":len(expected),
             "timings":timings,"equivalent":True,
             "rustVsMemoizedMedianRatio":timings["pythonMemoized"]["medianNs"]/timings["rustProcess"]["medianNs"]}
