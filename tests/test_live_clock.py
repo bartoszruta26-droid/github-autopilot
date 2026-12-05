@@ -113,3 +113,53 @@ class WaitHeartbeatTests(unittest.TestCase):
         base["integration"] = "GitHub\\nsecret"
         with self.assertRaises(ValueError):
             wait_heartbeat(**base, observed_at=None)
+
+
+class StallDiagnosticTests(unittest.TestCase):
+    def observation(self, elapsed, **kw):
+        from datetime import datetime, timedelta, timezone
+        from autopilot.live_clock import wait_diagnostic
+        start = datetime(2026, 12, 5, 10, tzinfo=timezone.utc)
+        now = None if elapsed is None else (start + timedelta(seconds=elapsed)).isoformat()
+        return wait_diagnostic(**{"started_at": start.isoformat(),
+            "last_progress_at": start.isoformat(), "last_observed_at": start.isoformat(),
+            "observed_at": now, **kw})
+
+    def test_exact_thresholds_and_no_fake_failure(self):
+        for elapsed, phase in ((0,"ACTIVE"),(9,"ACTIVE"),(10,"SLOW"),(20,"SLOW"),
+                              (29,"SLOW"),(30,"WATCH"),(59,"WATCH"),(60,"STALL"),
+                              (119,"STALL"),(120,"RECOVERY"),(179,"RECOVERY"),(180,"CHECKPOINT")):
+            with self.subTest(elapsed=elapsed):
+                row = self.observation(elapsed)
+                self.assertEqual(row["phase"], phase)
+                self.assertFalse(row["failureProven"])
+                self.assertEqual(row["transportState"], "UNKNOWN")
+
+    def test_pending_write_requires_reconciliation_not_retry(self):
+        for elapsed in (60, 120, 180, 600):
+            self.assertEqual(self.observation(elapsed, write_pending=True)["nextAction"],
+                             "RECONCILE_WRITE")
+
+    def test_planned_wait_never_reports_stall(self):
+        row = self.observation(600, planned_wait=True, write_pending=True)
+        self.assertEqual((row["phase"],row["nextAction"]), ("PLANNED_WAIT","RESPECT_WAIT"))
+
+    def test_unknown_regression_and_invalid_flags(self):
+        self.assertEqual(self.observation(None)["phase"],"TIME_UNKNOWN")
+        self.assertEqual(self.observation(-1)["phase"],"CLOCK_REGRESSED")
+        with self.assertRaises(ValueError):
+            self.observation(20, planned_wait=1)
+
+    def test_progress_resets_idle_not_original_start(self):
+        row = self.observation(180,last_progress_at="2026-12-05T10:02:50Z",
+                               last_observed_at="2026-12-05T10:02:50Z")
+        self.assertEqual((row["idleSeconds"],row["phase"]),(10,"SLOW"))
+
+    def test_wait_heartbeat_carries_advisory_phase(self):
+        from autopilot.live_clock import wait_heartbeat
+        row = wait_heartbeat(wait_started_at="2026-12-05T10:00:00Z",integration="GitHub",
+            last_emitted_at=None,last_observed_at="2026-12-05T10:00:00Z",
+            observed_at="2026-12-05T10:02:00Z",write_pending=True)
+        self.assertEqual(row["marker"]["diagnosticPhase"],"RECOVERY")
+        self.assertEqual(row["marker"]["nextAction"],"RECONCILE_WRITE")
+        self.assertEqual(row["marker"]["transportState"],"UNKNOWN")
