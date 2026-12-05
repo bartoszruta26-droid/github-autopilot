@@ -145,7 +145,55 @@ def assess_placement(requested, available, active, events):
             "physicalDeviceUtilizationVerified":False,"productionEnabled":False}
 
 
-def read_provider_assessment(path, *, requested, available, active):
+def _decode_pinned_runtime_profile(raw):
+    """Project the ORT 1.22.1 trace without using auxiliary thread statistics.
+
+    This runtime can repeat numeric thread identifiers under sub_threads.
+    No duplicate evidence field, or duplicate at any other path, is accepted.
+    """
+    class Pairs(list):
+        pass
+    try:
+        root=json.loads(raw,object_pairs_hook=Pairs,
+                        parse_constant=_invalid_constant,parse_float=_finite_float)
+        ignored=0
+        target=("[]","args","thread_scheduling_stats","sub_threads")
+
+        def convert(value,path,depth=0):
+            nonlocal ignored
+            if depth>64:
+                raise ValueError("Excessive profiler JSON nesting")
+            if isinstance(value,Pairs):
+                out={}
+                if path==target:
+                    seen=set()
+                    for key,child in value:
+                        if not key.isascii() or not key.isdecimal() or len(key)>32:
+                            raise ValueError("Unexpected thread metadata key")
+                        if key in seen:
+                            ignored+=1
+                        seen.add(key)
+                        convert(child,path+("<thread>",),depth+1)
+                    return {}
+                for key,child in value:
+                    if key in out:
+                        raise ValueError("Duplicate profile key")
+                    out[key]=convert(child,path+(key,),depth+1)
+                return out
+            if isinstance(value,list):
+                return [convert(child,path+("[]",),depth+1) for child in value]
+            return value
+        return convert(root,()),ignored
+    except RecursionError as exc:
+        raise ValueError("Excessive profiler JSON nesting") from exc
+
+
+def read_provider_assessment(path, *, requested, available, active, runtime_version=None):
     raw=_read_regular(path,MAX_PROFILE_BYTES)
-    return {**assess_placement(requested,available,active,_decode_profile(raw)),
-            "profileSha256":hashlib.sha256(raw).hexdigest()}
+    if runtime_version=="1.22.1":
+        events,ignored=_decode_pinned_runtime_profile(raw)
+    else:
+        events,ignored=_decode_profile(raw),0
+    return {**assess_placement(requested,available,active,events),
+            "profileSha256":hashlib.sha256(raw).hexdigest(),
+            "ignoredRuntimeThreadDuplicateKeys":ignored}
