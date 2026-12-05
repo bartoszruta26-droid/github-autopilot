@@ -69,3 +69,44 @@ class ProviderEvidenceTests(unittest.TestCase):
             p.write_text('[{"cat":"Node","cat":"Session"}]')
             with self.assertRaises(ValueError):
                 read_provider_assessment(p,requested=CPU,available=[CPU],active=[CPU])
+
+    def test_pinned_runtime_thread_metadata_duplicates_do_not_credit_execution(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from autopilot.onnx_provider_evidence import read_provider_assessment
+        raw=(b'[{"cat":"Node","name":"fixture_kernel_time","ph":"X","ts":1,"dur":2,'
+             b'"args":{"provider":"CPUExecutionProvider","op_name":"MatMul",'
+             b'"thread_scheduling_stats":{"sub_threads":{"0":{"num_run":0},'
+             b'"0":{"num_run":1}}}}}]')
+        with TemporaryDirectory() as d:
+            p=Path(d)/"profile.json"
+            p.write_bytes(raw)
+            for runtime_version in (None,"1.23.0"):
+                with self.subTest(runtime_version=runtime_version),self.assertRaises(ValueError):
+                    read_provider_assessment(p,requested=CPU,available=[CPU],active=[CPU],
+                                             runtime_version=runtime_version)
+            row=read_provider_assessment(p,requested=CPU,available=[CPU],active=[CPU],
+                                         runtime_version="1.22.1")
+            self.assertEqual(row["status"],"EXECUTED_REQUESTED")
+            self.assertEqual(row["ignoredRuntimeThreadDuplicateKeys"],1)
+            self.assertFalse(row["physicalDeviceUtilizationVerified"])
+            self.assertNotIn("num_run",repr(row))
+
+    def test_pinned_runtime_still_rejects_duplicate_evidence_and_unexpected_metadata(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from autopilot.onnx_provider_evidence import read_provider_assessment
+        cases=(
+            b'[{"cat":"Node","cat":"Session"}]',
+            b'[{"args":{"provider":"CPUExecutionProvider","provider":"CUDAExecutionProvider"}}]',
+            b'[{"args":{"thread_scheduling_stats":{"sub_threads":{"abc":0,"abc":1}}}}]',
+            b'[{"args":{"thread_scheduling_stats":{"sub_threads":{"0":{"x":0,"x":1}}}}}]',
+            b'[{"other":{"thread_scheduling_stats":{"sub_threads":{"0":0,"0":1}}}}]',
+        )
+        with TemporaryDirectory() as d:
+            p=Path(d)/"profile.json"
+            for raw in cases:
+                p.write_bytes(raw)
+                with self.subTest(raw=raw),self.assertRaises(ValueError):
+                    read_provider_assessment(p,requested=CPU,available=[CPU],active=[CPU],
+                                             runtime_version="1.22.1")
