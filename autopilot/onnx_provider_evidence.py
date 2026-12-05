@@ -148,7 +148,7 @@ def assess_placement(requested, available, active, events):
 def _decode_pinned_runtime_profile(raw):
     """Project the ORT 1.22.1 trace without using auxiliary thread statistics.
 
-    This runtime can repeat numeric thread identifiers under sub_threads.
+    This runtime can repeat numeric or inactive thread identifiers under sub_threads.
     No duplicate evidence field, or duplicate at any other path, is accepted.
     """
     class Pairs(list):
@@ -168,12 +168,23 @@ def _decode_pinned_runtime_profile(raw):
                 if path==target:
                     seen=set()
                     for key,child in value:
-                        if not key.isascii() or not key.isdecimal() or len(key)>32:
+                        # libstdc++ streams a default std::thread::id with this
+                        # exact sentinel (not a numeric thread identifier).
+                        # ORT serializes unused pool entries as auxiliary stats.
+                        # https://gcc.gnu.org/onlinedocs/gcc-13.5.0/libstdc%2B%2B/api/a00215_source.html
+                        metadata=convert(child,path+("<thread>",),depth+1)
+                        if key=="thread::id of a non-executing thread":
+                            if (not isinstance(metadata,dict) or
+                                    set(metadata)!={"num_run","core"} or
+                                    type(metadata["num_run"]) is not int or
+                                    type(metadata["core"]) is not int or
+                                    metadata["num_run"]!=0 or metadata["core"]!=-1):
+                                raise ValueError("Unexpected inactive thread metadata")
+                        elif not key.isascii() or not key.isdecimal() or len(key)>32:
                             raise ValueError("Unexpected thread metadata key")
                         if key in seen:
                             ignored+=1
                         seen.add(key)
-                        convert(child,path+("<thread>",),depth+1)
                     return {}
                 for key,child in value:
                     if key in out:
