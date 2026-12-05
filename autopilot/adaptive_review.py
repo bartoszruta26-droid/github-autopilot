@@ -22,7 +22,10 @@ def select_review(*, read_only, high_risk, public_contract, cross_module,
     count=1 if read_only and reversible and not uncertain else 2
     if public_contract or cross_module or not reversible:
         count=max(count,3)
-    if high_risk or (uncertain and (public_contract or cross_module or not reversible)):
+    # Irreversible effects and mutations of public contracts require edge-case
+    # review, even if the caller did not separately mark them high risk.
+    if (high_risk or (not read_only and (public_contract or not reversible))
+            or (uncertain and (public_contract or cross_module or not reversible))):
         count=4
     count=max(count,requested_stages or 1)
     stages={1:["EVIDENCE"],
