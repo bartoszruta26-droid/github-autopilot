@@ -15,7 +15,7 @@ import stat
 import sys
 import time
 from autopilot.checkpoint import (load_checkpoint_file, save_checkpoint_file, advance_revision,
-    _unique_json_object, _reject_json_constant, _finite_json_float)
+    _unique_json_object, _reject_json_constant, _finite_json_float, _identity)
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_step import select_profile_step
 from autopilot.runner import (git, changes, invoke, stamp, verify_repo,
@@ -38,6 +38,21 @@ def _private_scope(worktree, path, repository):
             or cp.get("branch") not in (ref, ref[len("refs/heads/"):])):
         raise ValueError("Checkpoint repository or branch mismatch")
     return cp, ref
+
+
+def _profile_commit_message(task, claim_revision):
+    """Bind a runner-created local commit to its durable claim."""
+    label = task["id"] if re.fullmatch(r"AP-[0-9]{3}(?:[.][a-z])?", task["id"]) else "scoped unit"
+    key = task.get("operationKey")
+    if (not _identity(key) or type(claim_revision) is not int or claim_revision < 1):
+        raise ValueError("Invalid local profile claim identity")
+    # Operation keys are opaque and may predate the profile runner. Retain the
+    # private key unchanged in the checkpoint; put only a correlation digest
+    # in Git history, never the raw value.
+    digest=hashlib.sha256(json.dumps(key,ensure_ascii=True,
+                         separators=(",",":")).encode("ascii")).hexdigest()
+    return ("autopilot: " + label, "AutoPilot-Operation-SHA256: " + digest
+            + "\nAutoPilot-Claim-Revision: " + str(claim_revision))
 
 
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
@@ -179,8 +194,8 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
             git(worktree, "diff", "--cached", "--check")
             if time.monotonic() >= deadline:
                 raise RuntimeError("Commit admission expired; reconcile ACTIVE task")
-            label = task["id"] if re.fullmatch(r"AP-[0-9]{3}(?:[.][a-z])?", task["id"]) else "scoped unit"
-            git(worktree, "commit", "-m", "autopilot: " + label)
+            subject, binding = _profile_commit_message(task, claimed["checkpointRevision"])
+            git(worktree, "commit", "-m", subject, "-m", binding)
             sha = git(worktree, "rev-parse", "HEAD")
             if git(worktree, "rev-parse", "HEAD^") != head:
                 raise RuntimeError("Unexpected local commit parent")

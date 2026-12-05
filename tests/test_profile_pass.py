@@ -135,3 +135,35 @@ class ProfilePassTests(unittest.TestCase):
                 decision=plan_profile_pass(cp,**opts,**extra)
                 self.assertEqual(decision["action"],"REVIEW_REPAIR_BLOCKERS")
                 self.assertIsNone(decision["taskId"])
+
+    def test_development_task_cap_admits_prerequisite_before_dependent(self):
+        rows=[task("dependent",deps=("base",)),task("base")]
+        roadmap=[("1","w","dependent"),("1","w","base")]
+        first=self.pick(rows,roadmap,tasks=1)
+        self.assertEqual((first["action"],first["taskId"]),("EXECUTE","base"))
+        self.assertEqual(first["passWindow"]["taskIds"],["base"])
+        rows[1]=task("base","DONE")
+        end=self.pick(rows,roadmap,tasks=1,pass_window=first["passWindow"])
+        self.assertEqual(end["action"],"NEXT_PASS")
+        next_window=self.pick(rows,roadmap,tasks=1)
+        self.assertEqual(next_window["taskId"],"dependent")
+
+    def test_development_cross_work_cap_defers_unsatisfied_dependent(self):
+        rows=[task("dependent",deps=("base",)),task("first"),task("base")]
+        roadmap=[("1","a","dependent"),("1","b","first"),("1","b","base")]
+        first=self.pick(rows,roadmap,tasks=1)
+        self.assertEqual(first["action"],"EXECUTE")
+        self.assertNotIn("dependent",first["selectedTaskIds"])
+        self.assertEqual(len(first["selectedTaskIds"]),1)
+        selected=first["taskId"]
+        rows[1 if selected=="first" else 2]=task(selected,"DONE")
+        self.assertEqual(self.pick(rows,roadmap,tasks=1,pass_window=first["passWindow"])["action"],
+                         "NEXT_PASS")
+
+    def test_development_does_not_expand_allowed_version_window(self):
+        rows=[task("dependent",deps=("base",)),task("base")]
+        roadmap=[("1","w","dependent"),("2","w","base")]
+        result=self.pick(rows,roadmap,versions=1)
+        self.assertEqual(result["action"],"REVIEW_BATCH_BLOCKERS")
+        self.assertEqual(result["selectedTaskIds"],["dependent"])
+        self.assertIsNone(result["taskId"])
