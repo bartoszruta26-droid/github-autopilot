@@ -10,6 +10,8 @@ import re
 import subprocess
 
 MAX_BINARY=64*1024*1024
+MAX_METADATA=1024*1024
+MAX_LICENSE=128*1024
 ARTIFACTS=("rust-cli","rust.so","cpp.so","optimized.so")
 
 def needed_sonames(text):
@@ -24,12 +26,14 @@ def needed_sonames(text):
 def _identity(s):
     return (s.st_dev,s.st_ino,s.st_mode,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
 
-def _digest(path):
+def _digest(path, *, max_bytes=MAX_BINARY, collect=False):
     """Hash a bounded, stable regular-file snapshot; reject observed mutation."""
+    if type(max_bytes) is not int or not 1<=max_bytes<=MAX_BINARY:
+        raise ValueError("Invalid artifact byte budget")
     p=Path(path)
     try:
         initial=p.lstat()
-        if not stat.S_ISREG(initial.st_mode) or not 1<=initial.st_size<=MAX_BINARY:
+        if not stat.S_ISREG(initial.st_mode) or not 1<=initial.st_size<=max_bytes:
             raise ValueError("Expected bounded regular build artifact")
         if not hasattr(os,"O_NOFOLLOW") or not hasattr(os,"O_NONBLOCK"):
             raise ValueError("Safe artifact descriptor flags unavailable")
@@ -40,15 +44,19 @@ def _digest(path):
                 raise ValueError("Build artifact changed before hashing")
             digest=hashlib.sha256()
             remaining=before.st_size
+            parts=[] if collect else None
             while remaining:
                 chunk=os.read(fd,min(remaining,1024*1024))
                 if not chunk:
                     raise ValueError("Build artifact truncated during hashing")
                 digest.update(chunk)
+                if parts is not None:
+                    parts.append(chunk)
                 remaining-=len(chunk)
             if os.read(fd,1) or _identity(before)!=_identity(os.fstat(fd)) or _identity(before)!=_identity(p.lstat()):
                 raise ValueError("Build artifact changed during hashing")
-            return {"sha256":digest.hexdigest(),"bytes":before.st_size}
+            result={"sha256":digest.hexdigest(),"bytes":before.st_size}
+            return (result,b"".join(parts)) if parts is not None else result
         finally:
             os.close(fd)
     except OSError as exc:
@@ -57,6 +65,35 @@ def _digest(path):
 def compare_pair(a,b):
     x,y=_digest(a),_digest(b)
     return {"buildA":x,"buildB":y,"identical":x==y}
+
+def _unique_pairs(pairs):
+    out={}
+    for key,value in pairs:
+        if key in out:
+            raise ValueError("Duplicate Cargo metadata key")
+        out[key]=value
+    return out
+
+
+def _invalid_constant(value):
+    raise ValueError("Nonfinite Cargo metadata constant")
+
+
+def read_cargo_package(path):
+    _,raw=_digest(path,max_bytes=MAX_METADATA,collect=True)
+    metadata=json.loads(raw,object_pairs_hook=_unique_pairs,parse_constant=_invalid_constant)
+    if not isinstance(metadata,dict):
+        raise ValueError("Invalid Cargo metadata")
+    packages=metadata.get("packages")
+    if not isinstance(packages,list) or len(packages)!=1:
+        raise ValueError("Unexpected Cargo dependency graph")
+    package=packages[0]
+    if (not isinstance(package,dict) or package.get("name")!="autopilot-native-identity"
+            or package.get("dependencies")!=[] or not isinstance(package.get("version"),str)
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.+-]+)?",package["version"])):
+        raise ValueError("Unexpected Cargo dependency graph")
+    return package
+
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -69,11 +106,8 @@ def main():
     a=parser.parse_args()
     if not re.fullmatch(r"[a-f0-9]{40}",a.source_sha):
         raise ValueError("Pinned SHA required")
-    metadata=json.loads(a.cargo_metadata.read_text())
-    packages=metadata["packages"]
-    if len(packages)!=1 or packages[0]["name"]!="autopilot-native-identity" or packages[0]["dependencies"]:
-        raise ValueError("Unexpected Cargo dependency graph")
-    license_sha=hashlib.sha256(a.license.read_bytes()).hexdigest()
+    package=read_cargo_package(a.cargo_metadata)
+    license_sha=_digest(a.license,max_bytes=MAX_LICENSE)["sha256"]
     reports=[]
     spdx_packages=[]
     relationships=[]
@@ -112,7 +146,7 @@ def main():
     a.spdx.write_text(json.dumps(spdx,indent=2,sort_keys=True)+"\n")
     print(json.dumps({"schema":"AP111-BUILD-1","sourceSha":a.source_sha,"architecture":platform.machine(),
         "environment":platform.platform(),"sourceLicenseSha256":license_sha,
-        "cargoPackage":packages[0]["name"],"cargoVersion":packages[0]["version"],"cargoExternalDependencies":0,
+        "cargoPackage":package["name"],"cargoVersion":package["version"],"cargoExternalDependencies":0,
         "reports":reports,"sameRunnerByteIdentical":all(x["identical"] for x in reports),
         "spdxInventorySha256":hashlib.sha256(a.spdx.read_bytes()).hexdigest(),
         "completeSbom":False,"licenseClearance":False,"crossRunnerReproducibilityVerified":False,
