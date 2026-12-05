@@ -61,3 +61,25 @@ class AdaptiveReviewTests(unittest.TestCase):
 
     def test_reversible_low_risk_mutation_keeps_two_stages(self):
         self.assertEqual(self.plan(read_only=False)["stages"],["ANALYSIS","EVIDENCE"])
+
+    def test_explicit_uncertainty_levels_recovered_from_pr201(self):
+        for level, count in (("LOW",1),("MEDIUM",3),("HIGH",4)):
+            with self.subTest(level=level):
+                result=self.plan(uncertainty_level=level,minimum_stage_seconds=10,
+                                 available_seconds=60)
+                self.assertEqual(len(result["stages"]),count)
+                self.assertEqual(result["minimumSeconds"],count*10)
+                self.assertEqual(result["mandatoryChecks"],["CI"])
+        self.assertEqual(self.plan(public_contract=True,uncertainty_level="LOW")["stages"],
+                         ["DESIGN","INDEPENDENT_REVIEW","EDGE_CASE_REVIEW","EVIDENCE"])
+
+    def test_explicit_uncertainty_never_weakens_existing_risk_or_authority(self):
+        self.assertEqual(len(self.plan(uncertain=True,uncertainty_level="LOW",
+                                       cross_module=True)["stages"]),4)
+        self.assertEqual(self.plan(uncertainty_level="HIGH",minimum_stage_seconds=10,
+                                   available_seconds=39)["action"],"PRESERVE_AND_RESUME")
+        self.assertEqual(self.plan(uncertainty_level="HIGH",authorized=False)["action"],
+                         "REVIEW_AUTHORIZATION")
+        for value in ("UNKNOWN",True,1,[],{}):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.plan(uncertainty_level=value)
