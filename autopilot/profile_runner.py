@@ -57,7 +57,8 @@ def _profile_commit_message(task, claim_revision):
 
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                      execute=False, versions=4, works=12, tasks=12, commits=8,
-                     commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None):
+                     commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
+                     expected_state_identity=None):
     """Choose one unit and optionally perform an explicitly authorized local effect.
 
     The worktree lock is shared with the legacy runner. Every durable change
@@ -75,7 +76,8 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
     path = Path(checkpoint).absolute()
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
     with exclusive_file_lock(git_dir / "autopilot-run"):
-        identity = _check_state_location(worktree, path.parent)
+        identity = _check_state_location(worktree, path.parent,
+                                         expected_identity=expected_state_identity)
         if identity is None:
             raise ValueError("Expected existing private checkpoint directory")
         cp, ref = _private_scope(worktree, path, repository, expected_identity=identity)
@@ -83,12 +85,14 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         if changes(worktree):
             raise RuntimeError("Dirty worktree requires reconciliation")
         emit("PLAN", "Select next authorized profile task from current HEAD and checkpoint")
+        _check_state_location(worktree, path.parent, expected_identity=identity)
         decision = select_profile_step(path, roadmap=roadmap, repair_ids=repair_ids,
             observed_head=head, observed_at=clock(), versions=versions,
             works=works, tasks=tasks, commits=commits)
         if not execute or decision["action"] != "EXECUTE":
             status = "WAIT" if decision["action"] in {"VERIFY_REMOTE", "RECONCILE_ACTIVE", "RECONCILE_HEAD", "VERIFY_EXISTING"} else "OK"
             emit(status, "Observed selector decision: " + decision["action"] + "; no executor invoked")
+            _check_state_location(worktree, path.parent, expected_identity=identity)
             return decision
         cp, current_ref = _private_scope(worktree, path, repository, expected_identity=identity)
         revision = cp.get("checkpointRevision", 0)
@@ -163,6 +167,9 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                     "budget": released["timeBudget"],
                     "checkpointRevision": released["checkpointRevision"],
                     "commitTimeoutSeconds": 0}
+        _check_state_location(worktree, path.parent, expected_identity=identity)
+        if load_checkpoint_file(path) != claimed:
+            raise RuntimeError("Claim changed before executor invocation")
         token = _EXECUTOR_TIMEOUT.set(remaining)
         def local_wait(event):
             if report is None:

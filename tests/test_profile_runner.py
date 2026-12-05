@@ -278,3 +278,17 @@ class ProfileRunnerTests(unittest.TestCase):
         original = load_checkpoint_file(backup / "checkpoint.json")
         self.assertEqual(original["tasks"][0]["state"], "ACTIVE")
 
+
+    def test_reporting_cannot_replace_directory_before_executor_invocation(self):
+        import shutil
+        backup=self.state.with_name("original-state")
+        def report(status,detail,when):
+            if status=="WAIT_INTENT":
+                self.state.rename(backup)
+                shutil.copytree(backup,self.state)
+        with patch("autopilot.profile_runner.invoke") as invoked:
+            with self.assertRaisesRegex(ValueError,"replaced"):
+                self.call(execute=True,report=report)
+            invoked.assert_not_called()
+        self.assertEqual(git(self.worktree,"rev-parse","HEAD"),self.head)
+        self.assertEqual(load_checkpoint_file(backup/"checkpoint.json")["tasks"][0]["state"],"ACTIVE")
