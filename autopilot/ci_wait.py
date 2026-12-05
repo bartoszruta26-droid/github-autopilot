@@ -58,7 +58,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     state={"schema":"CI-WAIT-1",**scope,"checks":0,"budget":dict(budget),
            "state":"WAIT_CI","reason":"INITIAL","nextAction":"RECHECK_CI",
            "nextCheckAt":None,"workflows":[], "consecutiveObservationFailures":0,
-           "waitStartedAt":budget["lastObservedAt"]}
+           "waitStartedAt":budget["lastObservedAt"],"pendingRetryAfterSeconds":0}
     if resume is not None:
         if (not isinstance(resume,dict) or resume.get("schema")!="CI-WAIT-1"
                 or any(resume.get(k)!=v for k,v in scope.items())
@@ -86,6 +86,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         state["nextCheckAt"]=resume.get("nextCheckAt")
         if state["nextCheckAt"] is not None:
             _instant(state["nextCheckAt"])
+        pending_delay=resume.get("pendingRetryAfterSeconds",0)
+        if (type(pending_delay) is not int or not 0<=pending_delay<=86400
+                or pending_delay and state["nextCheckAt"] is not None):
+            raise ValueError("Invalid pending Retry-After observation")
+        state["pendingRetryAfterSeconds"]=pending_delay
 
     def save(status,reason,action,next_at=None):
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
@@ -110,6 +115,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
 
     while True:
         seconds,reason=remaining()
+        if state["pendingRetryAfterSeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
+            # The first valid observation after receipt is conservative: never
+            # derive a deadline from a timestamp preceding the rate-limit response.
+            next_at=(_instant(state["budget"]["lastObservedAt"])+timedelta(
+                seconds=state["pendingRetryAfterSeconds"])).isoformat()
+            state["pendingRetryAfterSeconds"]=0
+            save("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
         if not seconds:
             return pending(reason)
         if state["consecutiveObservationFailures"]>=3:
@@ -191,7 +203,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                    for row in result["workflows"]):
                 return save("CI_FAIL","REQUIRED_CI_FAILED_OR_INTERRUPTED","INSPECT_LOGS")
         except RetryAfter as exc:
-            delay=max(delay,exc.seconds)
+            # Persist the observed delay before obtaining another clock reading.
+            # A missing/regressed clock must not erase the provider embargo.
+            state["pendingRetryAfterSeconds"]=max(delay,exc.seconds)
+            save("WAIT_CI","RETRY_AFTER_CLOCK_PENDING","RECHECK_CI")
+            continue
         except (OSError,TimeoutError):
             state["consecutiveObservationFailures"]+=1
             if state["consecutiveObservationFailures"]>=3:

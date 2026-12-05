@@ -101,6 +101,36 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["state"],"CI_PASS")
         self.assertEqual(clock.delays,[45])
 
+    def test_rate_limit_survives_missing_clock_and_resume(self):
+        from autopilot.ci_wait import RetryAfter
+        clock=Clock()
+        missing=[False]
+        calls=[]
+        def stamp():
+            return None if missing[0] else clock.stamp()
+        def read(timeout):
+            calls.append(clock.stamp())
+            missing[0]=True
+            raise RetryAfter(45)
+        initial,_,_=self.execute([],clock=stamp,sleep=clock.sleep,observe=read)
+        self.assertEqual(initial["state"],"PENDING_CI")
+        self.assertEqual(initial["reason"],"OBSERVE_CLOCK")
+        self.assertEqual(initial["pendingRetryAfterSeconds"],45)
+        self.assertIsNone(initial["nextCheckAt"])
+        self.assertEqual(len(calls),1)
+        missing[0]=False
+        clock.now+=timedelta(seconds=1)
+        def verify(timeout):
+            calls.append(clock.stamp())
+            return observation()
+        result,_,_=self.execute([],clock=stamp,sleep=clock.sleep,observe=verify,resume=initial)
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual(clock.delays,[45])
+        self.assertEqual(result["checks"],2)
+        self.assertEqual(result["pendingRetryAfterSeconds"],0)
+        self.assertEqual(result["budget"]["deadlineAt"],initial["budget"]["deadlineAt"])
+        self.assertEqual((datetime.fromisoformat(calls[1])-datetime.fromisoformat(calls[0])).total_seconds(),46)
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")
