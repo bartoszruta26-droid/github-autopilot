@@ -109,12 +109,37 @@ def _finite_float(value):
     return number
 
 
+def _bounded_json_depth(text):
+    """Bound nesting before parsing, ignoring brackets inside JSON strings."""
+    depth=0
+    quoted=False
+    escaped=False
+    for char in text:
+        if quoted:
+            if escaped:
+                escaped=False
+            elif char=="\\":
+                escaped=True
+            elif char=='"':
+                quoted=False
+        elif char=='"':
+            quoted=True
+        elif char in "[{":
+            depth+=1
+            _require(depth<=128,"excessive JSON nesting")
+        elif char in "]}":
+            depth-=1
+            _require(depth>=0,"unbalanced JSON nesting")
+
+
 def read_json(path, limit=2*1024*1024):
     """Read one bounded stable regular-file snapshot before strict parsing."""
     _require(type(limit) is int and 1<=limit<=2*1024*1024,"report size limit")
     _,raw=_digest(path,max_bytes=limit,collect=True)
+    text=raw.decode("utf-8",errors="strict")
+    _bounded_json_depth(text)
     try:
-        return json.loads(raw,object_pairs_hook=_unique_pairs,
+        return json.loads(text,object_pairs_hook=_unique_pairs,
                           parse_constant=_invalid_constant,parse_float=_finite_float)
     except RecursionError as exc:
         raise ValueError("Invalid native evidence: excessive JSON nesting") from exc
