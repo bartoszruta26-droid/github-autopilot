@@ -153,3 +153,32 @@ class ProfileRunnerTests(unittest.TestCase):
         self.assertEqual(cp["tasks"][0]["state"],"READY")
         self.assertNotIn("operationKey",cp["tasks"][0])
         self.assertEqual(cp["tasks"][0].get("attempts",0),0)
+
+    def test_expiry_after_claim_before_invoke_releases_clean_claim(self):
+        from types import SimpleNamespace
+        monotonic=iter((0,0,3))
+        with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=monotonic.__next__)), \
+                patch("autopilot.profile_runner.invoke") as invoked:
+            result=self.call(execute=True,commit_seconds=2)
+            invoked.assert_not_called()
+        self.assertEqual(result["action"],"RETRY_ADMISSION")
+        self.assertFalse(result["terminal"])
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["tasks"][0]["state"],"READY")
+        self.assertEqual(cp["tasks"][0]["attempts"],1)
+        self.assertTrue(cp["tasks"][0]["operationKey"].startswith("profile:"))
+        self.assertEqual(cp["head"],self.head)
+        self.assertEqual(cp["checkpointRevision"],result["checkpointRevision"])
+
+    def test_expiry_after_claim_with_changed_worktree_keeps_active(self):
+        from types import SimpleNamespace
+        def report(status,detail,when):
+            if status=="WAIT_INTENT":
+                (self.worktree/"README.md").write_text("unexpected\n")
+        monotonic=iter((0,0,3))
+        with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=monotonic.__next__)), \
+                patch("autopilot.profile_runner.invoke") as invoked:
+            with self.assertRaises(RuntimeError):
+                self.call(execute=True,commit_seconds=2,report=report)
+            invoked.assert_not_called()
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"ACTIVE")
