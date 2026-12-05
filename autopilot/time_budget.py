@@ -70,3 +70,59 @@ def observe_budget(budget, observed_at, *, reserve_seconds=0):
             "elapsedSeconds": math.floor((current - start).total_seconds()),
             "remainingSeconds": max(0, math.floor(remaining)),
             "overrunSeconds": max(0, math.ceil(-remaining))}
+
+
+DEFAULT_COMMAND_MINUTES = 32
+DEFAULT_COMMIT_SECONDS = 180
+
+
+def command_budget(observed_at, *, command_started_at=None, saved_budget=None,
+                   minutes=None, until=None, count_only=False):
+    """Resolve the default run policy from real observations, not a host timer.
+
+    command_started_at must be a trusted host receipt time. If unavailable,
+    the first clock observation is explicitly a proxy, not the receipt time.
+    Resume preserves the original deadline and rejects competing overrides.
+    """
+    if type(count_only) is not bool:
+        raise ValueError("Explicit count-only preference required")
+    if count_only:
+        if saved_budget is not None or minutes is not None or until is not None:
+            raise ValueError("Count-only cannot erase or override a timed budget")
+        return {"state": "COUNT", "budget": None, "startSource": None}
+    if saved_budget is not None:
+        validate_budget(saved_budget)
+        if minutes is not None or until is not None:
+            raise ValueError("Resume must preserve the original deadline")
+        if command_started_at is not None and _instant(command_started_at) != _instant(saved_budget["startedAt"]):
+            raise ValueError("Resume command identity disagrees with saved start")
+        return {**observe_budget(saved_budget, observed_at), "startSource": "SAVED"}
+    if minutes is not None and until is not None:
+        raise ValueError("Specify only one explicit time bound")
+    start = command_started_at if command_started_at is not None else observed_at
+    if start is None:
+        return {"state": "OBSERVE_CLOCK", "budget": None, "startSource": None,
+                "elapsedSeconds": None, "remainingSeconds": None, "overrunSeconds": None}
+    source = "COMMAND_RECEIPT" if command_started_at is not None else "FIRST_OBSERVATION"
+    budget = start_budget(start, minutes=(DEFAULT_COMMAND_MINUTES if minutes is None and until is None else minutes),
+                          until=until)
+    return {**observe_budget(budget, observed_at), "startSource": source}
+
+
+def commit_admission(budget, observed_at, *, estimated_seconds=None,
+                     reserve_seconds=0, per_commit_seconds=DEFAULT_COMMIT_SECONDS):
+    """Advisory budget for a new commit; never starts or cancels an operation."""
+    if type(per_commit_seconds) is not int or not 1 <= per_commit_seconds <= MAX_SECONDS:
+        raise ValueError("Invalid per-commit budget")
+    if estimated_seconds is not None and (type(estimated_seconds) is not int
+            or not 1 <= estimated_seconds <= MAX_SECONDS):
+        raise ValueError("Invalid commit estimate")
+    observation = observe_budget(budget, observed_at, reserve_seconds=reserve_seconds)
+    remaining = observation["remainingSeconds"]
+    available = min(per_commit_seconds, max(0, remaining-reserve_seconds)) if remaining is not None else 0
+    ready = observation["state"] == "RUNNING" and available > 0 and (
+        estimated_seconds is None or estimated_seconds <= available)
+    return {**observation, "admit": ready,
+            "timeoutSeconds": available if ready else 0,
+            "reason": "READY" if ready else ("COMMIT_DOES_NOT_FIT" if observation["state"] == "RUNNING"
+                       else observation["state"])}
