@@ -58,10 +58,34 @@ jobs:
             python -m unittest discover -s tests -p "$suite" -v
           done
       - name: Measure synthetic immutable read planner (local only)
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        timeout-minutes: 2
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
           python -m autopilot.performance_benchmark --source-sha "$(git rev-parse HEAD)" --repeats 7 > .autopilot-state/performance-benchmark.json
           python -c 'import json; d=json.load(open(".autopilot-state/performance-benchmark.json")); assert d["observation"]=="SYNTHETIC" and len(d["reports"])==3 and len(d["validationComparisons"])==5 and all(r["equivalent"] and r["hostSpeedup"] is None and r["providerCallSavings"] is None for r in d["reports"]+d["validationComparisons"])'
+      - name: Verify synthetic benchmark provenance and result shape
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from autopilot.performance_benchmark import validate_ci_report
+          root = Path(".autopilot-state")
+          validate_ci_report(json.loads((root / "performance-benchmark.json").read_text()),
+                             json.loads((root / "source-provenance.json").read_text()),
+                             head_sha=os.environ["EXPECTED_SOURCE_SHA"],
+                             tree_sha=subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip(),
+                             run_id=int(os.environ["GITHUB_RUN_ID"]),
+                             run_attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                             job=os.environ["GITHUB_JOB"],repeats=7)
+          PY
       - name: Install audio test dependencies (ephemeral CI runner)
         timeout-minutes: 14
         run: |

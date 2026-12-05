@@ -71,3 +71,41 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(len(result["samples"]["uncached"]),3)
             self.assertIsNone(result["hostSpeedup"])
             self.assertIsNone(result["providerCallSavings"])
+
+    def test_ci_report_provenance_and_all_cohorts(self):
+        import contextlib,copy,io,json
+        from autopilot.performance_benchmark import main,validate_ci_report
+        buffer=io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            self.assertEqual(main(["--source-sha","a"*40,"--repeats","3"]),0)
+        report=json.loads(buffer.getvalue())
+        receipt={"headSha":"a"*40,"treeSha":"b"*40,"runId":42,
+                 "runAttempt":1,"job":"verify"}
+        expected=dict(head_sha="a"*40,tree_sha="b"*40,run_id=42,
+                      run_attempt=1,job="verify",repeats=3)
+        validate_ci_report(report,receipt,**expected)
+        for key,value in (("headSha","c"*40),("treeSha","c"*40),
+                          ("runId",43),("runAttempt",True),("job","other")):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_ci_report(report,dict(receipt,**{key:value}),**expected)
+        for group,index,field,value in (
+                ("reports",0,"requested",9),("reports",0,"equivalent",1),
+                ("reports",0,"sourceSha","c"*40),
+                ("validationComparisons",4,"hostSpeedup",2),
+                ("validationComparisons",2,"repeats",True),
+                ("validationComparisons",3,"providerCallSavings",0)):
+            bad=copy.deepcopy(report)
+            bad[group][index][field]=value
+            with self.subTest(group=group,field=field),self.assertRaises(ValueError):
+                validate_ci_report(bad,receipt,**expected)
+        for field,value in (("wallNs",0),("sourceSha","c"*40),
+                            ("observation","HOST"),("metrics",None)):
+            bad=copy.deepcopy(report)
+            bad["validationComparisons"][0]["samples"]["memoized"][0][field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                validate_ci_report(bad,receipt,**expected)
+        bad=copy.deepcopy(report)
+        bad["reports"][0]["samples"]["candidate"][0]=copy.deepcopy(
+            bad["reports"][0]["samples"]["reference"][0])
+        with self.assertRaises(ValueError):
+            validate_ci_report(bad,receipt,**expected)

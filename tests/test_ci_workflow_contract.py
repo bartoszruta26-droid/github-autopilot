@@ -185,3 +185,19 @@ class MeasuredPerformanceContractTests(unittest.TestCase):
         self.assertIn('d["observation"]=="SYNTHETIC"',segment)
         self.assertIn('len(d["validationComparisons"])==5',segment)
         self.assertNotIn("continue-on-error",segment)
+
+    def test_synthetic_benchmark_provenance_is_bound_before_audio_install(self):
+        verify=WORKFLOW.read_text(encoding="utf-8").split("\n  bwe-cpu:",1)[0]
+        start=verify.index("- name: Measure synthetic immutable read planner")
+        check=verify.index("- name: Verify synthetic benchmark provenance")
+        end=verify.index("- name: Install audio test dependencies")
+        self.assertLess(start,check)
+        self.assertLess(check,end)
+        for step in (verify[start:check],verify[check:end]):
+            self.assertIn('test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE_SHA"',step)
+            self.assertIn("timeout-minutes: 2",step)
+            self.assertNotIn("continue-on-error",step)
+        for marker in ("validate_ci_report(", "source-provenance.json",
+                       "HEAD^{tree}", "GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT",
+                       "GITHUB_JOB","repeats=7"):
+            self.assertIn(marker,verify[check:end])

@@ -103,6 +103,67 @@ def benchmark_validation_reuse(*,source_sha,work_count,unique_count,repeats=7,au
             "hostSpeedup":None,"providerCallSavings":None}
 
 
+def validate_ci_report(report, provenance, *, head_sha, tree_sha, run_id, run_attempt, job, repeats=7):
+    """Validate local benchmark evidence against independently observed CI identity.
+
+    This does not establish host acceleration, provider savings or authorization.
+    """
+    from autopilot.native_evidence import validate_provenance
+    validate_provenance(provenance,head_sha=head_sha,tree_sha=tree_sha,
+                        run_id=run_id,run_attempt=run_attempt,job=job)
+    if type(repeats) is not int or not 3<=repeats<=100:
+        raise ValueError("Invalid expected repeat count")
+    if (not isinstance(report,dict) or type(report.get("schemaVersion")) is not int
+            or report["schemaVersion"]!=1 or report.get("observation")!="SYNTHETIC"
+            or report.get("sourceSha")!=head_sha):
+        raise ValueError("Invalid benchmark report identity")
+    seen_runs=set()
+    seen_receipts=set()
+    groups=(("reports",((3,3),(9,3),(27,3)),("reference","candidate")),
+            ("validationComparisons",((3,3),(9,3),(27,3),(27,27),(270,27)),
+             ("uncached","memoized")))
+    for group,dimensions,methods in groups:
+        rows=report.get(group)
+        if not isinstance(rows,list) or len(rows)!=len(dimensions):
+            raise ValueError("Incomplete benchmark cohort")
+        for row,(requested,unique) in zip(rows,dimensions):
+            if (not isinstance(row,dict) or row.get("observation")!="SYNTHETIC"
+                    or row.get("sourceSha")!=head_sha or row.get("equivalent") is not True
+                    or any(type(row.get(k)) is not int or row[k]!=v
+                           for k,v in (("requested",requested),("unique",unique),("repeats",repeats)))
+                    or any(k not in row or row[k] is not None
+                           for k in ("hostSpeedup","providerCallSavings"))):
+                raise ValueError("Invalid benchmark workload evidence")
+            samples=row.get("samples")
+            summary=row.get("summary")
+            if (not isinstance(samples,dict) or set(samples)!=set(methods)
+                    or not isinstance(summary,dict) or set(summary)!=set(methods)):
+                raise ValueError("Incomplete benchmark method coverage")
+            workload=row.get("workload")
+            if not isinstance(workload,str):
+                raise ValueError("Missing workload identity")
+            environment=None
+            for method in methods:
+                cohort=samples[method]
+                if not isinstance(cohort,list) or len(cohort)!=repeats:
+                    raise ValueError("Incomplete benchmark samples")
+                computed=summarize_samples(cohort,authorized=True)
+                if (computed!=summary[method] or computed["sourceSha"]!=head_sha
+                        or computed["workload"]!=workload or computed["observation"]!="SYNTHETIC"):
+                    raise ValueError("Benchmark summary mismatch")
+                if environment is not None and environment!=computed["environment"]:
+                    raise ValueError("Incomparable benchmark environments")
+                environment=computed["environment"]
+                for sample in cohort:
+                    if (sample["wallNs"] is None or sample["metrics"]["verifiedUnits"]!=1
+                            or sample["metrics"]["regressions"]!=0
+                            or sample["run"] in seen_runs or sample["receipt"] in seen_receipts):
+                        raise ValueError("Unverified or duplicate benchmark sample")
+                    seen_runs.add(sample["run"])
+                    seen_receipts.add(sample["receipt"])
+    return True
+
+
 def main(argv=None):
     """Print a machine-readable local report; no service or external action."""
     import argparse
