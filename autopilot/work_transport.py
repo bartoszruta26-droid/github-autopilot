@@ -182,6 +182,9 @@ class WorkCoordinator:
             if current_head != intent["head"]:
                 raise Conflict("Repository head changed after reservation")
             adapter = self._adapter(intent)
+            # HEAD observation may block while authorization changes. Recheck
+            # before launch; the final clock gate still follows authorization.
+            _authorized(self.authorize, "dispatch", intent)
             admit()
             receipt = adapter.launch(deepcopy(intent))
             if receipt is not None:
