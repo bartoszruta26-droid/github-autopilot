@@ -4,6 +4,9 @@ The caller authenticates observations and grants. This module has no network,
 secret store, permission API, automatic installation or execution mechanism.
 """
 import re
+import hashlib
+import json
+from copy import deepcopy
 from autopilot.time_budget import _instant
 
 PROTOCOL = "APAPP/1"
@@ -123,3 +126,128 @@ def discover(rows, grant, *, session, observed_at, authenticated):
             "contract": cap["contract"], "evidenceId": cap["evidenceId"],
             "discoveryEvidenceId": row["evidenceId"], "observedAt": now.isoformat(),
             "expiresAt": min(expiry, _instant(row["expiresAt"])).isoformat()}
+
+
+# A deliberately small scalar contract vocabulary; no arbitrary commands,
+# executable expressions, paths or implied permission grants.
+_MAX_PAYLOAD = 16384
+_BINDING = _IDENTITIES + ("session", "revision", "protocolVersion", "capability",
+                         "scope", "operation", "contract", "operationKey")
+_COMMAND_FIELDS = set(_BINDING) | {"status", "commandId", "payload", "payloadSha256",
+    "contractSha256", "discoveryEvidenceId", "evidenceId", "observedAt", "expiresAt"}
+_RECEIPT_FIELDS = set(_BINDING) | {"commandId", "payloadSha256", "status",
+                                   "evidenceId", "observedAt"}
+
+
+def _canonical(value):
+    return json.dumps(value, ensure_ascii=True, sort_keys=True,
+                      separators=(",", ":"), allow_nan=False).encode("ascii")
+
+
+def _hash(value):
+    return hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def _payload(payload, contract, expected):
+    _shape(contract, {"id", "fields"})
+    fields = contract["fields"]
+    if contract["id"] != expected or not isinstance(fields, dict) or len(fields) > 32:
+        raise ValueError("Trusted input contract mismatch")
+    if not isinstance(payload, dict) or set(payload) != set(fields):
+        raise ValueError("Payload does not match exact contract fields")
+    for key, kind in fields.items():
+        if not _id(key) or kind not in ("string", "integer", "boolean"):
+            raise ValueError("Unsupported scalar contract field")
+        value = payload[key]
+        valid = ((kind == "string" and isinstance(value, str) and len(value) <= 1024
+                  and not any(ord(c) < 32 or ord(c) == 127 for c in value))
+                 or (kind == "integer" and type(value) is int and -(2**31) <= value < 2**31)
+                 or (kind == "boolean" and type(value) is bool))
+        if not valid:
+            raise ValueError("Payload field type or size mismatch")
+    if len(_canonical(payload)) > _MAX_PAYLOAD:
+        raise ValueError("Payload byte limit exceeded")
+
+
+def _command_id(command):
+    return _hash({k: command[k] for k in _BINDING +
+                  ("payloadSha256", "contractSha256")})
+
+
+def prepare_command(rows, grant, *, session, observed_at, authenticated,
+                    operation_key, payload, contract):
+    """Prepare a local handoff; contract must come from trusted pinned metadata.
+
+    The caller retains one stable operation key, checks idempotency and current
+    authorization before transport. No execution or connection is performed.
+    """
+    readiness = discover(rows, grant, session=session, observed_at=observed_at,
+                         authenticated=authenticated)
+    if readiness["status"] != "READY":
+        return readiness
+    if not _opaque(operation_key):
+        raise ValueError("Stable operation key required")
+    _payload(payload, contract, readiness["contract"])
+    command = dict(readiness, status="HANDOFF_READY", operationKey=operation_key,
+                   payload=deepcopy(payload), payloadSha256=_hash(payload),
+                   contractSha256=_hash(contract))
+    command["commandId"] = _command_id(command)
+    return command
+
+
+def _validate_command(command):
+    _shape(command, _COMMAND_FIELDS)
+    _identity(command)
+    if (command["status"] != "HANDOFF_READY" or command["protocolVersion"] != PROTOCOL
+            or not _opaque(command["operationKey"])
+            or command["operation"] not in ("read", "write")
+            or any(not _id(command[k]) for k in ("capability", "scope", "contract"))
+            or any(not _opaque(command[k]) for k in ("evidenceId", "discoveryEvidenceId"))
+            or any(not isinstance(command[k], str) or not re.fullmatch(r"[a-f0-9]{64}", command[k])
+                   for k in ("commandId", "payloadSha256", "contractSha256"))):
+        raise ValueError("Invalid handoff identity")
+    payload = command["payload"]
+    if (not isinstance(payload, dict) or len(payload) > 32
+            or any(not _id(k) or type(v) not in (str, int, bool) for k, v in payload.items())
+            or len(_canonical(payload)) > _MAX_PAYLOAD
+            or _hash(payload) != command["payloadSha256"]
+            or _command_id(command) != command["commandId"]
+            or _instant(command["observedAt"]) >= _instant(command["expiresAt"])):
+        raise ValueError("Handoff content or interval changed")
+
+
+def verify_receipt(command, receipt, *, authenticated, independent_readback,
+                   readback_evidence, observed_at):
+    """Classify a supplied observation; never infer or prove a remote effect.
+
+    The retained command must be the actual original handoff. Authentication
+    and independent readback are caller-observed facts, not signatures.
+    """
+    _validate_command(command)
+    _shape(receipt, _RECEIPT_FIELDS)
+    if type(authenticated) is not bool or type(independent_readback) is not bool:
+        raise ValueError("Explicit verification observations required")
+
+    def reconcile(reason):
+        return {"status": "RECONCILE", "reason": reason, "commandId": command["commandId"]}
+
+    if not authenticated:
+        return reconcile("RECEIPT_AUTHENTICATION_UNCONFIRMED")
+    if any(receipt[k] != command[k] or type(receipt[k]) is not type(command[k])
+           for k in _BINDING + ("commandId", "payloadSha256")):
+        return reconcile("RECEIPT_IDENTITY_MISMATCH")
+    if receipt["status"] not in ("SUCCESS", "UNKNOWN", "FAILED", "CANCELLED"):
+        raise ValueError("Unknown receipt status")
+    if not _opaque(receipt["evidenceId"]) or observed_at is None:
+        return reconcile("MISSING_OBSERVATION")
+    at, now = _instant(receipt["observedAt"]), _instant(observed_at)
+    if not _instant(command["observedAt"]) <= at <= now or at >= _instant(command["expiresAt"]):
+        return reconcile("RECEIPT_TIME_UNCONFIRMED")
+    if receipt["status"] != "SUCCESS":
+        return reconcile("EFFECT_UNCONFIRMED")
+    if (not independent_readback or not _opaque(readback_evidence)
+            or readback_evidence in (receipt["evidenceId"], command["evidenceId"],
+                                    command["discoveryEvidenceId"])):
+        return reconcile("INDEPENDENT_READBACK_REQUIRED")
+    return {"status": "VERIFIED", "commandId": command["commandId"],
+            "receiptEvidenceId": receipt["evidenceId"], "readbackEvidenceId": readback_evidence}
