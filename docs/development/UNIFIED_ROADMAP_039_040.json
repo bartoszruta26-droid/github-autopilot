@@ -57,7 +57,7 @@
           "id": "AP-170",
           "title": "SMART-CACHE",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Cache tylko niezmiennych blobów według repo/SHA/ścieżki; nie buforować uprawnień, HEAD ani CI jako świeżego dowodu; test izolacji i unieważnienia.",
           "depends": [
@@ -67,7 +67,12 @@
             "AP-100/AP-101",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-4"
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "6995faf3e289800ddb42c4f32ee05f54f11c2150",
+            "71bc9514104ff925921948fe4d29c593bdd26057"
+          ],
+          "remainingAcceptance": "Integrate callback into a real authorized host/runner; measure actual remote read reductions."
         },
         {
           "id": "AP-171",
@@ -111,7 +116,7 @@
           "id": "AP-173",
           "title": "ANTI-STALL",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Kooperacyjne obserwacje 10/20/30/60/120/180 s; oddzielić brak postępu od nieznanego skutku; niezależny zegar wyłącznie u rzeczywistego wykonawcy; test sztucznego zegara i restartu.",
           "depends": [],
@@ -119,7 +124,12 @@
             "AP-007/AP-023",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-5"
+          "targetVersion": "0.43.3-5",
+          "candidateEvidence": [
+            "6995faf3e289800ddb42c4f32ee05f54f11c2150",
+            "71bc9514104ff925921948fe4d29c593bdd26057"
+          ],
+          "remainingAcceptance": "Integrate into actual runner/host observations; independently verify recovery and real latency; elapsed time does not reset the commit deadline."
         },
         {
           "id": "AP-174",

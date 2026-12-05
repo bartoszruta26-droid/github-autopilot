@@ -103,7 +103,8 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
     previous = _instant(last_observed_at)
     if not start <= progress <= previous:
         raise ValueError("Invalid wait observation order")
-    result = {"phase": "TIME_UNKNOWN", "idleSeconds": None,
+    result = {"phase": "TIME_UNKNOWN", "idleSeconds": None, "elapsedSeconds": None,
+              "idleLimitReached": None,
               "transportState": "UNKNOWN", "nextAction": "OBSERVE_CLOCK",
               "lastObservedAt": previous.isoformat(), "failureProven": False}
     if observed_at is None:
@@ -112,11 +113,11 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
     if current < previous:
         return {**result, "phase": "CLOCK_REGRESSED"}
     idle = int((current - progress).total_seconds())
-    result.update(idleSeconds=idle, lastObservedAt=current.isoformat())
+    result.update(idleSeconds=idle, elapsedSeconds=int((current - start).total_seconds()),
+                  idleLimitReached=idle >= 180 and not planned_wait,
+                  lastObservedAt=current.isoformat())
     if planned_wait:
         phase, action = "PLANNED_WAIT", "RESPECT_WAIT"
-    elif idle >= 180:
-        phase, action = "CHECKPOINT", "PRESERVE_AND_REVIEW"
     elif idle >= 120:
         phase, action = "CHECKPOINT", "PRESERVE_AND_REVIEW"
     elif idle >= 60:
@@ -131,8 +132,7 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
         phase, action = "ACTIVE", "OBSERVE_STATE"
     if write_pending and not planned_wait and idle >= 30:
         action = "RECONCILE_WRITE"
-    return {**result, "phase": phase, "nextAction": action,
-            "unitLimitReached": idle >= 180 and not planned_wait}
+    return {**result, "phase": phase, "nextAction": action}
 
 
 def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at,

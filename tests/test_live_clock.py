@@ -134,7 +134,7 @@ class StallDiagnosticTests(unittest.TestCase):
                 self.assertEqual(row["phase"], phase)
                 self.assertFalse(row["failureProven"])
                 self.assertEqual(row["transportState"], "UNKNOWN")
-                self.assertEqual(row["unitLimitReached"], elapsed >= 180)
+                self.assertEqual(row["idleLimitReached"], elapsed >= 180)
 
     def test_pending_write_requires_reconciliation_not_retry(self):
         for elapsed in (30, 60, 120, 180, 600):
@@ -147,6 +147,7 @@ class StallDiagnosticTests(unittest.TestCase):
 
     def test_unknown_regression_and_invalid_flags(self):
         self.assertEqual(self.observation(None)["phase"],"TIME_UNKNOWN")
+        self.assertIsNone(self.observation(None)["idleLimitReached"])
         self.assertEqual(self.observation(-1)["phase"],"CLOCK_REGRESSED")
         with self.assertRaises(ValueError):
             self.observation(20, planned_wait=1)
@@ -155,6 +156,8 @@ class StallDiagnosticTests(unittest.TestCase):
         row = self.observation(180,last_progress_at="2026-12-05T10:02:50Z",
                                last_observed_at="2026-12-05T10:02:50Z")
         self.assertEqual((row["idleSeconds"],row["phase"]),(10,"SLOW"))
+        self.assertEqual(row["elapsedSeconds"],180)
+        self.assertFalse(row["idleLimitReached"])
 
     def test_wait_heartbeat_carries_advisory_phase(self):
         from autopilot.live_clock import wait_heartbeat
