@@ -178,3 +178,16 @@ class BoundedDocumentsTests(unittest.TestCase):
         invalid[pos+4]^=1
         with self.assertRaises(ValueError):
             inspect_zip(bytes(invalid))
+
+    def test_preflight_historical_entry_limits_and_forged_count(self):
+        import struct
+        from unittest.mock import patch
+        raw=archive([("a",b"x"),("b",b"y")])
+        forged=bytearray(raw)
+        struct.pack_into("<HH",forged,len(forged)-22+8,1,1)
+        with patch("autopilot.bounded_documents.zipfile.ZipFile") as reader:
+            with self.assertRaises(ValueError):
+                inspect_zip(raw,limits=ArchiveLimits(entries=1))
+            with self.assertRaises(ValueError):
+                inspect_zip(bytes(forged))
+            reader.assert_not_called()
