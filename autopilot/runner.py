@@ -17,6 +17,7 @@ import contextvars
 from autopilot.concurrency import exclusive_file_lock, session_state_key
 from autopilot.time_budget import DEFAULT_COMMAND_MINUTES, DEFAULT_COMMIT_SECONDS, start_budget
 from autopilot.ci_wait import wait_for_ci
+from autopilot.live_clock import timestamp
 from autopilot.ci_diagnostics import diagnose_required_workflows
 
 _EXECUTOR_TIMEOUT = contextvars.ContextVar('executor_timeout', default=DEFAULT_COMMIT_SECONDS)
@@ -24,6 +25,17 @@ _EXECUTOR_TIMEOUT = contextvars.ContextVar('executor_timeout', default=DEFAULT_C
 
 def stamp():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def emit_ci_wait(event):
+    """Local stderr telemetry; keep stdout machine-readable."""
+    local = timestamp(event["observedAt"])["localTime"]
+    status = event["status"]
+    marker = {"WAIT_INTENT":"WAIT_INTENT","WAITING":"WAIT","WAIT_FINISHED":"WAIT_END"}[status]
+    detail = (" elapsed=" + str(event["waitingSeconds"]) + "s"
+              if "waitingSeconds" in event else "")
+    print(f"🤖 [AP] [{local}] [{marker}] [VERBOSE 4] GitHub CI{detail} "
+          f"[DEBUG 4] nextCheckAt={event['nextCheckAt']}", file=sys.stderr, flush=True)
 
 
 def git(cwd, *args):
@@ -323,7 +335,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                             requirements=ci_adapter.requirements, budget=ci_budget,
                             observe=lambda timeout: ci_adapter.observe(repo, ref, sha, bounded_timeout(timeout)),
                             read_ref=lambda timeout: read_ref(bounded_timeout(timeout)),
-                            clock=stamp, sleep=pause, persist=persist_ci)
+                            clock=stamp, sleep=pause, persist=persist_ci, on_wait=emit_ci_wait)
                         ci_budget = result['budget']
                         if result['state'] != 'CI_PASS':
                             raise CIUnresolved(result)

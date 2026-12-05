@@ -14,7 +14,7 @@ from autopilot.ci_wait import wait_for_ci
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.github_ci_reader import GitHubCIReader
 from autopilot.github_get import GHGet
-from autopilot.runner import stamp, write_json
+from autopilot.runner import stamp, write_json, emit_ci_wait
 from autopilot.time_budget import start_budget, validate_budget
 
 MAX_CHECKPOINT_BYTES=1024*1024
@@ -58,7 +58,7 @@ def _load(path):
 
 
 def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=False,
-                     clock=stamp, sleep=time.sleep, max_checks=None):
+                     clock=stamp, sleep=time.sleep, max_checks=None, on_wait=None):
     if not isinstance(reader,GitHubCIReader) or type(resume) is not bool:
         raise ValueError("Explicit scoped reader and resume choice required")
     if resume and minutes is not None:
@@ -102,7 +102,7 @@ def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=Fals
         return wait_for_ci(expected_head=head,expected_tree=tree,requirements=reader.requirements,
                            budget=budget,observe=lambda timeout:reader.observe(reader.repo,reader.ref,head,timeout),
                            read_ref=lambda timeout:reader.read_ref(reader.repo,reader.ref,timeout),
-                           clock=clock,sleep=sleep,persist=persist,max_checks=max_checks,resume=prior)
+                           clock=clock,sleep=sleep,persist=persist,max_checks=max_checks,resume=prior,on_wait=on_wait)
 
 
 def parse_requirements(items):
@@ -130,7 +130,7 @@ def main():
     transport=GHGet(repo=args.repo,ref=args.ref,executable=args.gh)
     reader=GitHubCIReader(repo=args.repo,ref=args.ref,requirements=requirements,event=args.event,get_json=transport)
     result=verify_published(reader,head=args.head,tree=args.tree,state_dir=args.state_dir,
-                            minutes=args.minutes,resume=args.resume)
+                            minutes=args.minutes,resume=args.resume,on_wait=emit_ci_wait)
     print(json.dumps(result,sort_keys=True,allow_nan=False))
     return 0 if result["state"]=="CI_PASS" else 2 if result["state"]=="PENDING_CI" else 1
 
