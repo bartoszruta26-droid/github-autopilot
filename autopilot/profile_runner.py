@@ -126,7 +126,25 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         emit("WAIT_INTENT", "Executor may block; no independent host heartbeat is guaranteed")
         remaining = int(deadline - time.monotonic())
         if remaining < 1:
-            raise RuntimeError("Executor admission expired; reconcile ACTIVE task")
+            # This process has not called invoke. Only release the claim if
+            # its durable identity and the clean worktree still agree.
+            _check_state_location(worktree, path.parent)
+            if (load_checkpoint_file(path) != claimed
+                    or git(worktree, "rev-parse", "HEAD") != head
+                    or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref
+                    or changes(worktree)):
+                raise RuntimeError("Executor admission expired; reconcile ACTIVE task")
+            released = advance_revision(claimed, claimed["checkpointRevision"])
+            row = next(item for item in released["tasks"] if item["id"] == task["id"])
+            row["state"] = "READY"
+            # Retain the operation key and spent claim attempt. No executor
+            # evidence or acceptance is invented, and no unknown effect is replayed.
+            save_checkpoint_file(released, path, expected_revision=claimed["checkpointRevision"])
+            emit("OK", "Unstarted clean claim released; original deadline retained")
+            return {**decision, "action": "RETRY_ADMISSION", "terminal": False,
+                    "budget": released["timeBudget"],
+                    "checkpointRevision": released["checkpointRevision"],
+                    "commitTimeoutSeconds": 0}
         token = _EXECUTOR_TIMEOUT.set(remaining)
         def local_wait(event):
             if report is None:
