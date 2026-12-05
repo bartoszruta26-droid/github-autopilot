@@ -646,7 +646,9 @@ class FastBootPackageTests(unittest.TestCase):
     def test_fast_boot_policy_is_consistent_across_core_entrypoints(self):
         for path in (ROOT / "skills/github-batch-operator/SKILL.md",
                      REFS / "host-execution-contract.md", REFS / "initialization.md",
-                     REFS / "integrations.md"):
+                     REFS / "integrations.md", REFS / "scheduled-bootstrap.md",
+                     REFS / "default-profile.md", ROOT.parent / "BOOTSTRAP.md",
+                     ROOT.parent / "CUSTOM_INSTRUCTIONS.md"):
             with self.subTest(path=path):
                 text = path.read_text(encoding="utf-8")
                 self.assertIn("FAST-BOOT-V1", text)

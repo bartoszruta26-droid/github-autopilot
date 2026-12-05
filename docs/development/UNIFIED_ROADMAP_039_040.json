@@ -43,7 +43,7 @@
           "id": "AP-169",
           "title": "FAST-BOOT",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Minimalny bootstrap: jedna obserwacja HEAD, wybór READY i pierwszy rzeczywisty krok; test porównawczy liczby wywołań i czasu, bez pomijania zgód.",
           "depends": [],
@@ -51,7 +51,12 @@
             "AP-133/AP-135",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-4"
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "cef4561852bdea95b61f6f130aff1c7997e92fa0",
+            "81ca8d858c921bc17c5a8d9a72b17c32d2733fc8"
+          ],
+          "remainingAcceptance": "Confirm actual host/runner integration and latency/call-count evidence; local planning and instruction candidate only."
         },
         {
           "id": "AP-170",
@@ -78,7 +83,7 @@
           "id": "AP-171",
           "title": "LAZY-LOADING",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Ładować wyłącznie profile potrzebne do konkretnej operacji; test minimalnej ścieżki i fallbacku.",
           "depends": [
@@ -88,7 +93,12 @@
             "AP-074/AP-103",
             "User liveness repair plan 2026-12-05"
           ],
-          "targetVersion": "0.43.3-4"
+          "targetVersion": "0.43.3-4",
+          "candidateEvidence": [
+            "cef4561852bdea95b61f6f130aff1c7997e92fa0",
+            "81ca8d858c921bc17c5a8d9a72b17c32d2733fc8"
+          ],
+          "remainingAcceptance": "Confirm actual host/runner integration and latency/call-count evidence; local planning and instruction candidate only."
         },
         {
           "id": "AP-172",
