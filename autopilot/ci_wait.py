@@ -86,6 +86,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         state["nextCheckAt"]=resume.get("nextCheckAt")
         if state["nextCheckAt"] is not None:
             _instant(state["nextCheckAt"])
+        failed_event=resume.get("waitTelemetryFailure")
+        if failed_event in ("WAIT_INTENT","WAITING","WAIT_FINISHED"):
+            state["waitTelemetryFailure"]=failed_event
+            failed_wait=resume.get("waitTelemetryNextCheckAt")
+            if isinstance(failed_wait,str):
+                _instant(failed_wait)
+                state["waitTelemetryNextCheckAt"]=failed_wait
 
     def save(status,reason,action,next_at=None):
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
@@ -108,6 +115,26 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     def pending(reason,next_at=None):
         return save("PENDING_CI",reason,"RECHECK_CI",next_at if next_at is not None else state["nextCheckAt"])
 
+    wait_reporting = on_wait
+
+    def can_report_wait():
+        return (wait_reporting is not None
+                and state.get("waitTelemetryNextCheckAt")!=state["nextCheckAt"])
+
+    def report_wait(event):
+        nonlocal wait_reporting
+        if not can_report_wait():
+            return
+        try:
+            wait_reporting(event)
+        except OSError:
+            # Delivery may already have occurred. Do not retry the notification
+            # or stop verification of the same authorized CI observation.
+            wait_reporting=None
+            state["waitTelemetryFailure"]=event["status"]
+            state["waitTelemetryNextCheckAt"]=state["nextCheckAt"]
+            save(state["state"],state["reason"],state["nextAction"],state["nextCheckAt"])
+
     while True:
         seconds,reason=remaining()
         if not seconds:
@@ -129,10 +156,19 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                 save("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
                 if on_wait is not None:
-                    on_wait({"status":"WAIT_INTENT","observedAt":now.isoformat(),
+                    report_wait({"status":"WAIT_INTENT","observedAt":now.isoformat(),
                              "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay})
                 while delay>0:
-                    chunk=min(60,delay) if on_wait is not None else delay
+                    if wait_reporting is None and state.get("waitTelemetryFailure"):
+                        available,why=remaining()
+                        if not available:
+                            return pending(why,state["nextCheckAt"])
+                        delay=max(0,math.ceil((target-_instant(state["budget"]["lastObservedAt"])).total_seconds()))
+                        if not delay:
+                            break
+                        if delay>=available:
+                            return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
+                    chunk=min(60,delay) if can_report_wait() else delay
                     chunk_start=_instant(state["budget"]["lastObservedAt"])
                     sleep(chunk)
                     # No busy spin if a timer returns without reaching its target.
@@ -143,12 +179,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     if actual<chunk_start+timedelta(seconds=chunk):
                         return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
                     if on_wait is not None and chunk==60 and actual<target:
-                        on_wait({"status":"WAITING","observedAt":actual.isoformat(),
+                        report_wait({"status":"WAITING","observedAt":actual.isoformat(),
                                  "nextCheckAt":state["nextCheckAt"],
                                  "waitingSeconds":int((actual-now).total_seconds())})
                     delay=max(0,math.ceil((target-actual).total_seconds()))
                 if on_wait is not None:
-                    on_wait({"status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
+                    report_wait({"status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
                              "nextCheckAt":state["nextCheckAt"]})
             state["nextCheckAt"]=None
 

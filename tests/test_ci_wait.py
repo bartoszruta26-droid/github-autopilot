@@ -199,3 +199,83 @@ class WaitTests(unittest.TestCase):
         result,_,_=self.execute([{}],sleep=lambda seconds:None,on_wait=events.append)
         self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
         self.assertEqual([e["status"] for e in events],["WAIT_INTENT"])
+
+    def test_wait_telemetry_transport_failure_does_not_stop_ci(self):
+        from autopilot.ci_wait import RetryAfter
+        for fail_at in ("WAIT_INTENT","WAITING","WAIT_FINISHED"):
+            with self.subTest(fail_at=fail_at):
+                calls, events = [], []
+                def read(timeout):
+                    calls.append(timeout)
+                    if len(calls)==1:
+                        raise RetryAfter(145)
+                    return observation()
+                def report(event):
+                    events.append(event["status"])
+                    if event["status"]==fail_at:
+                        raise OSError("telemetry unavailable")
+                result,clock,saved=self.execute([],observe=read,on_wait=report)
+                self.assertEqual(result["state"],"CI_PASS")
+                self.assertEqual(result["waitTelemetryFailure"],fail_at)
+                self.assertEqual(result["checks"],2)
+                self.assertEqual(len(calls),2)
+                self.assertEqual(events[-1],fail_at)
+                self.assertEqual(sum(clock.delays),145)
+                self.assertEqual(saved[-1],result)
+
+    def test_slow_failed_telemetry_never_spends_the_budget_twice(self):
+        clock=Clock()
+        calls=[]
+        def read(timeout):
+            calls.append(timeout)
+            return {}
+        def slow_report(event):
+            clock.now+=timedelta(minutes=32)
+            raise TimeoutError("report timed out")
+        result,_,saved=self.execute([],observe=read,clock=clock.stamp,
+                                    sleep=clock.sleep,on_wait=slow_report)
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["checks"],1)
+        self.assertEqual(result["waitTelemetryFailure"],"WAIT_INTENT")
+        self.assertEqual(len(calls),1)
+        self.assertEqual(clock.delays,[])
+        self.assertIsNotNone(result["nextCheckAt"])
+        self.assertEqual(saved[-1],result)
+
+    def test_resume_does_not_repeat_uncertain_telemetry_for_same_wait(self):
+        clock=Clock()
+        notifications=[]
+        def interrupted(event):
+            notifications.append(event["status"])
+            raise OSError("delivery outcome unknown")
+        initial,_,_=self.execute([{}],clock=clock.stamp,sleep=lambda _: None,
+                                   on_wait=interrupted)
+        self.assertEqual(initial["state"],"PENDING_CI")
+        self.assertEqual(initial["waitTelemetryFailure"],"WAIT_INTENT")
+
+        resumed,_,saved=self.execute([observation()],resume=initial,
+                                      clock=clock.stamp,sleep=clock.sleep,
+                                      on_wait=lambda event: notifications.append(event["status"]))
+        self.assertEqual(resumed["state"],"CI_PASS")
+        self.assertEqual(resumed["checks"],2)
+        self.assertEqual(notifications,["WAIT_INTENT"])
+        self.assertEqual(clock.delays,[15])
+        self.assertEqual(saved[-1],resumed)
+
+    def test_resume_can_report_a_different_wait_after_uncertain_delivery(self):
+        clock=Clock()
+        events=[]
+        def interrupted(event):
+            events.append((event["status"],event["nextCheckAt"]))
+            raise OSError("delivery outcome unknown")
+        initial,_,_=self.execute([{}],clock=clock.stamp,sleep=lambda _: None,
+                                   on_wait=interrupted)
+        result,_,_=self.execute([{},observation()],resume=initial,
+                                 clock=clock.stamp,sleep=clock.sleep,
+                                 on_wait=lambda event: events.append((event["status"],event["nextCheckAt"])))
+        self.assertEqual(result["state"],"CI_PASS")
+        self.assertEqual([status for status,_ in events],
+                         ["WAIT_INTENT","WAIT_INTENT","WAIT_FINISHED"])
+        self.assertNotEqual(events[0][1],events[1][1])
+        self.assertEqual(events[1][1],events[2][1])
+        self.assertEqual(clock.delays,[15,30])
