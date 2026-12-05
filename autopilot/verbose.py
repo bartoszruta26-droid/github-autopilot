@@ -1,6 +1,6 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
-from autopilot.live_clock import timestamp, autopilot_marker
+from autopilot.live_clock import timestamp, message_prefix
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -140,12 +140,13 @@ def status_marker(status, *, ascii_only=False):
     return _STATUS_MARKERS[status][1 if ascii_only else 0]
 
 
-def message_marker(status=None, *, ascii_only=False):
-    """Stable identity on every message, with optional observed status."""
-    identity = autopilot_marker(ascii_only=ascii_only)
+def message_marker(status=None, *, ascii_only=False, observed_at=None):
+    """Prefix an announcement using the caller's actual clock observation."""
+    stamp = timestamp(observed_at)
+    prefix = message_prefix(stamp["localTime"], ascii_only=ascii_only)
     if status is None:
-        return identity
-    return identity + " " + status_marker(status, ascii_only=ascii_only)
+        return prefix
+    return prefix + " " + status_marker(status, ascii_only=True)
 
 
 def diagnostic_message(event, *, debug=None, ascii_only=False):
@@ -169,10 +170,8 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    identity = autopilot_marker(ascii_only=ascii_only)
-    prefix = identity if ascii_only else identity + " [AP]"
-    stamp = row["localTime"] or "TIME_UNKNOWN"
-    parts = [f"{prefix} [{stamp}] {status_marker(row['status'], ascii_only=True)}",
+    prefix = message_prefix(row["localTime"], ascii_only=ascii_only)
+    parts = [f"{prefix} {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
         parts.append(row["stage"])
