@@ -387,7 +387,9 @@ class StableRunObservationTests(unittest.TestCase):
                          "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED")
 
     def test_equal_invalid_timestamps_do_not_prove_stability(self):
-        for value in (None, "", " ", 42, True, "bad\nvalue", "bad\x7f"):
+        for value in (None, "", " ", 42, True, "bad\nvalue", "bad\x7f",
+                      "not-a-timestamp", "2026-02-30T00:00:00Z",
+                      "2026-12-04T10:00:00", "2026-12-04T10:00:00+99:00"):
             with self.subTest(value=value):
                 obs = self.observation()
                 obs["run"]["updated_at"] = value
