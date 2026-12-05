@@ -119,10 +119,10 @@ class TaskRegistryTests(unittest.TestCase):
         self.assertEqual(self.store.claim(other, q["taskKey"], worker_id="worker-a",
              expected_revision=0, observed_head="a"*40, authorized=True)["state"], "CLAIMED")
 
-    def test_atomic_claim_one_winner_with_3_6_12_local_workers(self):
+    def test_atomic_claim_one_winner_with_3_6_12_24_local_workers(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
-        for n in (3, 6, 12):
+        for n in (3, 6, 12, 24):
             with self.subTest(workers=n):
                 branch = "workers-" + str(n)
                 keys = [self.register(branch=branch, session_id="s-"+str(i),
@@ -144,6 +144,10 @@ class TaskRegistryTests(unittest.TestCase):
                     results = list(pool.map(contend, range(n)))
                 self.assertEqual(results.count("won"), 1)
                 self.assertEqual(results.count("conflict"), n-1)
+                observed=self.store.task(keys[0],task["taskKey"],worker_id="w-0",authorized=True)
+                self.assertEqual(observed["attempts"],1)
+                self.assertEqual(observed["state"],"CLAIMED")
+                self.assertEqual(observed["lease"]["generation"],1)
 
 class ClaimLifecycleTests(unittest.TestCase):
     setUp = SessionRegistryTests.setUp
