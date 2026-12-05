@@ -229,3 +229,36 @@ class ProfileRunnerTests(unittest.TestCase):
             self.assertEqual(self.call(execute=True)["action"],"VERIFY_REMOTE")
             invoked.assert_not_called()
         self.assertEqual(git(self.worktree,"rev-parse","HEAD"),head)
+
+    def test_existing_opaque_operation_key_is_not_exposed_in_commit_message(self):
+        cp=load_checkpoint_file(self.path)
+        cp["checkpointRevision"]=1
+        key="existing-private-operation-label"
+        cp["tasks"][0]["operationKey"]=key
+        save_checkpoint_file(cp,self.path,expected_revision=0)
+        def executor(prompt,cwd):
+            (cwd/"README.md").write_text("edit\n")
+            return {"summary":"edit","changed":True}
+        with patch("autopilot.profile_runner.invoke",side_effect=executor):
+            result=self.call(execute=True)
+        self.assertEqual(result["action"],"VERIFY_REMOTE")
+        message=git(self.worktree,"show","-s","--format=%B","HEAD")
+        self.assertNotIn(key,message)
+        self.assertIn("AutoPilot-Operation-SHA256:",message)
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["operationKey"],key)
+
+    def test_unrelated_child_commit_cannot_recover_active_task(self):
+        from autopilot.profile_recovery import recover_profile_commit
+        with patch("autopilot.profile_runner.invoke",side_effect=RuntimeError("interrupted")):
+            with self.assertRaises(RuntimeError):
+                self.call(execute=True)
+        active=load_checkpoint_file(self.path)
+        (self.worktree/"README.md").write_text("external edit\n")
+        git(self.worktree,"add","README.md")
+        git(self.worktree,"commit","-m","unrelated work")
+        with self.assertRaisesRegex(ValueError,"does not bind"):
+            recover_profile_commit(self.worktree,"o/r",self.path,
+                expected_commit=git(self.worktree,"rev-parse","HEAD"),
+                expected_operation_key=active["tasks"][0]["operationKey"],
+                observed_at=START,authorized=True)
+        self.assertEqual(load_checkpoint_file(self.path),active)
