@@ -4,6 +4,8 @@ No task creation, mutation, timer or host execution. A caller supplies the
 ordered roadmap, verified checkpoint, observed commit counts for this pass,
 and fresh clock. Keep all pass decisions under the same checkpoint lock.
 """
+import hashlib
+import json
 from autopilot.checkpoint import validate_checkpoint
 from autopilot.continuity import decide_run
 from autopilot.time_budget import observe_budget, commit_admission
@@ -31,14 +33,16 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
                       versions=DEFAULT_VERSIONS, works=DEFAULT_WORKS,
                       tasks=DEFAULT_TASKS, commits=DEFAULT_COMMITS,
                       reserve_seconds=10, blocked_tasks=(),
-                      confirmed_operations=()):
+                      confirmed_operations=(), pass_window=None):
     """Select one safe next action without resetting the command deadline.
 
     roadmap is an ordered list of (version, work, task ID) triples covering
     the existing checkpoint. Version and work labels must form contiguous
     groups; completed tasks are never selected. Count targets are admission
     bounds for a pass, not permission to create new work or skip a dependency.
-    An exhausted batch with remaining work is not COMPLETE.
+    An exhausted batch with remaining work is not COMPLETE. The caller must
+    persist passWindow under its existing checkpoint lock and supply it on
+    later observations of that pass; otherwise this is a fresh selection.
     """
     validate_checkpoint(checkpoint)
     _positive(pass_number,1000000)
@@ -112,6 +116,43 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
                 continue
             work_slots[key]=count+1
             selected.append(task)
+    # Bind the original membership to the command and roadmap; a completed
+    # version must not silently open a fifth slot during the same pass.
+    scope={"repository":checkpoint["repository"],"branch":checkpoint.get("branch"),
+           "sessionId":checkpoint.get("sessionId"),"passNumber":pass_number,
+           "startedAt":checkpoint["timeBudget"]["startedAt"],
+           "deadlineAt":checkpoint["timeBudget"]["deadlineAt"],
+           "bounds":[versions,works,tasks,commits],
+           "repairIds":sorted(repair_ids),
+           "roadmapSha256":hashlib.sha256(json.dumps(ordered,ensure_ascii=False,
+               separators=(",",":")).encode("utf-8")).hexdigest()}
+    if pass_window is not None:
+        if (not isinstance(pass_window,dict) or set(pass_window)!={"schema","scope","taskIds"}
+                or pass_window["schema"]!="PROFILE-PASS-WINDOW-1" or pass_window["scope"]!=scope):
+            raise ValueError("Pass window identity mismatch")
+        members=pass_window["taskIds"]
+        if (not isinstance(members,list) or any(not isinstance(k,str) or k not in by_id for k in members)
+                or len(members)!=len(set(members))):
+            raise ValueError("Invalid pass window members")
+        member_set=set(members)
+        if members!=[row[2] for row in ordered if row[2] in member_set]:
+            raise ValueError("Pass window order mismatch")
+        if phase=="REPAIR":
+            if not member_set<=set(repair_ids) or not set(repair_remaining)<=member_set:
+                raise ValueError("Repair window omits unresolved repairs")
+        else:
+            groups={}
+            for version,work,task in ordered:
+                if task in member_set:
+                    group=groups.setdefault(version,{})
+                    group[work]=group.get(work,0)+1
+            if len(groups)>versions or any(len(group)>works or any(n>tasks for n in group.values())
+                                           for group in groups.values()):
+                raise ValueError("Pass window exceeds profile bounds")
+    else:
+        members=list(selected)
+    window={"schema":"PROFILE-PASS-WINDOW-1","scope":scope,"taskIds":list(members)}
+    selected=[key for key in members if by_id[key]["state"]!="DONE"]
     selected_set=set(selected)
     excluded=set(by_id)-selected_set
     capped={key for key in selected if commit_counts.get(key,0)>=commits}
@@ -130,6 +171,8 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
             action="COMPLETE"
         elif phase=="REPAIR" and not repair_remaining:
             action="NEXT_PASS"
+        elif phase=="DEVELOPMENT" and not selected:
+            action="NEXT_PASS"
         elif capped and selected_set<=capped:
             action="NEXT_PASS" if phase=="DEVELOPMENT" else "REVIEW_REPAIR_BLOCKERS"
         else:
@@ -141,4 +184,4 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
             "repairRemaining":repair_remaining,"cappedTaskIds":sorted(capped),
             "nextPassNumber":pass_number+1 if action=="NEXT_PASS" else None,
             "budget":observation["budget"],"commitTimeoutSeconds":admission["timeoutSeconds"] if action=="EXECUTE" else 0,
-            "reportAfterCommit":True,"profile":"DEFAULT-PROFILE-V2"}
+            "reportAfterCommit":True,"profile":"DEFAULT-PROFILE-V2", "passWindow":window}

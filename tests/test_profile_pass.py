@@ -71,3 +71,34 @@ class ProfilePassTests(unittest.TestCase):
                             observed_head=SHA,observed_at="2026-12-05T11:32:00+01:00")
         self.assertEqual(p["action"],"TIME_END")
         self.assertEqual(p["commitTimeoutSeconds"],0)
+
+    def test_persisted_window_does_not_slide_when_version_completed(self):
+        rows=[task("a"),task("b"),task("c"),task("d"),task("e")]
+        roadmap=[(str(i),"w",row["id"]) for i,row in enumerate(rows)]
+        first=self.pick(rows,roadmap)
+        self.assertEqual(first["passWindow"]["taskIds"],["a","b","c","d"])
+        rows[0]=task("a","DONE")
+        second=self.pick(rows,roadmap,pass_window=first["passWindow"])
+        self.assertEqual(second["selectedTaskIds"],["b","c","d"])
+        self.assertEqual(second["passWindow"],first["passWindow"])
+        rows[:4]=[task(key,"DONE") for key in ("a","b","c","d")]
+        end=self.pick(rows,roadmap,pass_window=first["passWindow"])
+        self.assertEqual(end["action"],"NEXT_PASS")
+        self.assertEqual(end["nextPassNumber"],3)
+        self.assertEqual(end["selectedTaskIds"],[])
+
+    def test_window_rejects_changed_bounds_and_unknown_members(self):
+        import copy
+        rows=[task("a"),task("b")]
+        roadmap=[("1","w","a"),("2","w","b")]
+        window=self.pick(rows,roadmap)["passWindow"]
+        with self.assertRaises(ValueError):
+            self.pick(rows,roadmap,versions=1,pass_window=window)
+        invalid=copy.deepcopy(window)
+        invalid["taskIds"].append("unknown")
+        with self.assertRaises(ValueError):
+            self.pick(rows,roadmap,pass_window=invalid)
+        invalid=copy.deepcopy(window)
+        invalid["taskIds"].reverse()
+        with self.assertRaises(ValueError):
+            self.pick(rows,roadmap,pass_window=invalid)
