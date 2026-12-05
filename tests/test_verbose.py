@@ -241,7 +241,8 @@ class MandatoryTimestampTests(unittest.TestCase):
                         event=debug_event(sequence=1,stage="READ",status="SUCCESS",
                             code="OBSERVED",attempted=True,attempt=1,observed_at=observed)
                         prefix="[AP]" if ascii_only else "🤖 [AP]"
-                        self.assertTrue(diagnostic_message(event,debug=level,ascii_only=ascii_only)
+                        self.assertTrue(diagnostic_message(event,debug=level,ascii_only=ascii_only,
+                                                           emitted_at=observed)
                                         .startswith(prefix+" ["+expected+"]"))
 
     def test_invalid_ascii_preference_still_rejected(self):
@@ -250,3 +251,13 @@ class MandatoryTimestampTests(unittest.TestCase):
         for value in (1,"yes",None):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 diagnostic_message(event,ascii_only=value)
+
+    def test_delayed_diagnostic_keeps_event_time_out_of_prefix(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        event = debug_event(sequence=1, stage="READ", status="SUCCESS", code="OBSERVED",
+                            attempted=True, attempt=1, observed_at="2026-10-25T00:30:00Z")
+        delayed = diagnostic_message(event, debug=4, emitted_at="2026-10-25T01:30:00Z")
+        self.assertTrue(delayed.startswith("🤖 [AP] [2026-10-25T02:30:00+01:00]"))
+        self.assertIn("observedAt=2026-10-25T00:30:00+00:00", delayed)
+        self.assertIn("localTime=2026-10-25T02:30:00+02:00", delayed)
+        self.assertTrue(diagnostic_message(event, debug=0).startswith("🤖 [AP] [TIME_UNKNOWN]"))

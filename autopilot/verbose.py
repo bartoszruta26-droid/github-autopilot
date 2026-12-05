@@ -149,11 +149,13 @@ def message_marker(status=None, *, ascii_only=False, observed_at=None):
     return prefix + " " + status_marker(status, ascii_only=True)
 
 
-def diagnostic_message(event, *, debug=None, ascii_only=False):
+def diagnostic_message(event, *, debug=None, ascii_only=False, emitted_at=None):
     """Render only validated diagnostic fields; never echo raw payloads.
 
     Filtering delivery is the caller's responsibility. Level 4 exposes all
-    validated fields independently of VERBOSE. Missing evidence stays UNKNOWN.
+    validated fields independently of VERBOSE. The caller supplies its fresh
+    emission clock separately from the event observation; a missing emission
+    clock stays TIME_UNKNOWN even for a historical event with known time.
     """
     level = reporting_levels(debug=debug)["debug"]
     if not isinstance(event, dict):
@@ -170,7 +172,7 @@ def diagnostic_message(event, *, debug=None, ascii_only=False):
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    prefix = message_prefix(row["localTime"], ascii_only=ascii_only)
+    prefix = message_prefix(timestamp(emitted_at)["localTime"], ascii_only=ascii_only)
     parts = [f"{prefix} {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
