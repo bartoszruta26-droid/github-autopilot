@@ -153,10 +153,14 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
     if result["marker"] is not None:
         elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
         marker = result["marker"]
-        prefix = "[AP]" if ascii_only else "🤖 [AP]"
+        # Use the canonical renderer without introducing a module import cycle.
+        from autopilot.verbose import two_line_message
+        detail = ("[WAIT] " + integration + " elapsed=" + str(elapsed)
+                  + "s transport=UNKNOWN phase=" + diagnostic["phase"]
+                  + " nextAction=" + diagnostic["nextAction"])
         marker.update(status="WAITING", integration=integration, waitingSeconds=elapsed,
                       transportState="UNKNOWN", diagnosticPhase=diagnostic["phase"],
-                      nextAction=diagnostic["nextAction"], text=(prefix + " [" + marker["localTime"]
-                      + "] [WAIT] " + integration + " elapsed=" + str(elapsed)
-                      + "s [DEBUG] transport=UNKNOWN phase=" + diagnostic["phase"]))
+                      nextAction=diagnostic["nextAction"],
+                      text=two_line_message("WAIT", detail, observed_at=observed_at,
+                                            ascii_only=ascii_only))
     return result
