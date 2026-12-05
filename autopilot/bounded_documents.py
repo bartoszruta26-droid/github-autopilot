@@ -58,7 +58,7 @@ def _central_entries(raw, limit):
         seen+=1
     if pos!=end or seen!=count:
         raise ValueError("Central directory count mismatch")
-    return seen
+    return seen,offset
 
 
 def _path(info):
@@ -73,7 +73,7 @@ def _path(info):
         raise ValueError("Nonportable ZIP component")
     return name,unicodedata.normalize("NFC",name).casefold()
 
-def _exact_payload(raw, info):
+def _local_payload(raw, info, boundary):
     """Hash the physical stored/deflated stream, not a truncated ZipExtFile prefix."""
     off=info.header_offset
     if not 0<=off<=len(raw)-30 or raw[off:off+4]!=b"PK\x03\x04":
@@ -84,8 +84,34 @@ def _exact_payload(raw, info):
     name_len,extra_len=struct.unpack_from("<HH",raw,off+26)
     start=off+30+name_len+extra_len
     end=start+info.compress_size
-    if not 0<=start<=end<=len(raw):
+    if not 0<=start<=end<=boundary<=len(raw):
         raise ValueError("Invalid physical ZIP payload bounds")
+    crc,compressed,expanded=struct.unpack_from("<III",raw,off+14)
+    expected=(info.CRC,info.compress_size,info.file_size)
+    if flags&8:
+        # The restricted ordinary ZIP envelope supports both descriptor forms.
+        # The next physical record fixes the length, so a CRC equal to the
+        # optional signature cannot make the descriptor ambiguous.
+        if any(value not in (0,wanted) for value,wanted in zip(
+                (crc,compressed,expanded),expected)):
+            raise ValueError("Local ZIP descriptor metadata mismatch")
+        if boundary-end==16 and raw[end:end+4]==b"PK\\x07\\x08":
+            descriptor=struct.unpack_from("<III",raw,end+4)
+        elif boundary-end==12:
+            descriptor=struct.unpack_from("<III",raw,end)
+        else:
+            raise ValueError("Invalid ZIP data descriptor extent")
+        if descriptor!=expected:
+            raise ValueError("ZIP data descriptor mismatch")
+    elif (crc,compressed,expanded)!=expected or end!=boundary:
+        raise ValueError("Local ZIP metadata or extent mismatch")
+    return start,end
+
+
+def _exact_payload(raw, info, span):
+    """Hash the bounded physical stored/deflated stream."""
+    start,end=span
+    method=info.compress_type
     digest=hashlib.sha256()
     crc=0
     count=0
@@ -128,7 +154,7 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
     """
     if type(raw) is not bytes or not isinstance(limits,ArchiveLimits) or not 1<=len(raw)<=limits.archive_bytes:
         raise ValueError("Invalid bounded ZIP input")
-    expected_entries=_central_entries(raw,limits.entries)
+    expected_entries,central_offset=_central_entries(raw,limits.entries)
     out={}
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -169,12 +195,22 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
                 if declared>limits.total_bytes:
                     raise ValueError("Total expanded size exceeds limit")
                 validated.append((info,name,key))
+            # Every byte before the central directory belongs to a known
+            # local record. Reject prefixes, hidden gaps, repeated offsets,
+            # overlapping records and unaccounted local entries.
+            physical=sorted(infos,key=lambda i:i.header_offset)
+            if (physical and physical[0].header_offset!=0) or (not physical and central_offset!=0):
+                raise ValueError("Unexpected ZIP prefix")
+            spans={}
+            for index,info in enumerate(physical):
+                boundary=physical[index+1].header_offset if index+1<len(physical) else central_offset
+                spans[info.header_offset]=_local_payload(raw,info,boundary)
             actual=0
             for info,name,_ in validated:
                 # ZipFile still validates the local filename and overlap; it
                 # is not trusted to prove full decompressed length or stream EOF.
                 with z.open(info,"r"):
-                    count,digest=_exact_payload(raw,info)
+                    count,digest=_exact_payload(raw,info,spans[info.header_offset])
                 actual+=count
                 if count>limits.entry_bytes or actual>limits.total_bytes:
                     raise ValueError("Expanded size exceeds contract")
