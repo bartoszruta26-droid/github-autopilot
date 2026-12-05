@@ -273,25 +273,25 @@ Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja te
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-097 | Audyt wąskich gardeł i pomiar bazowy | P0 | PROPOSED | — | Rejestrować obserwowalne czasy ścienne, wywołania, bajty, CI, błędy i zweryfikowane jednostki dla porównywalnych obciążeń. Czas rozumowania niedostępny w hoście oznaczać UNKNOWN, nie szacować jako fakt; nawiązać do AP-010/083/088. |
-| AP-098 | Benchmark przepustowości i model Amdahla | P0 | PROPOSED | AP-097 | Zestawy małych, średnich i dużych zadań, cykle 3/9/27; raport mediany, p95, liczebności prób, kosztu i liczby ukończeń z dowodami. Rozdzielić lokalne obliczenia od I/O; 54/81 commitów wyłącznie jako hipotezy do pomiaru, nie gwarancja. |
-| AP-099 | Bramka regresji wydajności i jakości | P0 | PROPOSED | AP-098 | Ustalić mierzalne kryteria przed zmianą; porównywalny SHA/host/obciążenie i powtórzenia, zero utraty wymaganych testów, autoryzacji lub dowodów. Zysk niepotwierdzony = NOT_RUN lub PARTIAL. |
+| AP-097 | Audyt wąskich gardeł i pomiar bazowy | P0 | PARTIAL | — | Rejestrować obserwowalne czasy ścienne, wywołania, bajty, CI, błędy i zweryfikowane jednostki dla porównywalnych obciążeń. Czas rozumowania niedostępny w hoście oznaczać UNKNOWN, nie szacować jako fakt; nawiązać do AP-010/083/088. |
+| AP-098 | Benchmark przepustowości i model Amdahla | P0 | PARTIAL | AP-097 | Zestawy małych, średnich i dużych zadań, cykle 3/9/27; raport mediany, p95, liczebności prób, kosztu i liczby ukończeń z dowodami. Rozdzielić lokalne obliczenia od I/O; 54/81 commitów wyłącznie jako hipotezy do pomiaru, nie gwarancja. |
+| AP-099 | Bramka regresji wydajności i jakości | P0 | PARTIAL | AP-098 | Ustalić mierzalne kryteria przed zmianą; porównywalny SHA/host/obciążenie i powtórzenia, zero utraty wymaganych testów, autoryzacji lub dowodów. Zysk niepotwierdzony = NOT_RUN lub PARTIAL. |
 
 ### 0.41.1 — Optymalizacja komunikacji i kontekstu
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-100 | Batch Tool Executor | P0 | PROPOSED | AP-097 | Grupować dozwolone odczyty i operacje GitHub przy zachowaniu niezależnych logicznych zadań, CAS, weryfikacji każdej jednostki i limitów dostawcy. Mierzyć round-trips; bez wymyślonych wywołań lub obchodzenia limitów. |
-| AP-101 | Smart Repository Cache | P0 | PROPOSED | AP-097 | Cache kompletnych niezmiennych treści repo/SHA/path w autoryzowanym zakresie; kontrola hash, pojemność i invalidacja; HEAD, CI, PR, uprawnienia i releaseId zawsze świeże. Rozwija AP-012/085/088. |
-| AP-102 | Adaptive Context Compressor | P0 | PROPOSED | AP-097 | Selekcja kontekstu, streszczenia z referencjami do SHA/ścieżek, deduplikacja oraz zachowanie wymagań i dowodów. Test wierności, bezpieczeństwa i tokenów tylko gdy dostępne obserwacje; rozwija AP-079. |
+| AP-100 | Batch Tool Executor | P0 | PARTIAL | AP-097 | Grupować dozwolone odczyty i operacje GitHub przy zachowaniu niezależnych logicznych zadań, CAS, weryfikacji każdej jednostki i limitów dostawcy. Mierzyć round-trips; bez wymyślonych wywołań lub obchodzenia limitów. |
+| AP-101 | Smart Repository Cache | P0 | PARTIAL | AP-097 | Cache kompletnych niezmiennych treści repo/SHA/path w autoryzowanym zakresie; kontrola hash, pojemność i invalidacja; HEAD, CI, PR, uprawnienia i releaseId zawsze świeże. Rozwija AP-012/085/088. |
+| AP-102 | Adaptive Context Compressor | P0 | PARTIAL | AP-097 | Selekcja kontekstu, streszczenia z referencjami do SHA/ścieżek, deduplikacja oraz zachowanie wymagań i dowodów. Test wierności, bezpieczeństwa i tokenów tylko gdy dostępne obserwacje; rozwija AP-079. |
 
 ### 0.41.2 — Przyrostowa analiza i bezpieczna równoległość
 
 | ID | Pakiet roboczy | Priorytet | Stan | Bramki / zależności | Kryterium akceptacji |
 |---|---|---|---|---|---|
-| AP-103 | Incremental Code Analyzer | P1 | PROPOSED | AP-101, AP-102 | Analiza zmienionych symboli i grafu zależności na przypiętym SHA, walidacja kompletności i pełny fallback przy nieznanym wpływie; porównanie wyniku z pełną analizą. |
-| AP-104 | Intelligent CI Selector | P1 | PROPOSED | AP-099, AP-103 | Dobierać szybkie lokalne testy według zmiany, zachować obowiązkowe pełne CI i bramki wydania, przy niepewności uruchamiać pełen zestaw. Mierzyć false negatives na historycznych regresjach. |
-| AP-105 | Parallel Task Executor i Load Balancer — optymalizacja | P1 | PROPOSED | AP-100, AP-099 | Profilować i grupować niezależne zadania; prawdziwe wykonanie równoległe dopiero po AP-031/033/036/057/067/092 i autoryzacji hosta. Testy 3/6/12/24 lokalnych wykonawców oraz oddzielne realne pomiary, zachować retry i fencing. |
+| AP-103 | Incremental Code Analyzer | P1 | PARTIAL | AP-101, AP-102 | Analiza zmienionych symboli i grafu zależności na przypiętym SHA, walidacja kompletności i pełny fallback przy nieznanym wpływie; porównanie wyniku z pełną analizą. |
+| AP-104 | Intelligent CI Selector | P1 | PARTIAL | AP-099, AP-103 | Dobierać szybkie lokalne testy według zmiany, zachować obowiązkowe pełne CI i bramki wydania, przy niepewności uruchamiać pełen zestaw. Mierzyć false negatives na historycznych regresjach. |
+| AP-105 | Parallel Task Executor i Load Balancer — optymalizacja | P1 | PARTIAL | AP-100, AP-099 | Profilować i grupować niezależne zadania; prawdziwe wykonanie równoległe dopiero po AP-031/033/036/057/067/092 i autoryzacji hosta. Testy 3/6/12/24 lokalnych wykonawców oraz oddzielne realne pomiary, zachować retry i fencing. |
 
 ### 0.42.0 — Rust Native Execution Core — projekt i prototyp
 
@@ -364,3 +364,6 @@ Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja te
 | AP-130 | Kontrakt przenośnych adapterów repozytoriów | P1 | PROPOSED | AP-107 | Zachować GitHub jako domyślny transport; jawne capabilities, identyczność zakresu, readback i CAS, mapowanie błędów oraz test kontraktowy. |
 | AP-131 | Opcjonalny adapter GitLab i inne dostępne transporty | P2 | PROPOSED | AP-130 | Integracja tylko przy rzeczywistych narzędziach, autoryzacji i testowym repo; brak dostępu = BLOCKED/HANDOFF_READY, bez fikcyjnych commitów. |
 | AP-132 | Macierz E2E i przygotowanie 1.0.0-rc.1 | P0 | PROPOSED | AP-123, AP-126, AP-129, AP-130 | Rozliczyć AP-025/066–068 oraz AP-131 według zakresu (opcjonalny GitLab nie blokuje GitHub), testy hosta, migracja, bezpieczeństwo, licencje, A/B i rollback; osobna zgoda na wydanie. Brak bramek = BLOCKED. |
+
+### Evidence update 2026-12-04 — AP-097–105
+AP-097–105 are PARTIAL: published main 31265147bad8c0773a5736fa80a9b2d6c3fa5582 contains local reference implementations, and PR #90 exact head e97e0482dc69798c52332e3e74293b8ec5287649 passed both required jobs in CI 47384559023. Verified artifact 15865476850 contains a synthetic benchmark, not an actual host workload. Further regression/measurement work is in the candidate branch; see PERFORMANCE_BASELINE_041.md. No acceptance or status change for AP-106–132 or AP-025; no new release implied. IDs, dependencies, and acceptance criteria unchanged.

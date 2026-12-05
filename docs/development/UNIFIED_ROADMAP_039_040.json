@@ -1341,7 +1341,7 @@
           "id": "AP-097",
           "title": "Audyt wąskich gardeł i pomiar bazowy",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Rejestrować obserwowalne czasy ścienne, wywołania, bajty, CI, błędy i zweryfikowane jednostki dla porównywalnych obciążeń. Czas rozumowania niedostępny w hoście oznaczać UNKNOWN, nie szacować jako fakt; nawiązać do AP-010/083/088.",
           "depends": []
@@ -1350,7 +1350,7 @@
           "id": "AP-098",
           "title": "Benchmark przepustowości i model Amdahla",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Zestawy małych, średnich i dużych zadań, cykle 3/9/27; raport mediany, p95, liczebności prób, kosztu i liczby ukończeń z dowodami. Rozdzielić lokalne obliczenia od I/O; 54/81 commitów wyłącznie jako hipotezy do pomiaru, nie gwarancja.",
           "depends": [
@@ -1361,7 +1361,7 @@
           "id": "AP-099",
           "title": "Bramka regresji wydajności i jakości",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Ustalić mierzalne kryteria przed zmianą; porównywalny SHA/host/obciążenie i powtórzenia, zero utraty wymaganych testów, autoryzacji lub dowodów. Zysk niepotwierdzony = NOT_RUN lub PARTIAL.",
           "depends": [
@@ -1378,7 +1378,7 @@
           "id": "AP-100",
           "title": "Batch Tool Executor",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Grupować dozwolone odczyty i operacje GitHub przy zachowaniu niezależnych logicznych zadań, CAS, weryfikacji każdej jednostki i limitów dostawcy. Mierzyć round-trips; bez wymyślonych wywołań lub obchodzenia limitów.",
           "depends": [
@@ -1389,7 +1389,7 @@
           "id": "AP-101",
           "title": "Smart Repository Cache",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Cache kompletnych niezmiennych treści repo/SHA/path w autoryzowanym zakresie; kontrola hash, pojemność i invalidacja; HEAD, CI, PR, uprawnienia i releaseId zawsze świeże. Rozwija AP-012/085/088.",
           "depends": [
@@ -1400,7 +1400,7 @@
           "id": "AP-102",
           "title": "Adaptive Context Compressor",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Selekcja kontekstu, streszczenia z referencjami do SHA/ścieżek, deduplikacja oraz zachowanie wymagań i dowodów. Test wierności, bezpieczeństwa i tokenów tylko gdy dostępne obserwacje; rozwija AP-079.",
           "depends": [
@@ -1417,7 +1417,7 @@
           "id": "AP-103",
           "title": "Incremental Code Analyzer",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Analiza zmienionych symboli i grafu zależności na przypiętym SHA, walidacja kompletności i pełny fallback przy nieznanym wpływie; porównanie wyniku z pełną analizą.",
           "depends": [
@@ -1429,7 +1429,7 @@
           "id": "AP-104",
           "title": "Intelligent CI Selector",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Dobierać szybkie lokalne testy według zmiany, zachować obowiązkowe pełne CI i bramki wydania, przy niepewności uruchamiać pełen zestaw. Mierzyć false negatives na historycznych regresjach.",
           "depends": [
@@ -1441,7 +1441,7 @@
           "id": "AP-105",
           "title": "Parallel Task Executor i Load Balancer — optymalizacja",
           "aliases": [],
-          "status": "PROPOSED",
+          "status": "PARTIAL",
           "priority": "P1",
           "acceptance": "Profilować i grupować niezależne zadania; prawdziwe wykonanie równoległe dopiero po AP-031/033/036/057/067/092 i autoryzacji hosta. Testy 3/6/12/24 lokalnych wykonawców oraz oddzielne realne pomiary, zachować retry i fencing.",
           "depends": [
