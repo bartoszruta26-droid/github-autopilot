@@ -30,13 +30,15 @@ class RetryAfter(Exception):
 
 def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 observe, read_ref, clock, sleep, persist,
-                max_checks=None, reserve_seconds=10, resume=None):
+                max_checks=None, reserve_seconds=10, resume=None, on_wait=None):
     """Poll required workflow evidence within one fixed wall-clock budget.
 
     The caller supplies authorized fresh ref/CI reads and a durable checkpoint
     callback. No sleep callback means no timer capability. A resumed checkpoint
     must belong to the same locked session, source identity and requirements.
     """
+    if on_wait is not None and not callable(on_wait):
+        raise ValueError("Invalid wait reporting callback")
     for sha in (expected_head,expected_tree):
         if not isinstance(sha,str) or not re.fullmatch(r"[a-f0-9]{40}",sha):
             raise ValueError("Expected full source identity")
@@ -126,13 +128,28 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 if delay>=seconds:
                     return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                 save("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
-                sleep(delay)
-                # No busy spin if a timer returns without reaching its target.
-                available,why=remaining()
-                if not available:
-                    return pending(why,state["nextCheckAt"])
-                if _instant(state["budget"]["lastObservedAt"])<target:
-                    return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
+                if on_wait is not None:
+                    on_wait({"status":"WAIT_INTENT","observedAt":now.isoformat(),
+                             "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay})
+                while delay>0:
+                    chunk=min(60,delay) if on_wait is not None else delay
+                    chunk_start=_instant(state["budget"]["lastObservedAt"])
+                    sleep(chunk)
+                    # No busy spin if a timer returns without reaching its target.
+                    available,why=remaining()
+                    if not available:
+                        return pending(why,state["nextCheckAt"])
+                    actual=_instant(state["budget"]["lastObservedAt"])
+                    if actual<chunk_start+timedelta(seconds=chunk):
+                        return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
+                    if on_wait is not None and chunk==60 and actual<target:
+                        on_wait({"status":"WAITING","observedAt":actual.isoformat(),
+                                 "nextCheckAt":state["nextCheckAt"],
+                                 "waitingSeconds":int((actual-now).total_seconds())})
+                    delay=max(0,math.ceil((target-actual).total_seconds()))
+                if on_wait is not None:
+                    on_wait({"status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
+                             "nextCheckAt":state["nextCheckAt"]})
             state["nextCheckAt"]=None
 
         state["checks"]+=1
