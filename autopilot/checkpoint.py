@@ -116,6 +116,69 @@ def next_adaptive_target(target, verified_units, regressions, interventions,
     return target, "incomplete"
 
 
+def validate_profile_state(checkpoint):
+    """Validate persisted pass identity without deriving execution evidence."""
+    if "profilePass" not in checkpoint:
+        return
+    row = checkpoint["profilePass"]
+    ids = {task["id"] for task in checkpoint["tasks"]}
+    if (not isinstance(row, dict) or set(row) != {"passNumber", "passWindow", "commitCounts"}
+            or type(row["passNumber"]) is not int or not 1 <= row["passNumber"] <= 1000000
+            or not isinstance(row["commitCounts"], dict)
+            or any(key not in ids or type(n) is not int or n < 0
+                   for key, n in row["commitCounts"].items())
+            or "timeBudget" not in checkpoint):
+        raise ValueError("Invalid persisted profile state")
+    window = row["passWindow"]
+    if window is None:
+        if row["passNumber"] == 1 or row["commitCounts"]:
+            raise ValueError("Invalid empty profile window")
+        return
+    if (not isinstance(window, dict) or set(window) != {"schema", "scope", "taskIds"}
+            or window["schema"] != "PROFILE-PASS-WINDOW-1"
+            or not isinstance(window["scope"], dict)
+            or not isinstance(window["taskIds"], list)
+            or any(not isinstance(key, str) or key not in ids for key in window["taskIds"])
+            or len(set(window["taskIds"])) != len(window["taskIds"])):
+        raise ValueError("Invalid persisted profile window")
+    scope = window["scope"]
+    budget = checkpoint["timeBudget"]
+    for key, expected in (("repository", checkpoint.get("repository")),
+                          ("branch", checkpoint.get("branch")),
+                          ("sessionId", checkpoint.get("sessionId")),
+                          ("passNumber", row["passNumber"]),
+                          ("startedAt", budget["startedAt"]),
+                          ("deadlineAt", budget["deadlineAt"])):
+        if key not in scope or scope[key] != expected:
+            raise ValueError("Persisted profile scope mismatch")
+
+
+def validate_profile_history(previous, current):
+    if "profilePass" not in previous:
+        return
+    if "profilePass" not in current:
+        raise ValueError("Saved profile state cannot disappear")
+    old, new = previous["profilePass"], current["profilePass"]
+    if new["passNumber"] == old["passNumber"]:
+        if old["passWindow"] is not None and new["passWindow"] != old["passWindow"]:
+            raise ValueError("Existing profile window cannot change")
+        if any(new["commitCounts"].get(k, 0) < n for k, n in old["commitCounts"].items()):
+            raise ValueError("Saved profile counts cannot regress")
+    elif new["passNumber"] == old["passNumber"] + 1:
+        if old["passWindow"] is None or new["passWindow"] is not None or new["commitCounts"]:
+            raise ValueError("Invalid profile pass transition")
+        done = {task["id"] for task in current["tasks"] if task["state"] == "DONE"}
+        members = set(old["passWindow"]["taskIds"])
+        if old["passNumber"] == 1:
+            if not set(old["passWindow"]["scope"]["repairIds"]) <= done:
+                raise ValueError("Unresolved repair pass cannot advance")
+        elif members - done and not all(old["commitCounts"].get(k, 0) >= old["passWindow"]["scope"]["bounds"][3]
+                                        for k in members - done):
+            raise ValueError("Unresolved profile members cannot advance")
+    else:
+        raise ValueError("Profile pass number must advance exactly one")
+
+
 def validate_checkpoint(checkpoint):
     """Validate checkpoint semantics that JSON Schema alone cannot enforce.
 
@@ -206,6 +269,7 @@ def validate_checkpoint(checkpoint):
                     raise ValueError(f"{state} task depends on unfinished task: {dep}")
     if "timeBudget" in checkpoint:
         validate_budget(checkpoint["timeBudget"])
+    validate_profile_state(checkpoint)
     adaptation = checkpoint.get("adaptation")
     if "adaptation" in checkpoint:
         if not isinstance(adaptation, dict):
@@ -396,6 +460,7 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
             if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
                 raise ValueError("Saved clock observation cannot regress")
         validate_task_history(previous["tasks"], checkpoint["tasks"])
+        validate_profile_history(previous, checkpoint)
         if expected_revision is None:
             raise ValueError("An existing checkpoint needs expected_revision")
         current = previous.get("checkpointRevision", 0)

@@ -65,3 +65,6 @@ Schematy checkpoint i portfela odrzucają nieprawidłowe dosłowne nazwy repozyt
 
 ## 0.39.5 — wspólna ochrona historii
 Zapis lokalny i rozliczenie adaptacji wywołują tę samą funkcję validate_task_history po semantycznej walidacji obu snapshotów. Zachowuje ona tożsamość operationKey, commitSha, liczniki prób, kryteria akceptacji i zależności rozpoczętych zadań oraz wcześniejsze dowody, także dla BLOCKED i VERIFY. Nie jest wystarczającym dowodem zdalnego wykonania.
+
+## Trwały profil przebiegu (AP-133/AP-134)
+`profilePass` przechowuje numer przebiegu, niezmienne członkostwo `passWindow` i obserwowane `commitCounts`. Lokalne narzędzie `autopilot.profile_step.select_profile_step` zapisuje wybór przez CAS rewizji, zachowuje deadline i nie przyznaje uprawnień do wykonania. RECHECK_PASS oznacza konieczność zapisania/odczytania stanu przed przejściem. Nie usuwaj pola, nie cofaj liczników ani nie zmieniaj okna w ramach przebiegu. Pełne podłączenie wykonawcy i test hosta pozostają odrębne.

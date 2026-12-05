@@ -54,3 +54,27 @@ class ProfileStepTests(unittest.TestCase):
         self.assertEqual(self.select(observed_head=None)["action"],"OBSERVE_HEAD")
         self.assertEqual(self.select(observed_at=None)["action"],"OBSERVE_CLOCK")
         self.assertEqual(self.path.read_bytes(),before)
+
+
+    def test_generic_writer_cannot_remove_or_reset_profile(self):
+        self.select(commit_counts={"old":1})
+        original=load_checkpoint_file(self.path)
+        from copy import deepcopy
+        for mutation in ("remove","counts","jump","window"):
+            cp=deepcopy(original)
+            cp["checkpointRevision"]+=1
+            if mutation=="remove":
+                del cp["profilePass"]
+            elif mutation=="counts":
+                cp["profilePass"]["commitCounts"]={}
+            elif mutation=="jump":
+                cp["profilePass"].update(passNumber=3,passWindow=None,commitCounts={})
+            else:
+                cp["profilePass"]["passWindow"]["taskIds"]=[]
+            with self.subTest(mutation=mutation),self.assertRaises(ValueError):
+                save_checkpoint_file(cp,self.path,expected_revision=1)
+
+    def test_no_repairs_records_empty_window_before_advancing(self):
+        self.assertEqual(self.select(repair_ids=[])["action"],"RECHECK_PASS")
+        self.assertEqual(self.select(repair_ids=[])["action"],"NEXT_PASS")
+        self.assertEqual(self.select(repair_ids=[])["action"],"EXECUTE")
