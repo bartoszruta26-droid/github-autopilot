@@ -54,3 +54,21 @@ class CircuitBreakerTests(unittest.TestCase):
         replay = self.call(2,snapshot=second,event="TIMEOUT",event_id="a")["snapshot"]
         self.assertEqual(replay["failures"],2)
         self.assertEqual(replay["seenEventIds"],["a","b"])
+
+    def test_failed_probe_after_rate_limit_reopens_with_fresh_backoff(self):
+        for event in ("TRANSIENT","TIMEOUT"):
+            with self.subTest(event=event):
+                row=self.call(event="RATE_LIMIT",event_id="limit",
+                              retry_after_seconds=10)["snapshot"]
+                result=self.call(10,snapshot=row,event=event,event_id="probe",
+                                 probe=True)
+                self.assertEqual(result["action"],"ISOLATE_PROVIDER")
+                row=result["snapshot"]
+                self.assertEqual(row["failures"],2)
+                self.assertEqual(self.call(69,snapshot=row)["action"],
+                                 "WAIT_RETRY_AFTER")
+                self.assertEqual(self.call(70,snapshot=row)["action"],
+                                 "SAFE_READ_PROBE")
+                self.assertEqual(self.call(70,snapshot=row,event="SUCCESS",
+                                           event_id="success",probe=True)["snapshot"]["state"],
+                                 "CLOSED")
