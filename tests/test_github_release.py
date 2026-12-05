@@ -45,6 +45,40 @@ def release(r,files,draft=True):
                 assets=[dict(id=i,name=n,state="uploaded",size=len(d),digest="sha256:"+sha256(d))
                         for i,(n,d) in enumerate(files.items(),1)])
 class GitHubReleaseTests(unittest.TestCase):
+
+    def test_main_head_requires_exact_ref_and_commit_observations(self):
+        from publication.github_release import main_head
+
+        r, *_ = fixture()
+        ref = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": SHA}}
+        commit = {"sha": SHA, "tree": {"sha": TREE}}
+        with patch("publication.github_release.api", side_effect=[ref, commit]) as api_mock:
+            main_head(r)
+            self.assertEqual([c.args[0] for c in api_mock.call_args_list],
+                             ["git/ref/heads/main", "git/commits/" + SHA])
+
+    def test_invalid_main_observation_stops_before_ci_lookup(self):
+        r, *_ = fixture()
+        ref = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": SHA}}
+        commit = {"sha": SHA, "tree": {"sha": TREE}}
+        for observations, message in (
+            ([None], "Malformed main ref metadata"),
+            ([dict(ref, object=None)], "Malformed main ref metadata"),
+            ([dict(ref, ref="refs/heads/other")], "Malformed main ref metadata"),
+            ([dict(ref, object={"type": "commit", "sha": "c" * 40})], "main changed"),
+            ([ref, None], "Malformed source commit metadata"),
+            ([ref, dict(commit, tree=None)], "Malformed source commit metadata"),
+            ([ref, dict(commit, sha="c" * 40)], "Source commit mismatch"),
+            ([ref, dict(commit, tree={"sha": "c" * 40})], "Source tree mismatch"),
+        ):
+            with self.subTest(message=message, observations=observations), patch(
+                "publication.github_release.api", side_effect=observations
+            ) as api_mock, patch("publication.github_release.gh") as gh_mock:
+                with self.assertRaisesRegex(ValueError, message):
+                    publish(r)
+                self.assertEqual(api_mock.call_count, len(observations))
+                gh_mock.assert_not_called()
+
     def test_exact_package_and_two_assets(self):
         r,i,o,_=fixture();self.assertEqual(verify_package(r,o),i)
         self.assertEqual(len(release_files(r,i)),2)

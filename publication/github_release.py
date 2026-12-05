@@ -183,9 +183,23 @@ def api_pages(path):
     return [item for page in pages for item in page]
 
 
+def _is_object_sha(value):
+    return isinstance(value, str) and value != "0" * 40 and re.fullmatch(r"[a-f0-9]{40}", value) is not None
+
+
 def main_head(r):
-    require(api("git/ref/heads/main")["object"]["sha"] == r["sourceSha"], "main changed")
-    require(api("git/commits/" + r["sourceSha"])["tree"]["sha"] == r["sourceTree"], "Source tree mismatch")
+    ref = api("git/ref/heads/main")
+    require(isinstance(ref, dict) and ref.get("ref") == "refs/heads/main"
+            and isinstance(ref.get("object"), dict) and ref["object"].get("type") == "commit"
+            and _is_object_sha(ref["object"].get("sha")), "Malformed main ref metadata")
+    require(ref["object"]["sha"] == r["sourceSha"], "main changed")
+
+    commit = api("git/commits/" + r["sourceSha"])
+    require(isinstance(commit, dict) and _is_object_sha(commit.get("sha"))
+            and isinstance(commit.get("tree"), dict) and _is_object_sha(commit["tree"].get("sha")),
+            "Malformed source commit metadata")
+    require(commit["sha"] == r["sourceSha"], "Source commit mismatch")
+    require(commit["tree"]["sha"] == r["sourceTree"], "Source tree mismatch")
 
 
 def release_matches(tag):
