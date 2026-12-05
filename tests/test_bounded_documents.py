@@ -148,7 +148,7 @@ class BoundedDocumentsTests(unittest.TestCase):
     def test_unaccounted_prefix_and_gap_are_rejected(self):
         import struct
         original=archive([("a",b"abc")],zipfile.ZIP_STORED)
-        central=original.index(b"PK\\x01\\x02")
+        central=original.index(b"PK\x01\x02")
         for position in (0,central):
             raw=bytearray(original[:position]+b"gap"+original[position:])
             new_central=central+3
@@ -167,7 +167,7 @@ class BoundedDocumentsTests(unittest.TestCase):
             z.writestr("a",b"abc")
         raw=out.getvalue()
         self.assertEqual(inspect_zip(raw)["a"]["bytes"],3)
-        pos=raw.index(b"PK\\x07\\x08")
+        pos=raw.index(b"PK\x07\x08")
         invalid=bytearray(raw)
         invalid[pos+4]^=1
         with self.assertRaises(ValueError):

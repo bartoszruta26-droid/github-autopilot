@@ -95,7 +95,7 @@ def _local_payload(raw, info, boundary):
         if any(value not in (0,wanted) for value,wanted in zip(
                 (crc,compressed,expanded),expected)):
             raise ValueError("Local ZIP descriptor metadata mismatch")
-        if boundary-end==16 and raw[end:end+4]==b"PK\\x07\\x08":
+        if boundary-end==16 and raw[end:end+4]==b"PK\x07\x08":
             descriptor=struct.unpack_from("<III",raw,end+4)
         elif boundary-end==12:
             descriptor=struct.unpack_from("<III",raw,end)
