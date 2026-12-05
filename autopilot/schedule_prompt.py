@@ -130,3 +130,63 @@ def propose_v5_addendum(prompt, *, expected_sha256):
     return {"prompt": proposal, "beforeSha256": before,
             "afterSha256": prompt_sha256(proposal),
             "changed": proposal != prompt, "requiresAuthorization": True}
+
+
+V6_MARKER = "HOST-EXECUTION-CONTRACT-V6"
+V6_BLOCK = (
+    V6_MARKER + " — wspólny kontrakt wykonania\n"
+    "Pierwszy przebieg: odzyskaj i dokończ pominięte lub niedokończone funkcje, wersje i weryfikacje. "
+    "Drugi i kolejne przebiegi: 4 kolejne wersje, 12 prac na wersję, 12 zadań na pracę, "
+    "do 8 merytorycznych commitów na zadanie, jeżeli brak jawnych innych ustawień. "
+    "Zapisuj na bieżąco; po każdym commicie raportuj VERBOSE z rzeczywistym SHA, wynikiem i następnym krokiem. "
+    "Domyślnie VERBOSE 4 / DEBUG 4, znacznik czasu ISO 8601 Europe/Warsaw lub TIME_UNKNOWN i 🤖 [AP]. "
+    "Jeden wspólny termin 32 min od przyjęcia komendy lub pierwszej obserwacji, do 180 s na commit; "
+    "kontynuuj kolejne przebiegi bez resetowania terminu. Jawne ustawienia użytkownika zachowaj. "
+    "Maksymalnie trzy próby przejściowego błędu; CI do 40 odczytów, 15/30/60 s, do 35 min w granicach wspólnego terminu. "
+    "Nie udawaj timera, nie powtarzaj skutecznych zapisów, nie obiecuj pracy w tle. "
+    "Nie zmieniaj zakresu, zgód, częstotliwości harmonogramu ani jawnych limitów.\n\n"
+)
+
+
+def propose_v6_addendum(prompt, *, expected_sha256):
+    """Propose an exact insertion into recognized V2/V3 schedules; no host write."""
+    before = prompt_sha256(prompt)
+    if before != expected_sha256:
+        raise ValueError("Prompt changed; re-read and review")
+    sep = "\r\n" if "\r\n" in prompt else "\n"
+    if "\r" in prompt.replace("\r\n", "") or (sep == "\r\n" and "\n" in prompt.replace("\r\n", "")):
+        raise ValueError("Mixed or unsupported line endings")
+    header = next((h.replace("\n", sep) for h in (BROWSER_HEADER, FULL_HEADER, HEADER)
+                   if prompt.startswith(h.replace("\n", sep))), None)
+    if header is None:
+        raise ValueError("Unrecognized schedule header")
+    body = prompt[len(header):]
+    v2 = BLOCK.replace("\n", sep)
+    v5 = V5_BLOCK.replace("\n", sep)
+    v6 = V6_BLOCK.replace("\n", sep)
+    if body.startswith(v2) and body.count(MARKER) == 1 and V3_MARKER not in body and V5_MARKER not in body:
+        prefix, rest = v2, body[len(v2):]
+    else:
+        first, newline, rest = body.partition(sep)
+        if (not newline or not re.fullmatch(r"AUTOPILOT-START-V3(?:[ \\t]+[—–-][ \\t]+[^\\r\\n]+)?", first)
+                or body.count(V3_MARKER) != 1 or MARKER in body):
+            raise ValueError("Unrecognized or ambiguous startup policy")
+        prefix = first + sep
+        if V5_MARKER in body:
+            if body.count(V5_MARKER) != 1 or not rest.startswith(v5):
+                raise ValueError("Existing V5 text requires review")
+            prefix += v5
+            rest = rest[len(v5):]
+    if V6_MARKER in body:
+        if body.count(V6_MARKER) != 1 or not rest.startswith(v6):
+            raise ValueError("Existing V6 text requires review")
+        if not rest[len(v6):].strip():
+            raise ValueError("Missing original scope")
+        proposal = prompt
+    else:
+        if not rest.strip():
+            raise ValueError("Missing original scope")
+        proposal = header + prefix + v6 + rest
+    return {"prompt": proposal, "beforeSha256": before,
+            "afterSha256": prompt_sha256(proposal), "changed": proposal != prompt,
+            "requiresAuthorization": True}

@@ -79,3 +79,38 @@ class BoundedDocumentsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     benchmark("markdown",repeats)
             fixture.assert_not_called()
+
+
+    def test_preflight_actual_entry_count_before_zipfile_allocation(self):
+        import struct
+        from unittest.mock import patch
+        raw=bytearray(archive([("a",b"x"),("b",b"y")]))
+        end=raw.rfind(b"PK\x05\x06")
+        struct.pack_into("<HH",raw,end+8,1,1)
+        with patch("autopilot.bounded_documents.zipfile.ZipFile") as opened:
+            with self.assertRaises(ValueError):
+                inspect_zip(bytes(raw),limits=ArchiveLimits(entries=1))
+            opened.assert_not_called()
+
+    def test_preflight_rejects_split_zip64_and_truncated_central_directory(self):
+        import struct
+        original=archive([("a",b"x")])
+        end=original.rfind(b"PK\x05\x06")
+        central=struct.unpack_from("<I",original,end+16)[0]
+        for offset,fmt,value in ((end+4,"<H",1),(end+10,"<H",0xffff),
+                                 (end+16,"<I",0xffffffff),(central+28,"<H",65535),
+                                 (central+20,"<I",0xffffffff)):
+            raw=bytearray(original)
+            struct.pack_into(fmt,raw,offset,value)
+            with self.subTest(offset=offset),self.assertRaises(ValueError):
+                inspect_zip(bytes(raw))
+
+    def test_standard_empty_archive_and_comment(self):
+        self.assertEqual(inspect_zip(archive([])),{})
+        stream=io.BytesIO()
+        with zipfile.ZipFile(stream,"w") as z:
+            z.writestr("a",b"x")
+            z.comment=b"bounded comment"
+        self.assertEqual(list(inspect_zip(stream.getvalue())),["a"])
+        with self.assertRaises(ValueError):
+            inspect_zip(stream.getvalue()+b"trailing")

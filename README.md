@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.42.1-1 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-1 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -10,7 +10,7 @@
 4. Przed zakończeniem sprawdza niewykonaną kolejkę; raportuje powód przerwania i następny krok, jeśli zakres nie został ukończony.
 5. Harmonogram kolejnych sesji jest osobnym mechanizmem ChatGPT, wymagającym zgody i dostępu do GitHub podczas wykonania. **Skill sam nie uruchamia nowych sesji i nie może zagwarantować określonej liczby wywołań lub wykorzystania całego limitu hosta.**
 
-Domyślny profil to 1 przebieg × 3 bezpośrednio kolejne wersje roadmapy × 3 prace × 3 zadania × 3 commity (27 zadań, do 81 commitów), 180 s na commit i kooperacyjny przerywnik po 60 s. Historyczny cel adaptacyjny to 24 jednostki w starszym profilu. Jawny limit użytkownika ma pierwszeństwo. Operacje GitHub, wpisy raportowe i symulacje nie są automatycznie liczone jako ukończone zadania.
+Domyślny profil: DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy — odzyskaj i dokończ pominięte i niedokończone funkcje, wersje, testy oraz weryfikacje. Drugi i każdy kolejny przebieg rozwojowy: 4 bezpośrednio kolejne wersje roadmapy × 12 prac na wersję × 12 zadań na pracę × do 8 merytorycznych commitów na zadanie (576 zadań, do 4608 commitów w przebiegu jako plan, nie gwarancja). Przy pierwszym niewykonanym zadaniu zachowaj checkpoint i kontynuuj je zamiast pomijać. Wspólny budżet 32 min od przyjęcia komendy lub pierwszej wiarygodnej obserwacji, do 180 s na commit, nie resetuj terminu po przebiegu. Po każdym commicie emituj VERBOSE z ikoną, świeżym czasem lub TIME_UNKNOWN, SHA, wynikiem odczytu, CI, licznikami i następnym krokiem. Jeżeli pozostaje czas, autoryzacja i gotowa praca, rozpoczynaj następny przebieg rozwojowy bez dodatkowej komendy, bez sztucznych commitów; istniejące jawne ustawienia użytkownika mają pierwszeństwo. Brak gotowej pracy, brak możliwości hosta lub wyczerpanie terminu raportuj z dowodami. Nie obiecuj pracy w tle. Historyczny cel adaptacyjny to 24 jednostki w starszym profilu. Przerywnik kooperacyjny po 60 s.
 
 ## Instalacja i rozwój
 
