@@ -95,3 +95,18 @@ class ResamplerEvidenceTests(unittest.TestCase):
             spectral_contract("downsample16",evidence,strict=True)
         with self.assertRaises(ValueError):
             spectral_contract("downsample16",evidence,strict=1)
+
+    def test_strict_high_rate_spectrum_rejects_malformed_evidence(self):
+        from autopilot.audio_resampler_compare import spectral_contract
+        good={"sampleRate":192000,"amplitudes":{"1000":.3,"18000":.2,
+                                               "26100":.00001,"43100":.00001}}
+        for key,value in (("43100",float("nan")),("18000",True)):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                spectral_contract("upsample192",
+                    {**good,"amplitudes":{**good["amplitudes"],key:value}},strict=True)
+        for key,value in (("1000",.1),("18000",0),("26100",.05)):
+            with self.subTest(key=key),self.assertRaises(RuntimeError):
+                spectral_contract("upsample192",
+                    {**good,"amplitudes":{**good["amplitudes"],key:value}},strict=True)
+        with self.assertRaises(ValueError):
+            spectral_contract("upsample192",{**good,"sampleRate":192000.0},strict=True)
