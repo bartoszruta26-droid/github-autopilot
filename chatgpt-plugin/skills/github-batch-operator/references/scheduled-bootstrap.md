@@ -1,4 +1,7 @@
 # Start zaplanowany / delegowany — GitHub-first
+
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+
 Nie istnieje tu API aktywacji prywatnej wtyczki przez tekstową wzmiankę. Sesja harmonogramu, dot, innego chatbota albo ręcznego czatu może mieć odmienny rejestr umiejętności. Wybór aplikacji i jej udostępnienie zależą od hosta.
 
 Przed bramką stosuj default-profile.md; jawne ustawienia istniejącego harmonogramu zachowaj. Nie zmieniaj aktywnych harmonogramów samym odczytem profilu.

@@ -1,5 +1,8 @@
 # Bramka inicjalizacji 0.28
 
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+
+
 **Wyzwalacz:** jawne wywołanie GitHub AutoPilot, @GitHub AutoPilot lub @autopilot. Zanim wykonasz właściwe zadanie, przeprowadź poniższe kroki. Jeżeli umiejętność nie jest udostępniona przez hosta, zasady zastępcze wymagają autoryzowanego źródła według bootstrap.md; sama wzmianka nie jest dowodem aktywacji.
 
 0. Najpierw zastosuj default-profile.md (DEFAULT-PROFILE-V1); rozszerzona lista domyślna i jawne wyłączenia mają pierwszeństwo. W pierwszym komunikacie DEFAULT-PROFILE-V1 historyczny skrócony banner rdzenia to (pomijaj jawnie wyłączone): `🤖 @GitHub @Superpowers @Replit @Context7`. Każdy następny widoczny komunikat również zaczyna się od 🤖 (w trybie ASCII [AP]). Następnie sprawdź dostępność faktycznych narzędzi i umiejętności; tekst sam nie aktywuje integracji. Nie wysyłaj polecenia w imieniu użytkownika, nie uruchamiaj drugiej sesji i nie zaliczaj komunikatu do celu zadań.
