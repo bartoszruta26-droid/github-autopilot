@@ -154,6 +154,18 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
     window={"schema":"PROFILE-PASS-WINDOW-1","scope":scope,"taskIds":list(members)}
     selected=[key for key in members if by_id[key]["state"]!="DONE"]
     selected_set=set(selected)
+    if phase=="REPAIR":
+        # A repair may depend on already authorized tasks outside repair_ids.
+        # Derive their transitive closure without rewriting the durable window
+        # (including windows saved by older versions). Do not admit unrelated
+        # development tasks or bypass explicit blocks, caps or dependency checks.
+        frontier=list(selected)
+        while frontier:
+            for dependency in by_id[frontier.pop()]["dependsOn"]:
+                if dependency not in selected_set and by_id[dependency]["state"]!="DONE":
+                    selected_set.add(dependency)
+                    frontier.append(dependency)
+        selected=[task for _,_,task in ordered if task in selected_set]
     excluded=set(by_id)-selected_set
     capped={key for key in selected if commit_counts.get(key,0)>=commits}
     effective_blocked=excluded|capped|set(blocked_tasks)
