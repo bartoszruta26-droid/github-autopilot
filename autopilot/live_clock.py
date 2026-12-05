@@ -35,13 +35,16 @@ def timestamp(observed_at, *, zone=DEFAULT_ZONE):
 
 def time_marker(budget, observed_at, *, last_marker_at=None,
                 interval_minutes=DEFAULT_INTERVAL_MINUTES, zone=DEFAULT_ZONE,
-                ascii_only=False):
-    """Return at most one marker at a real observation, without replaying missed ticks."""
+                ascii_only=False, reserve_seconds=0):
+    """Render at most one marker and share the caller's commit drain window.
+
+    The optional reserve changes readiness, never the deadline or observation.
+    """
     if type(ascii_only) is not bool:
         raise ValueError("Expected explicit ASCII preference")
     if type(interval_minutes) is not int or not 1 <= interval_minutes <= 5:
         raise ValueError("Expected marker interval of 1–5 whole minutes")
-    observation = observe_budget(budget, observed_at)
+    observation = observe_budget(budget, observed_at, reserve_seconds=reserve_seconds)
     state = observation["state"]
     start = _instant(budget["startedAt"])
     last = start if last_marker_at is None else _instant(last_marker_at)

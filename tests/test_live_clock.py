@@ -31,6 +31,30 @@ class LiveClockTests(unittest.TestCase):
             r=time_marker(first["budget"],now,last_marker_at=first["lastMarkerAt"])
             self.assertEqual(r["state"],state)
             self.assertIsNone(r["marker"])
+    def test_marker_shares_commit_drain_window_and_stops_at_deadline(self):
+        from autopilot.time_budget import commit_admission
+        for now, expected in (("2026-12-03T11:08:59Z", "RUNNING"),
+                              ("2026-12-03T11:09:00Z", "DRAIN"),
+                              ("2026-12-03T11:10:00Z", "TIME_END")):
+            with self.subTest(now=now):
+                result = time_marker(self.budget, now, reserve_seconds=60)
+                admission = commit_admission(self.budget, now, reserve_seconds=60)
+                self.assertEqual(result["state"], expected)
+                self.assertEqual(result["state"], admission["state"])
+                self.assertEqual(result["budget"]["deadlineAt"], self.budget["deadlineAt"])
+                if expected == "TIME_END":
+                    self.assertIsNone(result["marker"])
+                else:
+                    self.assertIsNotNone(result["marker"])
+                    self.assertEqual(result["marker"]["remainingSeconds"],
+                                     admission["remainingSeconds"])
+        self.assertEqual(time_marker(self.budget, "2026-12-03T11:09:00Z")["state"], "RUNNING")
+
+    def test_marker_reserve_rejects_invalid_values_without_clock(self):
+        for value in (True, -1, 86401, 1.5):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                time_marker(self.budget, None, reserve_seconds=value)
+
     def test_valid_intervals_and_marker_bounds(self):
         for interval in (True,0,6,2.5):
             with self.assertRaises(ValueError): time_marker(self.budget,None,interval_minutes=interval)
