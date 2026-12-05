@@ -8,6 +8,7 @@ on:
     paths:
       - 'native/identity/**'
       - 'autopilot/native_ffi*.py'
+      - 'autopilot/native_process_adapter.py'
       - 'autopilot/native_compare.py'
       - 'autopilot/native_evidence.py'
       - 'autopilot/native_build_evidence.py'
