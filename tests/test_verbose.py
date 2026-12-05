@@ -189,14 +189,23 @@ class MaximumReportingTests(unittest.TestCase):
     def test_robot_prefix_for_every_status_and_ascii_fallback(self):
         from autopilot.verbose import message_marker, STATUSES, status_marker
         for status in STATUSES:
-            self.assertEqual(message_marker(status), "🤖 "+status_marker(status))
+            self.assertEqual(message_marker(status), "🤖 [AP] [TIME_UNKNOWN] "+status_marker(status, ascii_only=True))
             self.assertEqual(message_marker(status,ascii_only=True),
-                             "[AP] "+status_marker(status,ascii_only=True))
+                             "[AP] [TIME_UNKNOWN] "+status_marker(status,ascii_only=True))
 
     def test_robot_prefix_for_nonstatus_messages(self):
         from autopilot.verbose import message_marker
-        self.assertEqual(message_marker(),"🤖")
-        self.assertEqual(message_marker(ascii_only=True),"[AP]")
+        self.assertEqual(message_marker(),"🤖 [AP] [TIME_UNKNOWN]")
+        self.assertEqual(message_marker(ascii_only=True),"[AP] [TIME_UNKNOWN]")
+
+    def test_generic_messages_use_fresh_observation_or_declared_unknown(self):
+        from autopilot.verbose import message_marker
+        self.assertEqual(message_marker("STARTED", observed_at="2026-07-01T10:00:00Z"),
+                         "🤖 [AP] [2026-07-01T12:00:00+02:00] [START]")
+        self.assertEqual(message_marker(observed_at="2026-12-05T03:12:34Z", ascii_only=True),
+                         "[AP] [2026-12-05T04:12:34+01:00]")
+        with self.assertRaises(ValueError):
+            message_marker("SUCCESS", observed_at="2026-12-05T03:12:34")
 
     def test_debug_four_renders_only_validated_structured_evidence(self):
         from autopilot.verbose import debug_event, diagnostic_message
@@ -232,7 +241,8 @@ class MandatoryTimestampTests(unittest.TestCase):
                         event=debug_event(sequence=1,stage="READ",status="SUCCESS",
                             code="OBSERVED",attempted=True,attempt=1,observed_at=observed)
                         prefix="[AP]" if ascii_only else "🤖 [AP]"
-                        self.assertTrue(diagnostic_message(event,debug=level,ascii_only=ascii_only)
+                        self.assertTrue(diagnostic_message(event,debug=level,ascii_only=ascii_only,
+                                                           emitted_at=observed)
                                         .startswith(prefix+" ["+expected+"]"))
 
     def test_invalid_ascii_preference_still_rejected(self):
@@ -241,3 +251,13 @@ class MandatoryTimestampTests(unittest.TestCase):
         for value in (1,"yes",None):
             with self.subTest(value=value),self.assertRaises(ValueError):
                 diagnostic_message(event,ascii_only=value)
+
+    def test_delayed_diagnostic_keeps_event_time_out_of_prefix(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        event = debug_event(sequence=1, stage="READ", status="SUCCESS", code="OBSERVED",
+                            attempted=True, attempt=1, observed_at="2026-10-25T00:30:00Z")
+        delayed = diagnostic_message(event, debug=4, emitted_at="2026-10-25T01:30:00Z")
+        self.assertTrue(delayed.startswith("🤖 [AP] [2026-10-25T02:30:00+01:00]"))
+        self.assertIn("observedAt=2026-10-25T00:30:00+00:00", delayed)
+        self.assertIn("localTime=2026-10-25T02:30:00+02:00", delayed)
+        self.assertTrue(diagnostic_message(event, debug=0).startswith("🤖 [AP] [TIME_UNKNOWN]"))
