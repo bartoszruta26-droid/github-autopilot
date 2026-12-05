@@ -97,6 +97,13 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
         return finish("INCOMPLETE", "INCONSISTENT_JOB_OBSERVATIONS")
     if outcome == "success" and failure_cause is not None:
         return finish("INCOMPLETE", "INCONSISTENT_FAILURE_CAUSE")
+    # A completed startup_failure may never create jobs. A complete empty
+    # inventory proves no jobs started, not the underlying cause. Do not
+    # misclassify it as a code failure or infer infrastructure without evidence.
+    if outcome == "startup_failure" and not by_name:
+        if failure_cause == "INFRASTRUCTURE":
+            return finish("INFRA_FAILURE", "OBSERVED_STARTUP_INFRASTRUCTURE_FAILURE")
+        return finish("UNKNOWN_FAILURE", "STARTUP_FAILED_BEFORE_JOBS")
     if any(len(by_name.get(name, [])) != 1 for name in required_jobs):
         return finish("INCOMPLETE", "REQUIRED_JOB_MISSING_OR_AMBIGUOUS")
     required = [by_name[name][0] for name in required_jobs]
