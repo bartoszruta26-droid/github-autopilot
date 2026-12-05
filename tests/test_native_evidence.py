@@ -138,3 +138,19 @@ class NativeEvidenceFileTests(unittest.TestCase):
             with patch("autopilot.native_build_evidence.os.read",side_effect=grow):
                 with self.assertRaises(ValueError):
                     read_json(p,4096)
+
+
+    def test_depth_limit_ignores_brackets_and_escaped_quotes_in_strings(self):
+        import json,tempfile
+        from pathlib import Path
+        from autopilot.native_evidence import read_json
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"report.json"
+            expected={"text":'['*200+'"'+'\\'+']'*200}
+            p.write_text(json.dumps(expected),encoding="utf-8")
+            self.assertEqual(read_json(p,4096),expected)
+            p.write_bytes(b"["*128+b"0"+b"]"*128)
+            self.assertIsInstance(read_json(p,4096),list)
+            p.write_bytes(b"["*129+b"0"+b"]"*129)
+            with self.assertRaises(ValueError):
+                read_json(p,4096)
