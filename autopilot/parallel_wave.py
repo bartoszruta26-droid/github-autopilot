@@ -11,7 +11,8 @@ def _resource(repository,branch):
 
 
 def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
-              remaining_starts=None, remaining_seconds=None, reserve_seconds=0, estimates=None):
+              remaining_starts=None, remaining_seconds=None, reserve_seconds=0, estimates=None,
+              worker_scopes=None):
     """Match distinct observed available workers to nonconflicting branches.
 
     Caller must independently authorize all scoped resources and worker
@@ -45,6 +46,16 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         worker_ids.add(wid)
         if worker["available"] and worker["authorized"]:
             eligible.append(wid)
+    scopes=None
+    if worker_scopes is not None:
+        if not isinstance(worker_scopes,dict) or set(worker_scopes)!=worker_ids:
+            raise ValueError("Explicit scope for every observed worker required")
+        scopes={}
+        for wid,resources in worker_scopes.items():
+            if not isinstance(resources,(list,tuple)):
+                raise ValueError("Invalid worker resource scope")
+            scopes[wid]={_resource(*resource) for resource in resources}
+    used_workers=set()
     rows,task_ids=[],set()
     for item in tasks:
         if not isinstance(item,dict) or set(item)!=_TASK:
@@ -81,7 +92,13 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         elif len(assignments)>=limit:
             deferred[tid]="NO_OBSERVED_SLOT"
         else:
-            assignments.append({"taskId":tid,"workerId":eligible[len(assignments)],
+            worker=next((wid for wid in eligible if wid not in used_workers and
+                         (scopes is None or resource in scopes[wid])),None)
+            if worker is None:
+                deferred[tid]="NO_AUTHORIZED_RESOURCE_SLOT"
+                continue
+            used_workers.add(worker)
+            assignments.append({"taskId":tid,"workerId":worker,
                                 "repository":resource[0],"branch":resource[1],"head":item["head"]})
             used.add(resource)
     return {"assignments":assignments,"deferred":deferred,

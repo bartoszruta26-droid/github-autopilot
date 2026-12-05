@@ -218,3 +218,26 @@ class MaximumReportingTests(unittest.TestCase):
         self.assertIn("elapsedMs=UNKNOWN",message)
         self.assertIn("attempted=false",message)
         self.assertTrue(diagnostic_message(event,debug=4,ascii_only=True).startswith("[AP]"))
+
+
+class MandatoryTimestampTests(unittest.TestCase):
+    def test_diagnostic_timestamp_at_every_level(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        for level in range(5):
+            for ascii_only in (False, True):
+                for observed, expected in ((None, "TIME_UNKNOWN"),
+                        ("2026-07-01T11:00:00Z", "2026-07-01T13:00:00+02:00"),
+                        ("2026-12-04T22:21:22Z", "2026-12-04T23:21:22+01:00")):
+                    with self.subTest(level=level, ascii=ascii_only, observed=observed):
+                        event=debug_event(sequence=1,stage="READ",status="SUCCESS",
+                            code="OBSERVED",attempted=True,attempt=1,observed_at=observed)
+                        prefix="[AP]" if ascii_only else "🤖 [AP]"
+                        self.assertTrue(diagnostic_message(event,debug=level,ascii_only=ascii_only)
+                                        .startswith(prefix+" ["+expected+"]"))
+
+    def test_invalid_ascii_preference_still_rejected(self):
+        from autopilot.verbose import debug_event, diagnostic_message
+        event=debug_event(sequence=1,stage="READ",status="SUCCESS",code="OBSERVED",attempted=True,attempt=1)
+        for value in (1,"yes",None):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                diagnostic_message(event,ascii_only=value)
