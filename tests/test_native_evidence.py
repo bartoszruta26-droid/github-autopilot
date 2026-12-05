@@ -91,3 +91,50 @@ class NativeEvidenceTests(unittest.TestCase):
                 validate_provenance(dict(record,**{key:value}),**kw)
         with self.assertRaises(ValueError):
             validate_provenance(dict(record,extra=True),**kw)
+
+
+class NativeEvidenceFileTests(unittest.TestCase):
+    def test_strict_file_and_numeric_bounds(self):
+        import tempfile
+        from pathlib import Path
+        from autopilot.native_evidence import read_json
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"report.json"
+            for value in (b"",b'{"n":1e999}',b'{"n":1,"n":2}',b'{"n":NaN}',
+                          b"["*1500+b"0"+b"]"*1500):
+                p.write_bytes(value)
+                with self.subTest(value=value[:32]),self.assertRaises(ValueError):
+                    read_json(p,4096)
+            p.write_bytes(b'{"n":1.5}')
+            self.assertEqual(read_json(p,4096),{"n":1.5})
+            for limit in (True,0,4,2*1024*1024+1):
+                with self.subTest(limit=limit),self.assertRaises(ValueError):
+                    read_json(p,limit)
+            alias=Path(tmp)/"alias"
+            alias.symlink_to(p)
+            with self.assertRaises(ValueError):
+                read_json(alias,4096)
+
+    def test_fifo_rejected_and_growth_detected(self):
+        import os,tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from autopilot.native_evidence import read_json
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"report.json"
+            if hasattr(os,"mkfifo"):
+                os.mkfifo(p)
+                with self.assertRaises(ValueError):
+                    read_json(p,4096)
+                p.unlink()
+            p.write_bytes(b'{"n":1}')
+            real_read=os.read
+            def grow(fd,n):
+                block=real_read(fd,n)
+                if block:
+                    with p.open("ab") as stream:
+                        stream.write(b" ")
+                return block
+            with patch("autopilot.native_build_evidence.os.read",side_effect=grow):
+                with self.assertRaises(ValueError):
+                    read_json(p,4096)
