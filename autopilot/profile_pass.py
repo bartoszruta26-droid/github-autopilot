@@ -5,6 +5,7 @@ ordered roadmap, verified checkpoint, observed commit counts for this pass,
 and fresh clock. Keep all pass decisions under the same checkpoint lock.
 """
 import hashlib
+import heapq
 import json
 from autopilot.checkpoint import validate_checkpoint
 from autopilot.continuity import decide_run
@@ -26,6 +27,60 @@ def _key(value):
     if not isinstance(value,str) or not value.strip() or len(value)>256:
         raise ValueError("Invalid roadmap identity")
     return value
+
+
+def _development_members(remaining, by_id, versions, works, tasks):
+    """Select a dependency-closed fresh window inside the ordered group caps.
+
+    A prerequisite outside the allowed groups cannot expand the window.
+    If no dependency-closed membership exists, retain a bounded blocked
+    window rather than repeatedly advancing empty passes.
+    """
+    version_slots={}
+    groups={}
+    fallback=[]
+    fallback_counts={}
+    for version,work,task in remaining:
+        if version not in version_slots:
+            if len(version_slots)>=versions:
+                continue
+            version_slots[version]=set()
+        if work not in version_slots[version]:
+            if len(version_slots[version])>=works:
+                continue
+            version_slots[version].add(work)
+        group=(version,work)
+        groups[task]=group
+        if fallback_counts.get(group,0)<tasks:
+            fallback.append(task)
+            fallback_counts[group]=fallback_counts.get(group,0)+1
+    done={key for key,row in by_id.items() if row["state"]=="DONE"}
+    rank={key:i for i,key in enumerate(groups)}
+    dependents={key:[] for key in groups}
+    indegree={}
+    for key in groups:
+        deps=set(by_id[key]["dependsOn"])-done
+        indegree[key]=len(deps)
+        for dep in deps:
+            if dep in dependents:
+                dependents[dep].append(key)
+    ready=[(rank[key],key) for key in groups if indegree[key]==0]
+    heapq.heapify(ready)
+    counts={}
+    selected=set()
+    while ready:
+        _,key=heapq.heappop(ready)
+        group=groups[key]
+        if counts.get(group,0)>=tasks:
+            continue
+        selected.add(key)
+        counts[group]=counts.get(group,0)+1
+        for dependent in dependents[key]:
+            indegree[dependent]-=1
+            if indegree[dependent]==0:
+                heapq.heappush(ready,(rank[dependent],dependent))
+    # Preserve canonical roadmap ordering in the immutable pass snapshot.
+    return [key for key in groups if key in selected] if selected else fallback
 
 
 def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
@@ -99,23 +154,7 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
     if phase=="REPAIR":
         selected=repair_remaining
     else:
-        version_slots={}
-        work_slots={}
-        for version,work,task in remaining:
-            if version not in version_slots:
-                if len(version_slots)>=versions:
-                    continue
-                version_slots[version]=set()
-            if work not in version_slots[version]:
-                if len(version_slots[version])>=works:
-                    continue
-                version_slots[version].add(work)
-            key=(version,work)
-            count=work_slots.get(key,0)
-            if count>=tasks:
-                continue
-            work_slots[key]=count+1
-            selected.append(task)
+        selected=_development_members(remaining,by_id,versions,works,tasks)
     # Bind the original membership to the command and roadmap; a completed
     # version must not silently open a fifth slot during the same pass.
     scope={"repository":checkpoint["repository"],"branch":checkpoint.get("branch"),

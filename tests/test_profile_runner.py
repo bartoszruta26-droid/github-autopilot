@@ -182,3 +182,83 @@ class ProfileRunnerTests(unittest.TestCase):
                 self.call(execute=True,commit_seconds=2,report=report)
             invoked.assert_not_called()
         self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"ACTIVE")
+
+    def test_interrupted_commit_can_be_reconciled_without_replaying_executor(self):
+        from autopilot.profile_recovery import recover_profile_commit
+        from autopilot.profile_runner import save_checkpoint_file as original_save
+        def executor(prompt,cwd):
+            (cwd/"README.md").write_text("recovered\n")
+            return {"summary":"edit","changed":True}
+        def interrupted(cp,path,**kw):
+            if cp["tasks"][0]["state"]=="VERIFY":
+                raise OSError("interrupted before checkpoint write")
+            return original_save(cp,path,**kw)
+        with patch("autopilot.profile_runner.invoke",side_effect=executor) as invoked, \
+                patch("autopilot.profile_runner.save_checkpoint_file",side_effect=interrupted):
+            with self.assertRaisesRegex(OSError,"interrupted before checkpoint"):
+                self.call(execute=True)
+            invoked.assert_called_once()
+        active=load_checkpoint_file(self.path)
+        self.assertEqual(active["tasks"][0]["state"],"ACTIVE")
+        head=git(self.worktree,"rev-parse","HEAD")
+        key=active["tasks"][0]["operationKey"]
+        kwargs=dict(expected_commit=head,expected_operation_key=key,
+                    observed_at=START,authorized=True)
+        for override in ({"expected_commit":"f"*40},{"expected_operation_key":"profile:"+"b"*64},
+                         {"authorized":False}):
+            with self.subTest(override=override),self.assertRaises((ValueError,PermissionError)):
+                recover_profile_commit(self.worktree,"o/r",self.path,**{**kwargs,**override})
+        self.assertEqual(load_checkpoint_file(self.path),active)
+        (self.worktree/"README.md").write_text("unreviewed\n")
+        with self.assertRaises(RuntimeError):
+            recover_profile_commit(self.worktree,"o/r",self.path,**kwargs)
+        git(self.worktree,"restore","README.md")
+        result=recover_profile_commit(self.worktree,"o/r",self.path,**kwargs)
+        self.assertEqual(result["action"],"VERIFY_REMOTE")
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["tasks"][0]["state"],"VERIFY")
+        self.assertEqual(cp["tasks"][0]["commitSha"],head)
+        self.assertEqual(cp["head"],head)
+        self.assertEqual(cp["profilePass"]["commitCounts"],{"AP-133":1})
+        self.assertEqual(cp["timeBudget"]["deadlineAt"],active["timeBudget"]["deadlineAt"])
+        self.assertEqual(cp["tasks"][0]["attempts"],active["tasks"][0]["attempts"])
+        self.assertEqual(recover_profile_commit(self.worktree,"o/r",self.path,**kwargs)["action"],
+                         "ALREADY_RECORDED")
+        self.assertEqual(load_checkpoint_file(self.path),cp)
+        with patch("autopilot.profile_runner.invoke") as invoked:
+            self.assertEqual(self.call(execute=True)["action"],"VERIFY_REMOTE")
+            invoked.assert_not_called()
+        self.assertEqual(git(self.worktree,"rev-parse","HEAD"),head)
+
+    def test_existing_opaque_operation_key_is_not_exposed_in_commit_message(self):
+        cp=load_checkpoint_file(self.path)
+        cp["checkpointRevision"]=1
+        key="existing-private-operation-label"
+        cp["tasks"][0]["operationKey"]=key
+        save_checkpoint_file(cp,self.path,expected_revision=0)
+        def executor(prompt,cwd):
+            (cwd/"README.md").write_text("edit\n")
+            return {"summary":"edit","changed":True}
+        with patch("autopilot.profile_runner.invoke",side_effect=executor):
+            result=self.call(execute=True)
+        self.assertEqual(result["action"],"VERIFY_REMOTE")
+        message=git(self.worktree,"show","-s","--format=%B","HEAD")
+        self.assertNotIn(key,message)
+        self.assertIn("AutoPilot-Operation-SHA256:",message)
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["operationKey"],key)
+
+    def test_unrelated_child_commit_cannot_recover_active_task(self):
+        from autopilot.profile_recovery import recover_profile_commit
+        with patch("autopilot.profile_runner.invoke",side_effect=RuntimeError("interrupted")):
+            with self.assertRaises(RuntimeError):
+                self.call(execute=True)
+        active=load_checkpoint_file(self.path)
+        (self.worktree/"README.md").write_text("external edit\n")
+        git(self.worktree,"add","README.md")
+        git(self.worktree,"commit","-m","unrelated work")
+        with self.assertRaisesRegex(ValueError,"does not bind"):
+            recover_profile_commit(self.worktree,"o/r",self.path,
+                expected_commit=git(self.worktree,"rev-parse","HEAD"),
+                expected_operation_key=active["tasks"][0]["operationKey"],
+                observed_at=START,authorized=True)
+        self.assertEqual(load_checkpoint_file(self.path),active)
