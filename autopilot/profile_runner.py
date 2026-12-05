@@ -5,19 +5,23 @@ automatic remote executor, or automatic task acceptance is implemented here.
 An interrupted effect stays ACTIVE for reconciliation; a local commit stays
 VERIFY until an independent verifier establishes all acceptance criteria.
 """
+import argparse
 from pathlib import Path
 import hashlib
 import json
 import os
 import re
 import stat
+import sys
 import time
-from autopilot.checkpoint import load_checkpoint_file, save_checkpoint_file, advance_revision
+from autopilot.checkpoint import (load_checkpoint_file, save_checkpoint_file, advance_revision,
+    _unique_json_object, _reject_json_constant, _finite_json_float)
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_step import select_profile_step
 from autopilot.runner import (git, changes, invoke, stamp, verify_repo,
     _check_state_location, _protected, _stage_reviewed_paths, _EXECUTOR_TIMEOUT)
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
+from autopilot.verbose import two_line_message
 
 
 def _private_scope(worktree, path, repository):
@@ -37,17 +41,20 @@ def _private_scope(worktree, path, repository):
 
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                      execute=False, versions=4, works=12, tasks=12, commits=8,
-                     commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp):
+                     commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None):
     """Choose one unit and optionally perform an explicitly authorized local effect.
 
     The worktree lock is shared with the legacy runner. Every durable change
     uses revision CAS. Never retry an interrupted write automatically.
     """
     verify_repo(repository)
-    if type(execute) is not bool or not callable(clock):
+    if type(execute) is not bool or not callable(clock) or (report is not None and not callable(report)):
         raise ValueError("Explicit local execution preference and clock required")
     if type(commit_seconds) is not int or not 1 <= commit_seconds <= DEFAULT_COMMIT_SECONDS:
         raise ValueError("Invalid commit duration")
+    def emit(status, detail):
+        if report is not None:
+            report(status, detail, clock())
     worktree = Path(worktree).resolve()
     path = Path(checkpoint).absolute()
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
@@ -56,10 +63,13 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         head = git(worktree, "rev-parse", "HEAD")
         if changes(worktree):
             raise RuntimeError("Dirty worktree requires reconciliation")
+        emit("PLAN", "Select next authorized profile task from current HEAD and checkpoint")
         decision = select_profile_step(path, roadmap=roadmap, repair_ids=repair_ids,
             observed_head=head, observed_at=clock(), versions=versions,
             works=works, tasks=tasks, commits=commits)
         if not execute or decision["action"] != "EXECUTE":
+            status = "WAIT" if decision["action"] in {"VERIFY_REMOTE", "RECONCILE_ACTIVE", "RECONCILE_HEAD", "VERIFY_EXISTING"} else "OK"
+            emit(status, "Observed selector decision: " + decision["action"] + "; no executor invoked")
             return decision
         cp, current_ref = _private_scope(worktree, path, repository)
         revision = cp.get("checkpointRevision", 0)
@@ -91,12 +101,18 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         if len(prompt) > 16000:
             raise ValueError("Profile task prompt exceeds local bound")
         save_checkpoint_file(claimed, path, expected_revision=revision)
+        emit("OK", "ACTIVE claim persisted; no task completion asserted")
+        emit("PLAN", "Invoke authorized local executor for one scoped unit")
+        emit("WAIT_INTENT", "Executor may block; no independent host heartbeat is guaranteed")
         remaining = int(deadline - time.monotonic())
         if remaining < 1:
             raise RuntimeError("Executor admission expired; reconcile ACTIVE task")
         token = _EXECUTOR_TIMEOUT.set(remaining)
         try:
             response = invoke(prompt, worktree)
+        except Exception:
+            emit("UNKNOWN", "Executor interrupted; ACTIVE claim retained for reconciliation")
+            raise
         finally:
             _EXECUTOR_TIMEOUT.reset(token)
         if time.monotonic() >= deadline:
@@ -136,6 +152,67 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         # These are observed local effects, not acceptance evidence from the executor.
         row["evidence"].append("LOCAL_COMMIT:" + sha if sha else "LOCAL_NO_CHANGE:" + head)
         save_checkpoint_file(updated, path, expected_revision=claimed["checkpointRevision"])
+        emit("OK", ("Local commit " + sha if sha else "Observed no-change effect") + "; VERIFY, acceptance pending")
+        emit("PLAN", "Independently verify the local effect before selecting another unit")
         return {**decision, "action": "VERIFY_REMOTE", "commitSha": sha,
                 "checkpointRevision": updated["checkpointRevision"],
                 "localEffect": "COMMIT" if sha else "NO_CHANGE"}
+
+
+def _read_roadmap(path):
+    """Bounded local config; do not accept duplicate JSON keys or special files."""
+    fd = os.open(Path(path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        before = os.fstat(f.fileno())
+        if not stat.S_ISREG(before.st_mode) or not 1 <= before.st_size <= 1024 * 1024:
+            raise ValueError("Expected bounded regular roadmap file")
+        data = f.read(before.st_size + 1)
+        after = os.fstat(f.fileno())
+        if (len(data) != before.st_size or
+                (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) !=
+                (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+            raise ValueError("Roadmap changed during read")
+    obj = json.loads(data, object_pairs_hook=_unique_json_object,
+                     parse_constant=_reject_json_constant, parse_float=_finite_json_float)
+    if not isinstance(obj, dict) or set(obj) != {"roadmap", "repairIds"}:
+        raise ValueError("Expected explicit roadmap and repairIds")
+    return obj
+
+
+def emit_profile_status(status, detail, observed_at):
+    ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
+    print(two_line_message(status, detail, observed_at=observed_at, ansi=ansi,
+                          dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
+          file=sys.stderr, flush=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--worktree", type=Path, required=True)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--roadmap", type=Path, required=True)
+    parser.add_argument("--execute", action="store_true",
+                        help="Invoke the configured local executor; default only persists selection")
+    parser.add_argument("--versions", type=int, default=4)
+    parser.add_argument("--works", type=int, default=12)
+    parser.add_argument("--tasks", type=int, default=12)
+    parser.add_argument("--commits", type=int, default=8)
+    parser.add_argument("--commit-seconds", type=int, default=180)
+    args = parser.parse_args(argv)
+    try:
+        cfg = _read_roadmap(args.roadmap)
+        result = run_profile_unit(args.worktree, args.repo, args.checkpoint,
+            roadmap=cfg["roadmap"], repair_ids=cfg["repairIds"], execute=args.execute,
+            versions=args.versions, works=args.works, tasks=args.tasks, commits=args.commits,
+            commit_seconds=args.commit_seconds, report=emit_profile_status)
+    except (OSError, ValueError, RuntimeError) as exc:
+        # Never echo the executor payload or private checkpoint contents.
+        emit_profile_status("ERR", "Local profile operation stopped: " + type(exc).__name__, stamp())
+        return 2
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

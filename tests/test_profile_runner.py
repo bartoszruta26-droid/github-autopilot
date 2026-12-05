@@ -82,3 +82,31 @@ class ProfileRunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.call(execute=True)
             invoked.assert_not_called()
+
+
+    def test_plan_and_result_telemetry_are_separate(self):
+        from autopilot.verbose import two_line_message
+        events=[]
+        with patch("autopilot.profile_runner.invoke", return_value={"summary":"nothing","changed":False}):
+            self.call(execute=True,report=lambda status,detail,when: events.append(
+                two_line_message(status,detail,observed_at=when)))
+        self.assertIn("[VERBOSE 4] [PLAN]",events[0])
+        self.assertTrue(any("[DEBUG 4] [OK]" in e and "VERIFY" in e for e in events))
+        self.assertTrue(all(len(e.splitlines())==2 for e in events))
+
+    def test_cli_default_only_selects_and_rejects_duplicate_config(self):
+        from autopilot.profile_runner import main
+        import io
+        import json
+        cfg=self.state/"roadmap.json"
+        cfg.write_text(json.dumps({"roadmap":[["0.43.4","profile","AP-133"]],"repairIds":["AP-133"]}))
+        args=["--repo","o/r","--worktree",str(self.worktree),"--checkpoint",str(self.path),"--roadmap",str(cfg)]
+        with patch("autopilot.profile_runner.stamp",return_value=START), \
+                patch("autopilot.profile_runner.run_profile_unit") as run, \
+                patch("sys.stdout",io.StringIO()), patch("sys.stderr",io.StringIO()):
+            run.return_value={"action":"EXECUTE"}
+            self.assertEqual(main(args),0)
+            self.assertFalse(run.call_args.kwargs["execute"])
+            cfg.write_text('{"roadmap":[],"roadmap":[],"repairIds":[]}')
+            self.assertEqual(main(args),2)
+            self.assertEqual(run.call_count,1)
