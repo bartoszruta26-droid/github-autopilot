@@ -9,13 +9,11 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import tempfile
 import time
 
 from autopilot.native_compare import summarize
-from autopilot.audio_bwe import _read_regular
-from autopilot.onnx_provider_evidence import assess_placement, read_provider_assessment, CPU, ACCELERATOR_CANDIDATES, MAX_PROFILE_BYTES
+from autopilot.onnx_provider_evidence import assess_placement, read_provider_assessment, CPU, ACCELERATOR_CANDIDATES
 
 SIZES=(32,128,512)
 REQUESTS=(CPU,"CUDAExecutionProvider","QNNExecutionProvider","NnapiExecutionProvider")
@@ -70,34 +68,6 @@ def session(raw, provider, threads, profile_prefix=None):
     s.disable_fallback()
     return s,init
 
-def _duplicate_profile_keys(path):
-    """Report only bounded key paths from this original synthetic trace."""
-    class Pairs(list):
-        pass
-    raw=_read_regular(path,MAX_PROFILE_BYTES)
-    obj=json.loads(raw,object_pairs_hook=Pairs)
-    duplicates=[]
-    def visit(value, prefix, depth=0):
-        if depth>32 or len(duplicates)>=16:
-            return
-        if isinstance(value,Pairs):
-            seen=set()
-            for key,child in value:
-                label=key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}",key) else "<other>"
-                current=prefix+"."+label
-                if key in seen and len(duplicates)<16:
-                    duplicates.append(current)
-                seen.add(key)
-                visit(child,current,depth+1)
-        elif isinstance(value,list):
-            for child in value:
-                visit(child,prefix+"[]",depth+1)
-                if len(duplicates)>=16:
-                    break
-    visit(obj,"$")
-    return sorted(set(duplicates))
-
-
 def probe(provider,n,threads,repeats):
     if (not isinstance(provider,str) or provider not in ACCELERATOR_CANDIDATES|{CPU}
             or type(n) is not int or n not in SIZES or type(threads) is not int
@@ -125,12 +95,8 @@ def probe(provider,n,threads,repeats):
             profile=Path(s.end_profiling())
         if profile.parent.resolve()!=Path(tmp).resolve():
             raise RuntimeError("Invalid profile artifact location")
-        try:
-            placement=read_provider_assessment(profile,requested=provider,available=available,active=active)
-        except ValueError as exc:
-            if str(exc)=="Duplicate profile key":
-                raise ValueError("Synthetic trace duplicate key paths: "+repr(_duplicate_profile_keys(profile))) from exc
-            raise
+        placement=read_provider_assessment(profile,requested=provider,available=available,
+                                           active=active,runtime_version=ort.__version__)
         base.update(placement)
         base.update({"profileSessionInitNs":profile_init,"profileNumericalParity":True})
         if placement["status"]!="EXECUTED_REQUESTED":
