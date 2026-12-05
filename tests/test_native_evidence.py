@@ -76,9 +76,10 @@ class NativeEvidenceTests(unittest.TestCase):
 
 
     def test_explicit_schema_cannot_be_substituted(self):
-        with self.assertRaises(ValueError):
-            validate_report(fixture(True),source_sha=SHA,digests=DIGESTS,repeats=REPEATS,
-                            expected_schema="APNC1-COMPARE-1")
+        for ffi,wrong in ((True,"APNC1-COMPARE-1"),(False,"APNC1-FFI-2")):
+            with self.subTest(ffi=ffi),self.assertRaises(ValueError):
+                validate_report(fixture(ffi),source_sha=SHA,digests=DIGESTS,repeats=REPEATS,
+                                expected_schema=wrong)
 
     def test_exact_provenance(self):
         from autopilot.native_evidence import validate_provenance
@@ -91,6 +92,11 @@ class NativeEvidenceTests(unittest.TestCase):
                 validate_provenance(dict(record,**{key:value}),**kw)
         with self.assertRaises(ValueError):
             validate_provenance(dict(record,extra=True),**kw)
+        for key,value in (("run_id",True),("run_attempt",0),("tree_sha","bad"),("job","")):
+            with self.subTest(expected=key),self.assertRaises(ValueError):
+                validate_provenance(record,**dict(kw,**{key:value}))
+        with self.assertRaises(ValueError):
+            validate_provenance(dict(record,runAttempt=True),**kw)
 
 
 class NativeEvidenceFileTests(unittest.TestCase):
