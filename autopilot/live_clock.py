@@ -3,11 +3,29 @@
 No timer, sleep, background task or delivery mechanism. The caller supplies
 fresh real clock observations and persists the last emitted marker.
 """
+from datetime import datetime, timezone
+import re
 from zoneinfo import ZoneInfo
 from autopilot.time_budget import _instant, observe_budget
 
 DEFAULT_INTERVAL_MINUTES = 1
 DEFAULT_ZONE = "Europe/Warsaw"
+# Historical zone offsets can contain seconds; accept them only for display.
+_LOCAL_WITH_OFFSET_SECONDS = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]:"
+    r"(?:0[1-9]|[1-5][0-9])"
+)
+
+
+def _valid_local_with_offset_seconds(value):
+    if not isinstance(value, str) or not _LOCAL_WITH_OFFSET_SECONDS.fullmatch(value):
+        return False
+    try:
+        datetime.fromisoformat(value).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return False
+    return True
 
 
 def autopilot_marker(*, ascii_only=False):
@@ -24,7 +42,8 @@ def message_prefix(local_time, *, ascii_only=False):
     try:
         _instant(local_time)
     except ValueError:
-        local_time = "TIME_UNKNOWN"
+        if not _valid_local_with_offset_seconds(local_time):
+            local_time = "TIME_UNKNOWN"
     return f"{prefix} [{local_time}]"
 
 

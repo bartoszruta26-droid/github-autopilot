@@ -196,6 +196,19 @@ class MessagePrefixValidationTests(unittest.TestCase):
                 self.assertEqual(message_prefix(value), "🤖 [AP] [" + value + "]")
 
 
+    def test_explicit_zone_with_historical_seconds_keeps_observed_local_time(self):
+        from autopilot.live_clock import message_prefix
+        stamp = timestamp("1900-01-01T12:00:00Z", zone="Europe/Paris")
+        local = stamp["localTime"]
+        self.assertEqual(local, "1900-01-01T12:09:21+00:09:21")
+        self.assertEqual(message_prefix(local), "🤖 [AP] [" + local + "]")
+        self.assertEqual(message_prefix(local, ascii_only=True), "[AP] [" + local + "]")
+        for value in ("1900-01-01T12:09:21+00:09:60",
+                      "1900-02-31T12:09:21+00:09:21",
+                      "0001-01-01T00:00:00+00:00:01"):
+            self.assertEqual(message_prefix(value), "🤖 [AP] [TIME_UNKNOWN]")
+
+
 class PendingHeartbeatTests(unittest.TestCase):
     def heartbeat(self, now, **overrides):
         from autopilot.live_clock import heartbeat_due
