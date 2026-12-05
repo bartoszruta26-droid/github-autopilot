@@ -73,3 +73,16 @@ class ReleaseCompatibilityTests(unittest.TestCase):
                     "0.43.3-6.rc", "0.43.3-6.1+build", "0.43.3-6.١"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _version(bad)
+
+
+    def test_codex_shape_must_not_replace_agent_plugin_manifest(self):
+        def replace_shape(row):
+            row["interface"] = row.pop("extensions")["com.openai"]["interface"]
+        self.rewrite(MANIFEST, replace_shape)
+        self.assertIn("MANIFEST_INTERFACE_LAYOUT:" + MANIFEST, self.audit())
+
+    def test_agent_plugin_shape_must_not_replace_codex_manifest(self):
+        def replace_shape(row):
+            row["extensions"] = {"com.openai": {"interface": row.pop("interface")}}
+        self.rewrite(COMPAT, replace_shape)
+        self.assertIn("MANIFEST_INTERFACE_LAYOUT:" + COMPAT, self.audit())

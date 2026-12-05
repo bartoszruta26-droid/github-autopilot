@@ -50,8 +50,8 @@ def _manifest(read, rev, path):
     return json.loads(read(rev, path), object_pairs_hook=_pairs)
 
 
-def _interface(m):
-    return m["extensions"]["com.openai"]["interface"] if "extensions" in m else m["interface"]
+def _interface(m, path):
+    return m["extensions"]["com.openai"]["interface"] if path == MANIFEST else m["interface"]
 
 
 def evaluate(base_tree, head_tree, read, base, head):
@@ -77,7 +77,18 @@ def evaluate(base_tree, head_tree, read, base, head):
             issues.append("PACKAGE_VERSION_DOWNGRADE")
         if a["version"] != b["version"]:
             issues.append("MANIFEST_VERSION_MISMATCH")
-        pa, pb = _interface(a)["defaultPrompt"], _interface(b)["defaultPrompt"]
+        interfaces = []
+        for manifest, path in ((a, MANIFEST), (b, COMPAT)):
+            try:
+                interface = _interface(manifest, path)
+                if not isinstance(interface, dict):
+                    raise TypeError("Expected an interface object")
+                interfaces.append(interface)
+            except (KeyError, TypeError):
+                issues.append("MANIFEST_INTERFACE_LAYOUT:" + path)
+        if len(interfaces) != 2:
+            return issues
+        pa, pb = (interface["defaultPrompt"] for interface in interfaces)
         if not isinstance(pa, list) or not pa or pa != pb or not isinstance(pa[0], str):
             issues.append("DEFAULT_PROMPT_MISMATCH")
         elif any(term not in pa[0].casefold() for term in PROMPT_TERMS):
