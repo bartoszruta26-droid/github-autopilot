@@ -19,3 +19,5 @@ DEFAULT-PROFILE-V1: report the effective default or override at startup; use ðŸ¤
 
 
 CLOCK-PREFIX-V2: use an observed ISO 8601 Europe/Warsaw timestamp with offset (or TIME_UNKNOWN) in every visible message, including startup, failure, heartbeat and final output, at all verbosity/debug levels. Header: ðŸ¤– [AP] [timestamp] [STATUS]; explicit ASCII mode omits only the emoji. Obtain a fresh observation where available, never invent a value or substitute a Git commit timestamp. The default 32-minute command budget is owned by the canonical coordinator, never reset it or claim background delivery.
+
+A generated heartbeat or time marker is a proposal, not a receipt. Preserve `lastConfirmedMarkerAt` until the host independently confirms delivery of that marker. For compatibility `lastMarkerAt` can carry the newly proposed timestamp; do not persist it as confirmed merely because it was returned. If transport acceptance or delivery is uncertain, reconcile against that host before resending, and never retry an accepted or uncertain send solely because it is not visible yet.
