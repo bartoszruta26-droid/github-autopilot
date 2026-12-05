@@ -1,0 +1,64 @@
+name: CI-WAIT authenticated read-only smoke
+on:
+  pull_request:
+    paths:
+      - 'autopilot/ci_wait.py'
+      - 'autopilot/ci_verify_cli.py'
+      - 'autopilot/github_ci_reader.py'
+      - 'autopilot/github_get.py'
+      - '.github/workflows/ci-wait-live-smoke.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-published:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Observe actual exact-head CI and continue only after PASS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          state="$RUNNER_TEMP/autopilot-ci-wait"
+          mkdir -m 700 "$state"
+          workflow="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/autopilot.yml" --jq .id)"
+          [[ "$workflow" =~ ^[1-9][0-9]*$ ]]
+          python -m autopilot.ci_verify_cli --repo "$GITHUB_REPOSITORY" \
+            --ref "refs/heads/$HEAD_BRANCH" --head "$EXPECTED_HEAD" --tree "$tree" \
+            --event pull_request --gh "$(command -v gh)" --state-dir "$state" \
+            --require "$workflow:verify" --require "$workflow:bwe-cpu" --minutes 8 > "$state/result.json"
+          python - "$state" "$EXPECTED_HEAD" "$tree" <<'PY'
+          import json,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          result=json.loads((root/"result.json").read_text())
+          saved=json.loads((root/"ci-checkpoint.json").read_text())
+          assert result==saved["wait"]
+          assert result["headSha"]==sys.argv[2] and result["treeSha"]==sys.argv[3]
+          assert result["state"]=="CI_PASS" and result["nextAction"]=="VERIFY_ACCEPTANCE"
+          (root/"continuation.json").write_text(json.dumps({
+              "schema":"CI-WAIT-LIVE-SMOKE-1","headSha":sys.argv[2],"treeSha":sys.argv[3],
+              "checks":result["checks"],"nextReadOnlyStepExecuted":True,
+              "commitPublished":False,"chatHostVerified":False},sort_keys=True)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-wait-live-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/autopilot-ci-wait/*.json
+          if-no-files-found: warn
+          retention-days: 7
