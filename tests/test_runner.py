@@ -371,5 +371,42 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(result["results"][0]["test_evidence"],"UNVERIFIED_EXECUTOR_REPORT")
 
 
+    def test_executor_timeout_defaults_to_180_seconds(self):
+        from autopilot.runner import invoke
+        with patch.dict(os.environ, {"AUTOPILOT_EXECUTOR": "/authorized/executor"}), \
+                patch("autopilot.runner.subprocess.run") as process:
+            process.return_value.stdout='{"summary":"no change","changed":false}'
+            invoke("task", self.root)
+            self.assertEqual(process.call_args.kwargs["timeout"],180)
+
+    def test_executor_budget_clamped_to_remaining_session(self):
+        from autopilot.runner import _EXECUTOR_TIMEOUT
+        observed=[]
+        def executor(prompt,cwd):
+            observed.append(_EXECUTOR_TIMEOUT.get())
+            return {"summary":"nothing","changed":False}
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
+                patch("autopilot.runner.invoke",side_effect=executor):
+            result=run(self.root,"a/b","task",1,1,1,dry_run=False,minutes=1)
+        self.assertEqual(result["status"],"partial")
+        self.assertEqual(len(observed),1)
+        self.assertTrue(1<=observed[0]<=50)
+        self.assertEqual(_EXECUTOR_TIMEOUT.get(),180)
+
+    def test_invalid_time_limits_rejected(self):
+        for kw in ({"minutes":True},{"minutes":0},{"commit_seconds":181},{"commit_seconds":True}):
+            with self.assertRaises(ValueError):
+                run(self.root,"a/b","task",**kw)
+
+    def test_expired_budget_prevents_executor(self):
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
+                patch("autopilot.runner.time.monotonic",side_effect=[0,60]), \
+                patch("autopilot.runner.invoke") as invoked:
+            result=run(self.root,"a/b","task",1,1,1,dry_run=False,minutes=1)
+        self.assertEqual(result["reason"],"TIME_END_OR_DRAIN")
+        self.assertEqual(result["committed"],0)
+        invoked.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
