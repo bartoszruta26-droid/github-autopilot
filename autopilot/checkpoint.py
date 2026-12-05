@@ -143,6 +143,16 @@ def validate_profile_state(checkpoint):
         raise ValueError("Invalid persisted profile window")
     scope = window["scope"]
     budget = checkpoint["timeBudget"]
+    if (set(scope) != {"repository", "branch", "sessionId", "passNumber", "startedAt",
+                       "deadlineAt", "bounds", "repairIds", "roadmapSha256"}
+            or not isinstance(scope["bounds"], list) or len(scope["bounds"]) != 4
+            or any(type(n) is not int or not 1 <= n <= 10000 for n in scope["bounds"])
+            or not isinstance(scope["repairIds"], list)
+            or any(not isinstance(key, str) or key not in ids for key in scope["repairIds"])
+            or len(set(scope["repairIds"])) != len(scope["repairIds"])
+            or not isinstance(scope["roadmapSha256"], str)
+            or not re.fullmatch(r"[a-f0-9]{64}", scope["roadmapSha256"])):
+        raise ValueError("Invalid profile scope")
     for key, expected in (("repository", checkpoint.get("repository")),
                           ("branch", checkpoint.get("branch")),
                           ("sessionId", checkpoint.get("sessionId")),

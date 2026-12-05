@@ -54,5 +54,21 @@ def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at
         updated["profilePass"] = {"passNumber": number,
                                   "passWindow": decision["passWindow"],
                                   "commitCounts": counts}
-    # A pass may reach its cap in this very observation; record counts in\n    # the current pass before a separate CAS can advance it.\n    if decision["action"] == "NEXT_PASS" and window is not None and counts != before:\n        updated["profilePass"] = {"passNumber": number, "passWindow": window,\n                                  "commitCounts": counts}\n        save_checkpoint_file(updated, path, expected_revision=revision)\n        return {**decision, "action": "RECHECK_PASS", "nextPassNumber": None,\n                "checkpointRevision": updated["checkpointRevision"]}\n    if decision["action"] == "NEXT_PASS" and window is None:\n        # Persist an empty repair/development window first; its next transition\n        # can then be checked against durable membership.\n        updated["profilePass"] = {"passNumber": number, "passWindow": decision["passWindow"],\n                                  "commitCounts": counts}\n        save_checkpoint_file(updated, path, expected_revision=revision)\n        return {**decision, "action": "RECHECK_PASS", "nextPassNumber": None,\n                "checkpointRevision": updated["checkpointRevision"]}\n    save_checkpoint_file(updated, path, expected_revision=revision)
+    # A pass may reach its cap in this very observation; record counts in
+    # the current pass before a separate CAS can advance it.
+    if decision["action"] == "NEXT_PASS" and window is not None and counts != before:
+        updated["profilePass"] = {"passNumber": number, "passWindow": window,
+                                  "commitCounts": counts}
+        save_checkpoint_file(updated, path, expected_revision=revision)
+        return {**decision, "action": "RECHECK_PASS", "nextPassNumber": None,
+                "checkpointRevision": updated["checkpointRevision"]}
+    if decision["action"] == "NEXT_PASS" and window is None:
+        # Persist an empty repair/development window first; its next transition
+        # can then be checked against durable membership.
+        updated["profilePass"] = {"passNumber": number, "passWindow": decision["passWindow"],
+                                  "commitCounts": counts}
+        save_checkpoint_file(updated, path, expected_revision=revision)
+        return {**decision, "action": "RECHECK_PASS", "nextPassNumber": None,
+                "checkpointRevision": updated["checkpointRevision"]}
+    save_checkpoint_file(updated, path, expected_revision=revision)
     return {**decision, "checkpointRevision": updated["checkpointRevision"]}
