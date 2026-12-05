@@ -133,3 +133,35 @@ class ProfileLoopTests(unittest.TestCase):
         cp=load_checkpoint_file(self.path)
         self.assertTrue(all(t["state"]=="READY" and t.get("attempts",0)==0 for t in cp["tasks"]))
         self.assertEqual(cp["timeBudget"]["deadlineAt"],start_budget(START,minutes=32)["deadlineAt"])
+
+    def test_retry_after_recorded_during_unit_defers_independent_verification(self):
+        from autopilot.checkpoint import record_retry_after
+        calls=[]
+        def reporter(status,detail,when):
+            if status=="OK" and "VERIFY, acceptance pending" in detail:
+                cp=load_checkpoint_file(self.path)
+                if "retryAfter" not in cp:
+                    revision=cp["checkpointRevision"]
+                    updated=record_retry_after(cp,observed_at=START,delay_seconds=60,
+                        evidence_id="fixture-provider-429",expected_revision=revision)
+                    save_checkpoint_file(updated,self.path,expected_revision=revision)
+        def verify(cp,task):
+            calls.append(task)
+            return self.receipt(cp,task)
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=self.run_loop(verify_effect=verify,verification_authorized=True,report=reporter)
+            self.assertEqual((result["status"],result["nextAction"]),("PENDING","WAIT_RETRY_AFTER"))
+            self.assertEqual(calls,[])
+            self.assertEqual(self.calls,1)
+            cp=load_checkpoint_file(self.path)
+            self.assertEqual(cp["tasks"][0]["state"],"VERIFY")
+            deadline=cp["timeBudget"]["deadlineAt"]
+            hold=cp["retryAfter"]
+            result=self.run_loop(clock=lambda:"2026-12-05T12:01:00Z",
+                verify_effect=verify,verification_authorized=True)
+            self.assertEqual(result["status"],"COMPLETE")
+            self.assertEqual(calls,["a","b"])
+            self.assertEqual(self.calls,2)
+            cp=load_checkpoint_file(self.path)
+            self.assertEqual(cp["timeBudget"]["deadlineAt"],deadline)
+            self.assertEqual(cp["retryAfter"],hold)
