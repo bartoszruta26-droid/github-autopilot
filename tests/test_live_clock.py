@@ -126,17 +126,18 @@ class StallDiagnosticTests(unittest.TestCase):
             "observed_at": now, **kw})
 
     def test_exact_thresholds_and_no_fake_failure(self):
-        for elapsed, phase in ((0,"ACTIVE"),(9,"ACTIVE"),(10,"SLOW"),(20,"SLOW"),
-                              (29,"SLOW"),(30,"WATCH"),(59,"WATCH"),(60,"STALL"),
-                              (119,"STALL"),(120,"RECOVERY"),(179,"RECOVERY"),(180,"CHECKPOINT")):
+        for elapsed, phase in ((0,"ACTIVE"),(9,"ACTIVE"),(10,"SLOW"),(20,"WATCH"),
+                              (29,"WATCH"),(30,"STALL"),(59,"STALL"),(60,"RECOVERY"),
+                              (119,"RECOVERY"),(120,"CHECKPOINT"),(179,"CHECKPOINT"),(180,"CHECKPOINT")):
             with self.subTest(elapsed=elapsed):
                 row = self.observation(elapsed)
                 self.assertEqual(row["phase"], phase)
                 self.assertFalse(row["failureProven"])
                 self.assertEqual(row["transportState"], "UNKNOWN")
+                self.assertEqual(row["unitLimitReached"], elapsed >= 180)
 
     def test_pending_write_requires_reconciliation_not_retry(self):
-        for elapsed in (60, 120, 180, 600):
+        for elapsed in (30, 60, 120, 180, 600):
             self.assertEqual(self.observation(elapsed, write_pending=True)["nextAction"],
                              "RECONCILE_WRITE")
 
@@ -160,6 +161,6 @@ class StallDiagnosticTests(unittest.TestCase):
         row = wait_heartbeat(wait_started_at="2026-12-05T10:00:00Z",integration="GitHub",
             last_emitted_at=None,last_observed_at="2026-12-05T10:00:00Z",
             observed_at="2026-12-05T10:02:00Z",write_pending=True)
-        self.assertEqual(row["marker"]["diagnosticPhase"],"RECOVERY")
+        self.assertEqual(row["marker"]["diagnosticPhase"],"CHECKPOINT")
         self.assertEqual(row["marker"]["nextAction"],"RECONCILE_WRITE")
         self.assertEqual(row["marker"]["transportState"],"UNKNOWN")

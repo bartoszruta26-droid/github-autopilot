@@ -118,20 +118,21 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
     elif idle >= 180:
         phase, action = "CHECKPOINT", "PRESERVE_AND_REVIEW"
     elif idle >= 120:
-        phase, action = "RECOVERY", "REVIEW_FALLBACK"
+        phase, action = "CHECKPOINT", "PRESERVE_AND_REVIEW"
     elif idle >= 60:
-        phase, action = "STALL", "DIAGNOSE_TRANSPORT"
+        phase, action = "RECOVERY", "REVIEW_FALLBACK"
     elif idle >= 30:
-        phase, action = "WATCH", "INSPECT_STATE"
+        phase, action = "STALL", "DIAGNOSE_TRANSPORT"
     elif idle >= 20:
-        phase, action = "SLOW", "OBSERVE_STATE"
+        phase, action = "WATCH", "INSPECT_STATE"
     elif idle >= 10:
         phase, action = "SLOW", "OBSERVE_STATE"
     else:
         phase, action = "ACTIVE", "OBSERVE_STATE"
-    if write_pending and not planned_wait and idle >= 60:
+    if write_pending and not planned_wait and idle >= 30:
         action = "RECONCILE_WRITE"
-    return {**result, "phase": phase, "nextAction": action}
+    return {**result, "phase": phase, "nextAction": action,
+            "unitLimitReached": idle >= 180 and not planned_wait}
 
 
 def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at,
