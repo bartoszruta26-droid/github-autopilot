@@ -440,12 +440,12 @@ def direct_recovery_plan(*, stage, attempts, failure, github_available,
         return result("CHECK_TARGET_ACCESS")
     if repo_access is False:
         return result("REVIEW_AUTHORIZATION")
+    # Generation failures require an independent content-producing executor,
+    # including inspection of unknown outcomes, not repository transport.
+    if stage == "GENERATE":
+        return result("REVIEW_EXECUTOR")
     if decision["action"] in {"RECONCILE_WRITE","VERIFY_EXISTING","REPLAN_WRITE","INSPECT"}:
         return result(decision["action"],"DIRECT_GITHUB")
     if decision["action"] == "RETRY":
-        # A failed generator is not a GitHub mutation capability. It requires
-        # an independent content-producing executor rather than a raw write.
-        if stage == "GENERATE":
-            return result("REVIEW_EXECUTOR")
         return result("DIRECT_GITHUB_RETRY","DIRECT_GITHUB")
     raise ValueError("Unrecognized recovery decision")

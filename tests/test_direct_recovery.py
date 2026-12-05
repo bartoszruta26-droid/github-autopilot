@@ -51,3 +51,15 @@ class DirectRecoveryTests(unittest.TestCase):
                    {"github_available":False},{"stage":"GENERATE"}):
             with self.subTest(kw=kw):
                 self.assertIsNone(self.plan(**kw)["nextAttempt"])
+
+    def test_generator_inspection_never_routes_to_repository_transport(self):
+        for failure in ("UNKNOWN","CONFLICT","AMBIGUOUS","TRANSIENT"):
+            with self.subTest(failure=failure):
+                r=self.plan(stage="GENERATE",failure=failure)
+                self.assertEqual(r["action"],"REVIEW_EXECUTOR")
+                self.assertEqual(r["mode"],"BLOCKED")
+                self.assertIsNone(r["nextAttempt"])
+        self.assertEqual(self.plan(stage="GENERATE",failure="ACCESS_DENIED")["action"],
+                         "BLOCKED")
+        self.assertEqual(self.plan(stage="GENERATE",within_budget=False)["action"],
+                         "TIME_END")
