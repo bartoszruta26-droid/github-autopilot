@@ -109,3 +109,32 @@ class BenchmarkTests(unittest.TestCase):
             bad["reports"][0]["samples"]["reference"][0])
         with self.assertRaises(ValueError):
             validate_ci_report(bad,receipt,**expected)
+
+    def test_ci_report_rejects_relabelled_fixture_and_fabricated_ratio(self):
+        import contextlib,copy,io,json
+        from autopilot.performance_benchmark import main,validate_ci_report
+        from autopilot.performance_evidence import summarize_samples
+        buffer=io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            self.assertEqual(main(["--source-sha","a"*40,"--repeats","3"]),0)
+        report=json.loads(buffer.getvalue())
+        receipt={"headSha":"a"*40,"treeSha":"b"*40,"runId":42,
+                 "runAttempt":1,"job":"verify"}
+        expected=dict(head_sha="a"*40,tree_sha="b"*40,run_id=42,
+                      run_attempt=1,job="verify",repeats=3)
+        validate_ci_report(report,receipt,**expected)
+        for group in ("reports","validationComparisons"):
+            bad=copy.deepcopy(report)
+            row=bad[group][0]
+            row["workload"]="f"*64
+            for name,cohort in row["samples"].items():
+                for sample in cohort:
+                    sample["workload"]=row["workload"]
+                row["summary"][name]=summarize_samples(cohort,authorized=True)
+            with self.subTest(group=group),self.assertRaises(ValueError):
+                validate_ci_report(bad,receipt,**expected)
+        for ratio in (None,True,0,1e99):
+            bad=copy.deepcopy(report)
+            bad["validationComparisons"][0]["localMedianRatio"]=ratio
+            with self.subTest(ratio=ratio),self.assertRaises(ValueError):
+                validate_ci_report(bad,receipt,**expected)
