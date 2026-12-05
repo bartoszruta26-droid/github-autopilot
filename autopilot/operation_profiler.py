@@ -21,6 +21,7 @@ class OperationProfiler:
         self._start=self._now()
         self._first_emission=None
         self._rows=[]
+        self._invalid_measurements=0
         self._active=False
 
     def _now(self):
@@ -41,7 +42,7 @@ class OperationProfiler:
         """Measure returned/raised duration, never infer provider success."""
         if any(not isinstance(x,str) or not _LABEL.fullmatch(x) for x in (provider,operation)):
             raise ValueError("Expected bounded safe measurement labels")
-        if self._active or len(self._rows)>=_MAX_RECORDS:
+        if self._active or len(self._rows)+self._invalid_measurements>=_MAX_RECORDS:
             raise RuntimeError("Local measurement must be sequential and bounded")
         start=self._now()
         self._active=True
@@ -53,9 +54,17 @@ class OperationProfiler:
             raise
         finally:
             self._active=False
-            duration=(self._now()-start)//1000000
-            self._rows.append({"provider":provider,"operation":operation,
-                               "elapsedMs":duration,"outcome":outcome})
+            try:
+                duration=(self._now()-start)//1000000
+            except Exception:
+                # Reject unusable timing evidence without replacing an already
+                # raised executor failure. A successful return still fails closed.
+                self._invalid_measurements+=1
+                if outcome!="RAISED":
+                    raise
+            else:
+                self._rows.append({"provider":provider,"operation":operation,
+                                   "elapsedMs":duration,"outcome":outcome})
 
     def summary(self):
         groups=defaultdict(list)
@@ -71,4 +80,5 @@ class OperationProfiler:
         return {"observation":"LOCAL_MONOTONIC","hostEvidenceReady":False,
                 "firstLocalEmissionMs":self._first_emission,
                 "elapsedMs":(self._now()-self._start)//1000000,
-                "activeMeasurement":self._active,"operations":operations}
+                "activeMeasurement":self._active,"operations":operations,
+                "invalidMeasurements":self._invalid_measurements}
