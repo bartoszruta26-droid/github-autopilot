@@ -73,3 +73,27 @@ class BuildEvidenceTests(unittest.TestCase):
             os.mkfifo(p)
             with self.assertRaises(ValueError):
                 _digest(p)
+
+
+    def test_metadata_and_license_have_explicit_bounds(self):
+        from autopilot.native_build_evidence import read_cargo_package
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"metadata.json"
+            p.write_bytes(b'{"packages":[{"name":"autopilot-native-identity","version":"0.1.0","dependencies":[]}]}')
+            self.assertEqual(read_cargo_package(p)["version"],"0.1.0")
+            with patch("autopilot.native_build_evidence.MAX_METADATA",1):
+                with self.assertRaises(ValueError):
+                    read_cargo_package(p)
+            with self.assertRaises(ValueError):
+                _digest(p,max_bytes=1)
+
+    def test_metadata_rejects_ambiguous_or_malformed_dependency_graph(self):
+        from autopilot.native_build_evidence import read_cargo_package
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"metadata.json"
+            for raw in (b'{"packages":[],"packages":[]}',b'{"packages":NaN}',
+                        b'[]',b'{"packages":[null]}',
+                        b'{"packages":[{"name":"autopilot-native-identity","version":"0.1.0","dependencies":null}]}'):
+                p.write_bytes(raw)
+                with self.subTest(raw=raw),self.assertRaises(ValueError):
+                    read_cargo_package(p)
