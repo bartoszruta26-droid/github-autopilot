@@ -42,7 +42,8 @@ class ResourceBenchmarkTests(unittest.TestCase):
 
 
     def test_invalid_resource_observations(self):
-        from unittest.mock import patch, SimpleNamespace
+        from unittest.mock import patch
+        from types import SimpleNamespace
         from autopilot.native_resource_compare import snapshot
         for cpu,rss in ((float("nan"),1),(float("inf"),1),(-1,1),(0,0),(0,True)):
             with self.subTest(cpu=cpu,rss=rss),patch(
