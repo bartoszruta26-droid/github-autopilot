@@ -1,0 +1,61 @@
+"""AP-118 bounded aggregation of local ONNX profiler observations.
+
+Configured provider and observed node placement are different claims.
+A profiler event does not establish accelerator hardware execution.
+Only consume trusted local trace files from the authorized run.
+"""
+import hashlib
+import json
+import math
+import re
+from collections import Counter
+from autopilot.audio_bwe import _read_regular
+
+MAX_PROFILE_BYTES=4*1024*1024
+MAX_EVENTS=50000
+_PROVIDER=re.compile(r"[A-Za-z][A-Za-z0-9_]{0,80}ExecutionProvider")
+
+
+def summarize_placement(events, *, expected_provider):
+    if not isinstance(expected_provider,str) or not _PROVIDER.fullmatch(expected_provider):
+        raise ValueError("Invalid expected provider")
+    if type(events) is not list or not 1<=len(events)<=MAX_EVENTS:
+        raise ValueError("Invalid bounded profiler event list")
+    counts=Counter()
+    for event in events:
+        if not isinstance(event,dict):
+            raise ValueError("Invalid profiler event")
+        name=event.get("name")
+        if event.get("cat")!="Node" or not isinstance(name,str) or not name.endswith("_kernel_time"):
+            continue
+        args=event.get("args")
+        dur=event.get("dur")
+        if not isinstance(args,dict) or args.get("provider")!=expected_provider:
+            raise ValueError("Missing or unexpected node provider")
+        if type(dur) not in (int,float) or not 0<=dur<=2**53-1 or not math.isfinite(dur):
+            raise ValueError("Invalid kernel duration")
+        counts[expected_provider]+=1
+    if not counts:
+        raise ValueError("No executed kernel placement observed")
+    return {"nodeEvents":sum(counts.values()),"providerCounts":dict(counts),
+            "placementEvidence":"LOCAL_PROFILE","hardwareAccelerationVerified":False}
+
+
+def _unique_pairs(pairs):
+    out={}
+    for key,value in pairs:
+        if key in out:
+            raise ValueError("Duplicate profile key")
+        out[key]=value
+    return out
+
+
+def _invalid_constant(value):
+    raise ValueError("Nonfinite profile constant")
+
+
+def read_placement(path, *, expected_provider):
+    raw=_read_regular(path,MAX_PROFILE_BYTES)
+    events=json.loads(raw,object_pairs_hook=_unique_pairs,parse_constant=_invalid_constant)
+    return {**summarize_placement(events,expected_provider=expected_provider),
+            "profileSha256":hashlib.sha256(raw).hexdigest()}
