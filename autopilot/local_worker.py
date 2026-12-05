@@ -69,7 +69,10 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                         raise TimeoutError("Local worker deadline expired; reconcile effect")
                     if now >= next_emission:
                         emit("WAIT",now-start,processState="RUNNING_OR_EXITING")
-                        next_emission = now + interval_seconds
+                        # Schedule from completion of the actual observer call.
+                        # A slow observer must not create an immediate heartbeat
+                        # backlog that starves pipe draining or process checks.
+                        next_emission = time.monotonic() + interval_seconds
                         continue
                     wait = min(left,next_emission-now)
                     if selector.get_map():
