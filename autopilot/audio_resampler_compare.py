@@ -58,9 +58,9 @@ def analyze(raw,rate,seconds,freqs):
             "analysisWindowFrames":len(center),"sha256":hashlib.sha256(raw).hexdigest(),
             "listeningQualityVerified":False,"bandwidthRestorationVerified":False}
 
-def spectral_contract(name,spectral):
-    """Gross deterministic tone and image/alias checks, not listening quality."""
-    if name not in WORKLOADS or not isinstance(spectral,dict):
+def spectral_contract(name,spectral,*,strict=False):
+    """Distinguish gross and historical strict synthetic tone gates."""
+    if type(strict) is not bool or name not in WORKLOADS or not isinstance(spectral,dict):
         raise ValueError("Invalid spectral fixture")
     src,dst,tones,freqs=WORKLOADS[name]
     amps=spectral.get("amplitudes")
@@ -76,9 +76,18 @@ def spectral_contract(name,spectral):
     for f in set(freqs)-set(expected):
         if amps[str(f)]>.025:
             raise RuntimeError("Gross image or alias regression")
+    images=set(freqs)-set(expected)
+    strict_passband=all(abs(amps[str(f)]-amp)<=.015 for f,amp in expected.items())
+    strict_images=all(amps[str(f)]<=.005 for f in images)
+    strict_pass=strict_passband and strict_images
+    if strict and not strict_pass:
+        raise RuntimeError("Strict synthetic spectral regression")
     return {"passbandFrequencies":sorted(expected),
-            "imageOrAliasFrequencies":sorted(set(freqs)-set(expected)),
-            "imageOrAliasMaxAmplitude":.025,"grossSpectralChecksPassed":True}
+            "imageOrAliasFrequencies":sorted(images),
+            "imageOrAliasMaxAmplitude":.025,"grossSpectralChecksPassed":True,
+            "strictPassbandTolerance":.015,"strictImageOrAliasMaxAmplitude":.005,
+            "strictPassbandPassed":strict_passband,"strictImageOrAliasPassed":strict_images,
+            "strictSpectralChecksPassed":strict_pass}
 
 
 def benchmark(ffmpeg,name,repeats):
