@@ -21,7 +21,11 @@ def message_prefix(local_time, *, ascii_only=False):
     """Render the common clock field without substituting an invented time."""
     identity = autopilot_marker(ascii_only=ascii_only)
     prefix = identity if ascii_only else identity + " [AP]"
-    return f"{prefix} [{local_time or 'TIME_UNKNOWN'}]"
+    try:
+        _instant(local_time)
+    except ValueError:
+        local_time = "TIME_UNKNOWN"
+    return f"{prefix} [{local_time}]"
 
 
 def timestamp(observed_at, *, zone=DEFAULT_ZONE):

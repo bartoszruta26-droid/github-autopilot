@@ -170,3 +170,20 @@ class CooperativeHeartbeatTests(unittest.TestCase):
         for invalid in ("2026-12-04T16:00:00Z", "2026-12-04T16:02:00"):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 self.due(None, deadline_at=invalid)
+
+
+class MessagePrefixValidationTests(unittest.TestCase):
+    def test_bad_labels_never_become_observed_clock_fields(self):
+        from autopilot.live_clock import message_prefix
+        for value in (None, "", 42, "[OK]", "2026-12-05 10:00:00",
+                      "2026-12-05T10:00:00+00:60", "2026-02-31T10:00:00+01:00",
+                      "2026-12-05T10:00:00+01:00\nsecond line"):
+            with self.subTest(value=value):
+                self.assertEqual(message_prefix(value), "🤖 [AP] [TIME_UNKNOWN]")
+                self.assertEqual(message_prefix(value, ascii_only=True), "[AP] [TIME_UNKNOWN]")
+
+    def test_valid_offset_keeps_the_observed_local_time(self):
+        from autopilot.live_clock import message_prefix
+        for value in ("2026-10-25T02:30:00+02:00", "2026-10-25T02:30:00+01:00"):
+            with self.subTest(value=value):
+                self.assertEqual(message_prefix(value), "🤖 [AP] [" + value + "]")
