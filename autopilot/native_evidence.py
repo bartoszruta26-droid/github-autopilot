@@ -5,6 +5,7 @@ host speedup measurement or authorization mechanism.
 """
 import argparse
 import json
+import math
 import re
 from pathlib import Path
 from autopilot.native_build_evidence import _digest
@@ -102,11 +103,21 @@ def validate_provenance(record, *, head_sha, tree_sha, run_id, run_attempt, job)
         _require(type(record[key]) is type(value) and record[key]==value,"provenance "+key)
 
 
+def _finite_float(value):
+    number=float(value)
+    _require(math.isfinite(number),"finite JSON number")
+    return number
+
+
 def read_json(path, limit=2*1024*1024):
-    with path.open("rb") as stream:
-        raw=stream.read(limit+1)
-    _require(len(raw)<=limit,"report size")
-    return json.loads(raw,object_pairs_hook=_unique_pairs,parse_constant=_invalid_constant)
+    """Read one bounded stable regular-file snapshot before strict parsing."""
+    _require(type(limit) is int and 1<=limit<=2*1024*1024,"report size limit")
+    _,raw=_digest(path,max_bytes=limit,collect=True)
+    try:
+        return json.loads(raw,object_pairs_hook=_unique_pairs,
+                          parse_constant=_invalid_constant,parse_float=_finite_float)
+    except RecursionError as exc:
+        raise ValueError("Invalid native evidence: excessive JSON nesting") from exc
 
 
 def main():
