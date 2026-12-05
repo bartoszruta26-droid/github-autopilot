@@ -99,7 +99,9 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
             if event == "RATE_LIMIT" and retry_after_seconds is None:
                 row.update(state="EMBARGO_UNKNOWN",retryAt=None)
                 return output("OBSERVE_RETRY_AFTER",row)
-            if event == "RATE_LIMIT" or row["failures"] == 3:
+            # A failed half-open probe must reopen the circuit even when a
+            # prior rate limit opened it before the three-failure threshold.
+            if event == "RATE_LIMIT" or row["failures"] == 3 or state == "OPEN":
                 delay = retry_after_seconds if event == "RATE_LIMIT" else 60
                 row.update(state="OPEN",retryAt=(now+timedelta(seconds=delay)).isoformat())
                 return output("WAIT_RETRY_AFTER" if event == "RATE_LIMIT" else "ISOLATE_PROVIDER",row)
