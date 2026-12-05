@@ -40,6 +40,17 @@ def _private_scope(worktree, path, repository):
     return cp, ref
 
 
+def _profile_commit_message(task, claim_revision):
+    """Bind a runner-created local commit to its durable claim."""
+    label = task["id"] if re.fullmatch(r"AP-[0-9]{3}(?:[.][a-z])?", task["id"]) else "scoped unit"
+    key = task.get("operationKey")
+    if (not isinstance(key, str) or not re.fullmatch(r"profile:[a-f0-9]{64}", key)
+            or type(claim_revision) is not int or claim_revision < 1):
+        raise ValueError("Invalid local profile claim identity")
+    return ("autopilot: " + label, "AutoPilot-Operation: " + key
+            + "\nAutoPilot-Claim-Revision: " + str(claim_revision))
+
+
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                      execute=False, versions=4, works=12, tasks=12, commits=8,
                      commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None):
@@ -179,8 +190,8 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
             git(worktree, "diff", "--cached", "--check")
             if time.monotonic() >= deadline:
                 raise RuntimeError("Commit admission expired; reconcile ACTIVE task")
-            label = task["id"] if re.fullmatch(r"AP-[0-9]{3}(?:[.][a-z])?", task["id"]) else "scoped unit"
-            git(worktree, "commit", "-m", "autopilot: " + label)
+            subject, binding = _profile_commit_message(task, claimed["checkpointRevision"])
+            git(worktree, "commit", "-m", subject, "-m", binding)
             sha = git(worktree, "rev-parse", "HEAD")
             if git(worktree, "rev-parse", "HEAD^") != head:
                 raise RuntimeError("Unexpected local commit parent")
