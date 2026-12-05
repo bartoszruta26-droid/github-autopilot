@@ -1,0 +1,68 @@
+name: AP-112 GCC LTO and PGO experiment
+on:
+  pull_request:
+    paths:
+      - 'native/identity/**'
+      - 'autopilot/native_pgo_compare.py'
+      - 'autopilot/native_compare.py'
+      - 'tests/test_native_pgo_compare.py'
+      - '.github/workflows/native-pgo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and run independent training/evaluation
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          mkdir -p .pgo-evidence
+          python -c 'import json,os,sys; print(json.dumps({"headSha":sys.argv[1],"treeSha":sys.argv[2],"runId":int(os.environ["GITHUB_RUN_ID"]),"runAttempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),"job":os.environ["GITHUB_JOB"],"architecture":os.environ["EXPECTED_ARCH"]},sort_keys=True))' "$EXPECTED_SHA" "$(git rev-parse 'HEAD^{tree}')" > .pgo-evidence/source-provenance.json
+          lscpu > .pgo-evidence/cpu.txt
+          python -m unittest discover -s tests -p test_native_pgo_compare.py -v
+          python -m autopilot.native_pgo_compare --compiler "$(command -v g++)" --output .pgo-evidence/build --source-sha "$EXPECTED_SHA" --repeats 11 > .pgo-evidence/report.json
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads(Path(".pgo-evidence/report.json").read_text())
+          assert r["sourceSha"]==os.environ["EXPECTED_SHA"]
+          assert r["architecture"]==os.environ["EXPECTED_ARCH"]
+          assert set(r["builds"])=={"o2","o3","lto","pgo"}
+          assert r["differentialCasesPerBackend"]>=386
+          assert len(r["training"])==3 and len(r["reports"])==4
+          assert r["hostSpeedup"] is None and r["productionEnabled"] is False
+          assert all(x["equivalent"] for x in r["reports"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap112-pgo-${{ matrix.arch }}-${{ github.run_id }}
+          path: |
+            .pgo-evidence/*.json
+            .pgo-evidence/*.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
