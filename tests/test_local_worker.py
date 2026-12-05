@@ -1,0 +1,50 @@
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from autopilot.local_worker import run_local_worker
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX process control required")
+class LocalWorkerTests(unittest.TestCase):
+    def run_child(self, code, **kw):
+        self.events = []
+        with tempfile.TemporaryDirectory() as cwd:
+            return run_local_worker([sys.executable,"-c",code], **{
+                "prompt":"input","cwd":Path(cwd),"timeout_seconds":3,
+                "interval_seconds":0.05,"on_event":self.events.append,**kw})
+
+    def test_real_child_waits_then_returns_private_output(self):
+        out = self.run_child("import sys,time; s=sys.stdin.read(); time.sleep(.22); print(s)")
+        self.assertEqual(out.strip(),"input")
+        self.assertEqual(self.events[0]["status"],"WAIT_INTENT")
+        self.assertEqual(self.events[-1]["status"],"WAIT_END")
+        self.assertTrue(any(e["status"]=="WAIT" for e in self.events))
+        self.assertTrue(all("input" not in repr(e) for e in self.events))
+
+    def test_deadline_and_failure_never_claim_wait_end(self):
+        with self.assertRaises(TimeoutError):
+            self.run_child("import time; time.sleep(5)",timeout_seconds=1)
+        self.assertNotIn("WAIT_END",[e["status"] for e in self.events])
+        with self.assertRaises(RuntimeError):
+            self.run_child("import sys; sys.exit(2)")
+        self.assertNotIn("WAIT_END",[e["status"] for e in self.events])
+
+    def test_output_bound_and_invalid_options(self):
+        with self.assertRaises(ValueError):
+            self.run_child("print('x'*1100000)")
+        for kw in ({"timeout_seconds":181},{"interval_seconds":0},{"interval_seconds":float("inf")}):
+            with self.subTest(kw=kw),self.assertRaises(ValueError):
+                self.run_child("print('x')",**kw)
+
+    def test_callback_failure_does_not_report_completion(self):
+        events=[]
+        def observer(row):
+            events.append(row["status"])
+            if row["status"] == "WAIT":
+                raise RuntimeError("observer failure")
+        with self.assertRaisesRegex(RuntimeError,"observer failure"):
+            self.run_child("import time; time.sleep(5)",on_event=observer)
+        self.assertEqual(events[0],"WAIT_INTENT")
+        self.assertNotIn("WAIT_END",events)
