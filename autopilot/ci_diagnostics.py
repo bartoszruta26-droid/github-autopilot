@@ -4,6 +4,7 @@ The caller must independently verify workflow identity, pagination, permissions
 and any failure cause from actual observations. No network or execution.
 """
 import re
+from autopilot.time_budget import _instant
 
 PENDING = {"queued", "in_progress", "pending", "requested", "waiting"}
 CONCLUSIONS = {"success", "failure", "cancelled", "skipped", "timed_out",
@@ -21,6 +22,14 @@ def _sha(value):
 def _identity(value):
     return (isinstance(value, str) and bool(value.strip())
             and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
+
+
+def _valid_timestamp(value):
+    try:
+        _instant(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _positive(value):
@@ -229,7 +238,7 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                 # Equality of two missing or malformed timestamps cannot
                 # establish a stable snapshot. Preserve the legacy contract
                 # only when runAfter was not supplied at all.
-                if not all(_identity(snapshot.get("updated_at"))
+                if not all(_valid_timestamp(snapshot.get("updated_at"))
                            for snapshot in (run, after)):
                     results.append({"workflowId": identity, "headSha": expected_head,
                         "state": "INCOMPLETE", "reason": "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED",
