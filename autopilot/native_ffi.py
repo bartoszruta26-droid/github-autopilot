@@ -4,17 +4,28 @@ Only load an explicitly trusted, locally built library with a pinned digest.
 Native code runs inside this process; the digest is identity, not a sandbox.
 """
 import ctypes
-import hashlib
+import sys
+import tempfile
 import threading
 from pathlib import Path
+from autopilot.native_process_adapter import _snapshot
 from autopilot.native_identity import MAGIC, MAX_INPUT, canonicalize_frame_memoized
 
 class NativeIdentity:
     def __init__(self, path, *, expected_sha256):
-        path=Path(path).resolve(strict=True)
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected_sha256:
-            raise ValueError("Native library digest mismatch")
-        self.lib=ctypes.CDLL(str(path))
+        if not sys.platform.startswith("linux"):
+            raise ValueError("Verified FFI snapshot supported only on Linux")
+        # Private snapshot binds the actual loaded primary library to the digest.
+        # Dependencies and same-user processes remain outside this guarantee.
+        raw=_snapshot(path,expected_sha256)
+        with tempfile.TemporaryDirectory(prefix="ap-ffi-") as directory:
+            copy=Path(directory)/"verified.so"
+            with copy.open("xb") as stream:
+                stream.write(raw)
+            copy.chmod(0o500)
+            self.lib=ctypes.CDLL(str(copy))
+        # Linux retains the mapped shared object after its pathname is unlinked.
+        # Only the self-contained experimental libraries are supported here.
         version=self.lib.apnc_abi_version
         version.argtypes=[]
         version.restype=ctypes.c_uint32

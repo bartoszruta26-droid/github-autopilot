@@ -24,16 +24,26 @@ def _snapshot(path, digest):
     if not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest):
         raise ValueError("Pinned binary digest required")
     p=Path(path)
-    if p.is_symlink(): raise ValueError("Symlink binary refused")
-    fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-    with os.fdopen(fd,"rb") as stream:
-        before=os.fstat(stream.fileno())
-        if not stat.S_ISREG(before.st_mode) or not 1<=before.st_size<=MAX_BINARY_BYTES:
-            raise ValueError("Bounded regular binary required")
-        data=stream.read(MAX_BINARY_BYTES+1)
-        after=os.fstat(stream.fileno())
-    if (len(data)!=before.st_size or len(data)>MAX_BINARY_BYTES or
-        (before.st_size,before.st_mtime_ns,before.st_ctime_ns)!=(after.st_size,after.st_mtime_ns,after.st_ctime_ns)
+    initial=p.lstat()
+    if not stat.S_ISREG(initial.st_mode) or not 1<=initial.st_size<=MAX_BINARY_BYTES:
+        raise ValueError("Bounded regular binary required")
+    def identity(info):
+        return (info.st_dev,info.st_ino,info.st_mode,info.st_size,info.st_mtime_ns,info.st_ctime_ns)
+    # Once a file has been observed, disappearance is a failed snapshot,
+    # not an absent optional backend eligible for fallback.
+    try:
+        fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as stream:
+            before=os.fstat(stream.fileno())
+            if identity(initial)!=identity(before):
+                raise ValueError("Native binary changed before snapshot")
+            data=stream.read(before.st_size+1)
+            after=os.fstat(stream.fileno())
+            current=p.lstat()
+    except FileNotFoundError as exc:
+        raise ValueError("Native binary disappeared during snapshot") from exc
+    if (len(data)!=before.st_size or identity(before)!=identity(after)
+        or identity(before)!=identity(current)
         or hashlib.sha256(data).hexdigest()!=digest):
         raise ValueError("Native binary integrity mismatch")
     return data

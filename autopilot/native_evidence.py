@@ -4,10 +4,10 @@ This is an experimental evidence gate, not a signature, deployment decision,
 host speedup measurement or authorization mechanism.
 """
 import argparse
-import hashlib
 import json
 import re
 from pathlib import Path
+from autopilot.native_build_evidence import _digest
 from autopilot.native_compare import WORKLOADS, benchmark_frame, fixtures, summarize
 
 PROCESS_BACKENDS={"python","pythonMemoized","rust","rustMemoized","cpp","cppAsm"}
@@ -36,7 +36,7 @@ def _timing_groups(groups, expected_backends, repeats):
             _require(type(item[key]) in (int,float) and item[key]==computed[key],key)
 
 
-def validate_report(report, *, source_sha, digests, repeats):
+def validate_report(report, *, source_sha, digests, repeats, expected_schema=None):
     """Raise on incomplete, inconsistent or non-synthetic candidate evidence."""
     _require(isinstance(report,dict),"report shape")
     _require(isinstance(source_sha,str) and HEX40.fullmatch(source_sha),"expected SHA")
@@ -48,6 +48,8 @@ def validate_report(report, *, source_sha, digests, repeats):
              all(isinstance(v,str) and HEX64.fullmatch(v) for v in digests.values()),"expected digests")
     schema=report.get("schema")
     _require(schema in ("APNC1-COMPARE-1","APNC1-FFI-2"),"schema")
+    if expected_schema is not None:
+        _require(schema==expected_schema,"expected schema")
     ffi=schema=="APNC1-FFI-2"
     _require(report.get("librarySha256" if ffi else "binarySha256")==digests,"artifact identity")
     _require(type(report.get("differentialCasesPerBackend")) is int and
@@ -86,23 +88,47 @@ def _invalid_constant(value):
     raise ValueError("Nonfinite JSON constant")
 
 
+def validate_provenance(record, *, head_sha, tree_sha, run_id, run_attempt, job):
+    """Compare provenance against independently supplied CI identity."""
+    for value in (head_sha, tree_sha):
+        _require(isinstance(value,str) and HEX40.fullmatch(value),"expected provenance SHA")
+    for value in (run_id, run_attempt):
+        _require(type(value) is int and value>0,"expected run identity")
+    _require(isinstance(job,str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}",job),"expected job")
+    expected={"headSha":head_sha,"treeSha":tree_sha,"runId":run_id,
+              "runAttempt":run_attempt,"job":job}
+    _require(isinstance(record,dict) and set(record)==set(expected),"provenance shape")
+    for key,value in expected.items():
+        _require(type(record[key]) is type(value) and record[key]==value,"provenance "+key)
+
+
+def read_json(path, limit=2*1024*1024):
+    with path.open("rb") as stream:
+        raw=stream.read(limit+1)
+    _require(len(raw)<=limit,"report size")
+    return json.loads(raw,object_pairs_hook=_unique_pairs,parse_constant=_invalid_constant)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report",required=True,type=Path)
     parser.add_argument("--source-sha",required=True)
     parser.add_argument("--repeats",required=True,type=int)
+    parser.add_argument("--schema",required=True,choices=("APNC1-COMPARE-1","APNC1-FFI-2"))
+    parser.add_argument("--provenance",required=True,type=Path)
+    parser.add_argument("--tree-sha",required=True)
+    parser.add_argument("--run-id",required=True,type=int)
+    parser.add_argument("--run-attempt",required=True,type=int)
+    parser.add_argument("--job",required=True)
     for name in sorted(ARTIFACTS):
         parser.add_argument("--"+name,required=True,type=Path)
     args=parser.parse_args()
-    with args.report.open("rb") as stream:
-        raw=stream.read(2*1024*1024+1)
-    _require(len(raw)<=2*1024*1024,"report size")
-    report=json.loads(raw,object_pairs_hook=_unique_pairs,parse_constant=_invalid_constant)
-    digests={}
-    for name in ARTIFACTS:
-        with getattr(args,name).open("rb") as stream:
-            digests[name]=hashlib.file_digest(stream,"sha256").hexdigest()
-    validate_report(report,source_sha=args.source_sha,digests=digests,repeats=args.repeats)
+    report=read_json(args.report)
+    validate_provenance(read_json(args.provenance,16384),head_sha=args.source_sha,
+                        tree_sha=args.tree_sha,run_id=args.run_id,run_attempt=args.run_attempt,job=args.job)
+    digests={name:_digest(getattr(args,name))["sha256"] for name in ARTIFACTS}
+    validate_report(report,source_sha=args.source_sha,digests=digests,repeats=args.repeats,
+                    expected_schema=args.schema)
     print("Validated synthetic native evidence; no production decision")
 
 

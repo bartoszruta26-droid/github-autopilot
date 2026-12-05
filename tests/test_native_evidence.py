@@ -73,3 +73,21 @@ class NativeEvidenceTests(unittest.TestCase):
             _unique_pairs([("sourceSha",SHA),("sourceSha","c"*40)])
         with self.assertRaises(ValueError):
             _invalid_constant("NaN")
+
+
+    def test_explicit_schema_cannot_be_substituted(self):
+        with self.assertRaises(ValueError):
+            validate_report(fixture(True),source_sha=SHA,digests=DIGESTS,repeats=REPEATS,
+                            expected_schema="APNC1-COMPARE-1")
+
+    def test_exact_provenance(self):
+        from autopilot.native_evidence import validate_provenance
+        kw=dict(head_sha=SHA,tree_sha="d"*40,run_id=123,run_attempt=2,job="compare")
+        record=dict(headSha=SHA,treeSha="d"*40,runId=123,runAttempt=2,job="compare")
+        validate_provenance(record,**kw)
+        for key,value in (("headSha","f"*40),("treeSha","f"*40),("runId",124),
+                          ("runAttempt",2.0),("job","other")):
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                validate_provenance(dict(record,**{key:value}),**kw)
+        with self.assertRaises(ValueError):
+            validate_provenance(dict(record,extra=True),**kw)

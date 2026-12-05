@@ -44,3 +44,8 @@ Obejmuje L-01..L-07 (linie 0.12–0.38) oraz R39-04..07. [Plan 24 zadań](docs/d
 
 ## Plan po 0.40 — Hybrid Performance Engine
 Zatwierdzona numeracja AP-097–AP-132: [szczegółowy rejestr](docs/development/UNIFIED_ROADMAP_039_040.md#rozszerzenie-zatwierdzone-2026-12-04--ap-097ap-132) i [JSON](docs/development/UNIFIED_ROADMAP_039_040.json). Zachować wszystkie AP-001–096, wcześniejsze wersje i dowody. 0.41 pomiary/komunikacja, 0.42 Rust i natywny rdzeń, 0.43 SIMD/ASM/WASM, 0.44 runtime i lokalna AI, 0.45 kontrolowane uczenie (dawne 0.41), 0.46 profile (dawne 0.42), 0.47 przenośność (dawne 0.43). Wydania 1.0 bez zmian. Najpierw mierzyć realną przepustowość; żadnej obietnicy natywnego wykonania w ChatGPT, obchodzenia limitów lub zwiększonego mnożnika bez pomiarów.
+
+
+## 0.42.1 — priorytet P0: CI-WAIT-RESUME (decyzja 2026-12-05)
+
+Uzupełnienie AP-084/AP-077/AP-087, bez zmiany numeracji AP-001–132. Po zapisie i odczycie commitu nie kończyć przebiegu wyłącznie dlatego, że wymagane CI pozostaje w kolejce lub trwa. W ramach tej samej autoryzowanej sesji przejść do WAIT_CI, zapisać checkpoint i ponawiać odczyt, a po rozstrzygnięciu wrócić do kolejki bez polecenia „kontynuuj”. Szczegółowe kryteria: DEVELOPMENT_BACKLOG.md, CI-WAIT-01–12. Po zakończeniu sesji wznowienie wymaga istniejącego, rzeczywiście dostępnego i autoryzowanego wykonawcy (np. harmonogramu lub zdarzenia workflow); sama instrukcja skill nie zapewnia timera ani pracy w tle. Stan: PLANNED.
