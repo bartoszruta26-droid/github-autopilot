@@ -1,0 +1,48 @@
+# LIVENESS-REPAIR-20261205
+
+Owner request: reduce long stalls and premature termination; preserve existing safety, evidence and release gates. Baseline da893436893cba1077868fa944b475a77c54bb92. The observed main and canonical queue had 168 packages. Fifteen additional packages are planned, not implemented. Historical tasks retain their IDs and criteria. No change to installed version.
+
+| Target | Scope | Packages | Count |
+|---|---|---|---:|
+| 0.43.3-4 | Minimalny start i kontekst | AP-169, AP-170, AP-171, AP-172 | 4 |
+| 0.43.3-5 | Odporność na blokady | AP-173, AP-174, AP-175, AP-176 | 4 |
+| 0.43.3-6 | Ciągłość wykonania | AP-177, AP-178, AP-179, AP-180 | 4 |
+| 0.43.3-7 | Niezależny wykonawca i pomiary | AP-181, AP-182, AP-183 | 3 |
+
+## 0.43.3-4
+
+- **AP-169 FAST-BOOT (P0)** — Minimalny bootstrap: jedna obserwacja HEAD, wybór READY i pierwszy rzeczywisty krok; test porównawczy liczby wywołań i czasu, bez pomijania zgód. Dependencies: none within this plan. Existing scope: AP-133/AP-135.
+- **AP-170 SMART-CACHE (P1)** — Cache tylko niezmiennych blobów według repo/SHA/ścieżki; nie buforować uprawnień, HEAD ani CI jako świeżego dowodu; test izolacji i unieważnienia. Dependencies: AP-169. Existing scope: AP-100/AP-101.
+- **AP-171 LAZY-LOADING (P1)** — Ładować wyłącznie profile potrzebne do konkretnej operacji; test minimalnej ścieżki i fallbacku. Dependencies: AP-169. Existing scope: AP-074/AP-103.
+- **AP-172 CONTEXT-COMPACTOR (P1)** — Kompaktować raport i kontekst bez utraty scope, deadline, operationKey, SHA, prób i kryteriów; test wznowienia. Dependencies: AP-169. Existing scope: AP-079/AP-104.
+
+## 0.43.3-5
+
+- **AP-173 ANTI-STALL (P0)** — Kooperacyjne obserwacje 10/20/30/60/120/180 s; oddzielić brak postępu od nieznanego skutku; niezależny zegar wyłącznie u rzeczywistego wykonawcy; test sztucznego zegara i restartu. Dependencies: none within this plan. Existing scope: AP-007/AP-023.
+- **AP-174 DIRECT-FALLBACK (P0)** — Po potwierdzeniu dostępności i zgód wykonać bezpośrednio GitHub; uzgodnić nieznany zapis przed powtórką, zachować zakres i deadline. Dependencies: AP-173. Existing scope: AP-004.
+- **AP-175 CIRCUIT-BREAKER (P1)** — Izolować niedostępny transport, ograniczyć próby do 3, respektować Retry-After; half-open tylko przez bezpieczny odczyt; test stanów i izolacji. Dependencies: AP-173. Existing scope: AP-007/AP-081.
+- **AP-176 LIVE-STREAM (P1)** — Dwie linie, VERBOSE plan/DEBUG dowody; cel aktualizacji 20 s przy dostępnym sterowaniu, WAIT co 60 s rzeczywistej obserwacji; bez fikcyjnych heartbeat. Dependencies: AP-173. Existing scope: AP-135.
+
+## 0.43.3-6
+
+- **AP-177 FINAL-GATE (P0)** — Przed finalem rozstrzygnąć READY/VERIFY/blocked, budżet i nextAction; test odczyt bez zapisu, pending CI i częściowe ukończenie. Hostowa ewaluacja osobno. Dependencies: none within this plan. Existing scope: AP-133/AP-137.
+- **AP-178 MICRO-BATCH (P1)** — Małe jednostki: jeden cel, atomowy zapis, niezależny odczyt, checkpoint; nie zaniżać wymaganych testów; test restartu między krokami. Dependencies: AP-177. Existing scope: AP-005/AP-134.
+- **AP-179 ADAPTIVE-REASONING (P1)** — Dobierać jawne etapy kontroli do ryzyka, bez deklaracji sterowania ukrytym rozumowaniem; test niskiego i wysokiego ryzyka. Dependencies: AP-177. Existing scope: AP-080.
+- **AP-180 AUTO-RECOVERY (P1)** — Odtwarzać kolejkę, deadline, próbę i nieznany skutek z CAS checkpointu; test utraty procesu i wyścigu. Dependencies: AP-177, AP-178. Existing scope: AP-134/AP-081.
+
+## 0.43.3-7
+
+- **AP-181 ASYNC-WORKER (P0)** — Niezależny autoryzowany runner z trwałym rejestrem, limitem czasu, izolacją i readback; test utraty UI; nie deklarować aktywacji bez rzeczywistego transportu. Dependencies: AP-180. Existing scope: AP-159/AP-160.
+- **AP-182 NONBLOCKING-CI (P1)** — Przy pending CI wybrać niezależne READY na izolowanym ref; zachować dokładny SHA, limit odczytów i checkpoint; test CI pending/fail/pass. Dependencies: AP-178, AP-180. Existing scope: AP-136/AP-137.
+- **AP-183 PERFORMANCE-PROFILER (P1)** — Pomiary monotoniczne per operacja/transport, p50/p95, próby, czas pierwszego komunikatu, rzeczywiste commity; porównanie przed/po i jawny brak dowodów hosta. Dependencies: AP-169, AP-173, AP-177. Existing scope: AP-097/AP-161.
+
+## Execution and acceptance
+
+Repair first; then four target versions per pass, up to 12 works per version, 12 tasks per work, up to 8 commits per task (later passes up to 12 where requested). These are planning targets, not a reason to manufacture tasks or commits. Shared 32-minute deadline, 180 s per new commit, original checkpoint and three real retries; preserve CI 40 observations and 35 min within original deadline. Use independent isolated work while CI is pending. Never reset time or repeat a confirmed write. A report alone is not progress. Use actual timestamps or TIME_UNKNOWN. Proposed latency targets: first visible message <=5 s, updates <=20 s when control is available, real wait observations every 60 s, zero unexplained early exits and duplicate confirmed writes. Measure host latency separately from local code. A blocked synchronous connector cannot be interrupted by a skill; do not promise timer, cancellation or background work without a real authorized executor. Explicitly record unknown outcome, reconcile before retry, and keep remaining work open. Test Android/browser/new conversation/one integration vs multiple with actual observations; no fabricated measurements. No permission expansion or publication by this plan.
+
+## Candidate evidence (not final acceptance)
+
+- AP-173: 6995faf3e289800ddb42c4f32ee05f54f11c2150, cooperative diagnostic and heartbeat; CI 47541467737 and compatibility 47541467745 passed.
+- AP-170/AP-173: 71bc9514104ff925921948fe4d29c593bdd26057, verified cache-backed context loading and threshold corrections; CI 47541741098 and compatibility 47541741115 passed.
+- AP-173 follow-up: distinguish elapsed time since operation start from idle time since real progress. The idle threshold is advisory; the original time budget and commit admission remain authoritative. No host latency or cancellation claims.
+- Existing PR #191 includes local profile unit and checkpoint integration, not yet main runner wiring; #192 contains historical PR evidence; #193 contains CI startup diagnostics. Their previous exact-head CI is green but future merge bases must be reconciled. None is claimed merged here.
