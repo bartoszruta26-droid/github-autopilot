@@ -38,7 +38,7 @@ jobs:
           test "$actual_sha" = "$EXPECTED_SOURCE_SHA"
           test -z "$(git status --porcelain --untracked-files=all)"
           actual_tree="$(git rev-parse 'HEAD^{tree}')"
-          mkdir -p .autopilot-state
+          mkdir -p -m 700 .autopilot-state
           python -c 'import json, os, sys; print(json.dumps({"headSha": sys.argv[1], "treeSha": sys.argv[2], "runId": int(os.environ["GITHUB_RUN_ID"]), "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "job": os.environ["GITHUB_JOB"]}, sort_keys=True))' "$actual_sha" "$actual_tree" | tee .autopilot-state/source-provenance.json
       - name: Compile Python sources and tests
         run: python -m compileall -q autopilot tests publication
@@ -91,7 +91,7 @@ jobs:
             --passes 2 --cycles 2 --launches 2 --dry-run
       - name: Build exact private package
         run: |
-          mkdir -p .autopilot-state
+          mkdir -p -m 700 .autopilot-state
           python publication/prepare_private.py --output .autopilot-state/github-autopilot-private.zip > .autopilot-state/private-package.json
           cat .autopilot-state/private-package.json
       - name: Build separate public draft (not submission ready)
@@ -130,7 +130,7 @@ jobs:
           test "$actual_sha" = "$EXPECTED_SOURCE_SHA"
           test -z "$(git status --porcelain --untracked-files=all)"
           actual_tree="$(git rev-parse 'HEAD^{tree}')"
-          mkdir -p .autopilot-state
+          mkdir -p -m 700 .autopilot-state
           python -c 'import json, os, sys; print(json.dumps({"headSha": sys.argv[1], "treeSha": sys.argv[2], "runId": int(os.environ["GITHUB_RUN_ID"]), "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "job": os.environ["GITHUB_JOB"]}, sort_keys=True))' "$actual_sha" "$actual_tree" | tee .autopilot-state/source-provenance.json
       - name: Install isolated BWE fixture dependencies
         timeout-minutes: 4
