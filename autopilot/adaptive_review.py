@@ -3,7 +3,8 @@
 
 def select_review(*, read_only, high_risk, public_contract, cross_module,
                   uncertain, reversible, authorized, required_checks,
-                  requested_stages=None, available_seconds=None, minimum_stage_seconds=None):
+                  requested_stages=None, available_seconds=None, minimum_stage_seconds=None,
+                  uncertainty_level=None):
     """Choose evidence stages without weakening mandatory checks or scope."""
     if any(type(x) is not bool for x in (read_only,high_risk,public_contract,
             cross_module,uncertain,reversible,authorized)):
@@ -19,6 +20,8 @@ def select_review(*, read_only, high_risk, public_contract, cross_module,
     if minimum_stage_seconds is not None and (type(minimum_stage_seconds) is not int
             or minimum_stage_seconds<1):
         raise ValueError("Invalid minimum stage duration")
+    if uncertainty_level is not None and uncertainty_level not in ("LOW","MEDIUM","HIGH"):
+        raise ValueError("Invalid uncertainty level")
     count=1 if read_only and reversible and not uncertain else 2
     if public_contract or cross_module or not reversible:
         count=max(count,3)
@@ -27,6 +30,14 @@ def select_review(*, read_only, high_risk, public_contract, cross_module,
     if (high_risk or (not read_only and (public_contract or not reversible))
             or (uncertain and (public_contract or cross_module or not reversible))):
         count=4
+    # Explicit levels recover the historical policy without replacing or
+    # weakening any existing boolean risk observation. Legacy callers retain
+    # their existing stages unless they opt into the additional classification.
+    if uncertainty_level is not None:
+        if uncertainty_level=="MEDIUM":
+            count=max(count,3)
+        if uncertainty_level=="HIGH" or public_contract:
+            count=4
     count=max(count,requested_stages or 1)
     stages={1:["EVIDENCE"],
             2:["ANALYSIS","EVIDENCE"],
