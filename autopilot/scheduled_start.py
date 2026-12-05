@@ -404,3 +404,47 @@ def committed_repair_with_ci(*, repository, branch, commit_sha, observed_commit,
             action = "WAIT_VERIFY"
         result["nextAction"] = action
     return {**result, "ciEvidence": diagnosis}
+
+
+def direct_recovery_plan(*, stage, attempts, failure, github_available,
+                         repo_access, direct_authorized, direct_scope_complete,
+                         within_budget, effect="UNKNOWN", head_fresh=False,
+                         retry_after_seconds=None):
+    """Recover a failed integration without duplicating an uncertain mutation.
+
+    Reuse the canonical retry policy. A direct GitHub action is independently
+    authorized and scoped; it does not prove native AutoPilot execution.
+    The same attempt count, operation identity and original deadline must be
+    retained by the caller. This classifier performs no calls or writes.
+    """
+    for flag in (github_available, direct_authorized, direct_scope_complete):
+        if type(flag) is not bool:
+            raise ValueError("Explicit integration observations required")
+    if repo_access is not None and type(repo_access) is not bool:
+        raise ValueError("Invalid repository access observation")
+    decision = operation_retry(stage=stage, attempts=attempts, failure=failure,
+        authorized=direct_authorized, within_budget=within_budget, effect=effect,
+        head_fresh=head_fresh, retry_after_seconds=retry_after_seconds)
+    def result(action, mode="BLOCKED"):
+        return {**decision, "action": action, "mode": mode,
+                "sameOperationRequired": True}
+    if not direct_authorized or not direct_scope_complete:
+        return result("REVIEW_AUTHORIZATION")
+    if decision["action"] in {"BLOCKED","TIME_END","AWAIT_CONFIRMATION","WAIT_RETRY_AFTER",
+                              "OBSERVE_RETRY_AFTER","REVIEW_INPUT","CHANGE_STRATEGY"}:
+        return result(decision["action"])
+    if not github_available:
+        return result("DEPENDENT_GITHUB_UNAVAILABLE")
+    if repo_access is None:
+        return result("CHECK_TARGET_ACCESS")
+    if repo_access is False:
+        return result("REVIEW_AUTHORIZATION")
+    if decision["action"] in {"RECONCILE_WRITE","VERIFY_EXISTING","REPLAN_WRITE","INSPECT"}:
+        return result(decision["action"],"DIRECT_GITHUB")
+    if decision["action"] == "RETRY":
+        # A failed generator is not a GitHub mutation capability. It requires
+        # an independent content-producing executor rather than a raw write.
+        if stage == "GENERATE":
+            return result("REVIEW_EXECUTOR")
+        return result("DIRECT_GITHUB_RETRY","DIRECT_GITHUB")
+    raise ValueError("Unrecognized recovery decision")

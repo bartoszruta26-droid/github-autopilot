@@ -9,7 +9,8 @@ from autopilot.initialization import _key
 from autopilot.concurrency import validate_session_id
 
 _FIELDS = {"sessionId", "provider", "scopeId", "state", "failures",
-           "lastObservedAt", "retryAt", "lastEventId"}
+           "lastObservedAt", "retryAt", "lastEventId", "seenEventIds"}
+_MAX_EVENTS = 4096
 _TRANSIENT = {"TRANSIENT", "TIMEOUT", "RATE_LIMIT"}
 
 
@@ -52,8 +53,11 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
         retry = None if snapshot["retryAt"] is None else _instant(snapshot["retryAt"])
         if (snapshot["state"] == "OPEN") != (retry is not None):
             raise ValueError("Inconsistent circuit retry instant")
-        if snapshot["lastEventId"] is not None:
-            _identity(snapshot["lastEventId"])
+        seen = snapshot["seenEventIds"]
+        if (not isinstance(seen, list) or len(seen) > _MAX_EVENTS
+                or len(set(_identity(e) for e in seen)) != len(seen)
+                or snapshot["lastEventId"] != (seen[-1] if seen else None)):
+            raise ValueError("Invalid circuit event history")
     else:
         previous = retry = None
     def output(action, row):
@@ -65,21 +69,25 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
         return output("CLOCK_REGRESSED", snapshot)
     row = dict(snapshot) if snapshot is not None else {
         **identity,"state":"CLOSED","failures":0,"lastObservedAt":now.isoformat(),
-        "retryAt":None,"lastEventId":None}
+        "retryAt":None,"lastEventId":None,"seenEventIds":[]}
     row["lastObservedAt"] = now.isoformat()
+    row["seenEventIds"] = list(row["seenEventIds"])
     state = row["state"]
     if state == "DENIED":
         return output("REVIEW_AUTHORIZATION",row)
     if state == "EMBARGO_UNKNOWN":
         # A later independently observed rate-limit receipt can establish the embargo.
-        if event != "RATE_LIMIT" or retry_after_seconds is None or event_id == row["lastEventId"]:
+        if event != "RATE_LIMIT" or retry_after_seconds is None or event_id in row["seenEventIds"]:
             return output("OBSERVE_RETRY_AFTER",row)
     elif state == "OPEN":
         if now < retry:
             return output("WAIT_RETRY_AFTER",row)
         if event is not None and not probe:
             raise ValueError("Only a safe read probe may resolve open circuit")
-    if event_id is not None and event_id != row["lastEventId"]:
+    if event_id is not None and event_id not in row["seenEventIds"]:
+        if len(row["seenEventIds"]) >= _MAX_EVENTS:
+            return output("REVIEW_EVENT_HISTORY",row)
+        row["seenEventIds"].append(event_id)
         row["lastEventId"] = event_id
         if event == "ACCESS_DENIED":
             row.update(state="DENIED",retryAt=None)

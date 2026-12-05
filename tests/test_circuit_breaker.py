@@ -44,3 +44,13 @@ class CircuitBreakerTests(unittest.TestCase):
             self.call(snapshot=row,authorized=False)
         self.assertEqual(self.call(-1,snapshot=row)["action"],"CLOCK_REGRESSED")
         self.assertEqual(self.call(snapshot=row,observed_at=None)["action"],"OBSERVE_CLOCK")
+
+
+    def test_nonconsecutive_replay_and_snapshot_isolation(self):
+        first = self.call(event="TIMEOUT",event_id="a")["snapshot"]
+        second = self.call(1,snapshot=first,event="TIMEOUT",event_id="b")["snapshot"]
+        self.assertEqual(first["seenEventIds"],["a"])
+        self.assertEqual(second["seenEventIds"],["a","b"])
+        replay = self.call(2,snapshot=second,event="TIMEOUT",event_id="a")["snapshot"]
+        self.assertEqual(replay["failures"],2)
+        self.assertEqual(replay["seenEventIds"],["a","b"])
