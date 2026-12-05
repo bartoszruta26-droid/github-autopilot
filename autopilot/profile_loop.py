@@ -107,6 +107,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
     reporter=measured_report if report is not None else None
     verified=[]
     last=None
+    admission_retries=0
     for step in range(1,max_steps+1):
         before=load_checkpoint_file(path)
         number=before.get("profilePass",{}).get("passNumber",1)
@@ -124,6 +125,14 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
             return result(action,None if action=="COMPLETE" else "RESUME_CHECKPOINT")
         if not execute:
             return result("PLAN_ONLY",action)
+        if action=="RETRY_ADMISSION":
+            # Safe only before the ACTIVE claim and executor invocation.
+            # Bound consecutive pre-claim retries; never replay an effect.
+            admission_retries+=1
+            if admission_retries>=3:
+                return result("PENDING","REVIEW_ADMISSION")
+            continue
+        admission_retries=0
         if action in _TRANSITIONS:
             current=load_checkpoint_file(path)
             if current.get("checkpointRevision",0)<=before.get("checkpointRevision",0):

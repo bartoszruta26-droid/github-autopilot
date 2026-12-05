@@ -58,3 +58,16 @@ class CILaneTests(unittest.TestCase):
             self.plan([{**self.ready,"branch":"refs/heads/one"}])
         self.assertEqual(self.plan([{**self.ready,"estimatedSeconds":55}])["action"],
                          "PRESERVE_PENDING_CI")
+
+    def test_same_repository_task_cannot_be_replayed_on_another_lane(self):
+        duplicate={**self.ready,"repository":"O/R","taskId":self.pending["taskId"]}
+        result=self.plan([duplicate,self.ready])
+        self.assertEqual(result["action"],"SELECT_ISOLATED_TASK")
+        self.assertEqual(result["candidate"]["taskId"],self.ready["taskId"])
+        self.assertEqual(self.plan([duplicate])["action"],"PRESERVE_PENDING_CI")
+
+    def test_task_identity_is_scoped_to_repository(self):
+        independent={**self.ready,"repository":"other/repo","taskId":self.pending["taskId"]}
+        result=self.plan([independent])
+        self.assertEqual(result["action"],"SELECT_ISOLATED_TASK")
+        self.assertEqual(result["candidate"]["repository"],"other/repo")

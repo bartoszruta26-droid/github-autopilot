@@ -102,3 +102,36 @@ class ProfilePassTests(unittest.TestCase):
         invalid["taskIds"].reverse()
         with self.assertRaises(ValueError):
             self.pick(rows,roadmap,pass_window=invalid)
+
+    def test_repair_admits_transitive_prerequisites_outside_repair_ids(self):
+        rows=[task("repair",deps=("middle",)),task("middle",deps=("base",)),
+              task("base"),task("unrelated")]
+        roadmap=[("1","w",key) for key in ("repair","middle","base","unrelated")]
+        cp=dict(repository="o/r",branch="work",head=SHA,tasks=rows,
+                timeBudget=start_budget(START,minutes=32))
+        opts=dict(roadmap=roadmap,repair_ids=["repair"],pass_number=1,
+                  observed_head=SHA,observed_at=START)
+        first=plan_profile_pass(cp,**opts)
+        self.assertEqual((first["action"],first["taskId"]),("EXECUTE","base"))
+        self.assertEqual(first["passWindow"]["taskIds"],["repair"])
+        opts["pass_window"]=first["passWindow"]
+        cp["tasks"][2]=task("base","DONE")
+        second=plan_profile_pass(cp,**opts)
+        self.assertEqual((second["action"],second["taskId"]),("EXECUTE","middle"))
+        cp["tasks"][1]=task("middle","DONE",deps=("base",))
+        third=plan_profile_pass(cp,**opts)
+        self.assertEqual((third["action"],third["taskId"]),("EXECUTE","repair"))
+        self.assertEqual(third["passWindow"],first["passWindow"])
+        self.assertEqual(third["budget"]["deadlineAt"],first["budget"]["deadlineAt"])
+
+    def test_repair_prerequisite_does_not_bypass_explicit_block_or_cap(self):
+        rows=[task("repair",deps=("base",)),task("base"),task("unrelated")]
+        cp=dict(repository="o/r",branch="work",head=SHA,tasks=rows,
+                timeBudget=start_budget(START,minutes=32))
+        opts=dict(roadmap=[("1","w",r["id"]) for r in rows],repair_ids=["repair"],
+                  pass_number=1,observed_head=SHA,observed_at=START)
+        for extra in ({"blocked_tasks":["base"]},{"commit_counts":{"base":8}}):
+            with self.subTest(extra=extra):
+                decision=plan_profile_pass(cp,**opts,**extra)
+                self.assertEqual(decision["action"],"REVIEW_REPAIR_BLOCKERS")
+                self.assertIsNone(decision["taskId"])

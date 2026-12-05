@@ -127,3 +127,58 @@ class ProfileRunnerTests(unittest.TestCase):
         self.assertTrue(any(status=="WAIT" and "20s" in detail for status,detail in events))
         self.assertTrue(any(status=="WAIT_END" and "not yet verified" in detail for status,detail in events))
         self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"VERIFY")
+
+    def test_command_drain_after_selection_is_terminal_without_claim(self):
+        observations=iter((START,"2026-12-05T12:31:55Z"))
+        with patch("autopilot.profile_runner.invoke") as invoked:
+            result=self.call(execute=True,clock=observations.__next__)
+            invoked.assert_not_called()
+        self.assertEqual(result["action"],"TIME_DRAIN")
+        self.assertTrue(result["terminal"])
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["tasks"][0]["state"],"READY")
+        self.assertEqual(cp["tasks"][0].get("attempts",0),0)
+        self.assertEqual(cp["timeBudget"]["lastObservedAt"],"2026-12-05T12:31:55+00:00")
+
+    def test_elapsed_local_admission_before_claim_preserves_ready(self):
+        from types import SimpleNamespace
+        monotonic=iter((0,3))
+        with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=monotonic.__next__)), \
+                patch("autopilot.profile_runner.invoke") as invoked:
+            result=self.call(execute=True,commit_seconds=2)
+            invoked.assert_not_called()
+        self.assertEqual(result["action"],"RETRY_ADMISSION")
+        self.assertFalse(result["terminal"])
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["tasks"][0]["state"],"READY")
+        self.assertNotIn("operationKey",cp["tasks"][0])
+        self.assertEqual(cp["tasks"][0].get("attempts",0),0)
+
+    def test_expiry_after_claim_before_invoke_releases_clean_claim(self):
+        from types import SimpleNamespace
+        monotonic=iter((0,0,3))
+        with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=monotonic.__next__)), \
+                patch("autopilot.profile_runner.invoke") as invoked:
+            result=self.call(execute=True,commit_seconds=2)
+            invoked.assert_not_called()
+        self.assertEqual(result["action"],"RETRY_ADMISSION")
+        self.assertFalse(result["terminal"])
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["tasks"][0]["state"],"READY")
+        self.assertEqual(cp["tasks"][0]["attempts"],1)
+        self.assertTrue(cp["tasks"][0]["operationKey"].startswith("profile:"))
+        self.assertEqual(cp["head"],self.head)
+        self.assertEqual(cp["checkpointRevision"],result["checkpointRevision"])
+
+    def test_expiry_after_claim_with_changed_worktree_keeps_active(self):
+        from types import SimpleNamespace
+        def report(status,detail,when):
+            if status=="WAIT_INTENT":
+                (self.worktree/"README.md").write_text("unexpected\n")
+        monotonic=iter((0,0,3))
+        with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=monotonic.__next__)), \
+                patch("autopilot.profile_runner.invoke") as invoked:
+            with self.assertRaises(RuntimeError):
+                self.call(execute=True,commit_seconds=2,report=report)
+            invoked.assert_not_called()
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"ACTIVE")

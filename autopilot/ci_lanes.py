@@ -92,7 +92,10 @@ def select_ci_lane(pending, candidates, *, observed_at, observed_head,
                 or type(row["estimatedSeconds"]) is not int
                 or not 1<=row["estimatedSeconds"]<=180):
             raise ValueError("Invalid candidate observations")
+        # Isolation of a branch does not authorize replay of the same
+        # logical task in the repository while its previous CI is pending.
         if (identity==base or row["sessionId"]==pending["sessionId"]
+                or (identity[0]==base[0] and row["taskId"]==pending["taskId"])
                 or locked & resources or row["state"]!="READY"
                 or not row["authorized"] or not row["isolationVerified"]
                 or not row["dependenciesSatisfied"] or row["providerEmbargo"]
