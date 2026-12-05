@@ -1,0 +1,46 @@
+name: AutoPilot release compatibility
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  preserve-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout reviewed base only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - name: Compare exact candidate without checking it out
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          # The bootstrap PR may exercise its new guard in the ordinary
+          # read-only pull_request workflow. Never execute PR code in target.
+          if [ -f autopilot/release_compatibility.py ]; then
+            python -I autopilot/release_compatibility.py --base "$BASE_SHA" --head "$HEAD_SHA"
+          elif [ "$EVENT_NAME" = pull_request ]; then
+            git show "$HEAD_SHA:autopilot/release_compatibility.py" > "$RUNNER_TEMP/release_compatibility.py"
+            python -I "$RUNNER_TEMP/release_compatibility.py" --base "$BASE_SHA" --head "$HEAD_SHA"
+          else
+            echo "Trusted compatibility guard unavailable on base"
+            exit 1
+          fi
