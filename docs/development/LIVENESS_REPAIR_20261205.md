@@ -46,3 +46,5 @@ Repair first; then four target versions per pass, up to 12 works per version, 12
 - AP-170/AP-173: 71bc9514104ff925921948fe4d29c593bdd26057, verified cache-backed context loading and threshold corrections; CI 47541741098 and compatibility 47541741115 passed.
 - AP-173 follow-up: distinguish elapsed time since operation start from idle time since real progress. The idle threshold is advisory; the original time budget and commit admission remain authoritative. No host latency or cancellation claims.
 - Existing PR #191 includes local profile unit and checkpoint integration, not yet main runner wiring; #192 contains historical PR evidence; #193 contains CI startup diagnostics. Their previous exact-head CI is green but future merge bases must be reconciled. None is claimed merged here.
+
+- Candidate 0.43.3-4: FAST-BOOT-V1 / LAZY-LOADING-V1, one-action startup planner and optional-integration tests (cef4561852bdea95b61f6f130aff1c7997e92fa0), synchronized skill and manifest source (81ca8d858c921bc17c5a8d9a72b17c32d2733fc8). AP-169 and AP-171 remain PARTIAL pending actual host observations and CI.

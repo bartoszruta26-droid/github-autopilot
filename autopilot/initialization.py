@@ -94,3 +94,70 @@ def retry_plan(observed, *, attempted=(), required_suggested=(), creator_request
             "unresolved": unresolved,
             "coreAvailable": all(x["status"] == "AVAILABLE" for x in plan["core"]),
             "repositoryReady": plan["repositoryReady"]}
+
+
+def fast_startup_plan(observed, *, required=(), attempted=(),
+                      scope_authorized=False, repo_access=None, target_read=False,
+                      creator_requested=False):
+    """Choose one next startup action without probing unrelated providers.
+
+    All observations concern the current session and exact authorized scope.
+    A named integration is not a requirement by itself. The caller must
+    independently determine the capabilities needed for the selected task.
+    This planner never authorizes or invokes a tool.
+    """
+    if any(type(x) is not bool for x in
+           (scope_authorized, target_read, creator_requested)):
+        raise ValueError("Explicit startup observations required")
+    if repo_access is not None and type(repo_access) is not bool:
+        raise ValueError("Invalid repository access observation")
+    if target_read and repo_access is not True:
+        raise ValueError("Target read requires confirmed repository access")
+    if not isinstance(required, (list, tuple)) or not isinstance(attempted, (list, tuple, set, frozenset)):
+        raise ValueError("Expected required and attempted integration names")
+    keys = {_key("GitHub")}
+    requested = []
+    for name in required:
+        key = _key(name)
+        if key in {"github autopilot", "autopilot"}:
+            raise ValueError("AutoPilot source identity belongs to bootstrap")
+        if key == "plugin creator" and not creator_requested:
+            raise PermissionError("Plugin Creator requires explicit authorization")
+        if key not in keys:
+            keys.add(key)
+            requested.append(name)
+    plan = startup_plan(observed, suggested=requested, creator_requested=creator_requested)
+    rows = plan["core"] + plan["suggested"]
+    selected = [row for row in rows if _key(row["name"]) in keys]
+    if {_key(row["name"]) for row in selected} != keys:
+        raise ValueError("Required integration was not resolved to a candidate")
+    deferred = [row["name"] for row in rows if _key(row["name"]) not in keys]
+    attempted_keys = {_key(name) for name in attempted}
+    def result(action, integration=None):
+        return {"nextAction": action, "integration": integration,
+                "requiredNames": [row["name"] for row in selected],
+                "deferredNames": deferred,
+                "repositoryReady": plan["repositoryReady"],
+                "canProceed": action == "EXECUTE_NEXT_TASK"}
+    def missing(row):
+        status, name = row["status"], row["name"]
+        if status in {"NOT_INSTALLED", "NOT_CONNECTED"}:
+            return result("REVIEW_CONNECTION", name)
+        if _key(name) in attempted_keys:
+            return result("BLOCKED_REQUIRED", name)
+        return result("DISCOVER_REQUIRED", name)
+    if not scope_authorized:
+        return result("REVIEW_AUTHORIZATION")
+    github = selected[0]
+    if github["status"] != "AVAILABLE":
+        return missing(github)
+    if repo_access is None:
+        return result("CHECK_TARGET_ACCESS", "GitHub")
+    if repo_access is False:
+        return result("STOP_DEPENDENT_WORK", "GitHub")
+    if not target_read:
+        return result("READ_TARGET", "GitHub")
+    for row in selected[1:]:
+        if row["status"] != "AVAILABLE":
+            return missing(row)
+    return result("EXECUTE_NEXT_TASK")
