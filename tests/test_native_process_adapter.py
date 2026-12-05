@@ -65,3 +65,34 @@ class NativeProcessAdapterTests(unittest.TestCase):
             killpg.assert_called_once_with(4321,signal.SIGKILL)
             proc.kill.assert_called_once()
             self.assertEqual(proc.communicate.call_count,2)
+
+
+    def test_disappearance_after_initial_observation_is_not_fallback(self):
+        from autopilot.native_process_adapter import _snapshot
+        with patch("autopilot.native_process_adapter.os.open",side_effect=FileNotFoundError):
+            with self.assertRaisesRegex(ValueError,"disappeared"):
+                _snapshot(self.binary,self.sha)
+
+    def test_replacement_before_open_with_identical_bytes_is_rejected(self):
+        from autopilot.native_process_adapter import _snapshot
+        import os
+        replacement=self.binary.with_name("replacement")
+        replacement.write_bytes(self.binary.read_bytes())
+        real_open=os.open
+        def replace(path,flags):
+            replacement.replace(path)
+            return real_open(path,flags)
+        with patch("autopilot.native_process_adapter.os.open",side_effect=replace):
+            with self.assertRaisesRegex(ValueError,"changed before"):
+                _snapshot(self.binary,self.sha)
+
+    @unittest.skipUnless(hasattr(__import__("os"),"mkfifo"),"FIFO unavailable")
+    def test_fifo_rejected_before_descriptor_open(self):
+        import os
+        from autopilot.native_process_adapter import _snapshot
+        self.binary.unlink()
+        os.mkfifo(self.binary)
+        with patch("autopilot.native_process_adapter.os.open") as opened:
+            with self.assertRaises(ValueError):
+                _snapshot(self.binary,self.sha)
+            opened.assert_not_called()
