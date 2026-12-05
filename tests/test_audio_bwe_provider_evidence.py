@@ -6,7 +6,7 @@ import unittest
 
 class ProviderEvidenceTests(unittest.TestCase):
     def event(self,provider="CPUExecutionProvider",dur=2):
-        return {"cat":"Node","name":"private_node_kernel_time","dur":dur,
+        return {"cat":"Node","name":"private_node_kernel_time","ph":"X","ts":10,"dur":dur,
                 "args":{"provider":provider,"op_name":"Tile"}}
 
     def test_exact_provider_placement_without_raw_node_names(self):
@@ -55,3 +55,29 @@ class ProviderEvidenceTests(unittest.TestCase):
             self.assertGreater(r["nodeEvents"],0)
             self.assertEqual(set(r["providerCounts"]),{"CPUExecutionProvider"})
             self.assertFalse(r["hardwareAccelerationVerified"])
+
+
+    def test_incomplete_or_invalid_trace_events_do_not_prove_placement(self):
+        from autopilot.onnx_provider_evidence import summarize_placement
+        for changes in ({"ph":"B"},{"ts":None},{"ts":True},{"ts":-1},
+                        {"ts":float("inf")},{"dur":False},
+                        {"args":{"provider":"CPUExecutionProvider"}},
+                        {"args":{"provider":"CPUExecutionProvider","op_name":" "}}):
+            event=dict(self.event(),**changes)
+            with self.subTest(changes=changes),self.assertRaises(ValueError):
+                summarize_placement([event],expected_provider="CPUExecutionProvider")
+
+    def test_profile_json_numeric_overflow_and_duplicate_keys(self):
+        from autopilot.onnx_provider_evidence import read_placement
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"profile.json"
+            event=json.dumps(self.event())
+            for extra in ('{"cat":"Session","value":1e999}',
+                          '{"cat":"Session","cat":"Node"}',
+                          '{"cat":"Session","value":NaN}'):
+                p.write_text("["+event+","+extra+"]",encoding="utf-8")
+                with self.subTest(extra=extra),self.assertRaises(ValueError):
+                    read_placement(p,expected_provider="CPUExecutionProvider")
+            p.write_text("["+event+"]",encoding="utf-8")
+            self.assertEqual(read_placement(p,expected_provider="CPUExecutionProvider")["nodeEvents"],1)

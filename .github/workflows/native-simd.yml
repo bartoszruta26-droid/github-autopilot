@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'native/identity/cpp/**'
+      - 'autopilot/simd_evidence.py'
+      - 'tests/test_simd_evidence.py'
       - '.github/workflows/native-simd.yml'
   workflow_dispatch:
 permissions:
@@ -27,6 +29,8 @@ jobs:
           git rev-parse HEAD > .simd-evidence/source-sha.txt
           g++ --version > .simd-evidence/compiler.txt
           lscpu > .simd-evidence/cpu.txt
+      - name: Test strict SIMD evidence parser
+        run: python3 -m unittest discover -s tests -p test_simd_evidence.py -v
       - name: Verify isolated PGO training entry point
         run: |
           set -euo pipefail
@@ -69,42 +73,18 @@ jobs:
       - name: Summarize measured timings
         run: |
           python3 - <<'PY'
-          import csv, json, statistics, math
+          import json, math
+          from autopilot.simd_evidence import parse_samples
           from pathlib import Path
           root=Path(".simd-evidence")
           profiles={}
           for profile in ("O2","O3","O3-lto","O3-pgo"):
-              lines=(root/f"samples-{profile}.csv").read_text().splitlines()
-              index=lines.index("length,variant,sample,ns_per_call")
-              assert lines[0] in ("avx2_available,0","avx2_available,1")
-              assert lines[1] in ("avx512bw_available,0","avx512bw_available,1")
-              available=lines[0].endswith(",1")
-              wide=lines[1].endswith(",1")
-              variants={"scalar","sse2_asm","adaptive_experiment"}
-              if available: variants.add("avx2_intrinsics")
-              if wide: variants.add("avx512_intrinsics")
-              counts={row[1]:int(row[2]) for row in csv.reader(lines[2:index]) if row[0]=="verified"}
-              expected_cases=64*(194+193*3*256)+194+193
-              assert set(counts)==variants and all(v==expected_cases for v in counts.values())
-              data={}
-              for row in csv.DictReader(lines[index:]):
-                  key=(int(row["length"]),row["variant"])
-                  sample=int(row["sample"]); ns=float(row["ns_per_call"])
-                  assert math.isfinite(ns) and ns>0
-                  group=data.setdefault(key,{})
-                  assert sample not in group
-                  group[sample]=ns
-              assert set(data)=={(n,v) for n in (16,32,48,63,64,65,128,256,1024,4096) for v in variants}
-              report=[]
-              for (n,v),samples in sorted(data.items()):
-                  assert set(samples)==set(range(11))
-                  values=sorted(samples.values())
-                  report.append({"length":n,"variant":v,"samples":11,"medianNs":statistics.median(values),"p95Ns":values[math.ceil(.95*len(values))-1]})
+              parsed=parse_samples((root/f"samples-{profile}.csv").read_text())
               build=float((root/f"build-{profile}.txt").read_text())
               assert math.isfinite(build) and build>=0
               digest=(root/f"binary-{profile}.txt").read_text().split()[0]
               assert len(digest)==64 and all(c in "0123456789abcdef" for c in digest)
-              profiles[profile]={"avx2Available":available,"avx512bwAvailable":wide,"verifiedCases":counts,"buildSeconds":build,"binarySha256":digest,"report":report}
+              profiles[profile]={**parsed,"buildSeconds":build,"binarySha256":digest}
           assert len({(p["avx2Available"],p["avx512bwAvailable"]) for p in profiles.values()})==1
           train_lengths=(19,37,79,191,333,777,1537)
           assert not set(train_lengths)&{16,32,48,63,64,65,128,256,1024,4096}

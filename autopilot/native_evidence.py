@@ -5,9 +5,12 @@ host speedup measurement or authorization mechanism.
 """
 import argparse
 import json
+import math
+import os
+import stat
 import re
 from pathlib import Path
-from autopilot.native_build_evidence import _digest
+from autopilot.native_build_evidence import _digest, _identity
 from autopilot.native_compare import WORKLOADS, benchmark_frame, fixtures, summarize
 
 PROCESS_BACKENDS={"python","pythonMemoized","rust","rustMemoized","cpp","cppAsm"}
@@ -101,11 +104,42 @@ def _invalid_constant(value):
     raise ValueError("Nonfinite JSON constant")
 
 
+def _finite_float(value):
+    number=float(value)
+    _require(math.isfinite(number),"finite JSON number")
+    return number
+
+
 def load_json(path, limit):
-    with path.open("rb") as stream:
-        raw=stream.read(limit+1)
-    _require(len(raw)<=limit,"JSON size")
-    return json.loads(raw,object_pairs_hook=_unique_pairs,parse_constant=_invalid_constant)
+    """Bound and validate one stable regular-file snapshot before JSON parsing."""
+    _require(type(limit) is int and 1<=limit<=2*1024*1024,"JSON limit")
+    path=Path(path)
+    try:
+        initial=path.lstat()
+        _require(stat.S_ISREG(initial.st_mode) and 1<=initial.st_size<=limit,"JSON file")
+        _require(hasattr(os,"O_NOFOLLOW") and hasattr(os,"O_NONBLOCK"),"safe descriptor flags")
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        try:
+            before=os.fstat(fd)
+            _require(_identity(before)==_identity(initial),"JSON initial identity")
+            chunks=[]
+            remaining=before.st_size
+            while remaining:
+                chunk=os.read(fd,min(remaining,65536))
+                _require(bool(chunk),"JSON truncation")
+                chunks.append(chunk)
+                remaining-=len(chunk)
+            _require(not os.read(fd,1) and _identity(before)==_identity(os.fstat(fd))
+                     and _identity(before)==_identity(path.lstat()),"JSON file changed")
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        raise ValueError("Invalid native evidence: JSON file read") from exc
+    try:
+        return json.loads(b"".join(chunks),object_pairs_hook=_unique_pairs,
+                          parse_constant=_invalid_constant,parse_float=_finite_float)
+    except RecursionError as exc:
+        raise ValueError("Invalid native evidence: excessive JSON nesting") from exc
 
 
 def main():

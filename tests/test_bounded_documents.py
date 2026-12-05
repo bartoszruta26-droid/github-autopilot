@@ -135,3 +135,40 @@ class BoundedDocumentsTests(unittest.TestCase):
             struct.pack_into("<I",raw,central+24,3)
             with self.subTest(method=method),self.assertRaises(ValueError):
                 inspect_zip(bytes(raw))
+
+
+    def test_local_metadata_disagreement_is_rejected(self):
+        import struct
+        for offset in (14,18,22):
+            raw=bytearray(archive([("a",b"abc")]))
+            struct.pack_into("<I",raw,offset,1)
+            with self.subTest(offset=offset),self.assertRaises(ValueError):
+                inspect_zip(bytes(raw))
+
+    def test_unaccounted_prefix_and_gap_are_rejected(self):
+        import struct
+        original=archive([("a",b"abc")],zipfile.ZIP_STORED)
+        central=original.index(b"PK\x01\x02")
+        for position in (0,central):
+            raw=bytearray(original[:position]+b"gap"+original[position:])
+            new_central=central+3
+            if position==0:
+                struct.pack_into("<I",raw,new_central+42,3)
+            struct.pack_into("<I",raw,len(raw)-22+16,new_central)
+            with self.subTest(position=position),self.assertRaises(ValueError):
+                inspect_zip(bytes(raw))
+
+    def test_ordinary_data_descriptor_and_malformed_descriptor(self):
+        class NonSeekable(io.BytesIO):
+            def seekable(self): return False
+            def seek(self,*args): raise OSError("nonseekable")
+        out=NonSeekable()
+        with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a",b"abc")
+        raw=out.getvalue()
+        self.assertEqual(inspect_zip(raw)["a"]["bytes"],3)
+        pos=raw.index(b"PK\x07\x08")
+        invalid=bytearray(raw)
+        invalid[pos+4]^=1
+        with self.assertRaises(ValueError):
+            inspect_zip(bytes(invalid))
