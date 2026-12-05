@@ -39,3 +39,27 @@ class ResourceBenchmarkTests(unittest.TestCase):
         with patch("autopilot.native_ffi_compare.fixtures",return_value=iter([b"INVALID"])):
             with self.assertRaises(RuntimeError):
                 check_modes(canonicalize_frame,lib)
+
+
+    def test_invalid_resource_observations(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from autopilot.native_resource_compare import snapshot
+        for cpu,rss in ((float("nan"),1),(float("inf"),1),(-1,1),(0,0),(0,True)):
+            with self.subTest(cpu=cpu,rss=rss),patch(
+                    "autopilot.native_resource_compare.resource.getrusage",
+                    return_value=SimpleNamespace(ru_utime=cpu,ru_stime=0,ru_maxrss=rss)):
+                with self.assertRaises(RuntimeError):
+                    snapshot()
+
+    def test_invalid_backend_rejected_before_fixture_allocation(self):
+        from unittest.mock import patch
+        with patch("autopilot.native_resource_compare.fixtures") as build:
+            with self.assertRaises(ValueError):
+                measure_resources(None,(3,27,3),1,11)
+            build.assert_not_called()
+
+    def test_fixture_identity_matches_parallel_benchmark(self):
+        from autopilot.native_parallel_compare import fixtures, fixture_digest
+        r=measure_resources(canonicalize_frame,(3,27,3),1,11)
+        self.assertEqual(r["fixtureSha256"],fixture_digest(fixtures(3,27,3)))

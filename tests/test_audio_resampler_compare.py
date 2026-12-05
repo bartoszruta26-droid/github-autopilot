@@ -38,3 +38,28 @@ class ResamplerEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     benchmark("unused","upsample96",repeats)
             run.assert_not_called()
+
+
+    def test_spectral_contract_checks_high_tones_and_images(self):
+        from autopilot.audio_resampler_compare import spectral_contract
+        valid={"sampleRate":96000,"amplitudes":{"1000":.3,"6000":.2,"10000":.001,"15000":.001}}
+        self.assertTrue(spectral_contract("upsample96",valid)["grossSpectralChecksPassed"])
+        for f,v in (("1000",.1),("6000",.05),("10000",.1)):
+            evidence={**valid,"amplitudes":{**valid["amplitudes"],f:v}}
+            with self.subTest(f=f),self.assertRaises(RuntimeError):
+                spectral_contract("upsample96",evidence)
+
+    def test_downsample_alias_is_not_passband(self):
+        from autopilot.audio_resampler_compare import spectral_contract
+        evidence={"sampleRate":16000,"amplitudes":{"1000":.3,"4000":.002}}
+        result=spectral_contract("downsample16",evidence)
+        self.assertEqual(result["imageOrAliasFrequencies"],[4000])
+        evidence["amplitudes"]["4000"]=.2
+        with self.assertRaises(RuntimeError):
+            spectral_contract("downsample16",evidence)
+
+    def test_malformed_spectral_evidence_is_rejected(self):
+        from autopilot.audio_resampler_compare import spectral_contract
+        for amps in ({"1000":.3},{"1000":.3,"4000":float("nan")},{"1000":True,"4000":0}):
+            with self.assertRaises(ValueError):
+                spectral_contract("downsample16",{"sampleRate":16000,"amplitudes":amps})

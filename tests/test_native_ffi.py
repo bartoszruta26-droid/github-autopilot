@@ -113,3 +113,40 @@ class FfiBoundaryTests(unittest.TestCase):
             obj.call=fake(0,len(payload),payload)
             with self.assertRaisesRegex(RuntimeError,"malformed frame"):
                 obj.canonicalize(frame)
+
+
+    def test_verified_primary_library_is_loaded_from_private_snapshot(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)/"fixture.so"
+            original=b"trusted fixture"
+            p.write_bytes(original)
+            loaded=[]
+            with patch("ctypes.CDLL") as load:
+                load.return_value.apnc_abi_version.return_value=1
+                def inspect(path):
+                    copy=Path(path)
+                    self.assertNotEqual(copy,p)
+                    self.assertEqual(copy.read_bytes(),original)
+                    self.assertEqual(copy.stat().st_mode & 0o777,0o500)
+                    p.write_bytes(b"replaced original")
+                    loaded.append(copy)
+                    return load.return_value
+                load.side_effect=inspect
+                NativeIdentity(p,expected_sha256=hashlib.sha256(original).hexdigest())
+            self.assertEqual(len(loaded),1)
+            self.assertFalse(loaded[0].exists())
+
+    def test_link_and_oversized_library_rejected_before_loading(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)/"fixture.so"
+            p.write_bytes(b"fixture")
+            link=p.with_name("link.so")
+            link.symlink_to(p)
+            digest=hashlib.sha256(p.read_bytes()).hexdigest()
+            with patch("ctypes.CDLL") as load:
+                with self.assertRaises(ValueError):
+                    NativeIdentity(link,expected_sha256=digest)
+                with patch("autopilot.native_process_adapter.MAX_BINARY_BYTES",1):
+                    with self.assertRaises(ValueError):
+                        NativeIdentity(p,expected_sha256=digest)
+                load.assert_not_called()

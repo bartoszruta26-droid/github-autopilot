@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import hashlib
 import io
 import stat
+import struct
 import unicodedata
 import zipfile
 import zlib
@@ -29,6 +30,42 @@ def _path(info):
         raise ValueError("Unsafe ZIP component")
     return name,unicodedata.normalize("NFC",name).casefold()
 
+def _preflight_directory(raw,limits):
+    """Bound the actual central-directory record count before ZipFile allocates.
+
+    This deliberately supports ordinary single-disk ZIP only, with an exact
+    central directory followed by EOCD and its bounded optional comment.
+    ZIP64, concatenated/embedded ZIP and split archives are outside this
+    inventory contract; no extraction or general-purpose ZIP repair.
+    """
+    end=raw.rfind(b"PK\x05\x06",max(0,len(raw)-65557))
+    if end<0 or end+22>len(raw):
+        raise ValueError("Missing complete ZIP end record")
+    _,disk,central_disk,on_disk,count,size,start,comment=struct.unpack_from("<4s4H2IH",raw,end)
+    if (disk or central_disk or on_disk!=count or count>limits.entries or
+            count==0xffff or size==0xffffffff or start==0xffffffff or
+            end+22+comment!=len(raw) or start+size!=end):
+        raise ValueError("Unsupported or unbounded ZIP central directory")
+    cursor=start
+    actual=0
+    while cursor<end:
+        actual+=1
+        if actual>limits.entries or cursor+46>end or raw[cursor:cursor+4]!=b"PK\x01\x02":
+            raise ValueError("Invalid or excessive central-directory records")
+        compressed,expanded=struct.unpack_from("<II",raw,cursor+20)
+        name_len,extra_len,comment_len,entry_disk=struct.unpack_from("<4H",raw,cursor+28)
+        local_offset=struct.unpack_from("<I",raw,cursor+42)[0]
+        if (entry_disk or not name_len or local_offset>=start or
+                compressed==0xffffffff or expanded==0xffffffff):
+            raise ValueError("Unsupported central-directory entry")
+        cursor+=46+name_len+extra_len+comment_len
+        if cursor>end:
+            raise ValueError("Truncated central-directory entry")
+    if cursor!=end or actual!=count:
+        raise ValueError("ZIP central-directory count mismatch")
+    return actual
+
+
 def inspect_zip(raw,*,limits=ArchiveLimits()):
     """Return deterministic per-file length and SHA-256, never extract paths.
 
@@ -38,11 +75,12 @@ def inspect_zip(raw,*,limits=ArchiveLimits()):
     """
     if type(raw) is not bytes or not isinstance(limits,ArchiveLimits) or not 1<=len(raw)<=limits.archive_bytes:
         raise ValueError("Invalid bounded ZIP input")
+    preflight_count=_preflight_directory(raw,limits)
     out={}
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             infos=z.infolist()
-            if len(infos)>limits.entries:
+            if len(infos)!=preflight_count or len(infos)>limits.entries:
                 raise ValueError("Too many entries")
             # Component trie avoids quadratic storage of complete prefixes.
             # Node = [original spelling, child mapping, explicit entry kind].

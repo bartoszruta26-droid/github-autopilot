@@ -1,0 +1,77 @@
+"""Published-CI command and durable restart contract, no real credentials."""
+import datetime as dt
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from autopilot.ci_verify_cli import verify_published,parse_requirements
+from autopilot.github_ci_reader import GitHubCIReader
+
+HEAD="a"*40
+TREE="b"*40
+
+
+class PublishedTests(unittest.TestCase):
+    def setUp(self):
+        self.now=dt.datetime(2026,12,5,tzinfo=dt.timezone.utc)
+        self.reader=GitHubCIReader(repo="owner/project",ref="refs/heads/ci",
+            event="push",requirements={11:["unit"]},get_json=lambda *args:None)
+        self.reader.read_ref=lambda *args:(HEAD,TREE)
+        self.reader.observe=lambda *args:{}
+
+    def clock(self):
+        return self.now.isoformat()
+
+    def verify(self,folder,**kw):
+        return verify_published(self.reader,head=HEAD,tree=TREE,state_dir=folder,
+                                clock=self.clock,**kw)
+
+    def test_explicit_resume_preserves_scope_deadline_and_retry_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            first=self.verify(d,sleep=None)
+            self.assertEqual(first["reason"],"TIMER_UNAVAILABLE")
+            with self.assertRaises(ValueError):
+                self.verify(d,sleep=None)
+            with self.assertRaises(ValueError):
+                self.verify(d,resume=True,minutes=33,sleep=None)
+            self.now+=dt.timedelta(seconds=15)
+            second=self.verify(d,resume=True,sleep=None)
+            self.assertEqual(second["checks"],2)
+            self.assertEqual(first["budget"]["deadlineAt"],second["budget"]["deadlineAt"])
+            self.reader.event="pull_request"
+            with self.assertRaises(ValueError):
+                self.verify(d,resume=True,sleep=None)
+
+    def test_terminal_checkpoint_not_silently_replayed(self):
+        self.reader.read_ref=lambda *args:("c"*40,TREE)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.verify(d,sleep=None)["state"],"STALE")
+            with self.assertRaises(ValueError):
+                self.verify(d,resume=True,sleep=None)
+
+    def test_checkpoint_permissions_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"ci-checkpoint.json"
+            target=Path(d)/"target"
+            target.write_text("{}")
+            p.symlink_to(target)
+            with self.assertRaises(OSError):
+                self.verify(d,sleep=None)
+            self.assertEqual(target.read_text(),"{}")
+            p.unlink()
+            p.write_text("{}")
+            p.chmod(0o644)
+            with self.assertRaises(ValueError):
+                self.verify(d,sleep=None)
+            p.chmod(0o600)
+            p.write_text('{"scope":{},"scope":{}}')
+            with self.assertRaises(ValueError):
+                self.verify(d,sleep=None)
+
+    def test_workflow_arguments(self):
+        self.assertEqual(parse_requirements(["11:unit","11:bwe-cpu","12:matrix (aarch64)"]),
+                         {11:["unit","bwe-cpu"],12:["matrix (aarch64)"]})
+        for items in (["0:unit"],["11:"],["11:unit","11:unit"],["x:unit"]):
+            with self.assertRaises(ValueError):
+                parse_requirements(items)
