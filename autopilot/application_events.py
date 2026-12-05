@@ -146,8 +146,8 @@ def _bounded_integer(value):
         raise ValueError("Event integer exceeds bound")
     return number
 
-def decode_event_frame(raw):
-    """Decode one complete bounded UTF-8 JSON frame, with no arbitrary payload."""
+def _decode_object(raw):
+    """Shared bounded JSON decoder for event and resume frames."""
     if type(raw) is not bytes or not 1<=len(raw)<=MAX_EVENT_BYTES:
         raise ValueError("Invalid event frame byte size or type")
     try:
@@ -156,6 +156,13 @@ def decode_event_frame(raw):
                          parse_int=_bounded_integer)
     except (UnicodeError,RecursionError) as exc:
         raise ValueError("Invalid event frame encoding or nesting") from exc
+    if not isinstance(event,dict):
+        raise ValueError("Expected object frame")
+    return event
+
+def decode_event_frame(raw):
+    """Decode one complete bounded UTF-8 JSON event frame."""
+    event=_decode_object(raw)
     _validate_event(event)
     return event
 
@@ -172,3 +179,28 @@ def observe_frame(state,command,raw,*,authenticated,authorized,observed_at):
     event=decode_event_frame(raw)
     return observe_event(state,command,event,authenticated=authenticated,
                          authorized=authorized,observed_at=observed_at)
+
+
+_ACK_FIELDS={"streamId","commandId","handoffSha256","sequence","lastEventSha256",
+             "protocol","evidenceId","observedAt","disconnectRevision"}
+
+def _hex_digest(value):
+    return isinstance(value,str) and len(value)==64 and all(c in "0123456789abcdef" for c in value)
+
+def decode_resume_ack_frame(raw):
+    """Strict bounded resume ACK; correlation and CAS are separate checks."""
+    ack=_decode_object(raw)
+    _shape(ack,_ACK_FIELDS)
+    if (type(ack["sequence"]) is not int or not 0<=ack["sequence"]<=_MAX_SEQUENCE
+            or type(ack["disconnectRevision"]) is not int
+            or not 1<=ack["disconnectRevision"]<=_MAX_SEQUENCE
+            or ack["protocol"]!=PROTOCOL
+            or not _hex_digest(ack["commandId"]) or not _hex_digest(ack["handoffSha256"])
+            or any(not _opaque(ack[k]) or any(0xD800<=ord(c)<=0xDFFF for c in ack[k])
+                   for k in ("streamId","evidenceId","observedAt"))):
+        raise ValueError("Invalid bounded resume acknowledgement")
+    if (ack["sequence"]==0 and ack["lastEventSha256"] is not None
+            or ack["sequence"]>0 and not _hex_digest(ack["lastEventSha256"])):
+        raise ValueError("Invalid resume cursor digest")
+    _instant(ack["observedAt"])
+    return ack
