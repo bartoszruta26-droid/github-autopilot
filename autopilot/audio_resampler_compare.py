@@ -58,6 +58,29 @@ def analyze(raw,rate,seconds,freqs):
             "analysisWindowFrames":len(center),"sha256":hashlib.sha256(raw).hexdigest(),
             "listeningQualityVerified":False,"bandwidthRestorationVerified":False}
 
+def spectral_contract(name,spectral):
+    """Gross deterministic tone and image/alias checks, not listening quality."""
+    if name not in WORKLOADS or not isinstance(spectral,dict):
+        raise ValueError("Invalid spectral fixture")
+    src,dst,tones,freqs=WORKLOADS[name]
+    amps=spectral.get("amplitudes")
+    if (spectral.get("sampleRate")!=dst or not isinstance(amps,dict)
+            or set(amps)!={str(f) for f in freqs}
+            or any(type(v) not in (int,float) or not math.isfinite(v) or not 0<=v<=2 for v in amps.values())):
+        raise ValueError("Invalid spectral evidence")
+    expected={f:a for f,a in tones if f<dst/2}
+    for f,amp in expected.items():
+        tolerance=.015 if f==1000 else .035
+        if abs(amps[str(f)]-amp)>tolerance:
+            raise RuntimeError("Gross passband regression")
+    for f in set(freqs)-set(expected):
+        if amps[str(f)]>.025:
+            raise RuntimeError("Gross image or alias regression")
+    return {"passbandFrequencies":sorted(expected),
+            "imageOrAliasFrequencies":sorted(set(freqs)-set(expected)),
+            "imageOrAliasMaxAmplitude":.025,"grossSpectralChecksPassed":True}
+
+
 def benchmark(ffmpeg,name,repeats):
     if type(repeats) is not int or not 1<=repeats<=31:
         raise ValueError("Invalid sample budget")
@@ -77,8 +100,7 @@ def benchmark(ffmpeg,name,repeats):
             digest=hashlib.sha256(r.stdout).hexdigest()
             if p not in outputs:
                 outputs[p]=analyze(r.stdout,dst,1,freqs)
-                if abs(outputs[p]["amplitudes"]["1000"]-.3)>.015:
-                    raise RuntimeError("Gross passband regression")
+                outputs[p]["contract"]=spectral_contract(name,outputs[p])
             elif digest!=outputs[p]["sha256"]: raise RuntimeError("Non-deterministic PCM")
             timings[p].append(ns)
     return {"workload":name,"inputRate":src,"outputRate":dst,"durationSeconds":1,
