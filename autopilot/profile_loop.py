@@ -11,7 +11,7 @@ from autopilot.checkpoint import (advance_revision, load_checkpoint_file,
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
 from autopilot.runner import git, changes, stamp
-from autopilot.time_budget import observe_budget
+from autopilot.time_budget import observe_budget, observe_retry_after
 from autopilot.operation_profiler import OperationProfiler
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
@@ -144,9 +144,18 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
         row=next((t for t in cp["tasks"] if t["id"]==last["taskId"]),None)
         if row is None or row["state"]!="VERIFY":
             return result("PENDING","RECONCILE_VERIFY")
-        observed=observe_budget(cp["timeBudget"],clock(),reserve_seconds=10)
+        now=clock()
+        observed=observe_budget(cp["timeBudget"],now,reserve_seconds=10)
         if observed["state"]!="RUNNING":
             return result("PENDING","VERIFY_REMOTE")
+        # A newer provider hold may have been recorded after unit selection.
+        # Verification may itself contact the provider: do not invoke it early.
+        if "retryAfter" in cp:
+            gate=observe_retry_after(cp["retryAfter"],now)
+            if gate is not None:
+                if reporter is not None:
+                    reporter("WAIT", "Independent verification deferred: " + gate, now)
+                return result("PENDING",gate)
         with measure('independent-verification'):
             receipt=verify_effect(deepcopy(cp),row["id"])
         if receipt is None:
