@@ -32,12 +32,12 @@ class PluginPackageTests(unittest.TestCase):
         for content in (skill, readme, prompts):
             self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|12|16)\b")
         self.assertNotIn("wieloprzebiegowy", prompts)
-        self.assertIn("po 3 nastepujące wersje", prompts)
+        self.assertIn("4 kolejne wersje po 12 prac po 12 zadań", prompts)
         self.assertIn("cel początkowy 24", skill)
-        self.assertIn("3 bezpośrednio kolejne wersje roadmapy", skill)
+        self.assertIn("4 bezpośrednio kolejne wersje roadmapy", skill)
         profile = (REFS / "default-profile.md").read_text(encoding="utf-8")
-        self.assertIn("dwie bezpośrednio po niej", profile)
-        self.assertIn("Nie chodzi o trzy warianty", profile)
+        self.assertIn("pierwszy przebieg naprawczy", profile)
+        self.assertIn("576 zadań, do 4608 commitów", profile)
         self.assertIn("60 s", profile)
         self.assertIn("cel adaptacyjny to 24", readme)
         self.assertNotRegex(skill + readme + prompts, r"(?i)cel (?:początkowy |adaptacyjny to )?(?:9|12|16)\\b")
@@ -600,3 +600,21 @@ class PatchReliabilityPackageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClockBudgetPackageTests(unittest.TestCase):
+    def test_default_clock_and_budget_policy_packaged(self):
+        skill=(ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        for path in ("default-profile.md", "reporting.md", "initialization.md", "scheduled-bootstrap.md"):
+            with self.subTest(path=path):
+                text=(REFS / path).read_text(encoding="utf-8")
+                self.assertIn("CLOCK-PREFIX-V2",text)
+                self.assertIn("TIME_UNKNOWN",text)
+        for path in ("default-profile.md", "time-budget.md", "continuity.md", "scheduled-bootstrap.md"):
+            with self.subTest(path=path):
+                text=(REFS / path).read_text(encoding="utf-8")
+                self.assertIn("DEFAULT-TIME-32-V1",text)
+                self.assertIn("1920 s",text)
+                self.assertIn("180 s",text)
+        self.assertIn("CLOCK-PREFIX-V2",skill)
+        self.assertIn("DEFAULT-TIME-32-V1",skill)

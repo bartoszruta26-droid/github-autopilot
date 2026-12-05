@@ -68,3 +68,16 @@ class ImmutableCacheTests(unittest.TestCase):
         for changes in ({"expected_size":4},{"expected_blob_sha":"b"*40}):
             with self.subTest(changes=changes),self.assertRaisesRegex(ValueError,"tree identity"):
                 self.cache.get_verified("owner/repo",SHA,"src/a.py",**{**args,**changes})
+
+    def test_explicit_repository_and_prefix_scope_preserves_path_boundaries(self):
+        self.cache=ImmutableReadCache(scope_id="session",repository="Owner/Repo",prefixes=["src"])
+        self.assertTrue(self.put())
+        self.assertIsNotNone(self.get())
+        for path in ("src-other/a.py","README.md"):
+            with self.subTest(path=path),self.assertRaises(PermissionError):
+                self.put(path=path)
+        with self.assertRaises(PermissionError):
+            self.cache.get("other/repo",SHA,"src/a.py",scope_id="session",authorized=True)
+        for prefixes in (["src","src"],[".env"],"src"):
+            with self.subTest(prefixes=prefixes),self.assertRaises(ValueError):
+                ImmutableReadCache(scope_id="session",prefixes=prefixes)
