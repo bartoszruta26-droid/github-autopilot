@@ -9,10 +9,20 @@ import re
 from autopilot.work_orchestration import IDENTITY, julia_gateway
 from autopilot.work_store import Conflict
 from autopilot.work_watchdog import inspect_work
+from autopilot.time_budget import observe_budget, validate_budget, MAX_SECONDS
 
 
 class AdapterUnavailable(RuntimeError):
     """No authorized host adapter for the requested operation."""
+
+
+class DispatchAdmissionError(RuntimeError):
+    """Observed clock prevents a new launch; a reserved intent stays pending."""
+
+    def __init__(self, observation):
+        self.state = observation["state"]
+        self.budget = deepcopy(observation["budget"])
+        super().__init__("Work dispatch not admitted: " + self.state)
 
 
 class ReceiptError(ValueError):
@@ -121,7 +131,36 @@ class WorkCoordinator:
                 raise ReceiptError("Invalid result SHA")
         return self.store.monitor(key, record["version"], receipt, authenticated=True)
 
-    def dispatch(self, key, version, *, confirmation_required):
+    def dispatch(self, key, version, *, confirmation_required,
+                 time_budget=None, clock=None, reserve_seconds=0):
+        """Optionally enforce a caller-retained original deadline before launch.
+
+        The caller persists its budget and supplies a fresh trusted clock. This
+        gate neither starts a timer nor cancels a remotely invoked worker.
+        An expired or regressed clock after reservation leaves the durable
+        intent pending for independent reconciliation; never replay it.
+        """
+        if (time_budget is None) != (clock is None):
+            raise ValueError("Timed dispatch requires saved budget and clock")
+        if type(reserve_seconds) is not int or not 0 <= reserve_seconds <= MAX_SECONDS:
+            raise ValueError("Invalid dispatch reserve")
+        if time_budget is None and reserve_seconds:
+            raise ValueError("Dispatch reserve requires saved budget")
+        budget = None
+        if time_budget is not None:
+            validate_budget(time_budget)
+            if not callable(clock):
+                raise ValueError("Expected fresh clock callback")
+            budget = deepcopy(time_budget)
+
+        def admit():
+            nonlocal budget
+            if budget is not None:
+                observed = observe_budget(budget, clock(), reserve_seconds=reserve_seconds)
+                budget = observed["budget"]
+                if observed["state"] != "RUNNING":
+                    raise DispatchAdmissionError(observed)
+
         if type(confirmation_required) is not bool:
             raise ValueError("Explicit confirmation observation required")
         record = self._record(key, version, "dispatch")
@@ -130,7 +169,9 @@ class WorkCoordinator:
             return record
         if not self.adapters:
             return record
+        admit()
         observed_head = self.head_reader(packet["repository"], packet["branch"])
+        admit()
 
         def launch(intent):
             _authorized(self.authorize, "dispatch", intent)
@@ -141,6 +182,7 @@ class WorkCoordinator:
             if current_head != intent["head"]:
                 raise Conflict("Repository head changed after reservation")
             adapter = self._adapter(intent)
+            admit()
             receipt = adapter.launch(deepcopy(intent))
             if receipt is not None:
                 current = self.store.read(key)
