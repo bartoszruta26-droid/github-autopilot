@@ -15,7 +15,9 @@ import time
 import contextvars
 
 from autopilot.concurrency import exclusive_file_lock, session_state_key
-from autopilot.time_budget import DEFAULT_COMMAND_MINUTES, DEFAULT_COMMIT_SECONDS
+from autopilot.time_budget import DEFAULT_COMMAND_MINUTES, DEFAULT_COMMIT_SECONDS, start_budget
+from autopilot.ci_wait import wait_for_ci
+from autopilot.ci_diagnostics import diagnose_required_workflows
 
 _EXECUTOR_TIMEOUT = contextvars.ContextVar('executor_timeout', default=DEFAULT_COMMIT_SECONDS)
 
@@ -155,16 +157,36 @@ def invoke(prompt, cwd):
     return result
 
 
+class LocalCIAdapter:
+    """Explicit, authorized read-only CI transport. Never pushes a local commit."""
+    def __init__(self, *, requirements, observe, read_ref):
+        diagnose_required_workflows('0'*40, requirements=requirements, observations={})
+        if not callable(observe) or not callable(read_ref):
+            raise ValueError('CI adapter requires observation callbacks')
+        self.requirements = {key: tuple(names) for key, names in requirements.items()}
+        self.observe = observe
+        self.read_ref = read_ref
+
+
+class CIUnresolved(RuntimeError):
+    def __init__(self, result):
+        self.result = result
+        super().__init__(result['state'])
+
+
 class BudgetExhausted(RuntimeError):
     pass
 
 
-def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True, *, minutes=DEFAULT_COMMAND_MINUTES, commit_seconds=DEFAULT_COMMIT_SECONDS):
+def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True, *, minutes=DEFAULT_COMMAND_MINUTES, commit_seconds=DEFAULT_COMMIT_SECONDS, ci_adapter=None):
+    if ci_adapter is not None and not isinstance(ci_adapter, LocalCIAdapter):
+        raise ValueError('Expected explicit LocalCIAdapter')
     if type(minutes) is not int or not 1 <= minutes <= 1440:
         raise ValueError('Invalid runner duration')
     if type(commit_seconds) is not int or not 1 <= commit_seconds <= DEFAULT_COMMIT_SECONDS:
         raise ValueError('Invalid commit duration')
     deadline = time.monotonic() + minutes * 60
+    ci_budget = start_budget(stamp(), minutes=minutes) if ci_adapter is not None else None
     verify_repo(repo)
     if (any(type(n) is not int or not 1 <= n <= 8 for n in (passes, cycles, launches))
             or passes * cycles * launches > 16 or type(dry_run) is not bool):
@@ -175,10 +197,10 @@ def run(worktree, repo, task, passes=2, cycles=2, launches=2, dry_run=True, *, m
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
     # Protect the actual worktree/index even when state directories differ.
     with exclusive_file_lock(git_dir / "autopilot-run"):
-        return _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadline, commit_seconds)
+        return _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadline, commit_seconds, ci_adapter, ci_budget)
 
 
-def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadline, commit_seconds):
+def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadline, commit_seconds, ci_adapter, ci_budget):
     if changes(worktree):
         raise RuntimeError("Refusing to start with dirty worktree")
     start = git(worktree, "rev-parse", "HEAD")
@@ -208,11 +230,11 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadlin
                           finished_at=stamp(), head_sha=start)
             return report
         return _execute_locked(worktree, repo, task, passes, cycles, launches,
-                               dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds)
+                               dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds, ci_adapter, ci_budget)
 
 
 def _execute_locked(worktree, repo, task, passes, cycles, launches,
-                    dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds):
+                    dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds, ci_adapter, ci_budget):
     start, total = report["base_sha"], report["planned"]
     write_json(report_path, report)
     try:
@@ -271,6 +293,42 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                                      tests=str(response.get("tests", "not-run")),
                                      test_evidence="UNVERIFIED_EXECUTOR_REPORT")
                     report["results"].append(entry)
+                    if not dry_run and ci_adapter is not None and sha:
+                        tree = git(worktree, 'rev-parse', 'HEAD^{tree}')
+                        def check_local():
+                            if (git(worktree, 'rev-parse', 'HEAD') != sha
+                                    or git(worktree, 'rev-parse', '--symbolic-full-name', 'HEAD') != ref
+                                    or changes(worktree)):
+                                raise RuntimeError('Local source changed during CI verification')
+                        def read_ref(timeout):
+                            check_local()
+                            return ci_adapter.read_ref(repo, ref, timeout)
+                        def persist_ci(snapshot):
+                            _check_state_location(worktree, state)
+                            write_json(checkpoint_path, dict(run_id=report['run_id'], base_sha=start,
+                                head_sha=sha, repository=repo, ref=ref, pass_number=p, cycle=c,
+                                launch=l, phase='WAIT_CI', recorded_at=stamp(), ci=snapshot))
+                            entry['ci'] = snapshot
+                            write_json(report_path, report)
+                        def bounded_timeout(timeout):
+                            available = int(deadline - time.monotonic() - 10)
+                            if available < 1:
+                                raise TimeoutError('Monotonic session budget exhausted')
+                            return min(timeout, available)
+                        def pause(seconds):
+                            if seconds >= deadline - time.monotonic() - 10:
+                                raise BudgetExhausted('CI wait exceeds monotonic budget')
+                            time.sleep(seconds)
+                        result = wait_for_ci(expected_head=sha, expected_tree=tree,
+                            requirements=ci_adapter.requirements, budget=ci_budget,
+                            observe=lambda timeout: ci_adapter.observe(repo, ref, sha, bounded_timeout(timeout)),
+                            read_ref=lambda timeout: read_ref(bounded_timeout(timeout)),
+                            clock=stamp, sleep=pause, persist=persist_ci)
+                        ci_budget = result['budget']
+                        if result['state'] != 'CI_PASS':
+                            raise CIUnresolved(result)
+                        check_local()
+                        entry['test_evidence'] = 'EXACT_REQUIRED_CI_PASS'
                     if not dry_run:
                         _check_state_location(worktree, state)
                     write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start, head_sha=git(worktree, "rev-parse", "HEAD"),
@@ -278,6 +336,8 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                                                      recorded_at=stamp()))
                     write_json(report_path, report)
         report["status"] = "completed" if dry_run or report["committed"] == total else "partial"
+    except CIUnresolved as exc:
+        report.update(status='partial', reason=exc.result['state'], next_action=exc.result['nextAction'])
     except BudgetExhausted as exc:
         report.update(status='partial', reason='TIME_END_OR_DRAIN', error=str(exc))
         if changes(worktree):
