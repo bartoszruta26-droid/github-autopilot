@@ -110,3 +110,20 @@ class ProfileRunnerTests(unittest.TestCase):
             cfg.write_text('{"roadmap":[],"roadmap":[],"repairIds":[]}')
             self.assertEqual(main(args),2)
             self.assertEqual(run.call_count,1)
+
+
+    def test_worker_observations_do_not_mark_local_effect_done(self):
+        from autopilot.runner import _EXECUTOR_REPORT
+        events=[]
+        def executor(prompt,cwd):
+            callback=_EXECUTOR_REPORT.get()
+            self.assertTrue(callable(callback))
+            callback({"status":"WAIT","elapsedSeconds":20})
+            callback({"status":"WAIT_END","elapsedSeconds":21})
+            return {"summary":"nothing","changed":False}
+        with patch("autopilot.profile_runner.invoke",side_effect=executor):
+            self.call(execute=True,report=lambda status,detail,when: events.append((status,detail)))
+        self.assertIsNone(_EXECUTOR_REPORT.get())
+        self.assertTrue(any(status=="WAIT" and "20s" in detail for status,detail in events))
+        self.assertTrue(any(status=="WAIT_END" and "not yet verified" in detail for status,detail in events))
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"VERIFY")

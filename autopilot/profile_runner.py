@@ -19,7 +19,8 @@ from autopilot.checkpoint import (load_checkpoint_file, save_checkpoint_file, ad
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_step import select_profile_step
 from autopilot.runner import (git, changes, invoke, stamp, verify_repo,
-    _check_state_location, _protected, _stage_reviewed_paths, _EXECUTOR_TIMEOUT)
+    _check_state_location, _protected, _stage_reviewed_paths, _EXECUTOR_TIMEOUT,
+    _EXECUTOR_REPORT, emit_executor_wait)
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
 from autopilot.verbose import two_line_message
 
@@ -108,12 +109,20 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         if remaining < 1:
             raise RuntimeError("Executor admission expired; reconcile ACTIVE task")
         token = _EXECUTOR_TIMEOUT.set(remaining)
+        def local_wait(event):
+            if report is None:
+                emit_executor_wait(event)
+            elif event["status"] != "WAIT_INTENT":
+                emit(event["status"], "Local executor elapsed=" + str(event["elapsedSeconds"])
+                     + "s; effect not yet verified")
+        report_token = _EXECUTOR_REPORT.set(local_wait)
         try:
             response = invoke(prompt, worktree)
         except Exception:
             emit("UNKNOWN", "Executor interrupted; ACTIVE claim retained for reconciliation")
             raise
         finally:
+            _EXECUTOR_REPORT.reset(report_token)
             _EXECUTOR_TIMEOUT.reset(token)
         if time.monotonic() >= deadline:
             raise RuntimeError("Unit deadline expired; reconcile ACTIVE task")
