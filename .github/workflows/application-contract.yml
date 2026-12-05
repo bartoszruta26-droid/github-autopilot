@@ -1,0 +1,48 @@
+name: APAPP local application contract
+on:
+  pull_request:
+    paths:
+      - 'autopilot/application_*.py'
+      - 'autopilot/gateway_read_adapter.py'
+      - 'autopilot/time_budget.py'
+      - 'tests/test_application_*.py'
+      - '.github/workflows/application-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Install pinned local WSS fixture dependency
+        run: |
+          set -euo pipefail
+          python -m pip install --timeout 30 --retries 2 --only-binary=:all: websockets==15.0.1
+          openssl version
+          python -c 'import websockets; assert websockets.__version__ == "15.0.1"'
+      - name: Run mandatory loopback TLS regression tests
+        run: |
+          python - <<'PY'
+          import sys, unittest
+          suite = unittest.defaultTestLoader.discover("tests", pattern="test_application_event_transport.py")
+          assert suite.countTestCases() >= 7
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)
+          PY
+      - name: Verify application contract
+        run: python -m unittest discover -s tests -p 'test_application_*.py' -v

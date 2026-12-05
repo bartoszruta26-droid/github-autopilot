@@ -148,3 +148,27 @@ class OperationRetryTests(unittest.TestCase):
                              failure="INVALID_INPUT", effect="ABSENT")
         self.assertEqual(result["action"], "REVIEW_INPUT")
         self.assertIsNone(result["nextAttempt"])
+
+    def test_retry_after_must_fit_observed_remaining_budget(self):
+        for remaining in (1,30):
+            with self.subTest(remaining=remaining):
+                result=self.decide(failure="RATE_LIMIT",retry_after_seconds=30,
+                                   remaining_seconds=remaining)
+                self.assertEqual(result["action"],"PRESERVE_AND_RESUME")
+                self.assertEqual(result["delaySeconds"],30)
+                self.assertIsNone(result["nextAttempt"])
+        self.assertEqual(self.decide(failure="RATE_LIMIT",retry_after_seconds=30,
+                                     remaining_seconds=31)["action"],"WAIT_RETRY_AFTER")
+
+    def test_retry_budget_preserves_unknown_effect_and_denial_precedence(self):
+        for effect in ("UNKNOWN","PRESENT"):
+            result=self.decide(stage="WRITE",failure="RATE_LIMIT",effect=effect,
+                               attempts=3,retry_after_seconds=60,remaining_seconds=10)
+            self.assertEqual(result["action"],"PRESERVE_AND_RESUME")
+            self.assertTrue(result["reconcileRequired"])
+            self.assertIsNone(result["nextAttempt"])
+        self.assertEqual(self.decide(remaining_seconds=0)["action"],"TIME_END")
+        self.assertEqual(self.decide(remaining_seconds=0,authorized=False)["action"],"BLOCKED")
+        for value in (True,-1,1.5,86401):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                self.decide(remaining_seconds=value)

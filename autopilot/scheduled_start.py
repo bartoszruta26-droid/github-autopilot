@@ -158,7 +158,8 @@ def execution_gate(*, stage, write_authorized, read_only, verified_units=0,
 
 
 def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
-                    effect="UNKNOWN", head_fresh=False, retry_after_seconds=None):
+                    effect="UNKNOWN", head_fresh=False, retry_after_seconds=None,
+                    remaining_seconds=None):
     """Plan a retry from observed facts; never activate plugins or perform I/O.
 
     Attempts counts actual failed calls, not plans or @ mentions. A write's
@@ -182,6 +183,9 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
             failure != "RATE_LIMIT" or type(retry_after_seconds) is not int
             or retry_after_seconds < 0):
         raise ValueError("Invalid observed Retry-After")
+    if remaining_seconds is not None and (type(remaining_seconds) is not int
+            or not 0 <= remaining_seconds <= 86400):
+        raise ValueError("Invalid observed remaining budget")
     unresolved = stage == "WRITE" and effect != "ABSENT"
 
     def result(action, next_attempt=None, delay=None):
@@ -190,7 +194,7 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
 
     if not authorized or failure == "ACCESS_DENIED":
         return result("BLOCKED")
-    if not within_budget:
+    if not within_budget or remaining_seconds == 0:
         return result("TIME_END")
     if failure == "CONFIRMATION_REQUIRED":
         return result("AWAIT_CONFIRMATION")
@@ -203,6 +207,10 @@ def operation_retry(*, stage, attempts, failure, authorized, within_budget=True,
         if retry_after_seconds is None:
             return result("OBSERVE_RETRY_AFTER")
         if retry_after_seconds > 0:
+            # Never recommend a wait that consumes the entire remaining command
+            # budget. Preserve the embargo and any unresolved write for resume.
+            if remaining_seconds is not None and retry_after_seconds >= remaining_seconds:
+                return result("PRESERVE_AND_RESUME", delay=retry_after_seconds)
             return result("WAIT_RETRY_AFTER", delay=retry_after_seconds)
     if stage == "WRITE" and effect == "PRESENT":
         return result("VERIFY_EXISTING")

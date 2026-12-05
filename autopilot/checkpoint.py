@@ -15,7 +15,8 @@ import re
 import tempfile
 
 from autopilot.bootstrap import validate_branch_name
-from autopilot.time_budget import validate_budget, _instant
+from autopilot.time_budget import (validate_budget, _instant, validate_retry_after,
+                                   observe_retry_after, validate_retry_history, make_retry_after)
 from autopilot.concurrency import exclusive_file_lock, validate_session_id
 
 MAX_OPERATION_ATTEMPTS = 3
@@ -279,6 +280,8 @@ def validate_checkpoint(checkpoint):
                     raise ValueError(f"{state} task depends on unfinished task: {dep}")
     if "timeBudget" in checkpoint:
         validate_budget(checkpoint["timeBudget"])
+    if "retryAfter" in checkpoint:
+        validate_retry_after(checkpoint["retryAfter"])
     validate_profile_state(checkpoint)
     adaptation = checkpoint.get("adaptation")
     if "adaptation" in checkpoint:
@@ -318,13 +321,17 @@ def advance_revision(checkpoint, expected_revision):
     return updated
 
 
-def plan_resume(checkpoint, observed_head=None, confirmed_operations=()):
+def plan_resume(checkpoint, observed_head=None, confirmed_operations=(), *, observed_at=None):
     """Return a safe next action without writing to GitHub.
 
     Confirmed operation keys MUST come from independently checked remote evidence.
     This planner never marks a task DONE or assumes exactly-once execution.
     """
     validate_checkpoint(checkpoint)
+    if "retryAfter" in checkpoint:
+        hold = observe_retry_after(checkpoint["retryAfter"], observed_at)
+        if hold is not None:
+            return {"action": hold, "taskId": None}
     if checkpoint.get("head") is not None and observed_head is None:
         return {"action": "OBSERVE_HEAD", "taskId": None}
     if observed_head is not None:
@@ -469,6 +476,7 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
                 raise ValueError("Existing time budget cannot be reset")
             if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
                 raise ValueError("Saved clock observation cannot regress")
+        validate_retry_history(previous.get("retryAfter"), checkpoint.get("retryAfter"))
         validate_task_history(previous["tasks"], checkpoint["tasks"])
         validate_profile_history(previous, checkpoint)
         if expected_revision is None:
@@ -506,3 +514,18 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
         if temporary is not None and temporary.exists():
             temporary.unlink()
     return checkpoint
+
+
+def record_retry_after(checkpoint, *, observed_at, delay_seconds, evidence_id, expected_revision):
+    """Prepare a revised checkpoint from actual provider Retry-After evidence.
+
+    Persist in an authorized local store before further GitHub calls; the
+    embargo itself may prohibit storing it remotely. This helper performs no
+    clock observation, I/O, retry, or authorization.
+    """
+    updated = advance_revision(checkpoint, expected_revision)
+    hold = make_retry_after(observed_at, delay_seconds, evidence_id)
+    validate_retry_history(checkpoint.get("retryAfter"), hold)
+    updated["retryAfter"] = hold
+    validate_checkpoint(updated)
+    return updated

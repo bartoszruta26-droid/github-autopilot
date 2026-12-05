@@ -126,3 +126,61 @@ def commit_admission(budget, observed_at, *, estimated_seconds=None,
             "timeoutSeconds": available if ready else 0,
             "reason": "READY" if ready else ("COMMIT_DOES_NOT_FIT" if observation["state"] == "RUNNING"
                        else observation["state"])}
+
+
+def validate_retry_after(hold):
+    """Validate a retained GitHub provider hold, not a local sleep timer."""
+    if not isinstance(hold, dict) or set(hold) != {"observedAt", "notBefore", "evidenceId"}:
+        raise ValueError("Invalid persisted Retry-After observation")
+    start, end = (_instant(hold[k]) for k in ("observedAt", "notBefore"))
+    evidence = hold["evidenceId"]
+    if (end < start or not isinstance(evidence, str) or not evidence.strip()
+            or len(evidence) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in evidence)):
+        raise ValueError("Invalid Retry-After interval or evidence identity")
+    return True
+
+
+def observe_retry_after(hold, observed_at):
+    """Return a gate action or None once the actual observed hold elapsed."""
+    validate_retry_after(hold)
+    if observed_at is None:
+        return "OBSERVE_CLOCK"
+    now = _instant(observed_at)
+    if now < _instant(hold["observedAt"]):
+        return "CLOCK_REGRESSED"
+    if now < _instant(hold["notBefore"]):
+        return "WAIT_RETRY_AFTER"
+    return None
+
+
+def validate_retry_history(previous, current):
+    """Retain the watermark even after expiry; new observations cannot shorten it."""
+    if previous is None:
+        if current is not None:
+            validate_retry_after(current)
+        return
+    validate_retry_after(previous)
+    if current is None:
+        raise ValueError("Existing Retry-After watermark cannot disappear")
+    validate_retry_after(current)
+    if (_instant(current["observedAt"]) < _instant(previous["observedAt"])
+            or _instant(current["notBefore"]) < _instant(previous["notBefore"])):
+        raise ValueError("Retry-After watermark cannot regress or shorten")
+    if current["evidenceId"] == previous["evidenceId"] and any(
+            _instant(current[k]) != _instant(previous[k]) for k in ("observedAt", "notBefore")):
+        raise ValueError("Existing Retry-After evidence cannot change")
+
+
+def make_retry_after(observed_at, delay_seconds, evidence_id):
+    """Convert an observed numeric Retry-After into a serializable UTC interval."""
+    if type(delay_seconds) is not int or delay_seconds < 0:
+        raise ValueError("Expected observed nonnegative Retry-After seconds")
+    start = _instant(observed_at)
+    try:
+        end = start + timedelta(seconds=delay_seconds)
+    except OverflowError as exc:
+        raise ValueError("Unrepresentable Retry-After deadline; do not retry") from exc
+    hold = {"observedAt": start.isoformat(), "notBefore": end.isoformat(),
+            "evidenceId": evidence_id}
+    validate_retry_after(hold)
+    return hold
