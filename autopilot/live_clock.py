@@ -33,7 +33,10 @@ def timestamp(observed_at, *, zone=DEFAULT_ZONE):
     if observed_at is None:
         return {"observedAt": None, "localTime": None}
     instant = _instant(observed_at)
-    local = instant.astimezone(ZoneInfo(zone))
+    try:
+        local = instant.astimezone(ZoneInfo(zone))
+    except OverflowError as exc:
+        raise ValueError("Local clock observation outside the supported range") from exc
     return {"observedAt": instant.isoformat(), "localTime": local.isoformat()}
 
 

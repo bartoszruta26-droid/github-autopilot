@@ -13,6 +13,13 @@ class LiveClockTests(unittest.TestCase):
         self.assertEqual(timestamp("2026-07-01T11:00:00Z")["localTime"],
                          "2026-07-01T13:00:00+02:00")
         with self.assertRaises(ValueError): timestamp("2026-12-03T11:00:00")
+    def test_zone_conversion_reports_out_of_range_observation_consistently(self):
+        edge = "9999-12-31T23:59:59Z"
+        self.assertEqual(timestamp(edge, zone="UTC")["localTime"],
+                         "9999-12-31T23:59:59+00:00")
+        with self.assertRaisesRegex(ValueError, "outside the supported range"):
+            timestamp(edge, zone="Europe/Warsaw")
+
     def test_marker_default_and_no_duplicate(self):
         early=time_marker(self.budget,"2026-12-03T11:00:59Z")
         self.assertIsNone(early["marker"])
