@@ -25,3 +25,6 @@ Weryfikacja obecności ID: EDGE-40-01..10, wszystkie 10/10 występują w docs/de
 ## Wniosek
 
 Bezpośrednie scalenie #36 jest niezalecane: starszy kod i dokumentacja częściowo zastąpione nowszymi. Nie przenosić zmian w ciemno. Kolejny krok: testy zgodności historycznych kryteriów i pełne CI na gałęzi uzgodnieniowej, osobna decyzja o zamknięciu/merge. AP-025/026 pozostają otwarte; AP-028/029 lokalne przygotowanie nie zastępuje ich akceptacji. Zapis nie stanowi dowodu wdrożenia na tablecie.
+
+## AP-027 — dodatkowa regresja audytu
+Na historycznie uzgodnionym kodzie testy wykazały pominięcie dziewięciu alternatywnych deklaracji name/description (spacje przed dwukropkiem i proste cudzysłowy) w nagłówku. Wymagamy kanonicznego zapisu, ale wykrywamy również proste aliasy jako potencjalną niejednoznaczność. Komentarze i zagnieżdżone metadane nie są deklaracjami top-level. RED 47415282469; osobna gałąź testowa. Nadal jest to konserwatywny skan tekstowy, nie pełny parser YAML ani gwarancja obsługi wszystkich alternatywnych składni.
