@@ -1,0 +1,10 @@
+{
+  "protocolVersion": "1.0",
+  "target": "mobywatel",
+  "profile": "LOCAL_MODEL",
+  "transport": "NONE",
+  "capabilities": {
+    "health": "MODEL_ONLY",
+    "capabilities": "MODEL_ONLY"
+  }
+}

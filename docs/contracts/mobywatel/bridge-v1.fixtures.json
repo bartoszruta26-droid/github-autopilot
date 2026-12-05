@@ -1,0 +1,531 @@
+{
+  "schemaVersion": 1,
+  "observedAtMs": 1000050,
+  "request": {
+    "protocolVersion": "1.0",
+    "requestId": "request-1",
+    "sessionId": "session-1",
+    "operationKey": "operation-1",
+    "target": "mobywatel",
+    "command": "health",
+    "issuedAtMs": 1000000,
+    "expiresAtMs": 1060000,
+    "arguments": {}
+  },
+  "receipt": {
+    "protocolVersion": "1.0",
+    "requestId": "request-1",
+    "sessionId": "session-1",
+    "operationKey": "operation-1",
+    "target": "mobywatel",
+    "command": "health",
+    "completedAtMs": 1000020,
+    "result": {
+      "kind": "health"
+    }
+  },
+  "requestCases": [
+    {
+      "name": "health",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": true,
+      "valid": true
+    },
+    {
+      "name": "capabilities",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "capabilities",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": true,
+      "valid": true
+    },
+    {
+      "name": "version",
+      "value": {
+        "protocolVersion": "2.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "target",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "other",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "unknown_command",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "shell",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "unexpected_arguments",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {
+          "url": "https://example.com"
+        }
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "empty_id",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "trailing_newline",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1\n",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "id_length",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "expired",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1000050,
+        "arguments": {}
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "future",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000051,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "ttl",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060001,
+        "arguments": {}
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "negative",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": -1,
+        "expiresAtMs": 1060000,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "inverted",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 999999,
+        "arguments": {}
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "unsafe_integer",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 9007199254740992,
+        "arguments": {}
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "extra_field",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "issuedAtMs": 1000000,
+        "expiresAtMs": 1060000,
+        "arguments": {},
+        "privateData": "not-allowed"
+      },
+      "shape": false,
+      "valid": false
+    }
+  ],
+  "receiptCases": [
+    {
+      "name": "valid",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": true
+    },
+    {
+      "name": "wrong_session",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-2",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "wrong_request",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-2",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "wrong_operation",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-2",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "wrong_target",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "other",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "wrong_version",
+      "value": {
+        "protocolVersion": "2.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "wrong_result",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "capabilities"
+        }
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "wrong_command",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "capabilities",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "capabilities"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "early",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 999999,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "future",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000051,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "expired",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1060000,
+        "result": {
+          "kind": "health"
+        }
+      },
+      "shape": true,
+      "valid": false
+    },
+    {
+      "name": "failure",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "error",
+          "code": "DENIED"
+        }
+      },
+      "shape": true,
+      "valid": true
+    },
+    {
+      "name": "private_payload",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "health",
+          "data": "not-allowed"
+        }
+      },
+      "shape": false,
+      "valid": false
+    },
+    {
+      "name": "unknown_error",
+      "value": {
+        "protocolVersion": "1.0",
+        "requestId": "request-1",
+        "sessionId": "session-1",
+        "operationKey": "operation-1",
+        "target": "mobywatel",
+        "command": "health",
+        "completedAtMs": 1000020,
+        "result": {
+          "kind": "error",
+          "code": "UNKNOWN"
+        }
+      },
+      "shape": false,
+      "valid": false
+    }
+  ]
+}

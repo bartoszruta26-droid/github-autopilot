@@ -1,0 +1,169 @@
+{
+  "cases": [
+    {
+      "name": "static_model",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "other_version",
+      "value": {
+        "protocolVersion": "2.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "other_target",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "other",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "live_profile",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LIVE",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "https_transport",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "HTTPS",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "mcp_transport",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "MCP",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "missing_capability",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "extra_capability",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY",
+          "browser.openPublicUrl": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "hardware_claim",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "DEVICE",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "unexpected_endpoint",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        },
+        "endpoint": "https://example.com"
+      },
+      "valid": false
+    },
+    {
+      "name": "array_capabilities",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "transport": "NONE",
+        "capabilities": []
+      },
+      "valid": false
+    },
+    {
+      "name": "missing_transport",
+      "value": {
+        "protocolVersion": "1.0",
+        "target": "mobywatel",
+        "profile": "LOCAL_MODEL",
+        "capabilities": {
+          "health": "MODEL_ONLY",
+          "capabilities": "MODEL_ONLY"
+        }
+      },
+      "valid": false
+    }
+  ]
+}
