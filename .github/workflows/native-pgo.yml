@@ -4,6 +4,10 @@ on:
     paths:
       - 'native/identity/**'
       - 'autopilot/native_pgo_compare.py'
+      - 'autopilot/native_pgo_evidence.py'
+      - 'autopilot/native_evidence.py'
+      - 'autopilot/native_build_evidence.py'
+      - 'tests/test_native_pgo_evidence.py'
       - 'autopilot/native_compare.py'
       - 'tests/test_native_pgo_compare.py'
       - '.github/workflows/native-pgo.yml'
@@ -42,8 +46,9 @@ jobs:
           mkdir -p .pgo-evidence
           python -c 'import json,os,sys; print(json.dumps({"headSha":sys.argv[1],"treeSha":sys.argv[2],"runId":int(os.environ["GITHUB_RUN_ID"]),"runAttempt":int(os.environ["GITHUB_RUN_ATTEMPT"]),"job":os.environ["GITHUB_JOB"],"architecture":os.environ["EXPECTED_ARCH"]},sort_keys=True))' "$EXPECTED_SHA" "$(git rev-parse 'HEAD^{tree}')" > .pgo-evidence/source-provenance.json
           lscpu > .pgo-evidence/cpu.txt
-          python -m unittest discover -s tests -p test_native_pgo_compare.py -v
+          python -m unittest discover -s tests -p 'test_native_pgo*.py' -v
           python -m autopilot.native_pgo_compare --compiler "$(command -v g++)" --output .pgo-evidence/build --source-sha "$EXPECTED_SHA" --repeats 11 > .pgo-evidence/report.json
+          python -m autopilot.native_pgo_evidence --report .pgo-evidence/report.json --provenance .pgo-evidence/source-provenance.json --build-dir .pgo-evidence/build --source-sha "$EXPECTED_SHA" --tree-sha "$(git rev-parse 'HEAD^{tree}')" --architecture "$EXPECTED_ARCH" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --job "$GITHUB_JOB" --repeats 11
           python - <<'PY'
           import json,os
           from pathlib import Path
