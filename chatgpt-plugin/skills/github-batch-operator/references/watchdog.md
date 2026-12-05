@@ -25,3 +25,6 @@ Jeżeli zapis fragmentu rozdziału nie zwrócił wyniku, najpierw odczytaj rzecz
 
 ## Trwałość tożsamości wykonania i wyniku
 Nowy snapshot Watchdoga zachowuje skróty powiązania Work ID, trasy i próby (boundDigest) oraz wyniku (resultDigest). Wyższa rewizja nie pozwala zastąpić, usunąć ani zmienić raz powiązanego wykonania lub SHA wyniku. Sprzeczność wymaga uzgodnienia z autorytatywnym magazynem; nie resetuj zegara postępu. Starszy snapshot bez obu pól można odczytać i uzupełnić na podstawie aktualnego zweryfikowanego rekordu, ale nie dowodzi on wcześniejszej ciągłości powiązania. Skróty nie uwierzytelniają hosta i nie są globalną blokadą.
+
+
+LIVENESS-RECOVERY-V2: stosuj kanoniczny kontrakt host-execution-contract.md. Odroczenie opcjonalnych integracji, kontrolowane odzyskiwanie DIRECT_GITHUB, izolacja awarii i prywatny skrót nie zastępują aktualnych uprawnień, niezależnej weryfikacji ani pełnego checkpointu. W lokalnym runnerze obserwuj faktyczne oczekiwanie; w Chat brak sterowania nie daje niezależnego timera.

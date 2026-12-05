@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-4 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-5 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -234,3 +234,6 @@ TWO-LINE-TELEMETRY-V1: Każdy komunikat zawiera dwie linie. Pierwsza: 🤖 [AP] 
 
 
 FAST-BOOT-V1 / LAZY-LOADING-V1: minimalny start GitHub, odroczone opcjonalne odczyty, cache zweryfikowanych źródeł i kooperacyjna diagnostyka oczekiwania. Pełne pomiary ChatGPT/Work pozostają otwarte.
+
+
+LIVENESS-RECOVERY-V2: kooperacyjna diagnostyka, bezpieczny fallback, breaker, kompaktowy checkpoint, obserwowany lokalny worker i trwała pętla profilu. Pętla wymaga jawnego niezależnego weryfikatora; brak weryfikatora utrzymuje VERIFY. Pomiary hosta i pełna akceptacja nadal otwarte.

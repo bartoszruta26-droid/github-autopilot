@@ -112,3 +112,6 @@ TWO-LINE-TELEMETRY-V1: Każdy komunikat zawiera dwie linie. Pierwsza: 🤖 [AP] 
 
 
 FAST-BOOT-V1 / LAZY-LOADING-V1: w bieżącym przebiegu sprawdź GitHub i autoryzowany zakres, odczytaj konkretne źródło i wykonaj pierwszą gotową jednostkę. Pozostałe integracje rozpoznawaj przy zależnej czynności (pełny audyt tylko gdy zlecony). Nie powtarzaj inicjalizacji bez zmiany warunków, nie pomijaj bramek. Przy nieznanym skutku zapisu uzgodnij go przed ponowieniem. Reguła ma pierwszeństwo przed historycznymi przykładami pełnego katalogu; szczegóły w host-execution-contract.md.
+
+
+LIVENESS-RECOVERY-V2: stosuj kanoniczny kontrakt host-execution-contract.md. Odroczenie opcjonalnych integracji, kontrolowane odzyskiwanie DIRECT_GITHUB, izolacja awarii i prywatny skrót nie zastępują aktualnych uprawnień, niezależnej weryfikacji ani pełnego checkpointu. W lokalnym runnerze obserwuj faktyczne oczekiwanie; w Chat brak sterowania nie daje niezależnego timera.
