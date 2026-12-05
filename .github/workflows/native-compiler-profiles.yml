@@ -1,0 +1,99 @@
+name: APNC1 full FFI compiler profiles
+on:
+  pull_request:
+    paths:
+      - 'autopilot/native_*.py'
+      - 'tests/test_native_profile_policy.py'
+      - 'native/identity/**'
+      - '.github/workflows/native-compiler-profiles.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record exact source and test selection policy
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(uname -m)" = x86_64
+          mkdir -p .profile-evidence
+          git rev-parse HEAD > .profile-evidence/source-sha.txt
+          g++ --version > .profile-evidence/compiler.txt
+          lscpu > .profile-evidence/cpu.txt
+          python -m unittest discover -s tests -p test_native_profile_policy.py -v
+      - name: Build and train complete adaptive FFI libraries
+        run: |
+          set -euo pipefail
+          profdir="$(mktemp -d)"
+          trap 'rm -rf "$profdir"' EXIT
+          common=(-std=c++20 -Wall -Wextra -Werror -fPIC -shared -DAP_FFI_ONLY -DAP_USE_ADAPTIVE -DAP_SCAN_CEILING=512)
+          sources=(native/identity/cpp/main.cpp native/identity/cpp/path_scan_adaptive.cpp native/identity/cpp/path_scan_x86_64.S)
+          for profile in O2 O3 O3-lto; do
+            case "$profile" in
+              O2) flags=(-O2) ;;
+              O3) flags=(-O3) ;;
+              O3-lto) flags=(-O3 -flto) ;;
+            esac
+            /usr/bin/time -f '%e' -o ".profile-evidence/build-$profile.txt" g++ "${common[@]}" "${flags[@]}" "${sources[@]}" -o "/tmp/apnc-compiler-$profile.so"
+          done
+          pgo=/tmp/apnc-compiler-O3-pgo.so
+          /usr/bin/time -f '%e' -o .profile-evidence/pgo-instrument.txt g++ "${common[@]}" -O3 -fprofile-generate="$profdir" "${sources[@]}" -o "$pgo"
+          /usr/bin/time -f '%e' -o .profile-evidence/pgo-training-time.txt python -m autopilot.native_profile_compare --train "$pgo" --train-sha256 "$(sha256sum "$pgo" | cut -d ' ' -f1)" > .profile-evidence/training.json
+          find "$profdir" -type f -name '*.gcda' -print0 | sort -z | xargs -0 -r sha256sum > .profile-evidence/profile-digests.txt
+          test -s .profile-evidence/profile-digests.txt
+          /usr/bin/time -f '%e' -o .profile-evidence/build-O3-pgo.txt g++ "${common[@]}" -O3 -Werror=missing-profile -fprofile-use="$profdir" -fprofile-correction "${sources[@]}" -o "$pgo"
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          root=Path(".profile-evidence")
+          costs={p:float((root/f"build-{p}.txt").read_text()) for p in ("O2","O3","O3-lto","O3-pgo")}
+          costs["O3-pgo"]+=sum(float((root/p).read_text()) for p in ("pgo-instrument.txt","pgo-training-time.txt"))
+          assert all(math.isfinite(v) and v>=0 for v in costs.values())
+          t=json.loads((root/"training.json").read_text())
+          assert t["trainingCalls"]==336 and t["measurementSeparate"] is True
+          (root/"costs.json").write_text(json.dumps(costs,allow_nan=False))
+          PY
+      - name: Compare held-out full FFI workloads
+        run: |
+          set -euo pipefail
+          args=()
+          for profile in O2 O3 O3-lto O3-pgo; do
+            lib="/tmp/apnc-compiler-$profile.so"
+            args+=(--library "$profile" "$lib" "$(sha256sum "$lib" | cut -d ' ' -f1)")
+          done
+          python -m autopilot.native_profile_compare "${args[@]}" --build-costs .profile-evidence/costs.json --source-sha "$(git rev-parse HEAD)" --repeats 11 > .profile-evidence/report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path(".profile-evidence")
+          r=json.loads((root/"report.json").read_text())
+          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
+          assert r["referenceParityCasesPerMode"]>=379
+          assert len(r["boundaryChecks"])==4 and set(r["boundaryChecks"].values())=={11}
+          assert len(r["reports"])==8 and r["productionEnabled"] is False
+          for w in r["reports"]:
+              assert w["equivalent"] is True and len(w["timings"])==4
+              assert all(x["samples"]==11 for x in w["timings"].values())
+              assert all(x["productionEnabled"] is False for x in w["review"].values())
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apnc1-compiler-${{ github.run_id }}
+          path: .profile-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
