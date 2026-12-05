@@ -179,6 +179,8 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
             action="REVIEW_REPAIR_BLOCKERS" if phase=="REPAIR" else "REVIEW_BATCH_BLOCKERS"
     admission=commit_admission(checkpoint["timeBudget"],observed_at,
                                 reserve_seconds=reserve_seconds)
+    if action=="EXECUTE" and not admission["admit"]:
+        action="TIME_DRAIN"
     return {**decision,"action":action,"terminal":action in ("COMPLETE","TIME_END","TIME_DRAIN","USER_STOP","HOST_LIMIT"),
             "passNumber":pass_number,"phase":phase,"selectedTaskIds":selected,
             "repairRemaining":repair_remaining,"cappedTaskIds":sorted(capped),

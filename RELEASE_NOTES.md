@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-5 — prywatny kandydat naprawczy
+
+- LIVENESS-RECOVERY-V2: AP-172/174/175/176 — kompaktowy prywatny widok checkpointu, kanoniczna decyzja retry, circuit breaker i rzeczywiste obserwacje lokalnego procesu.
+- Odzyskano PR #191–193 przez #198: AP-133/134, AP-139, AP-140. Lokalna pętla profilu wymaga niezależnego potwierdzenia kryteriów; nie ma automatycznego transportu ChatGPT.
+- AP-177/178/180/181: częściowe implementacje lokalne; nie zamknięto pełnej akceptacji. Brak dowodu poprawy opóźnień hosta, niezależnego timera ani pracy w tle.
+
 # GitHub AutoPilot 0.43.3-4 — prywatny kandydat naprawczy
 
 - FAST-BOOT-V1 / LAZY-LOADING-V1: wymagany GitHub i zakres, jedna konkretna operacja, opcjonalne integracje dopiero według potrzeby; zgodność z pełnym audytem.

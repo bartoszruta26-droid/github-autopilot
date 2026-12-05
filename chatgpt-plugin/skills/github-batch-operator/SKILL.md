@@ -2,7 +2,9 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-4
+# AutoPilot 0.43.3-5
+
+**LIVENESS-RECOVERY-V2:** po zaobserwowanej awarii stosuj bezpieczny tryb zastępczy, izolację niesprawnej integracji, prywatny skrót checkpointu oraz rzeczywiste obserwacje oczekiwania zgodnie z kanonicznym kontraktem. Zabezpiecz nieznane skutki zapisu; kontynuuj tylko autoryzowany zakres. 
 
 **FAST-BOOT-V1 / LAZY-LOADING-V1:** nie blokuj pierwszego konkretnego zadania pełnym katalogiem. Sprawdź GitHub i autoryzowany zakres, odczytaj HEAD oraz niezbędne źródła, wykonuj kolejkę. Pozostałe integracje odczytuj według potrzeby; nieudostępnione pozostają UNKNOWN. Zachowaj pełny audyt na jawne polecenie i wszystkie bramki kanonicznego kontraktu.
 

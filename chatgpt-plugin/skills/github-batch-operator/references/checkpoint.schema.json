@@ -224,6 +224,61 @@
       "maxLength": 256,
       "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f]+$(?![\\s\\S])",
       "description": "Niepubliczny identyfikator logicznego przebiegu, nie identyfikator rozmowy hosta."
+    },
+    "profilePass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passNumber",
+        "passWindow",
+        "commitCounts"
+      ],
+      "properties": {
+        "passNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "passWindow": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "schema",
+                "scope",
+                "taskIds"
+              ],
+              "properties": {
+                "schema": {
+                  "const": "PROFILE-PASS-WINDOW-1"
+                },
+                "scope": {
+                  "type": "object"
+                },
+                "taskIds": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "commitCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   }
 }

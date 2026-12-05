@@ -1,0 +1,94 @@
+from copy import deepcopy
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from autopilot.checkpoint import save_checkpoint_file, load_checkpoint_file
+from autopilot.profile_loop import run_profile_loop, accept_verified_effect
+from autopilot.runner import git
+from autopilot.time_budget import start_budget
+
+START="2026-12-05T12:00:00Z"
+
+
+class ProfileLoopTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root=Path(temp.name)
+        self.wt=root/"repo"
+        self.wt.mkdir()
+        state=root/"state"
+        state.mkdir(mode=0o700)
+        self.path=state/"checkpoint.json"
+        for args in (("init","-b","work"),("config","user.name","Test"),
+                     ("config","user.email","test@example.invalid")):
+            git(self.wt,*args)
+        (self.wt/"README.md").write_text("initial")
+        git(self.wt,"add","README.md")
+        git(self.wt,"commit","-m","initial")
+        self.base=git(self.wt,"rev-parse","HEAD")
+        save_checkpoint_file({"repository":"o/r","branch":"work","head":self.base,
+            "sessionId":"session","checkpointRevision":0,
+            "timeBudget":start_budget(START,minutes=32),
+            "tasks":[{"id":"a","state":"READY","dependsOn":[],"acceptance":["first"],"evidence":[]},
+                     {"id":"b","state":"READY","dependsOn":["a"],"acceptance":["second"],"evidence":[]}]},
+            self.path)
+        self.calls=0
+
+    def executor(self,prompt,cwd):
+        self.calls+=1
+        (cwd/"README.md").write_text(str(self.calls))
+        return {"summary":"edit","changed":True}
+
+    def receipt(self,cp,task):
+        row=next(t for t in cp["tasks"] if t["id"]==task)
+        # Independent fixture reads the actual repository, not executor summary.
+        self.assertEqual(git(self.wt,"rev-parse","HEAD"),cp["head"])
+        self.assertEqual(git(self.wt,"show","HEAD:README.md"),str(self.calls))
+        return {"repository":cp["repository"],"branch":cp["branch"],"head":cp["head"],
+                "revision":cp["checkpointRevision"],"sessionId":cp.get("sessionId"),
+                "deadlineAt":cp["timeBudget"]["deadlineAt"],"taskId":task,
+                "operationKey":row["operationKey"],"commitSha":row.get("commitSha"),
+                "criteria":[{"criterion":c,"evidence":"fixture-read:"+task+":"+c} for c in row["acceptance"]]}
+
+    def run_loop(self,**kw):
+        return run_profile_loop(self.wt,"o/r",self.path,**{
+            "roadmap":[("v1","w","a"),("v2","w","b")],"repair_ids":["a"],
+            "clock":lambda:START,"execute":True,**kw})
+
+    def test_two_units_across_passes_without_resetting_deadline(self):
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=self.run_loop(verify_effect=self.receipt,verification_authorized=True)
+        self.assertEqual(result["status"],"COMPLETE")
+        self.assertEqual(result["verifiedTaskIds"],["a","b"])
+        self.assertEqual(self.calls,2)
+        cp=load_checkpoint_file(self.path)
+        self.assertTrue(all(t["state"]=="DONE" for t in cp["tasks"]))
+        self.assertEqual(cp["timeBudget"]["deadlineAt"],start_budget(START,minutes=32)["deadlineAt"])
+
+    def test_no_verifier_stops_at_verify_without_replaying(self):
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            self.assertEqual(self.run_loop()["nextAction"],"VERIFY_REMOTE")
+            self.assertEqual(self.run_loop()["nextAction"],"VERIFY_REMOTE")
+        self.assertEqual(self.calls,1)
+
+    def test_invalid_receipt_cannot_accept_or_replay(self):
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            self.run_loop()
+        cp=load_checkpoint_file(self.path)
+        receipt=self.receipt(cp,"a")
+        for change in ({"head":"f"*40},{"criteria":[]},{"operationKey":"other"},
+                       {"revision":cp["checkpointRevision"]-1},{"sessionId":"other"},
+                       {"deadlineAt":"2026-12-05T12:33:00Z"}):
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                accept_verified_effect(self.wt,"o/r",self.path,{**receipt,**change},
+                    authorized=True,observed_at=START)
+        self.assertEqual(load_checkpoint_file(self.path),cp)
+
+    def test_plan_only_and_explicit_verifier_permission(self):
+        with patch("autopilot.profile_runner.invoke") as invoked:
+            self.assertEqual(self.run_loop(execute=False)["status"],"PLAN_ONLY")
+            with self.assertRaises(ValueError):
+                self.run_loop(verify_effect=self.receipt)
+            invoked.assert_not_called()
