@@ -669,3 +669,17 @@ class LivenessRecoveryPackageTests(unittest.TestCase):
         for marker in ("DIRECT-FALLBACK","CIRCUIT-BREAKER","CONTEXT-COMPACTOR","LIVE-STREAM",
                        "Retry-After","pełny checkpoint","DEFAULT-PROFILE-V2"):
             self.assertIn(marker,contract)
+
+
+class LivenessContinuityPackageTests(unittest.TestCase):
+    def test_continuity_policy_preserves_original_guards(self):
+        for path in (ROOT / "skills/github-batch-operator/SKILL.md",
+                     REFS / "host-execution-contract.md", REFS / "default-profile.md",
+                     REFS / "continuity.md", REFS / "verification.md", REFS / "benchmark.md"):
+            with self.subTest(path=path):
+                self.assertIn("LIVENESS-CONTINUITY-V3",path.read_text(encoding="utf-8"))
+        contract=(REFS / "host-execution-contract.md").read_text(encoding="utf-8")
+        for marker in ("FINAL-GATE","MICRO-BATCH","AUTO-RECOVERY","ADAPTIVE-REASONING",
+                       "NONBLOCKING-CI","PERFORMANCE-PROFILER","LIVENESS-RECOVERY-V2",
+                       "FAST-BOOT-V1","DEFAULT-PROFILE-V2"):
+            self.assertIn(marker,contract)

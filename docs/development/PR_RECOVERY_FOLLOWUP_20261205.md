@@ -125,3 +125,7 @@ Candidate-only path changes (not yet independently accepted):
 ## Next reconciliation
 
 Preserve original histories and current release metadata. Resolve shared paths by three-way content review; do not overwrite main from an old tree. In the native candidate (#149), preserve current workflow and bounded-native tests; in #124/#130, preserve durable checkpoints, local worker, profile loop and current deadlines. Compare PR #201 (review_policy) with #199 (adaptive_review) semantically: minimum-time admission is a potentially useful difference, but no duplicate closure or automatic replacement without review. Keep dependent PRs open until unique code is integrated and exact current CI is green. No old PR is closed by this inventory.
+
+## Checkpoint after 0.43.3-6
+
+Observed main 77be6534ce3e55bede300571c30db43cf404a5c4, exact tested tree dae302627d445121a46bb696e42e8339d77b3973. PR #199 merged, CI 47545926483 and compatibility 47545926498 successful. Private plugin readback 0.43.3-6, 76 package files, 8 changed package files checked. All AP-169–183 have PARTIAL source status; full host acceptance remains open. PR #202 (AP-177) and #201 (AP-179) were observed as concurrent candidates; compare their unique changes and current base before any integration. Next: reconcile those candidates, then AP-181/182/183 actual authorized remote worker/CI isolation and real paired latency measurement. Never claim these host capabilities on local tests alone.

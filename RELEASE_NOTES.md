@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-6 — prywatny kandydat naprawczy
+
+- LIVENESS-CONTINUITY-V3: FINAL-GATE, MICRO-BATCH, AUTO-RECOVERY, ADAPTIVE-REASONING. Jawny lokalny CLI pętli profilu z odrębnym weryfikatorem, dokładnym powiązaniem receipt i wspólnym terminem.
+- AP-182/183: wybór izolowanej jednostki podczas oczekiwania na CI i lokalny monotoniczny profiler z p50/p95. Brak zdalnego samoczynnego wykonawcy i pomiarów opóźnień ChatGPT.
+- Pełna akceptacja AP pozostaje otwarta, wydanie jest kandydatem; nie obniża obowiązkowych bramek.
+
 # GitHub AutoPilot 0.43.3-5 — prywatny kandydat naprawczy
 
 - LIVENESS-RECOVERY-V2: AP-172/174/175/176 — kompaktowy prywatny widok checkpointu, kanoniczna decyzja retry, circuit breaker i rzeczywiste obserwacje lokalnego procesu.
