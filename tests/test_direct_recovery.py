@@ -44,3 +44,10 @@ class DirectRecoveryTests(unittest.TestCase):
         self.assertEqual(r["action"],"WAIT_RETRY_AFTER")
         self.assertTrue(r["reconcileRequired"])
         self.assertEqual(r["delaySeconds"],60)
+
+
+    def test_blocked_advisory_does_not_expose_execution_attempt(self):
+        for kw in ({"direct_scope_complete":False},{"repo_access":None},
+                   {"github_available":False},{"stage":"GENERATE"}):
+            with self.subTest(kw=kw):
+                self.assertIsNone(self.plan(**kw)["nextAttempt"])

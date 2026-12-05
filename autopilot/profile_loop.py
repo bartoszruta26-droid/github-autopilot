@@ -34,11 +34,13 @@ def accept_verified_effect(worktree, repository, path, receipt, *, authorized, o
         if changes(worktree) or head != cp["head"]:
             raise ValueError("Worktree effect requires reconciliation")
         if (not isinstance(receipt, dict) or set(receipt) !=
-                {"repository","branch","head","revision","taskId","operationKey","commitSha","criteria"}):
+                {"repository","branch","head","revision","sessionId","deadlineAt","taskId","operationKey","commitSha","criteria"}):
             raise ValueError("Invalid independent verification receipt")
         revision = cp.get("checkpointRevision",0)
         if (receipt["repository"] != repository or receipt["branch"] != cp["branch"]
-                or receipt["head"] != head or type(receipt["revision"]) is not int
+                or receipt["head"] != head or receipt["sessionId"] != cp.get("sessionId")
+                or receipt["deadlineAt"] != cp["timeBudget"]["deadlineAt"]
+                or type(receipt["revision"]) is not int
                 or receipt["revision"] != revision):
             raise ValueError("Stale or foreign verification receipt")
         row = next((t for t in cp["tasks"] if t["id"] == receipt["taskId"]),None)
