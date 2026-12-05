@@ -275,6 +275,10 @@ def publish(r):
         fresh = release_matches(tag)
         require(len(fresh) == 1 and fresh[0]["id"] == draft["id"], "Draft changed")
         check_release(r, fresh[0], files, draft=True)
+        verified_assets = {asset["name"]: asset["id"] for asset in draft["assets"]}
+        current_assets = {asset["name"]: asset["id"] for asset in fresh[0]["assets"]}
+        require(current_assets == verified_assets,
+                "Draft assets changed since byte-for-byte verification")
         refs = tag_matches(tag)
         require(not refs or (len(refs) == 1 and refs[0]["object"]["sha"] == r["sourceSha"]),
                 "Tag conflict before publication")

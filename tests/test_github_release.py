@@ -293,6 +293,31 @@ class GitHubReleaseTests(unittest.TestCase):
         self.assertLess(draft,check);self.assertLess(check,mutation)
         self.assertEqual(events[-1],("readback",False))
 
+    def test_asset_replacement_after_readback_stops_before_publication(self):
+        r, inner, outer, _ = fixture()
+        files = release_files(r, inner)
+        run, jobs, artifact = observations(r)
+        draft = release(r, files)
+        refreshed = copy.deepcopy(draft)
+        refreshed["assets"][0]["id"] = 73
+        attempted = []
+
+        def observe_gh(*args):
+            attempted.append(args)
+            return outer if args[0] == "api" and "artifacts" in args[-1] else b""
+
+        with patch("publication.github_release.main_head"), patch(
+            "publication.github_release.api", side_effect=[run, {"total_count": 2, "jobs": jobs}, artifact]
+        ), patch("publication.github_release.gh", side_effect=observe_gh), patch(
+            "publication.github_release.release_matches", side_effect=[[], [], [draft], [refreshed]]
+        ), patch("publication.github_release.tag_matches", return_value=[]), patch(
+            "publication.github_release.readback"
+        ) as verified:
+            with self.assertRaisesRegex(ValueError, "Draft assets changed"):
+                publish(r)
+            verified.assert_called_once_with(r, draft, files, draft=True)
+        self.assertNotIn(("api", "--method", "PATCH"), [args[:3] for args in attempted])
+
 
 class ReleaseInventoryTests(unittest.TestCase):
     def test_paginated_release_inventory_requires_explicit_lists(self):
