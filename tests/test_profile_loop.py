@@ -165,3 +165,19 @@ class ProfileLoopTests(unittest.TestCase):
             cp=load_checkpoint_file(self.path)
             self.assertEqual(cp["timeBudget"]["deadlineAt"],deadline)
             self.assertEqual(cp["retryAfter"],hold)
+
+    def test_verifier_cannot_replace_directory_with_copied_checkpoint(self):
+        import shutil
+        backup=self.path.parent.with_name("original-state")
+        def verify(cp,task):
+            receipt=self.receipt(cp,task)
+            self.path.parent.rename(backup)
+            shutil.copytree(backup,self.path.parent)
+            return receipt
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            with self.assertRaisesRegex(ValueError,"replaced"):
+                self.run_loop(verify_effect=verify,verification_authorized=True)
+        self.assertEqual(self.calls,1)
+        original=load_checkpoint_file(backup/"checkpoint.json")
+        self.assertEqual(original["tasks"][0]["state"],"VERIFY")
+        self.assertEqual(load_checkpoint_file(self.path),original)

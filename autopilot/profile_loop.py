@@ -10,7 +10,7 @@ from autopilot.checkpoint import (advance_revision, load_checkpoint_file,
                                   save_checkpoint_file)
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
-from autopilot.runner import git, changes, stamp
+from autopilot.runner import git, changes, stamp, _check_state_location
 from autopilot.time_budget import observe_budget, observe_retry_after
 from autopilot.operation_profiler import OperationProfiler
 
@@ -18,7 +18,8 @@ _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
 _TERMINAL = {"COMPLETE", "TIME_END", "TIME_DRAIN"}
 
 
-def accept_verified_effect(worktree, repository, path, receipt, *, authorized, observed_at):
+def accept_verified_effect(worktree, repository, path, receipt, *, authorized, observed_at,
+                           expected_state_identity=None):
     """Persist distinct criterion evidence for the exact pending local effect.
 
     Receipt is supplied by a trusted, independently authorized verifier.
@@ -31,7 +32,9 @@ def accept_verified_effect(worktree, repository, path, receipt, *, authorized, o
     worktree, path = Path(worktree).resolve(), Path(path).absolute()
     git_dir = Path(git(worktree, "rev-parse", "--absolute-git-dir")).resolve()
     with exclusive_file_lock(git_dir / "autopilot-run"):
-        cp, ref = _private_scope(worktree, path, repository)
+        identity = _check_state_location(worktree, path.parent,
+                                         expected_identity=expected_state_identity)
+        cp, ref = _private_scope(worktree, path, repository, expected_identity=identity)
         head = git(worktree, "rev-parse", "HEAD")
         if changes(worktree) or head != cp["head"]:
             raise ValueError("Worktree effect requires reconciliation")
@@ -74,6 +77,7 @@ def accept_verified_effect(worktree, repository, path, receipt, *, authorized, o
         target["evidence"].extend(values)
         target["state"]="DONE"
         updated["timeBudget"]=clock["budget"]
+        _check_state_location(worktree,path.parent,expected_identity=identity)
         save_checkpoint_file(updated,path,expected_revision=revision)
         return {"taskId":row["id"],"revision":updated["checkpointRevision"],
                 "head":head,"state":"DONE"}
@@ -105,17 +109,24 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
         if profiler is not None and emitted is True:
             profiler.local_emission()
     reporter=measured_report if report is not None else None
+    worktree, path = Path(worktree).resolve(), Path(path).absolute()
+    identity = _check_state_location(worktree,path.parent)
+    if identity is None:
+        raise ValueError("Expected existing private checkpoint directory")
     verified=[]
     last=None
     admission_retries=0
     for step in range(1,max_steps+1):
+        _check_state_location(worktree,path.parent,expected_identity=identity)
         before=load_checkpoint_file(path)
         number=before.get("profilePass",{}).get("passNumber",1)
         limit=later_commits if number>=3 and later_commits is not None else commits
         with measure("profile-unit"):
             last=run_profile_unit(worktree,repository,path,roadmap=roadmap,repair_ids=repair_ids,
                 execute=execute,versions=versions,works=works,tasks=tasks,commits=limit,
-                commit_seconds=commit_seconds,clock=clock,report=reporter)
+                commit_seconds=commit_seconds,clock=clock,report=reporter,
+                expected_state_identity=identity)
+        _check_state_location(worktree,path.parent,expected_identity=identity)
         action=last["action"]
         def result(status, next_action):
             return {"status":status,"nextAction":next_action,"steps":step,
@@ -158,13 +169,15 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
                 return result("PENDING",gate)
         with measure('independent-verification'):
             receipt=verify_effect(deepcopy(cp),row["id"])
+        _check_state_location(worktree,path.parent,expected_identity=identity)
         if receipt is None:
             return result("PENDING","VERIFY_REMOTE")
         if load_checkpoint_file(path)!=cp:
             return result("RECONCILE_REQUIRED","VERIFY_REMOTE")
         with measure("checkpoint-acceptance"):
             accepted=accept_verified_effect(worktree,repository,path,receipt,
-                          authorized=verification_authorized,observed_at=clock())
+                          authorized=verification_authorized,observed_at=clock(),
+                          expected_state_identity=identity)
         verified.append(accepted["taskId"])
         if reporter is not None:
             reporter("OK","Independent criterion receipt recorded; select next unit",clock())
