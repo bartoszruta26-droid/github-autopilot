@@ -68,3 +68,6 @@ Zapis lokalny i rozliczenie adaptacji wywołują tę samą funkcję validate_tas
 
 ## Trwały profil przebiegu (AP-133/AP-134)
 `profilePass` przechowuje numer przebiegu, niezmienne członkostwo `passWindow` i obserwowane `commitCounts`. Lokalne narzędzie `autopilot.profile_step.select_profile_step` zapisuje wybór przez CAS rewizji, zachowuje deadline i nie przyznaje uprawnień do wykonania. RECHECK_PASS oznacza konieczność zapisania/odczytania stanu przed przejściem. Nie usuwaj pola, nie cofaj liczników ani nie zmieniaj okna w ramach przebiegu. Pełne podłączenie wykonawcy i test hosta pozostają odrębne.
+
+## Watermark Retry-After (AP-007)
+Opcjonalne retryAfter zawiera observedAt, notBefore (chwile ISO 8601 ze strefą) oraz niepoufny evidenceId rzeczywistej obserwacji. Brak pola zachowuje zgodność ze starszymi checkpointami v1. Nie usuwaj istniejącego watermarku, nie cofaj czasu obserwacji ani terminu. Identyczny evidenceId zachowuje identyczny przedział. Lokalny record_retry_after przygotowuje następną rewizję; save_checkpoint_file weryfikuje zachowanie historii. Przed kontaktem z GitHub sprawdź watermark i świeży zegar, w tym podczas wznawiania i uzgadniania zapisu. Nie próbuj zapisu zdalnego podczas obowiązującego ograniczenia. Szczegóły: recovery.md. Po jego wygaśnięciu nie pomijaj uzgodnienia HEAD i wcześniejszych skutków.
