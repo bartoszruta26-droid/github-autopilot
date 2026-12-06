@@ -1,6 +1,6 @@
 # Raportowanie 0.22
 
-**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 Domyślnie VERBOSE 4 i DEBUG 4. Rozpoznawaj jawne polecenia VERBOSE 0–4, także w trakcie sesji; ostatni jawny wybór ma pierwszeństwo. Samo VERBOSE oznacza VERBOSE 4, MOBILE-VERBOSE oznacza VERBOSE 1.
 - VERBOSE 0: raport końcowy i krytyczne błędy.
@@ -144,3 +144,6 @@ TWO-LINE-TELEMETRY-V1: Każdy komunikat zawiera dwie linie. Pierwsza: 🤖 [AP] 
 
 
 **CLOCK-SOURCE-V3:** przed istotnym komunikatem wybierz rzeczywiście udostępnione źródło bieżącego czasu: odczyt czasu hosta lub narzędzie bieżącego czasu lokalnego, a dla autoryzowanego lokalnego wykonawcy jego zegar systemowy. Nie zakładaj dostępności żadnej konkretnej akcji, odkryj ją w bieżącym hoście. Jeżeli konwersja Europe/Warsaw jest niedostępna, wyświetl rzeczywiście zaobserwowany UTC z przesunięciem +00:00; TIME_UNKNOWN wyłącznie bez wiarygodnej obserwacji. Nie podstawiaj czasu commitu, daty systemowej z kontekstu ani prognozy za świeży odczyt. Przy braku zegara nie rozpoczynaj operacji wymagającej budżetu; przy pierwszej wiarygodnej obserwacji zachowaj jeden deadline i źródło FIRST_OBSERVATION. Zegar nie jest dowodem postępu ani niezależnym timerem hosta.
+
+
+DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie 4 kolejne wersje × 12 prac × 12 zadań × do 8 commitów w pierwszym przebiegu rozwojowym i do 12 w kolejnych. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.
