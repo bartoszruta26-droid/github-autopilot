@@ -1,6 +1,7 @@
 # GitHub AutoPilot 0.43.3-6.5 — prywatny kandydat PAUSE-HEARTBEAT-10-V1
 
 - Oczekiwanie CI: prawdziwe obserwacje co 10 s, osobny zamiar pauzy i koniec, bez skrócenia Retry-After. Lokalny proces: domyślny odstęp obserwacji 10 s.
+- Reentry dodatkowo uzgadnia odczytaną historię zadań, okien i Retry-After oraz sprawdza każdą deklarację ukończenia względem nowego DONE. Testy regresji obejmują fałszywy receipt oraz stałe 45 min w kolejnych partiach.
 - Zachowano pierwotny deadline i istniejące COMMAND-REENTRY-V1; 45 minut to jawny budżet konkretnej komendy, nie gwarancja hosta. Brak rekurencyjnego tworzenia czatów lub omijania limitów.
 - Kandydat źródłowy, wymaga exact-head CI i odrębnej weryfikacji wydania.
 
