@@ -12,7 +12,7 @@ from autopilot.continuity import decide_run
 from autopilot.time_budget import observe_budget, commit_admission
 
 DEFAULT_VERSIONS=1
-DEFAULT_PASSES_PER_VERSION=4
+DEFAULT_PASSES_PER_WINDOW=1
 DEFAULT_WORKS=12
 DEFAULT_TASKS=12
 DEFAULT_COMMITS=12
@@ -234,7 +234,8 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
                                 reserve_seconds=reserve_seconds)
     if action=="EXECUTE" and not admission["admit"]:
         action="TIME_DRAIN"
-    # Capacity describes the requested development target, not completed work.
+    # Capacity describes one selected development window, not completed work.
+    # The command-level pass limit spans successive versions separately.
     # A repair window is separate and can span versions. Report only version
     # identities actually present in the frozen development membership.
     version_targets=[]
@@ -242,11 +243,11 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
         member_set=set(members)
         for version in dict.fromkeys(v for v,_,key in ordered if key in member_set):
             version_targets.append({"version":version,
-                "targetPasses":DEFAULT_PASSES_PER_VERSION,
+                "targetPasses":DEFAULT_PASSES_PER_WINDOW,
                 "worksPerPass":works,"tasksPerWork":tasks,"commitsPerTask":commits,
-                "targetWorkSlots":DEFAULT_PASSES_PER_VERSION*works,
-                "targetTaskSlots":DEFAULT_PASSES_PER_VERSION*works*tasks,
-                "targetCommitSlots":DEFAULT_PASSES_PER_VERSION*works*tasks*commits,
+                "targetWorkSlots":DEFAULT_PASSES_PER_WINDOW*works,
+                "targetTaskSlots":DEFAULT_PASSES_PER_WINDOW*works*tasks,
+                "targetCommitSlots":DEFAULT_PASSES_PER_WINDOW*works*tasks*commits,
                 "remainingTasks":sum(v==version and by_id[key]["state"]!="DONE"
                                      for v,_,key in ordered)})
     return {**decision,"action":action,"terminal":action in ("COMPLETE","TIME_END","TIME_DRAIN","USER_STOP","HOST_LIMIT"),

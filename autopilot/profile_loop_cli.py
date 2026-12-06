@@ -70,6 +70,8 @@ def main(argv=None):
     parser.add_argument("--later-commits",type=int)
     parser.add_argument("--commit-seconds",type=int,default=DEFAULT_COMMIT_SECONDS)
     parser.add_argument("--max-steps",type=int,default=DEFAULT_BATCH_STEPS)
+    parser.add_argument("--development-passes",type=int,
+                        help="Bound total development passes across versions in this invocation")
     repeat=parser.add_mutually_exclusive_group()
     repeat.add_argument("--repeat-until-deadline",action="store_true",default=None,
                         help="Repeat verified local batches within the existing checkpoint deadline")
@@ -85,14 +87,18 @@ def main(argv=None):
                                       commit_seconds=args.commit_seconds)
                   if args.verify_executable is not None else None)
         repeat_enabled=args.execute if args.repeat_until_deadline is None else args.repeat_until_deadline
+        if args.development_passes is not None and not repeat_enabled:
+            raise ValueError("Development pass cap requires command repetition")
         runner=run_profile_command if repeat_enabled else run_profile_loop
+        command_options=({"development_passes":args.development_passes}
+                         if args.development_passes is not None else {})
         result=runner(args.worktree,args.repo,args.checkpoint,
             roadmap=cfg["roadmap"],repair_ids=cfg["repairIds"],execute=args.execute,
             verify_effect=verifier,verification_authorized=verifier is not None,
             max_steps=args.max_steps,versions=args.versions,works=args.works,
             tasks=args.tasks,commits=args.commits,later_commits=args.later_commits,
             commit_seconds=args.commit_seconds,report=emit_profile_status,
-            profiler=OperationProfiler())
+            profiler=OperationProfiler(),**command_options)
     except (OSError,ValueError,RuntimeError) as exc:
         emit_profile_status("ERR","Local loop stopped: "+type(exc).__name__+
                             "; reconcile private checkpoint",stamp())

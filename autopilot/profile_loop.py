@@ -18,7 +18,7 @@ from autopilot.time_budget import (_instant, observe_budget, observe_retry_after
 from autopilot.operation_profiler import OperationProfiler
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
-_TERMINAL = {"COMPLETE", "TIME_END", "TIME_DRAIN"}
+_TERMINAL = {"COMPLETE", "TIME_END", "TIME_DRAIN", "PASS_LIMIT"}
 
 
 def accept_verified_effect(worktree, repository, path, receipt, *, authorized, observed_at,
@@ -90,7 +90,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
                      execute=False, verify_effect=None, verification_authorized=False,
                      max_steps=DEFAULT_BATCH_STEPS, versions=None, works=None, tasks=None, commits=None,
                      later_commits=None, commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
-                     profiler=None, expected_state_identity=None):
+                     profiler=None, expected_state_identity=None, stop_before_pass=None):
     """Continue safe units and pass transitions until an observed boundary.
 
     verify_effect receives a private copy of the exact checkpoint and selected
@@ -135,7 +135,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
             last=run_profile_unit(worktree,repository,path,roadmap=roadmap,repair_ids=repair_ids,
                 execute=execute,versions=versions,works=works,tasks=tasks,commits=limit,
                 commit_seconds=commit_seconds,clock=clock,report=reporter,
-                expected_state_identity=identity)
+                expected_state_identity=identity, stop_before_pass=stop_before_pass)
         _check_state_location(worktree,path.parent,expected_identity=identity)
         action=last["action"]
         def result(status, next_action):
@@ -197,7 +197,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
 
 
 def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
-                        max_batches=10000, **options):
+                        max_batches=10000, development_passes=None, **options):
     """Repeat the same authorized local command at bounded STEP_LIMIT boundaries.
 
     Reuse the original private checkpoint, deadline, options and callbacks.
@@ -206,7 +206,9 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
     """
     if (not callable(clock) or (report is not None and not callable(report))
             or type(max_batches) is not int or not 1 <= max_batches <= 10000
-            or "expected_state_identity" in options):
+            or "expected_state_identity" in options or "stop_before_pass" in options
+            or development_passes is not None and (type(development_passes) is not int
+                                                   or not 1 <= development_passes <= 10000)):
         raise ValueError("Invalid command continuation policy")
     first = clock()
     worktree, path = Path(worktree).resolve(), Path(path).absolute()
@@ -223,6 +225,15 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
     for key in ("roadmap","repair_ids"):
         if key in config:
             config[key] = deepcopy(config[key])
+    # Count durable development windows, not technical STEP_LIMIT batches.
+    # Repair pass 1 is separate. This absolute boundary is fixed for this
+    # invocation and its reentries; a new explicit command may request more.
+    first_development = max(2, initial.get("profilePass", {}).get("passNumber", 1))
+    stop_before = None if development_passes is None else first_development + development_passes
+    if stop_before is not None:
+        if stop_before > 1000001:
+            raise ValueError("Development pass boundary exceeds checkpoint range")
+        config["stop_before_pass"] = stop_before
     last_clock = _instant(initial["timeBudget"]["lastObservedAt"])
     verified = []
     steps = batches = 0
@@ -230,7 +241,8 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
 
     def result(status, next_action):
         return {**(last or {}),"status":status,"nextAction":next_action,
-                "steps":steps,"batches":batches,"verifiedTaskIds":list(verified)}
+                "steps":steps,"batches":batches,"verifiedTaskIds":list(verified),
+                "developmentPassLimit":development_passes,"stopBeforePass":stop_before}
 
     def checked_clock():
         nonlocal last_clock
@@ -322,7 +334,9 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
                        for task in claimed_verified)
                 or len(set(claimed_verified)) != len(claimed_verified)
                 or set(claimed_verified) != done_ids-prior_done
-                or (last["status"] == "COMPLETE" and done_ids != after_ids)):
+                or (last["status"] == "COMPLETE" and done_ids != after_ids)
+                or (last["status"] == "PASS_LIMIT" and (stop_before is None
+                    or new_pass is None or new_pass["passNumber"] < stop_before))):
             return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
         for task in claimed_verified:
             if task not in verified:
