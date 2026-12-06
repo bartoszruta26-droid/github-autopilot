@@ -11,6 +11,7 @@ from autopilot.checkpoint import (advance_revision, load_checkpoint_file,
                                   validate_profile_history)
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
+from autopilot.profile_pass import DEFAULT_VERSIONS
 from autopilot.runner import git, changes, stamp, _check_state_location
 from autopilot.time_budget import (_instant, observe_budget, observe_retry_after,
                                    validate_retry_history, DEFAULT_COMMIT_SECONDS)
@@ -87,7 +88,7 @@ def accept_verified_effect(worktree, repository, path, receipt, *, authorized, o
 
 def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
                      execute=False, verify_effect=None, verification_authorized=False,
-                     max_steps=576, versions=4, works=12, tasks=12, commits=8,
+                     max_steps=576, versions=DEFAULT_VERSIONS, works=12, tasks=12, commits=8,
                      later_commits=12, commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
                      profiler=None, expected_state_identity=None):
     """Continue safe units and pass transitions until an observed boundary.
@@ -124,13 +125,14 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
         before=load_checkpoint_file(path)
         number=before.get("profilePass",{}).get("passNumber",1)
         limit=later_commits if number>=3 and later_commits is not None else commits
-        # An existing pass retains its durable commit cap when defaults change.
+        # All existing pass bounds remain immutable across a default migration.
         window=before.get("profilePass",{}).get("passWindow")
+        active_versions, active_works, active_tasks = versions, works, tasks
         if window is not None:
-            limit=window["scope"]["bounds"][3]
+            active_versions, active_works, active_tasks, limit = window["scope"]["bounds"]
         with measure("profile-unit"):
             last=run_profile_unit(worktree,repository,path,roadmap=roadmap,repair_ids=repair_ids,
-                execute=execute,versions=versions,works=works,tasks=tasks,commits=limit,
+                execute=execute,versions=active_versions,works=active_works,tasks=active_tasks,commits=limit,
                 commit_seconds=commit_seconds,clock=clock,report=reporter,
                 expected_state_identity=identity)
         _check_state_location(worktree,path.parent,expected_identity=identity)

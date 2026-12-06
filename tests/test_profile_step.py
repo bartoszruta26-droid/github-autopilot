@@ -78,3 +78,6 @@ class ProfileStepTests(unittest.TestCase):
         self.assertEqual(self.select(repair_ids=[])["action"],"RECHECK_PASS")
         self.assertEqual(self.select(repair_ids=[])["action"],"NEXT_PASS")
         self.assertEqual(self.select(repair_ids=[])["action"],"EXECUTE")
+
+    def test_default_window_records_single_version_bound(self):
+        self.assertEqual(self.select()["passWindow"]["scope"]["bounds"],[1,12,12,8])

@@ -22,6 +22,7 @@ from autopilot.runner import (git, changes, invoke, stamp, verify_repo,
     _check_state_location, _protected, _stage_reviewed_paths, _EXECUTOR_TIMEOUT,
     _EXECUTOR_REPORT, emit_executor_wait)
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
+from autopilot.profile_pass import DEFAULT_VERSIONS
 from autopilot.verbose import two_line_message
 
 
@@ -56,7 +57,7 @@ def _profile_commit_message(task, claim_revision):
 
 
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
-                     execute=False, versions=4, works=12, tasks=12, commits=8,
+                     execute=False, versions=DEFAULT_VERSIONS, works=12, tasks=12, commits=8,
                      commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
                      expected_state_identity=None):
     """Choose one unit and optionally perform an explicitly authorized local effect.
@@ -266,7 +267,7 @@ def main(argv=None):
     parser.add_argument("--roadmap", type=Path, required=True)
     parser.add_argument("--execute", action="store_true",
                         help="Invoke the configured local executor; default only persists selection")
-    parser.add_argument("--versions", type=int, default=4)
+    parser.add_argument("--versions", type=int, default=DEFAULT_VERSIONS)
     parser.add_argument("--works", type=int, default=12)
     parser.add_argument("--tasks", type=int, default=12)
     parser.add_argument("--commits", type=int, default=8)

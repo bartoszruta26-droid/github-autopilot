@@ -7,11 +7,11 @@ one another; it is not an executor claim or a remote lock.
 """
 from copy import deepcopy
 from autopilot.checkpoint import load_checkpoint_file, save_checkpoint_file, advance_revision
-from autopilot.profile_pass import plan_profile_pass
+from autopilot.profile_pass import plan_profile_pass, DEFAULT_VERSIONS
 
 
 def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at,
-                        commit_counts=None, versions=4, works=12, tasks=12,
+                        commit_counts=None, versions=DEFAULT_VERSIONS, works=12, tasks=12,
                         commits=8, blocked_tasks=(), confirmed_operations=()):
     cp = load_checkpoint_file(path)
     revision = cp.get("checkpointRevision", 0)

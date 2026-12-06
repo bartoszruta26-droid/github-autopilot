@@ -11,7 +11,7 @@ from autopilot.checkpoint import validate_checkpoint
 from autopilot.continuity import decide_run
 from autopilot.time_budget import observe_budget, commit_admission
 
-DEFAULT_VERSIONS=4
+DEFAULT_VERSIONS=1
 DEFAULT_WORKS=12
 DEFAULT_TASKS=12
 DEFAULT_COMMITS=8
@@ -32,6 +32,8 @@ def _key(value):
 def _development_members(remaining, by_id, versions, works, tasks):
     """Select a dependency-closed fresh window inside the ordered group caps.
 
+    By default only the earliest unresolved version is eligible. A later
+    version opens in a fresh pass only after the earlier version is DONE.
     A prerequisite outside the allowed groups cannot expand the window.
     If no dependency-closed membership exists, retain a bounded blocked
     window rather than repeatedly advancing empty passes.
