@@ -7,12 +7,13 @@ one another; it is not an executor claim or a remote lock.
 """
 from copy import deepcopy
 from autopilot.checkpoint import load_checkpoint_file, save_checkpoint_file, advance_revision
-from autopilot.profile_pass import plan_profile_pass
+from autopilot.profile_pass import (plan_profile_pass, DEFAULT_VERSIONS, DEFAULT_WORKS,
+                                    DEFAULT_TASKS, DEFAULT_COMMITS)
 
 
 def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at,
-                        commit_counts=None, versions=4, works=12, tasks=12,
-                        commits=8, blocked_tasks=(), confirmed_operations=()):
+                        commit_counts=None, versions=None, works=None, tasks=None,
+                        commits=None, blocked_tasks=(), confirmed_operations=()):
     cp = load_checkpoint_file(path)
     revision = cp.get("checkpointRevision", 0)
     prior = cp.get("profilePass")
@@ -27,6 +28,13 @@ def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at
         before = prior["commitCounts"]
     else:
         number, window, before = 1, None, {}
+    # Omitted bounds inherit an existing window; explicit conflicting bounds
+    # are still rejected by the immutable scope check in plan_profile_pass.
+    defaults = window["scope"]["bounds"] if window is not None else (
+        DEFAULT_VERSIONS, DEFAULT_WORKS, DEFAULT_TASKS, DEFAULT_COMMITS)
+    versions, works, tasks, commits = (
+        default if value is None else value
+        for value, default in zip((versions, works, tasks, commits), defaults))
     counts = dict(before) if commit_counts is None else deepcopy(commit_counts)
     ids = {row["id"] for row in cp["tasks"]}
     for values in (before, counts):

@@ -56,7 +56,7 @@ def _profile_commit_message(task, claim_revision):
 
 
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
-                     execute=False, versions=4, works=12, tasks=12, commits=8,
+                     execute=False, versions=None, works=None, tasks=None, commits=None,
                      commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
                      expected_state_identity=None):
     """Choose one unit and optionally perform an explicitly authorized local effect.
@@ -266,10 +266,10 @@ def main(argv=None):
     parser.add_argument("--roadmap", type=Path, required=True)
     parser.add_argument("--execute", action="store_true",
                         help="Invoke the configured local executor; default only persists selection")
-    parser.add_argument("--versions", type=int, default=4)
-    parser.add_argument("--works", type=int, default=12)
-    parser.add_argument("--tasks", type=int, default=12)
-    parser.add_argument("--commits", type=int, default=8)
+    parser.add_argument("--versions", type=int)
+    parser.add_argument("--works", type=int)
+    parser.add_argument("--tasks", type=int)
+    parser.add_argument("--commits", type=int)
     parser.add_argument("--commit-seconds", type=int, default=DEFAULT_COMMIT_SECONDS)
     args = parser.parse_args(argv)
     try:

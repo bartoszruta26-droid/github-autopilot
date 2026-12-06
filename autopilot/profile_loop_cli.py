@@ -8,6 +8,7 @@ from autopilot.checkpoint import _unique_json_object, _reject_json_constant, _fi
 from autopilot.local_worker import run_local_worker
 from autopilot.operation_profiler import OperationProfiler
 from autopilot.profile_loop import run_profile_loop, run_profile_command
+from autopilot.profile_pass import DEFAULT_BATCH_STEPS
 from autopilot.profile_runner import _read_roadmap, emit_profile_status
 from autopilot.runner import stamp, emit_executor_wait
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
@@ -58,13 +59,13 @@ def main(argv=None):
     parser.add_argument("--execute",action="store_true")
     parser.add_argument("--verify-executable",type=Path,
                         help="Separately authorized trusted local verifier")
-    parser.add_argument("--versions",type=int,default=4)
-    parser.add_argument("--works",type=int,default=12)
+    parser.add_argument("--versions",type=int)
+    parser.add_argument("--works",type=int)
     parser.add_argument("--tasks",type=int,default=12)
-    parser.add_argument("--commits",type=int,default=8)
+    parser.add_argument("--commits",type=int)
     parser.add_argument("--later-commits",type=int,default=12)
     parser.add_argument("--commit-seconds",type=int,default=DEFAULT_COMMIT_SECONDS)
-    parser.add_argument("--max-steps",type=int,default=576)
+    parser.add_argument("--max-steps",type=int,default=DEFAULT_BATCH_STEPS)
     repeat=parser.add_mutually_exclusive_group()
     repeat.add_argument("--repeat-until-deadline",action="store_true",default=None,
                         help="Repeat verified local batches within the existing checkpoint deadline")

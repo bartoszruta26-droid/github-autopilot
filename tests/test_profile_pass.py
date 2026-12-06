@@ -38,21 +38,21 @@ class ProfilePassTests(unittest.TestCase):
                     rows.append(task(key))
                     roadmap.append((str(v),str(w),key))
         result=self.pick(rows,roadmap)
-        self.assertEqual(len(result["selectedTaskIds"]),576)
-        self.assertNotIn("4/0/0",result["selectedTaskIds"])
+        self.assertEqual(len(result["selectedTaskIds"]),144)
+        self.assertNotIn("1/0/0",result["selectedTaskIds"])
         self.assertNotIn("0/12/0",result["selectedTaskIds"])
         self.assertNotIn("0/0/12",result["selectedTaskIds"])
         self.assertEqual(result["commitTimeoutSeconds"],480)
     def test_verified_task_not_selected_and_cap_preserves_pending(self):
         rows=[task("old","DONE"),task("a")]
         r=[("1","w","old"),("1","w","a")]
-        p=self.pick(rows,r,commit_counts={"a":8})
+        p=self.pick(rows,r,commit_counts={"a":12})
         self.assertEqual(p["action"],"NEXT_PASS")
         self.assertEqual(p["nextPassNumber"],3)
         self.assertFalse(p["terminal"])
         self.assertEqual(p["selectedTaskIds"],["a"])
     def test_pending_ci_precedes_batch_cap(self):
-        p=self.pick([task("a","VERIFY")],[("1","w","a")],commit_counts={"a":8})
+        p=self.pick([task("a","VERIFY")],[("1","w","a")],commit_counts={"a":12})
         self.assertEqual(p["action"],"VERIFY_REMOTE")
     def test_incomplete_or_noncontiguous_roadmap_rejected(self):
         rows=[task("a"),task("b"),task("c")]
@@ -75,14 +75,14 @@ class ProfilePassTests(unittest.TestCase):
     def test_persisted_window_does_not_slide_when_version_completed(self):
         rows=[task("a"),task("b"),task("c"),task("d"),task("e")]
         roadmap=[(str(i),"w",row["id"]) for i,row in enumerate(rows)]
-        first=self.pick(rows,roadmap)
+        first=self.pick(rows,roadmap,versions=4)
         self.assertEqual(first["passWindow"]["taskIds"],["a","b","c","d"])
         rows[0]=task("a","DONE")
-        second=self.pick(rows,roadmap,pass_window=first["passWindow"])
+        second=self.pick(rows,roadmap,versions=4,pass_window=first["passWindow"])
         self.assertEqual(second["selectedTaskIds"],["b","c","d"])
         self.assertEqual(second["passWindow"],first["passWindow"])
         rows[:4]=[task(key,"DONE") for key in ("a","b","c","d")]
-        end=self.pick(rows,roadmap,pass_window=first["passWindow"])
+        end=self.pick(rows,roadmap,versions=4,pass_window=first["passWindow"])
         self.assertEqual(end["action"],"NEXT_PASS")
         self.assertEqual(end["nextPassNumber"],3)
         self.assertEqual(end["selectedTaskIds"],[])
@@ -93,12 +93,13 @@ class ProfilePassTests(unittest.TestCase):
         roadmap=[("1","w","a"),("2","w","b")]
         window=self.pick(rows,roadmap)["passWindow"]
         with self.assertRaises(ValueError):
-            self.pick(rows,roadmap,versions=1,pass_window=window)
+            self.pick(rows,roadmap,versions=2,pass_window=window)
         invalid=copy.deepcopy(window)
         invalid["taskIds"].append("unknown")
         with self.assertRaises(ValueError):
             self.pick(rows,roadmap,pass_window=invalid)
         invalid=copy.deepcopy(window)
+        invalid["taskIds"].append("b")
         invalid["taskIds"].reverse()
         with self.assertRaises(ValueError):
             self.pick(rows,roadmap,pass_window=invalid)
@@ -130,7 +131,7 @@ class ProfilePassTests(unittest.TestCase):
                 timeBudget=start_budget(START,minutes=32))
         opts=dict(roadmap=[("1","w",r["id"]) for r in rows],repair_ids=["repair"],
                   pass_number=1,observed_head=SHA,observed_at=START)
-        for extra in ({"blocked_tasks":["base"]},{"commit_counts":{"base":8}}):
+        for extra in ({"blocked_tasks":["base"]},{"commit_counts":{"base":12}}):
             with self.subTest(extra=extra):
                 decision=plan_profile_pass(cp,**opts,**extra)
                 self.assertEqual(decision["action"],"REVIEW_REPAIR_BLOCKERS")
@@ -167,3 +168,27 @@ class ProfilePassTests(unittest.TestCase):
         self.assertEqual(result["action"],"REVIEW_BATCH_BLOCKERS")
         self.assertEqual(result["selectedTaskIds"],["dependent"])
         self.assertIsNone(result["taskId"])
+
+    def test_default_single_version_until_every_work_is_done(self):
+        rows=[task("a"),task("b"),task("c")]
+        roadmap=[("1","w1","a"),("1","w2","b"),("2","w","c")]
+        first=self.pick(rows,roadmap,works=1)
+        self.assertEqual(first["selectedTaskIds"],["a"])
+        self.assertEqual(first["passWindow"]["scope"]["bounds"],[1,1,12,12])
+        rows[0]=task("a","DONE")
+        self.assertEqual(self.pick(rows,roadmap,works=1,pass_window=first["passWindow"])["action"],"NEXT_PASS")
+        second=self.pick(rows,roadmap,works=1)
+        self.assertEqual(second["selectedTaskIds"],["b"])
+        rows[1]=task("b","DONE")
+        self.assertEqual(self.pick(rows,roadmap,works=1,pass_window=second["passWindow"])["action"],"NEXT_PASS")
+        third=self.pick(rows,roadmap,works=1)
+        self.assertEqual(third["selectedTaskIds"],["c"])
+
+    def test_blocked_current_version_does_not_skip_to_later_ready_version(self):
+        rows=[task("a",deps=("c",)),task("b"),task("c")]
+        roadmap=[("1","w","a"),("1","w","b"),("2","w","c")]
+        self.assertEqual(self.pick(rows,roadmap)["taskId"],"b")
+        rows[1]=task("b","DONE")
+        result=self.pick(rows,roadmap)
+        self.assertEqual(result["action"],"REVIEW_BATCH_BLOCKERS")
+        self.assertEqual(result["selectedTaskIds"],["a"])
