@@ -41,73 +41,7 @@ jobs:
           g++ --version > .go-evidence/compiler.txt
           lscpu > .go-evidence/cpu.txt
           go test -v ./native/identity/go
-          go test -run='^          go build -trimpath -o /tmp/apnc-go ./native/identity/go
-          cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
-          g++ -std=c++20 -O3 -Wall -Wextra -Werror native/identity/cpp/main.cpp -o /tmp/apnc-cpp
-          g++ -std=c++20 -O3 -Wall -Wextra -Werror -DAP_USE_ASM native/identity/cpp/main.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-asm
-      - name: Compare exact outputs and complete call times
-        run: |
-          set -euo pipefail
-          python -m autopilot.go_native_compare --go /tmp/apnc-go --rust native/identity/target/release/autopilot-native-identity --cpp /tmp/apnc-cpp --asm /tmp/apnc-asm --source-sha "$(git rev-parse HEAD)" > .go-evidence/report.json
-          python - <<'PY'
-          import json,math
-          from autopilot.native_compare import fixtures
-          from pathlib import Path
-          root=Path(".go-evidence")
-          r=json.loads((root/"report.json").read_text())
-          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
-          assert r["differentialCasesPerBackend"]==sum(1 for _ in fixtures()) and len(r["reports"])==8
-          assert r["productionEnabled"] is False and r["serviceTransportVerified"] is False
-          names={"python","pythonMemoized","go","goMemoized","rust","rustMemoized","cpp","cppAsm"}
-          for w in r["reports"]:
-              assert w["equivalent"]
-              for field in ("endToEnd","kernel"):
-                  assert set(w[field])==names
-                  assert all(x["samples"]==11 and len(x["rawNs"])==11 and all(math.isfinite(v) and v>0 for v in x["rawNs"]) for x in w[field].values())
-          print(json.dumps(r,allow_nan=False))
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ap110-go-${{ github.run_id }}
-          path: .go-evidence/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
- -fuzz='^FuzzCanonicalize          go build -trimpath -o /tmp/apnc-go ./native/identity/go
-          cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
-          g++ -std=c++20 -O3 -Wall -Wextra -Werror native/identity/cpp/main.cpp -o /tmp/apnc-cpp
-          g++ -std=c++20 -O3 -Wall -Wextra -Werror -DAP_USE_ASM native/identity/cpp/main.cpp native/identity/cpp/path_scan_x86_64.S -o /tmp/apnc-asm
-      - name: Compare exact outputs and complete call times
-        run: |
-          set -euo pipefail
-          python -m autopilot.go_native_compare --go /tmp/apnc-go --rust native/identity/target/release/autopilot-native-identity --cpp /tmp/apnc-cpp --asm /tmp/apnc-asm --source-sha "$(git rev-parse HEAD)" > .go-evidence/report.json
-          python - <<'PY'
-          import json,math
-          from autopilot.native_compare import fixtures
-          from pathlib import Path
-          root=Path(".go-evidence")
-          r=json.loads((root/"report.json").read_text())
-          assert r["sourceSha"]==(root/"source-sha.txt").read_text().strip()
-          assert r["differentialCasesPerBackend"]==sum(1 for _ in fixtures()) and len(r["reports"])==8
-          assert r["productionEnabled"] is False and r["serviceTransportVerified"] is False
-          names={"python","pythonMemoized","go","goMemoized","rust","rustMemoized","cpp","cppAsm"}
-          for w in r["reports"]:
-              assert w["equivalent"]
-              for field in ("endToEnd","kernel"):
-                  assert set(w[field])==names
-                  assert all(x["samples"]==11 and len(x["rawNs"])==11 and all(math.isfinite(v) and v>0 for v in x["rawNs"]) for x in w[field].values())
-          print(json.dumps(r,allow_nan=False))
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ap110-go-${{ github.run_id }}
-          path: .go-evidence/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 30
- -fuzztime=15s -parallel=2 ./native/identity/go | tee .go-evidence/fuzz.txt
+          go test -run='^$' -fuzz='^FuzzCanonicalize$' -fuzztime=15s -parallel=2 ./native/identity/go | tee .go-evidence/fuzz.txt
           go build -trimpath -o /tmp/apnc-go ./native/identity/go
           cargo build --offline --locked --release --manifest-path native/identity/Cargo.toml
           g++ -std=c++20 -O3 -Wall -Wextra -Werror native/identity/cpp/main.cpp -o /tmp/apnc-cpp
