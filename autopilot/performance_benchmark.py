@@ -1,6 +1,7 @@
 """Synthetic microbenchmarks; never measure or emulate provider quotas."""
 import hashlib
 import json
+import math
 import platform
 import uuid
 from autopilot.performance_evidence import record_local_sample, summarize_samples
@@ -140,8 +141,12 @@ def validate_ci_report(report, provenance, *, head_sha, tree_sha, run_id, run_at
                     or not isinstance(summary,dict) or set(summary)!=set(methods)):
                 raise ValueError("Incomplete benchmark method coverage")
             workload=row.get("workload")
-            if not isinstance(workload,str):
-                raise ValueError("Missing workload identity")
+            _,fixture_digest=fixture(requested,unique_count=unique)
+            suffix=(":released-read-planner:20" if group=="reports"
+                    else ":validation-reuse-v1")
+            expected_workload=hashlib.sha256((fixture_digest+suffix).encode()).hexdigest()
+            if workload!=expected_workload:
+                raise ValueError("Benchmark workload identity mismatch")
             environment=None
             for method in methods:
                 cohort=samples[method]
@@ -161,6 +166,13 @@ def validate_ci_report(report, provenance, *, head_sha, tree_sha, run_id, run_at
                         raise ValueError("Unverified or duplicate benchmark sample")
                     seen_runs.add(sample["run"])
                     seen_receipts.add(sample["receipt"])
+            if group=="validationComparisons":
+                ratio=row.get("localMedianRatio")
+                expected_ratio=(summary["uncached"]["wallNs"]["median"] /
+                                summary["memoized"]["wallNs"]["median"])
+                if (type(ratio) not in (int,float) or not math.isfinite(ratio)
+                        or ratio!=expected_ratio):
+                    raise ValueError("Benchmark local median ratio mismatch")
     return True
 
 
