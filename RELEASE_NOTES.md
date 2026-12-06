@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.43.3-6.11 — zintegrowany kandydat prywatny
+
+- PR #315–325, integracja #326: pięcioprzebiegowy profil, 45 min, 12 × 12 × 12 i zachowanie pierwotnego terminu.
+- AP-169/170/171/172: kolejność wymaganych odczytów, ponowna kontrola cache, izolacja odroczonych integracji i dokładna integralność checkpointu.
+- AP-173/177/182/183: niezależne zadania, limit 480 s i jawne niższe limity, prawidłowe pomiary pierwszej lokalnej emisji oraz wyjścia przed zadaniem.
+- Zintegrowane źródło 968779db7c47644bc659183b419c158baf13d84c; 2355 testów w PR #326, BWE i CI-WAIT zaliczone. Nowy numer wymaga własnego CI i potwierdzenia aktualizacji. Nie jest dowodem akceptacji hosta ani publicznej publikacji.
+
 # GitHub AutoPilot 0.43.3-6.8 — SINGLE-VERSION-V1 / COMMIT-12-V1
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: jedna aktywna wersja po 12 prac po 12 zadań, do 12 merytorycznych commitów na zadanie w każdym przebiegu. Po wyczerpaniu okna kontynuuj tę samą wersję; kolejną wybierz wyłącznie po potwierdzonym DONE wszystkich prac wcześniejszej wersji. Cel czterech przebiegów, dalsze do pierwotnego terminu 45 minut, 480 sekund na commit, VERBOSE 4 / DEBUG 4. Zachowuj jawne limity i wcześniej zapisane okna.
