@@ -15,7 +15,7 @@ class ImmutableReadCache:
     """One trusted caller scope; never a cache of mutable refs or permissions."""
     def __init__(self, *, scope_id, max_bytes=1024*1024, max_entries=128,
                  repository=None, prefixes=()):
-        if not isinstance(scope_id,str) or not scope_id.strip() or len(scope_id)>1024:
+        if not isinstance(scope_id,str) or not scope_id.strip() or len(scope_id)>1024 or not scope_id.isprintable():
             raise ValueError("Explicit caller scope required")
         if type(max_bytes) is not int or max_bytes<0 or type(max_entries) is not int or max_entries<1:
             raise ValueError("Invalid cache capacity")
