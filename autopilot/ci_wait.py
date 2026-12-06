@@ -60,7 +60,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     state={"schema":"CI-WAIT-1",**scope,"checks":0,"budget":dict(budget),
            "state":"WAIT_CI","reason":"INITIAL","nextAction":"RECHECK_CI",
            "nextCheckAt":None,"workflows":[], "consecutiveObservationFailures":0,
-           "waitStartedAt":budget["lastObservedAt"],"pendingRetryAfterSeconds":0}
+           "waitStartedAt":budget["lastObservedAt"],"pendingRetryAfterSeconds":0,
+           "pendingObservationDelaySeconds":0}
     if resume is not None:
         if (not isinstance(resume,dict) or resume.get("schema")!="CI-WAIT-1"
                 or any(resume.get(k)!=v for k,v in scope.items())
@@ -93,6 +94,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 or pending_delay and state["nextCheckAt"] is not None):
             raise ValueError("Invalid pending Retry-After observation")
         state["pendingRetryAfterSeconds"]=pending_delay
+        observation_delay=resume.get("pendingObservationDelaySeconds",0)
+        if (type(observation_delay) is not int or observation_delay not in (0,5,15)
+                or observation_delay and (pending_delay or state["nextCheckAt"] is not None
+                                          or failures not in (1,2)
+                                          or observation_delay!=(5,15)[failures-1])):
+            raise ValueError("Invalid pending observation delay")
+        state["pendingObservationDelaySeconds"]=observation_delay
 
     def save(status,reason,action,next_at=None):
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
@@ -136,6 +144,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 return pending("RETRY_AFTER_OUTSIDE_CALENDAR")
             state["pendingRetryAfterSeconds"]=0
             save("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
+        if state["pendingObservationDelaySeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
+            # Anchor to the first trustworthy time after the failed call.
+            next_at=next_instant(state["pendingObservationDelaySeconds"])
+            if next_at is None:
+                return pending("INSUFFICIENT_WAIT_BUDGET")
+            state["pendingObservationDelaySeconds"]=0
+            save("WAIT_CI","OBSERVATION_DELAY_RECORDED","RECHECK_CI",next_at)
         if not seconds:
             return pending(reason)
         if state["consecutiveObservationFailures"]>=3:
@@ -244,6 +259,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             return pending("INVALID_OBSERVATION")
         available,why=remaining()
         if not available:
+            if why in ("OBSERVE_CLOCK","CLOCK_REGRESSED") and state["consecutiveObservationFailures"]:
+                state["pendingObservationDelaySeconds"]=delay
             return pending(why)
         next_at=next_instant(delay)
         if next_at is None:

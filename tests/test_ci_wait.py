@@ -180,6 +180,44 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["budget"]["deadlineAt"],initial["budget"]["deadlineAt"])
         self.assertEqual((datetime.fromisoformat(calls[1])-datetime.fromisoformat(calls[0])).total_seconds(),46)
 
+    def test_transient_retry_survives_missing_or_regressing_clock(self):
+        for clock_failure, reason in ((None, "OBSERVE_CLOCK"),
+                                      ("2026-12-05T05:00:00Z", "CLOCK_REGRESSED")):
+            with self.subTest(reason=reason):
+                clock = Clock()
+                failed = False
+                seen = []
+
+                def stamp():
+                    return clock_failure if failed else clock.stamp()
+
+                def provider_failure(_timeout):
+                    nonlocal failed
+                    seen.append(clock.now)
+                    failed = True
+                    raise TimeoutError("synthetic transport timeout")
+
+                paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep,
+                                                observe=provider_failure)
+                self.assertEqual((paused["state"], paused["reason"]), ("PENDING_CI", reason))
+                self.assertEqual(paused["pendingObservationDelaySeconds"], 5)
+                self.assertEqual(paused["consecutiveObservationFailures"], 1)
+                self.assertIsNone(paused["nextCheckAt"])
+                self.assertEqual(saved[-1], paused)
+                failed = False
+                clock.now += timedelta(seconds=1)
+
+                def recovered(_timeout):
+                    seen.append(clock.now)
+                    return observation()
+
+                done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep,
+                                           observe=recovered, resume=paused)
+                self.assertEqual(clock.delays, [5])
+                self.assertEqual((seen[1] - seen[0]).total_seconds(), 6)
+                self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+                self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")
