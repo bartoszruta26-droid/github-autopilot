@@ -3,7 +3,7 @@
 No timer, sleep, background task or delivery mechanism. The caller supplies
 fresh real clock observations and persists the last emitted marker.
 """
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from autopilot.time_budget import _instant, observe_budget
 
 DEFAULT_INTERVAL_MINUTES = 1
@@ -22,8 +22,17 @@ def timestamp(observed_at, *, zone=DEFAULT_ZONE):
     if observed_at is None:
         return {"observedAt": None, "localTime": None}
     instant = _instant(observed_at)
-    local = instant.astimezone(ZoneInfo(zone))
-    return {"observedAt": instant.isoformat(), "localTime": local.isoformat()}
+    try:
+        local = instant.astimezone(ZoneInfo(zone))
+    except ZoneInfoNotFoundError:
+        if zone != DEFAULT_ZONE:
+            raise
+        # The UTC observation remains trustworthy even if default tzdata is absent.
+        local = None
+    except OverflowError:
+        local = None
+    return {"observedAt": instant.isoformat(),
+            "localTime": local.isoformat() if local is not None else None}
 
 
 def time_marker(budget, observed_at, *, last_marker_at=None,
@@ -51,7 +60,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
     prefix = autopilot_marker(ascii_only=ascii_only) + (" [TIME] " if ascii_only else " 🕒 ")
-    result["marker"] = {**stamp, "text": prefix + stamp["localTime"],
+    result["marker"] = {**stamp, "text": prefix + (stamp["localTime"] or "TIME_UNKNOWN"),
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
@@ -84,7 +93,7 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     stamp = timestamp(observed_at)
     prefix = "[AP]" if ascii_only else "🤖 [AP]"
     return {**result,"state":"DUE","marker":{**stamp,
-            "text":prefix+" [TIME] "+stamp["localTime"],
+            "text":prefix+" [TIME] "+(stamp["localTime"] or "TIME_UNKNOWN"),
             "delivery":"UNCONFIRMED"}}
 
 
