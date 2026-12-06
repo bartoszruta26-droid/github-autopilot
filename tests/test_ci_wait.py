@@ -477,6 +477,28 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["reason"],"INVALID_OBSERVATION")
         self.assertEqual(saved[-1],result)
 
+    def test_invalid_observation_after_deadline_records_fresh_budget(self):
+        clock, calls = Clock(), []
+        budget = start_budget(START, minutes=1)
+
+        def invalid(timeout):
+            calls.append(timeout)
+            clock.now += timedelta(seconds=60)
+            return {"unknown": {}}
+
+        result, _, saved = self.execute(
+            [], observe=invalid, clock=clock.stamp,
+            sleep=clock.sleep, budget=budget,
+        )
+        self.assertEqual((result["state"], result["reason"]),
+                         ("PENDING_CI", "TIME_END"))
+        self.assertEqual(result["budget"]["deadlineAt"], budget["deadlineAt"])
+        self.assertEqual(datetime.fromisoformat(result["budget"]["lastObservedAt"]), clock.now)
+        self.assertEqual(result["checks"], 1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], result)
+
     def test_timer_that_returns_early_never_spins(self):
         result,_,_=self.execute([{}],sleep=lambda seconds:None)
         self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
