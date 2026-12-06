@@ -27,6 +27,11 @@ class LocalWorkerTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.run_child("import time; time.sleep(5)",timeout_seconds=1)
         self.assertNotIn("WAIT_END",[e["status"] for e in self.events])
+        self.assertEqual(self.events[-1]["status"],"ERR")
+        self.assertEqual(self.events[-1]["errorCode"],"DEADLINE")
+        self.assertTrue(self.events[-1]["recoveryRequired"])
+        self.assertEqual(self.events[-1]["remainingSeconds"],0)
+        self.assertFalse(self.events[-1]["semanticProgressVerified"])
         with self.assertRaises(RuntimeError):
             self.run_child("import sys; sys.exit(2)")
         self.assertNotIn("WAIT_END",[e["status"] for e in self.events])
@@ -78,3 +83,39 @@ class LocalWorkerTests(unittest.TestCase):
         self.assertEqual(out.strip(),"ready")
         self.assertIn("WAIT",events)
         self.assertEqual(events[-1],"WAIT_END")
+
+
+    def test_watchdog_monotonic_thresholds_and_activity(self):
+        from autopilot.local_worker import local_watchdog_observation
+        for elapsed, phase in ((0,"ACTIVE"),(10,"SLOW"),(20,"WATCH"),
+                               (30,"STALL"),(60,"RECOVERY"),(120,"CHECKPOINT"),
+                               (180,"DEADLINE")):
+            row=local_watchdog_observation(started=0,last_activity=0,now=elapsed,deadline=180)
+            self.assertEqual(row["watchdogPhase"],phase)
+            self.assertFalse(row["semanticProgressVerified"])
+        row=local_watchdog_observation(started=0,last_activity=119,now=120,deadline=180)
+        self.assertEqual((row["quietSeconds"],row["watchdogPhase"]),(1,"ACTIVE"))
+        with self.assertRaises(ValueError):
+            local_watchdog_observation(started=0,last_activity=2,now=1,deadline=180)
+
+    def test_real_child_reports_actual_clock_and_recovery_metadata(self):
+        from datetime import datetime
+        out=self.run_child("import time; time.sleep(.15); print('ready')")
+        self.assertEqual(out.strip(),"ready")
+        for event in self.events:
+            self.assertIsNotNone(datetime.fromisoformat(event["observedAt"]).tzinfo)
+            self.assertFalse(event["semanticProgressVerified"])
+            self.assertGreaterEqual(event["quietSeconds"],0)
+        self.assertTrue(any(event["status"]=="WAIT" for event in self.events))
+
+    def test_slow_completion_report_cannot_admit_result_past_deadline(self):
+        import time
+        events=[]
+        def observer(row):
+            events.append(row)
+            if row["status"]=="WAIT_END":
+                time.sleep(1.05)
+        with self.assertRaisesRegex(TimeoutError,"reporting exceeded deadline"):
+            self.run_child("print('done')",on_event=observer,timeout_seconds=1)
+        self.assertEqual(events[-1]["status"],"ERR")
+        self.assertTrue(events[-1]["recoveryRequired"])

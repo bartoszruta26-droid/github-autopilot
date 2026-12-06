@@ -28,3 +28,7 @@ Nowy snapshot Watchdoga zachowuje skróty powiązania Work ID, trasy i próby (b
 
 
 LIVENESS-RECOVERY-V2: stosuj kanoniczny kontrakt host-execution-contract.md. Odroczenie opcjonalnych integracji, kontrolowane odzyskiwanie DIRECT_GITHUB, izolacja awarii i prywatny skrót nie zastępują aktualnych uprawnień, niezależnej weryfikacji ani pełnego checkpointu. W lokalnym runnerze obserwuj faktyczne oczekiwanie; w Chat brak sterowania nie daje niezależnego timera.
+
+
+## LOCAL-WATCHDOG-ACTION-V1
+Lokalny wykonawca POSIX mierzy rzeczywistym zegarem monotonicznym czas od uruchomienia, czas bez zaobserwowanego I/O oraz pozostały czas. Przy każdym obserwowanym heartbeat raportuje fazę ACTIVE/SLOW/WATCH/STALL/RECOVERY/CHECKPOINT/DEADLINE, nextAction i zaobserwowany UTC. I/O nie jest dowodem postępu merytorycznego. Upływ czasu bez I/O nie dowodzi awarii i nie uruchamia drugiego zadania. Twardy, pierwotny limit 180 s (lub krótszy wynikający z budżetu) działa niezależnie od aktywności strumieni; po przekroczeniu lokalny runner kończy kontrolowaną grupę procesu, raportuje obserwowany stan lidera, pozostawia obowiązek uzgodnienia skutków przed ponowieniem. Brak potwierdzenia zakończenia oznacza kwarantannę. Nie deklaruj zakończenia wszystkich potomków. Zbyt wolny callback raportowania nie pozwala zaakceptować wyniku po deadline. Nie jest to niezależny timer ani kontrola procesu hosta ChatGPT; podczas blokującego callbacku obserwacje mogą być opóźnione.

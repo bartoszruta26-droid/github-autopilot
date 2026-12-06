@@ -4,6 +4,7 @@ This controls only the explicitly configured local subprocess, not ChatGPT
 or a remote integration. No independent service or background task is created.
 """
 import math
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import signal
@@ -13,6 +14,35 @@ import tempfile
 import time
 
 _MAX_OUTPUT = 1024 * 1024
+
+
+def local_watchdog_observation(*, started, last_activity, now, deadline):
+    """Diagnose actual monotonic observations, not semantic task progress."""
+    if (any(type(v) not in (int, float) or not math.isfinite(v)
+            for v in (started, last_activity, now, deadline))
+            or not started <= last_activity <= now or deadline <= started):
+        raise ValueError("Invalid local watchdog observation")
+    quiet = now - last_activity
+    remaining = max(0, deadline - now)
+    if not remaining:
+        phase, action = "DEADLINE", "TERMINATE_AND_RECONCILE"
+    elif quiet >= 120:
+        phase, action = "CHECKPOINT", "PRESERVE_AND_REVIEW"
+    elif quiet >= 60:
+        phase, action = "RECOVERY", "REVIEW_FALLBACK"
+    elif quiet >= 30:
+        phase, action = "STALL", "DIAGNOSE_LOCAL_PROCESS"
+    elif quiet >= 20:
+        phase, action = "WATCH", "INSPECT_STATE"
+    elif quiet >= 10:
+        phase, action = "SLOW", "OBSERVE_STATE"
+    else:
+        phase, action = "ACTIVE", "OBSERVE_STATE"
+    return {"watchdogPhase": phase, "nextAction": action,
+            "elapsedSeconds": int(now-started),
+            "quietSeconds": int(quiet),
+            "remainingSeconds": math.ceil(remaining),
+            "semanticProgressVerified": False}
 
 
 def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
@@ -39,14 +69,25 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
         raise ValueError("Invalid observed wait interval")
     start = time.monotonic()
     deadline = start + timeout_seconds
+    last_activity = start
+    callback_failed = False
 
-    def emit(status, elapsed, **extra):
-        on_event({"status":status,"elapsedSeconds":max(0,int(elapsed)),**extra})
+    def emit(status, now, **extra):
+        nonlocal callback_failed
+        row = local_watchdog_observation(started=start, last_activity=last_activity,
+                                         now=now, deadline=deadline)
+        row.update(status=status, observedAt=datetime.now(timezone.utc).isoformat(),
+                   **extra)
+        try:
+            on_event(row)
+        except BaseException:
+            callback_failed = True
+            raise
 
     with tempfile.TemporaryFile() as stdin:
         stdin.write(prompt.encode("utf-8"))
         stdin.seek(0)
-        emit("WAIT_INTENT",0)
+        emit("WAIT_INTENT",time.monotonic())
         if time.monotonic() >= deadline:
             raise TimeoutError("Local worker admission expired")
         process = subprocess.Popen(command, cwd=cwd, stdin=stdin,
@@ -68,7 +109,7 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                     if left <= 0:
                         raise TimeoutError("Local worker deadline expired; reconcile effect")
                     if now >= next_emission:
-                        emit("WAIT",now-start,processState="RUNNING_OR_EXITING")
+                        emit("WAIT",now,processState="RUNNING_OR_EXITING")
                         # Schedule from completion of the actual observer call.
                         # A slow observer must not create an immediate heartbeat
                         # backlog that starves pipe draining or process checks.
@@ -84,6 +125,7 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                             if not chunk:
                                 selector.unregister(key.fileobj)
                                 continue
+                            last_activity = time.monotonic()
                             sizes[key.data] += len(chunk)
                             if sizes[key.data] > _MAX_OUTPUT:
                                 raise ValueError("Local executor output exceeds bounded read")
@@ -101,9 +143,12 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                 if process.returncode:
                     raise RuntimeError("Local executor returned nonzero status")
                 result = output.decode("utf-8",errors="strict")
-                emit("WAIT_END",elapsed,processState="EXITED")
+                emit("WAIT_END",time.monotonic(),processState="EXITED")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Local worker reporting exceeded deadline; reconcile effect")
                 return result
-        except BaseException:
+        except BaseException as exc:
+            termination = "LEADER_REAPED"
             if process.returncode is None:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
@@ -112,6 +157,18 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                 try:
                     process.wait(timeout=2)
                 except subprocess.TimeoutExpired:
-                    # No claim of successful cancellation; retain recovery duty.
-                    raise RuntimeError("Local worker termination unconfirmed") from None
+                    termination = "TERMINATION_UNCONFIRMED"
+            # Failure telemetry is advisory. Never let a failing observer mask
+            # the original error or claim that the worktree effect is absent.
+            if not callback_failed and isinstance(exc, Exception):
+                code = ("DEADLINE" if isinstance(exc, TimeoutError) else
+                        "OUTPUT_INVALID" if isinstance(exc, (ValueError, UnicodeError)) else
+                        "EXECUTOR_FAILED")
+                try:
+                    emit("ERR",time.monotonic(),errorCode=code,
+                         processState=termination, recoveryRequired=True)
+                except Exception:
+                    pass
+            if termination == "TERMINATION_UNCONFIRMED":
+                raise RuntimeError("Local worker termination unconfirmed") from exc
             raise

@@ -56,10 +56,17 @@ def emit_executor_wait(event):
         body += "; process exited, worktree effect not yet verified"
     elif status == "WAIT":
         body += "; process running or exiting, no verified result"
+    elif status == "ERR":
+        body += "; error=" + event["errorCode"] + "; " + event["processState"] + "; reconcile effect before retry"
     else:
         body += "; local process admission"
+    if "watchdogPhase" in event:
+        body += ("; watchdog=" + event["watchdogPhase"]
+                 + " quiet=" + str(event["quietSeconds"]) + "s"
+                 + " remaining=" + str(event["remainingSeconds"]) + "s"
+                 + " nextAction=" + event["nextAction"])
     ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
-    print(two_line_message(status, body, observed_at=stamp(), ansi=ansi,
+    print(two_line_message(status, body, observed_at=event.get("observedAt") or stamp(), ansi=ansi,
                            dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
           file=sys.stderr, flush=True)
 
