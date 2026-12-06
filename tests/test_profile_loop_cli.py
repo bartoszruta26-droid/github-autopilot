@@ -89,3 +89,29 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertEqual(main(args+["--single-batch","--commit-seconds","180"]),0)
                 self.assertEqual(single.call_args.kwargs["commit_seconds"],180)
                 repeat.assert_called_once()
+
+
+    @unittest.skipUnless(os.name=="posix","POSIX verifier executable required")
+    def test_verifier_respects_explicit_shorter_limit_and_remaining_deadline(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)/"verifier"
+            path.write_text("#!/bin/sh\nexit 0\n")
+            path.chmod(0o700)
+            cp={"repository":"o/r","branch":"work","head":"a"*40,"checkpointRevision":2,
+                "sessionId":"s","timeBudget":start_budget(START,minutes=45),
+                "tasks":[{"id":"a","operationKey":"key","commitSha":"a"*40,"acceptance":["criterion"]}]}
+            with patch.dict(os.environ,{"AUTOPILOT_EXECUTOR":""}), \
+                    patch("autopilot.profile_loop_cli.run_local_worker",return_value="null") as worker:
+                for now, expected in ((START,180),("2026-12-05T12:44:00Z",50)):
+                    verifier=make_local_verifier(path,worktree=cwd,clock=lambda:now,
+                                                 commit_seconds=180)
+                    self.assertIsNone(verifier(cp,"a"))
+                    self.assertEqual(worker.call_args.kwargs["timeout_seconds"],expected)
+                for invalid in (True,0,481):
+                    with self.assertRaises(ValueError):
+                        make_local_verifier(path,worktree=cwd,commit_seconds=invalid)
+                worker.reset_mock()
+                verifier=make_local_verifier(path,worktree=cwd,
+                    clock=lambda:"2026-12-05T12:44:51Z",commit_seconds=180)
+                self.assertIsNone(verifier(cp,"a"))
+                worker.assert_not_called()
