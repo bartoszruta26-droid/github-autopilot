@@ -28,3 +28,14 @@ Nowy snapshot Watchdoga zachowuje skróty powiązania Work ID, trasy i próby (b
 
 
 LIVENESS-RECOVERY-V2: stosuj kanoniczny kontrakt host-execution-contract.md. Odroczenie opcjonalnych integracji, kontrolowane odzyskiwanie DIRECT_GITHUB, izolacja awarii i prywatny skrót nie zastępują aktualnych uprawnień, niezależnej weryfikacji ani pełnego checkpointu. W lokalnym runnerze obserwuj faktyczne oczekiwanie; w Chat brak sterowania nie daje niezależnego timera.
+
+
+## LOCAL-WATCHDOG-ACTION-V1
+Lokalny wykonawca POSIX mierzy rzeczywistym zegarem monotonicznym czas od uruchomienia, czas bez zaobserwowanego I/O oraz pozostały czas. Przy każdym obserwowanym heartbeat raportuje fazę ACTIVE/SLOW/WATCH/STALL/RECOVERY/CHECKPOINT/DEADLINE, nextAction i zaobserwowany UTC. I/O nie jest dowodem postępu merytorycznego. Upływ czasu bez I/O nie dowodzi awarii i nie uruchamia drugiego zadania. Twardy, pierwotny limit 480 s (lub krótszy wynikający z budżetu) działa niezależnie od aktywności strumieni; po przekroczeniu lokalny runner kończy kontrolowaną grupę procesu, raportuje obserwowany stan lidera, pozostawia obowiązek uzgodnienia skutków przed ponowieniem. Brak potwierdzenia zakończenia oznacza kwarantannę. Nie deklaruj zakończenia wszystkich potomków. Zbyt wolny callback raportowania nie pozwala zaakceptować wyniku po deadline. Nie jest to niezależny timer ani kontrola procesu hosta ChatGPT; podczas blokującego callbacku obserwacje mogą być opóźnione.
+
+
+## DURABLE-WATCHDOG-TICK-V2
+Lokalny WorkStore zapisuje snapshot Watchdoga, oryginalny budżet i zaobserwowany embargo w jednej transakcji przy dokładnej wersji zlecenia. Restart nie zeruje czasu bez postępu ani nie usuwa aktywnej blokady dostawcy. Nieznane embargo pozostaje blokadą do wiarygodnej obserwacji. WorkCoordinator.watchdog_tick wykonuje jedną obserwację z faktycznego callbacku zegara; jawne poll_bound=True oraz osobna autoryzacja pozwalają odczytać istniejący powiązany Work ID po ponownej bramce czasu i embargo. Odczyt nie oznacza launch, retry, merge ani niezależnej akceptacji wyniku. Stan VERIFY_PENDING wymaga niezależnego dowodu. To lokalny komponent wywoływany przez rzeczywiście dostępnego wykonawcę, nie proces w tle ChatGPT. Trwałe przechowywanie nie stanowi globalnej blokady dostawcy.
+
+
+DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie 4 kolejne wersje × 12 prac × 12 zadań × do 8 commitów w pierwszym przebiegu rozwojowym i do 12 w kolejnych. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.

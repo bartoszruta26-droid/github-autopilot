@@ -42,7 +42,7 @@ class ProfilePassTests(unittest.TestCase):
         self.assertNotIn("4/0/0",result["selectedTaskIds"])
         self.assertNotIn("0/12/0",result["selectedTaskIds"])
         self.assertNotIn("0/0/12",result["selectedTaskIds"])
-        self.assertEqual(result["commitTimeoutSeconds"],180)
+        self.assertEqual(result["commitTimeoutSeconds"],480)
     def test_verified_task_not_selected_and_cap_preserves_pending(self):
         rows=[task("old","DONE"),task("a")]
         r=[("1","w","old"),("1","w","a")]

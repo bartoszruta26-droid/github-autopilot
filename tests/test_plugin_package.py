@@ -613,11 +613,11 @@ class ClockBudgetPackageTests(unittest.TestCase):
         for path in ("default-profile.md", "time-budget.md", "continuity.md", "scheduled-bootstrap.md"):
             with self.subTest(path=path):
                 text=(REFS / path).read_text(encoding="utf-8")
-                self.assertIn("DEFAULT-TIME-32-V1",text)
-                self.assertIn("1920 s",text)
-                self.assertIn("180 s",text)
+                self.assertIn("DEFAULT-TIME-45-V2",text)
+                self.assertIn("2700 s",text)
+                self.assertIn("480 s",text)
         self.assertIn("CLOCK-PREFIX-V2",skill)
-        self.assertIn("DEFAULT-TIME-32-V1",skill)
+        self.assertIn("DEFAULT-TIME-45-V2",skill)
 
 
 class InteractiveLivenessContractTests(unittest.TestCase):

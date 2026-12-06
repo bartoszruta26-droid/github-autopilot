@@ -10,6 +10,8 @@ import sqlite3
 import re
 
 from autopilot.concurrency import exclusive_file_lock, session_state_key
+from autopilot.work_watchdog import inspect_work
+from autopilot.time_budget import _instant, validate_budget
 from autopilot.work_evidence import (verify_work_evidence, work_report, EvidenceError,
                                     failure_reconciled, reconcile_work_failure)
 from autopilot.work_orchestration import (
@@ -37,6 +39,7 @@ class WorkStore:
         with self._transaction() as db:
             db.execute("CREATE TABLE IF NOT EXISTS work (key TEXT PRIMARY KEY, version INTEGER NOT NULL, packet TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS event (key TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, attempt INTEGER NOT NULL, PRIMARY KEY(key,version))")
+            db.execute("CREATE TABLE IF NOT EXISTS watchdog (key TEXT PRIMARY KEY REFERENCES work(key), payload TEXT NOT NULL)")
 
     @contextmanager
     def _transaction(self):
@@ -93,6 +96,75 @@ class WorkStore:
     def read(self, key):
         with self._transaction() as db:
             return self._get(db, key)
+
+    def observe_watchdog(self, key, version, *, observed_at, authorized,
+                         thresholds=None, time_budget=None, reserve_seconds=0,
+                         rate_limited=False, retry_at=None):
+        """One durable local observation; never dispatch or retry a task.
+
+        Serialize observations against the exact Work version. Retain the
+        original time budget and provider hold across cooperating restarts.
+        """
+        if authorized is not True:
+            raise PermissionError("Watchdog observation not authorized")
+        if type(version) is not int or version < 0:
+            raise ValueError("Expected a nonnegative integer version")
+        if type(rate_limited) is not bool or (retry_at is not None and not rate_limited):
+            raise ValueError("Explicit rate-limit observation required")
+        if retry_at is not None:
+            retry_at = _instant(retry_at).isoformat()
+        if time_budget is not None:
+            validate_budget(time_budget)
+        with self._transaction() as db:
+            record = self._get(db, key)
+            if record["version"] != version:
+                raise Conflict("Checkpoint version changed")
+            row = db.execute("SELECT payload FROM watchdog WHERE key=?", (key,)).fetchone()
+            saved = (json.loads(row[0]) if row else
+                     {"snapshot": None, "budget": None, "rateLimited": False, "retryAt": None, "unknownHold": False})
+            # Preserve legacy snapshots and the last known embargo watermark.
+            if isinstance(saved, dict) and "unknownHold" not in saved:
+                saved["unknownHold"] = saved.get("rateLimited") is True and saved.get("retryAt") is None
+            if (not isinstance(saved, dict) or set(saved) !=
+                    {"snapshot", "budget", "rateLimited", "retryAt", "unknownHold"}
+                    or type(saved["rateLimited"]) is not bool
+                    or type(saved["unknownHold"]) is not bool
+                    or (saved["unknownHold"] and not saved["rateLimited"])
+                    or (saved["retryAt"] is not None and not saved["rateLimited"])):
+                raise Conflict("Invalid durable watchdog state")
+            if saved["retryAt"] is not None:
+                _instant(saved["retryAt"])
+            budget = saved["budget"]
+            if budget is not None:
+                validate_budget(budget)
+                if time_budget is not None:
+                    if any(_instant(time_budget[k]) != _instant(budget[k])
+                           for k in ("startedAt", "deadlineAt")):
+                        raise Conflict("Original watchdog budget cannot be reset")
+                    if _instant(time_budget["lastObservedAt"]) > _instant(budget["lastObservedAt"]):
+                        budget = time_budget
+            else:
+                budget = time_budget
+            held, until = saved["rateLimited"], saved["retryAt"]
+            unknown = saved["unknownHold"]
+            if rate_limited:
+                held = True
+                # Unknown embargo blocks reads but must not erase a known floor.
+                # A new trusted timestamp resolves unknown without shortening it.
+                unknown = retry_at is None
+                if retry_at is not None and (until is None or _instant(retry_at) > _instant(until)):
+                    until = retry_at
+            result = inspect_work(record, observed_at=observed_at, authorized=True,
+                                  previous=saved["snapshot"], thresholds=thresholds,
+                                  time_budget=budget, reserve_seconds=reserve_seconds,
+                                  rate_limited=held, retry_at=None if unknown else until)
+            persisted = {"snapshot": result["snapshot"],
+                         "budget": result["time"]["budget"] if result["time"] is not None else budget,
+                         "rateLimited": held, "retryAt": until, "unknownHold": unknown}
+            db.execute("INSERT INTO watchdog(key,payload) VALUES (?,?) "
+                       "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload",
+                       (key, _encode(persisted)))
+            return {**result, "recordVersion": version, "watchdogPersisted": True}
 
     def events(self, key):
         with self._transaction() as db:

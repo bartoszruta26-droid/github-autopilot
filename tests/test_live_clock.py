@@ -128,13 +128,13 @@ class StallDiagnosticTests(unittest.TestCase):
     def test_exact_thresholds_and_no_fake_failure(self):
         for elapsed, phase in ((0,"ACTIVE"),(9,"ACTIVE"),(10,"SLOW"),(20,"WATCH"),
                               (29,"WATCH"),(30,"STALL"),(59,"STALL"),(60,"RECOVERY"),
-                              (119,"RECOVERY"),(120,"CHECKPOINT"),(179,"CHECKPOINT"),(180,"CHECKPOINT")):
+                              (119,"RECOVERY"),(120,"CHECKPOINT"),(179,"CHECKPOINT"),(180,"CHECKPOINT"),(479,"CHECKPOINT"),(480,"CHECKPOINT")):
             with self.subTest(elapsed=elapsed):
                 row = self.observation(elapsed)
                 self.assertEqual(row["phase"], phase)
                 self.assertFalse(row["failureProven"])
                 self.assertEqual(row["transportState"], "UNKNOWN")
-                self.assertEqual(row["idleLimitReached"], elapsed >= 180)
+                self.assertEqual(row["idleLimitReached"], elapsed >= 480)
 
     def test_pending_write_requires_reconciliation_not_retry(self):
         for elapsed in (30, 60, 120, 180, 600):
@@ -199,12 +199,13 @@ class LocalTimeAvailabilityTests(unittest.TestCase):
             self.assertEqual(timestamp(now),
                 {"observedAt":"2026-12-03T11:01:00+00:00","localTime":None})
             marker=time_marker(budget,now)
-            self.assertIn("TIME_UNKNOWN",marker["marker"]["text"])
+            self.assertIn("2026-12-03T11:01:00+00:00",marker["marker"]["text"])
             self.assertEqual(marker["budget"]["deadlineAt"],budget["deadlineAt"])
             beat=heartbeat_due(started_at=start,last_emitted_at=None,
                                last_observed_at=start,observed_at=now)
-            self.assertIn("TIME_UNKNOWN",beat["marker"]["text"])
-            self.assertIn("[TIME_UNKNOWN]",two_line_message("PLAN","Initialize",observed_at=now))
+            self.assertIn("2026-12-03T11:01:00+00:00",beat["marker"]["text"])
+            self.assertIn("[2026-12-03T11:01:00+00:00]",two_line_message("PLAN","Initialize",observed_at=now))
+            self.assertIn("[TIME_UNKNOWN]",two_line_message("PLAN","Initialize",observed_at=None))
             with self.assertRaises(ZoneInfoNotFoundError):
                 timestamp(now,zone="Invalid/Zone")
 
@@ -212,3 +213,8 @@ class LocalTimeAvailabilityTests(unittest.TestCase):
         observed="9999-12-31T23:59:59Z"
         self.assertEqual(timestamp(observed),
             {"observedAt":"9999-12-31T23:59:59+00:00","localTime":None})
+
+    def test_calendar_overflow_render_uses_actual_utc(self):
+        from autopilot.verbose import two_line_message
+        self.assertIn("[9999-12-31T23:59:59+00:00]",
+                      two_line_message("PLAN","Initialize",observed_at="9999-12-31T23:59:59Z"))

@@ -75,8 +75,8 @@ def observe_budget(budget, observed_at, *, reserve_seconds=0):
             "overrunSeconds": max(0, math.ceil(-remaining))}
 
 
-DEFAULT_COMMAND_MINUTES = 32
-DEFAULT_COMMIT_SECONDS = 180
+DEFAULT_COMMAND_MINUTES = 45
+DEFAULT_COMMIT_SECONDS = 480
 
 
 def command_budget(observed_at, *, command_started_at=None, saved_budget=None,

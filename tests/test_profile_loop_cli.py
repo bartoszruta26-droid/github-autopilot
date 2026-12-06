@@ -48,7 +48,7 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertEqual(req["taskId"],"a")
                 self.assertEqual(req["deadlineAt"],cp["timeBudget"]["deadlineAt"])
                 self.assertNotIn("private-other",repr(req))
-                self.assertEqual(worker.call_args.kwargs["timeout_seconds"],180)
+                self.assertEqual(worker.call_args.kwargs["timeout_seconds"],480)
 
     def test_explicit_reentry_reuses_parsed_options(self):
         import io
@@ -67,3 +67,23 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertEqual(command.call_args.kwargs["later_commits"],12)
                 self.assertEqual(command.call_args.kwargs["max_steps"],1)
                 self.assertFalse(command.call_args.kwargs["execute"])
+
+    def test_execute_defaults_to_repeat_and_can_opt_out(self):
+        import io
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)
+            roadmap=path/"roadmap.json"
+            roadmap.write_text('{"roadmap":[],"repairIds":[]}')
+            args=["--repo","o/r","--worktree",cwd,"--checkpoint",str(path/"checkpoint.json"),
+                  "--roadmap",str(roadmap),"--execute"]
+            with patch("autopilot.profile_loop_cli.run_profile_command",return_value={"status":"COMPLETE"}) as repeat, \
+                    patch("autopilot.profile_loop_cli.run_profile_loop",return_value={"status":"COMPLETE"}) as single, \
+                    patch("sys.stdout",io.StringIO()),patch("sys.stderr",io.StringIO()):
+                self.assertEqual(main(args),0)
+                self.assertEqual(repeat.call_args.kwargs["commit_seconds"],480)
+                self.assertEqual(repeat.call_args.kwargs["later_commits"],12)
+                self.assertEqual(repeat.call_args.kwargs["commits"],8)
+                single.assert_not_called()
+                self.assertEqual(main(args+["--single-batch","--commit-seconds","180"]),0)
+                self.assertEqual(single.call_args.kwargs["commit_seconds"],180)
+                repeat.assert_called_once()

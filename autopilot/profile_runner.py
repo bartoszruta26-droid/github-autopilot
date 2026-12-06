@@ -270,7 +270,7 @@ def main(argv=None):
     parser.add_argument("--works", type=int, default=12)
     parser.add_argument("--tasks", type=int, default=12)
     parser.add_argument("--commits", type=int, default=8)
-    parser.add_argument("--commit-seconds", type=int, default=180)
+    parser.add_argument("--commit-seconds", type=int, default=DEFAULT_COMMIT_SECONDS)
     args = parser.parse_args(argv)
     try:
         emit_profile_status("PLAN", "Initialize local profile unit", stamp())

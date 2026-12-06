@@ -341,3 +341,73 @@ class StoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DurableWatchdogTests(unittest.TestCase):
+    setUp = StoreTests.setUp
+    submit = StoreTests.submit
+    submit_order = StoreTests.submit_order
+    def test_watchdog_snapshot_survives_reopen(self):
+        initial=self.submit()
+        pending=self.store.reserve(self.key,initial["version"],**caps())
+        start="2026-12-06T14:00:00Z"
+        self.store.observe_watchdog(self.key,pending["version"],observed_at=start,authorized=True)
+        reopened=WorkStore(self.path)
+        result=reopened.observe_watchdog(self.key,pending["version"],
+                   observed_at="2026-12-06T14:02:00Z",authorized=True)
+        self.assertEqual((result["action"],result["idleSeconds"]),("RECONCILE_DISPATCH",120))
+        self.assertTrue(result["watchdogPersisted"])
+        self.assertEqual(reopened.read(self.key),pending)
+        self.assertEqual(len(reopened.events(self.key)),2)
+
+    def test_watchdog_preserves_deadline_and_provider_embargo(self):
+        from autopilot.time_budget import start_budget
+        initial=self.submit()
+        pending=self.store.reserve(self.key,initial["version"],**caps())
+        start="2026-12-06T14:00:00Z"
+        budget=start_budget(start,minutes=45)
+        self.store.observe_watchdog(self.key,pending["version"],observed_at=start,
+                   authorized=True,time_budget=budget,rate_limited=True,
+                   retry_at="2026-12-06T14:04:00Z")
+        reopened=WorkStore(self.path)
+        result=reopened.observe_watchdog(self.key,pending["version"],authorized=True,
+                   observed_at="2026-12-06T14:02:00Z")
+        self.assertEqual(result["action"],"WAIT_RETRY_AFTER")
+        self.assertEqual(result["delaySeconds"],120)
+        self.assertEqual(result["time"]["budget"]["deadlineAt"],budget["deadlineAt"])
+        with self.assertRaises(Conflict):
+            reopened.observe_watchdog(self.key,pending["version"],authorized=True,
+                       observed_at="2026-12-06T14:02:00Z",time_budget=start_budget(start,minutes=60))
+        result=reopened.observe_watchdog(self.key,pending["version"],authorized=True,
+                   observed_at="2026-12-06T14:45:00Z")
+        self.assertEqual(result["action"],"TIME_END")
+
+    def test_watchdog_rejects_stale_version_and_clock_regression(self):
+        initial=self.submit()
+        pending=self.store.reserve(self.key,initial["version"],**caps())
+        start="2026-12-06T14:00:00Z"
+        with self.assertRaises(Conflict):
+            self.store.observe_watchdog(self.key,initial["version"],observed_at=start,authorized=True)
+        first=self.store.observe_watchdog(self.key,pending["version"],observed_at=start,authorized=True)
+        with self.assertRaises(PermissionError):
+            self.store.observe_watchdog(self.key,pending["version"],observed_at=start,authorized=False)
+        second=self.store.observe_watchdog(self.key,pending["version"],authorized=True,
+                   observed_at="2026-12-06T13:59:59Z")
+        self.assertEqual(second["action"],"CLOCK_REGRESSED")
+        self.assertEqual(second["snapshot"],first["snapshot"])
+
+
+    def test_unknown_embargo_cannot_erase_known_later_floor(self):
+        initial=self.submit()
+        pending=self.store.reserve(self.key,initial["version"],**caps())
+        start="2026-12-06T14:00:00Z"
+        self.store.observe_watchdog(self.key,pending["version"],observed_at=start,
+                   authorized=True,rate_limited=True,retry_at="2026-12-06T14:10:00Z")
+        unknown=self.store.observe_watchdog(self.key,pending["version"],observed_at=start,
+                   authorized=True,rate_limited=True)
+        self.assertEqual(unknown["action"],"OBSERVE_RETRY_AFTER")
+        result=WorkStore(self.path).observe_watchdog(self.key,pending["version"],
+                   observed_at="2026-12-06T14:02:00Z",authorized=True,
+                   rate_limited=True,retry_at="2026-12-06T14:03:00Z")
+        self.assertEqual(result["action"],"WAIT_RETRY_AFTER")
+        self.assertEqual(result["delaySeconds"],480)

@@ -1,6 +1,6 @@
 # Odzyskiwanie
 
-**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 Przy konflikcie odczytaj aktualny blob i uzgodnij zmiany. Przy nieznanym wyniku zapisu odczytaj HEAD i plik przed ponowieniem. Przy błędzie przejściowym ponów najwyżej dwa razy, respektując ograniczenia. Po trzech próbach bez postępu zmień strategię. Przy braku uprawnień nie obchodź blokady.
 
@@ -65,3 +65,6 @@ W portfelu repozytoriów GitHub obowiązujące retryAfter w dowolnym włączonym
 
 ## AP-023 — tożsamość prywatnego katalogu runnera
 Lokalny runner wymaga katalogu stanu należącego do bieżącego UID i bez uprawnień grupy/innych (0700). Po utworzeniu przypina identyfikator urządzenia i inode katalogu, ponownie sprawdza go po uzyskaniu blokady, przed pracą, po powrocie wykonawcy i przed zapisem stanu. Podmiana, zniknięcie lub utrata prywatności zatrzymuje dalsze commity/raportowanie do niebezpiecznej ścieżki; nie usuwaj istniejących danych, uzgodnij rzeczywisty stan. CI tworzy katalog z mode 0700. To kooperacyjna lokalna kontrola, nie izolacja niezaufanego procesu z tym samym UID ani gwarancja bezpiecznej ścieżki przy złośliwej równoczesnej modyfikacji systemu plików.
+
+
+DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie 4 kolejne wersje × 12 prac × 12 zadań × do 8 commitów w pierwszym przebiegu rozwojowym i do 12 w kolejnych. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.

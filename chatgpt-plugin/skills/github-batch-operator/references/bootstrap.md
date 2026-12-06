@@ -1,6 +1,6 @@
 # Bootstrap 0.27 — inicjalizacja z dowodami
 
-**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 32 min (jawne 35 min), do 180 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 
 1. Ustal zadanie, autoryzację i repozytorium docelowe. Rozpoznaj rzeczywiście udostępnione umiejętności i narzędzia. Sama nazwa @, wpis w katalogu, status instalacji ani pamięć poprzedniej sesji nie dowodzą użycia.
@@ -19,3 +19,6 @@ Model pomocniczy autopilot.bootstrap.bootstrap_mode klasyfikuje przekazane dowod
 
 ## Bramka 0.28
 Po ustaleniu trybu wykonaj initialization.md przed właściwymi zadaniami. Raportuj odrębnie tryb Bootstrap i stan każdej integracji; NATIVE nie dowodzi dostępności wszystkich wtyczek. Nie traktuj inicjalizacji jako pozwolenia na wywołanie usług.
+
+
+DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie 4 kolejne wersje × 12 prac × 12 zadań × do 8 commitów w pierwszym przebiegu rozwojowym i do 12 w kolejnych. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.

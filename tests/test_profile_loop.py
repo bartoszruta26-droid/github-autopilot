@@ -123,7 +123,7 @@ class ProfileLoopTests(unittest.TestCase):
 
     def test_expired_preclaim_admission_retries_are_bounded(self):
         from types import SimpleNamespace
-        ticks=iter((0,181,200,381,400,581))
+        ticks=iter((0,481,500,981,1000,1481))
         with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=ticks.__next__)), \
                 patch("autopilot.profile_runner.invoke") as invoked:
             result=self.run_loop(max_steps=10)
@@ -299,3 +299,35 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(load_checkpoint_file(self.path)["timeBudget"]["deadlineAt"],
                          "2026-12-05T12:45:00+00:00")
         self.assertEqual(self.calls,2)
+
+
+    def test_command_reentry_rejects_empty_false_complete(self):
+        from autopilot.profile_loop import run_profile_command
+        with patch("autopilot.profile_loop.run_profile_loop",return_value={
+                "status":"COMPLETE","steps":1,"verifiedTaskIds":[]}) as loop:
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=lambda:START,execute=True,max_steps=1)
+        self.assertEqual((result["status"],result["nextAction"]),
+                         ("RECONCILE_REQUIRED","REVIEW_PROGRESS"))
+        self.assertEqual(result["verifiedTaskIds"],[])
+        loop.assert_called_once()
+
+    def test_command_reentry_rejects_omitted_new_done_receipt(self):
+        from autopilot.profile_loop import run_profile_command, run_profile_loop
+        def omit(*args,**kwargs):
+            result=run_profile_loop(*args,**kwargs)
+            self.assertEqual(result["verifiedTaskIds"],["a"])
+            return {**result,"verifiedTaskIds":[]}
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor), \
+                patch("autopilot.profile_loop.run_profile_loop",side_effect=omit) as loop:
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=lambda:START,execute=True,max_steps=1,
+                verify_effect=self.receipt,verification_authorized=True)
+        self.assertEqual((result["status"],result["nextAction"]),
+                         ("RECONCILE_REQUIRED","REVIEW_PROGRESS"))
+        self.assertEqual(result["verifiedTaskIds"],[])
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"DONE")
+        self.assertEqual(self.calls,1)
+        loop.assert_called_once()

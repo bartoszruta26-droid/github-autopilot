@@ -245,6 +245,48 @@ class WorkCoordinator:
         record = self._record(key, version, "inspect")
         return inspect_work(record, authorized=True, **observations)
 
+    def watchdog_tick(self, key, version, *, clock, poll_bound=False,
+                      time_budget=None, reserve_seconds=0, thresholds=None,
+                      rate_limited=False, retry_at=None):
+        """Persist a diagnostic; optionally observe the same bound Work once.
+
+        No dispatch, retry, verification or background timer is implied.
+        The authorized adapter must honor its own read deadline.
+        """
+        if not callable(clock) or type(poll_bound) is not bool:
+            raise ValueError("Fresh clock and explicit poll preference required")
+        self._record(key, version, "inspect")
+        def observe(v, *, initial=False):
+            return self.store.observe_watchdog(key, v, observed_at=clock(),
+                    authorized=True, time_budget=time_budget,
+                    reserve_seconds=reserve_seconds, thresholds=thresholds,
+                    rate_limited=rate_limited if initial else False,
+                    retry_at=retry_at if initial else None)
+        diagnostic = observe(version, initial=True)
+        allowed = {"POLL_WORK", "INSPECT_WORK"}
+        def poll_gate(row):
+            if row["action"] not in allowed:
+                return row["action"]
+            if row["time"] is None:
+                return "BUDGET_REQUIRED"
+            if row["time"]["state"] != "RUNNING":
+                return row["time"]["state"]
+            return None
+        reason = poll_gate(diagnostic)
+        if not poll_bound or reason is not None:
+            return {**diagnostic, "polled": False, "pollReason": reason or "POLL_DISABLED"}
+        # Authorization and a fresh time/hold gate precede the external read.
+        record = self._record(key, version, "poll")
+        adapter = self._adapter(record["packet"])
+        diagnostic = observe(version)
+        reason = poll_gate(diagnostic)
+        if reason is not None:
+            return {**diagnostic, "polled": False, "pollReason": reason}
+        receipt = adapter.observe(deepcopy(record["packet"]))
+        if receipt is not None:
+            record = self._record_observation(key, record, adapter, receipt)
+        return {**observe(record["version"]), "polled": True}
+
     def reconcile_failed(self, key, version, evidence, *, authenticate_independent):
         """Accept only a separate trusted verifier and fresh branch evidence."""
         record = self._record(key, version, "reconcile_failed")

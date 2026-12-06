@@ -21,7 +21,7 @@ class ContractTests(unittest.TestCase):
                 self.assertIn(MARKER,path.read_text(encoding="utf-8")[:6000])
         canonical=(SKILL/"references/host-execution-contract.md").read_text(encoding="utf-8")
         for marker in ("CLOCK-PREFIX-V2","TIME_UNKNOWN","VERBOSE 4","DEBUG 4",
-                       "32 min","35 min","180 s","3 próby","PENDING_CI","DIRECT_GITHUB",
+                       "45 min","35 min","480 s","3 próby","PENDING_CI","DIRECT_GITHUB",
                        "NATIVE","FALLBACK","HOST_LIMIT","OBSERVE_CLOCK"):
             self.assertIn(marker,canonical)
 

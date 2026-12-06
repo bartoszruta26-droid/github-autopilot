@@ -1,7 +1,7 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
 import unicodedata
-from autopilot.live_clock import timestamp, autopilot_marker
+from autopilot.live_clock import timestamp, autopilot_marker, display_timestamp
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -172,7 +172,7 @@ def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False, dark_
         return str(value)
     identity = autopilot_marker(ascii_only=ascii_only)
     prefix = identity if ascii_only else identity + " [AP]"
-    stamp = row["localTime"] or "TIME_UNKNOWN"
+    stamp = display_timestamp(row)
     parts = [f"{prefix} [{stamp}] {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
@@ -277,7 +277,7 @@ def two_line_message(status, detail, *, observed_at=None, level=4,
             or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
         raise ValueError("Invalid safe telemetry message")
     channel, color, icon, title = _TWO_LINE_STYLES[status]
-    local = timestamp(observed_at)["localTime"] or "TIME_UNKNOWN"
+    local = display_timestamp(timestamp(observed_at))
     if ascii_only:
         title = unicodedata.normalize("NFKD", title.replace("Ł", "L")).encode("ascii", "ignore").decode("ascii")
     prefix = "[AP]" if ascii_only else "🤖 [AP]"
