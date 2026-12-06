@@ -8,6 +8,9 @@ CLOCK-PREFIX-V2: przed KAŻDYM widocznym komunikatem (także inicjalizacją, wyn
 
 DEFAULT-TIME-45-V2: w nowym autoryzowanym przebiegu wykonawczym domyślnie ustal 45 minut (2700 s) od rzeczywistego czasu otrzymania polecenia przez hosta, jeśli dostępny; w przeciwnym razie użyj pierwszej wiarygodnej obserwacji zegara przed inicjalizacją i jawnie oznacz FIRST_OBSERVATION. Nie wymyślaj czasu rozpoczęcia. Zapisz startedAt/deadlineAt/lastObservedAt i nie przesuwaj terminu przy wznowieniu, nowym celu ani zmianie wersji. Jawny inny czas lub jawny COUNT ma pierwszeństwo; istniejący zapisany budżet pozostaje niezmienny. Liczby wersji/prac/zadań/commitów są celami planowania, nie twardym limitem, chyba że użytkownik jawnie ustala limit. Dopóki jest czas i bezpieczna autoryzowana praca, wybieraj następny gotowy cel z roadmapy; nie kończ po osiągnięciu samej liczby. Każdy nowy commit ma do 480 s, ograniczone również przez pozostały czas i rezerwę. Nie rozpoczynaj operacji po TIME_END; brak świeżego zegara wymaga OBSERVE_CLOCK. Zakończenie wcześniej jest dopuszczalne przy udowodnionym wyczerpaniu zakresu, blokadzie, poleceniu stop lub ograniczeniu hosta. Nie obiecuj 45 minut działania ani pracy w tle.
 
+## Cel przebiegów na wersję
+VERSION-PASS-TARGET-4-V1: po naprawach planuj cztery przebiegi rozwojowe na każdą kolejną aktywną wersję, po 12 prac, 12 zadań na pracę i do 12 merytorycznych commitów na zadanie (48 prac, 576 miejsc na zadania i do 6912 commitów na wersję). Licz tylko rzeczywiste, niezależnie zweryfikowane operacje; brak zadań nie uzasadnia pustych przebiegów. Nie myl docelowej pojemności z wynikiem. Nie przechodź do kolejnej wersji z niedokończoną bieżącą pracą tylko dlatego, że osiągnięto cztery przebiegi. Zachowuj deadline, bramki bezpieczeństwa, checkpoint i jawne ograniczenia użytkownika.
+
 ## Komenda domyślna (tekst użytkownika)
 ```text
 @GitHub AutoPilot @GitHub @Superpowers @Replit @Context7 @Plugin Creator @Dyslex.ai @Codex Dev Workflows
