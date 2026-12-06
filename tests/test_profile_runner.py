@@ -294,27 +294,6 @@ class ProfileRunnerTests(unittest.TestCase):
         self.assertEqual(load_checkpoint_file(backup/"checkpoint.json")["tasks"][0]["state"],"ACTIVE")
 
 
-class ProfileUnitStartupTelemetryTests(unittest.TestCase):
-    def test_initial_observed_time_precedes_roadmap_read_even_on_failure(self):
-        import io
-        from autopilot.profile_runner import main
-        with tempfile.TemporaryDirectory() as cwd:
-            path=Path(cwd)
-            args=["--repo","o/r","--worktree",cwd,"--checkpoint",str(path/"checkpoint.json"),
-                  "--roadmap",str(path/"missing.json")]
-            stream=io.StringIO()
-            def read_roadmap(_):
-                header=stream.getvalue().splitlines()[0] if stream.getvalue() else ""
-                self.assertIn("[2026-12-05T13:00:00+01:00] [VERBOSE 4] [PLAN]",header)
-                raise OSError("fixture failure")
-            with patch("autopilot.profile_runner.stamp",side_effect=[
-                    START,"2026-12-05T12:00:01Z"]), \
-                    patch("autopilot.profile_runner._read_roadmap",side_effect=read_roadmap), \
-                    patch("sys.stderr",stream),patch("sys.stdout",io.StringIO()):
-                self.assertEqual(main(args),2)
-            self.assertIn("[2026-12-05T13:00:01+01:00] [DEBUG 4] [ERR]",stream.getvalue())
-
-
     def test_profile_report_preserves_worker_watchdog_and_observed_timestamp(self):
         from autopilot.runner import _EXECUTOR_REPORT
         events=[]
@@ -335,6 +314,28 @@ class ProfileUnitStartupTelemetryTests(unittest.TestCase):
             self.assertIn(term,wait[1])
         self.assertIsNone(next(row for row in events if row[0]=="WAIT_END")[2])
         self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"VERIFY")
+
+
+class ProfileUnitStartupTelemetryTests(unittest.TestCase):
+    def test_initial_observed_time_precedes_roadmap_read_even_on_failure(self):
+        import io
+        from autopilot.profile_runner import main
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)
+            args=["--repo","o/r","--worktree",cwd,"--checkpoint",str(path/"checkpoint.json"),
+                  "--roadmap",str(path/"missing.json")]
+            stream=io.StringIO()
+            def read_roadmap(_):
+                header=stream.getvalue().splitlines()[0] if stream.getvalue() else ""
+                self.assertIn("[2026-12-05T13:00:00+01:00] [VERBOSE 4] [PLAN]",header)
+                raise OSError("fixture failure")
+            with patch("autopilot.profile_runner.stamp",side_effect=[
+                    START,"2026-12-05T12:00:01Z"]), \
+                    patch("autopilot.profile_runner._read_roadmap",side_effect=read_roadmap), \
+                    patch("sys.stderr",stream),patch("sys.stdout",io.StringIO()):
+                self.assertEqual(main(args),2)
+            self.assertIn("[2026-12-05T13:00:01+01:00] [DEBUG 4] [ERR]",stream.getvalue())
+
 
     def test_shared_local_renderer_does_not_invent_missing_timestamp(self):
         import io
