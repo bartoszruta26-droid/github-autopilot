@@ -364,3 +364,53 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(result["status"],"COMPLETE")
         self.assertEqual(result["verifiedTaskIds"],["a","b"])
         self.assertEqual(self.calls,2)
+
+
+    def test_repeat_five_pass_cycles_continues_same_deadline(self):
+        from autopilot.profile_loop import run_profile_command
+        cp=load_checkpoint_file(self.path)
+        self.path.unlink()
+        cp["timeBudget"]=start_budget(START,minutes=45)
+        cp["tasks"]=[{"id":str(i),"state":"READY","dependsOn":[],
+                      "acceptance":["check"],"evidence":[]} for i in range(12)]
+        save_checkpoint_file(cp,self.path)
+        roadmap=[("v"+str(i),"w",str(i)) for i in range(12)]
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=run_profile_command(self.wt,"o/r",self.path,roadmap=roadmap,
+                repair_ids=[],clock=lambda:START,execute=True,verify_effect=self.receipt,
+                verification_authorized=True,max_steps=2,development_passes=5,
+                repeat_pass_cycles=True)
+        self.assertEqual(result["status"],"COMPLETE")
+        self.assertEqual(result["completedPassCycles"],2)
+        self.assertEqual(result["verifiedTaskIds"],[str(i) for i in range(12)])
+        self.assertEqual(self.calls,12)
+        self.assertEqual(load_checkpoint_file(self.path)["timeBudget"]["deadlineAt"],
+                         "2026-12-05T12:45:00+00:00")
+
+    def test_repeated_cycle_checks_deadline_before_admission(self):
+        from autopilot.profile_loop import run_profile_command
+        cp=load_checkpoint_file(self.path)
+        self.path.unlink()
+        cp["timeBudget"]=start_budget(START,minutes=45)
+        cp["tasks"]=[{"id":str(i),"state":"READY","dependsOn":[],
+                      "acceptance":["check"],"evidence":[]} for i in range(6)]
+        save_checkpoint_file(cp,self.path)
+        roadmap=[("v"+str(i),"w",str(i)) for i in range(6)]
+        # Expire only after the actual first cycle boundary has been returned.
+        from autopilot.profile_loop import run_profile_loop
+        expired=[False]
+        def batch(*args,**kwargs):
+            result=run_profile_loop(*args,**kwargs)
+            if result["status"]=="PASS_LIMIT":
+                expired[0]=True
+            return result
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor), \
+                patch("autopilot.profile_loop.run_profile_loop",side_effect=batch):
+            result=run_profile_command(self.wt,"o/r",self.path,roadmap=roadmap,
+                repair_ids=[],clock=lambda:"2026-12-05T12:45:00Z" if expired[0] else START,
+                execute=True,verify_effect=self.receipt,verification_authorized=True,
+                max_steps=2,development_passes=5,repeat_pass_cycles=True)
+        self.assertEqual(result["status"],"TIME_END")
+        self.assertEqual(result["completedPassCycles"],1)
+        self.assertEqual(self.calls,5)
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][5]["state"],"READY")

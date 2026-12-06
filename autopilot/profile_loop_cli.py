@@ -72,6 +72,8 @@ def main(argv=None):
     parser.add_argument("--max-steps",type=int,default=DEFAULT_BATCH_STEPS)
     parser.add_argument("--development-passes",type=int,
                         help="Bound total development passes across versions in this invocation")
+    parser.add_argument("--repeat-pass-cycles",action="store_true",
+                        help="Repeat explicit development pass cycles until the saved deadline")
     repeat=parser.add_mutually_exclusive_group()
     repeat.add_argument("--repeat-until-deadline",action="store_true",default=None,
                         help="Repeat verified local batches within the existing checkpoint deadline")
@@ -87,11 +89,15 @@ def main(argv=None):
                                       commit_seconds=args.commit_seconds)
                   if args.verify_executable is not None else None)
         repeat_enabled=args.execute if args.repeat_until_deadline is None else args.repeat_until_deadline
+        if args.repeat_pass_cycles and args.development_passes is None:
+            raise ValueError("Explicit development pass count required for cycles")
         if args.development_passes is not None and not repeat_enabled:
             raise ValueError("Development pass cap requires command repetition")
         runner=run_profile_command if repeat_enabled else run_profile_loop
         command_options=({"development_passes":args.development_passes}
                          if args.development_passes is not None else {})
+        if args.repeat_pass_cycles:
+            command_options["repeat_pass_cycles"]=True
         result=runner(args.worktree,args.repo,args.checkpoint,
             roadmap=cfg["roadmap"],repair_ids=cfg["repairIds"],execute=args.execute,
             verify_effect=verifier,verification_authorized=verifier is not None,
