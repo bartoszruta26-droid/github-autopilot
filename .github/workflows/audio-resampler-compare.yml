@@ -53,6 +53,7 @@ jobs:
                   s=p["spectral"]
                   assert s["frames"]==s["sampleRate"]==w["outputRate"] and s["peak"]<1
                   assert s["listeningQualityVerified"] is False and s["bandwidthRestorationVerified"] is False
+                  assert s["contract"]["strictSpectralChecksPassed"] is True
                   assert p["timings"]["samples"]==11 and len(p["timings"]["rawNs"])==11
                   assert all(math.isfinite(x) and x>0 for x in p["timings"]["rawNs"])
           print(json.dumps(r,allow_nan=False))
