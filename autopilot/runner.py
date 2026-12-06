@@ -48,8 +48,8 @@ def emit_ci_wait(event):
           file=sys.stderr, flush=True)
 
 
-def emit_executor_wait(event):
-    """Report a real child-process observation without echoing its output."""
+def executor_wait_detail(event):
+    """Render the same observed child diagnostic for all local runners."""
     status = event["status"]
     body = "Local executor elapsed=" + str(event["elapsedSeconds"]) + "s"
     if status == "WAIT_END":
@@ -65,8 +65,15 @@ def emit_executor_wait(event):
                  + " quiet=" + str(event["quietSeconds"]) + "s"
                  + " remaining=" + str(event["remainingSeconds"]) + "s"
                  + " nextAction=" + event["nextAction"])
+    return body
+
+
+def emit_executor_wait(event):
+    """Report a real child-process observation without echoing its output."""
+    status = event["status"]
+    body = executor_wait_detail(event)
     ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
-    print(two_line_message(status, body, observed_at=event.get("observedAt") or stamp(), ansi=ansi,
+    print(two_line_message(status, body, observed_at=event.get("observedAt"), ansi=ansi,
                            dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
           file=sys.stderr, flush=True)
 
