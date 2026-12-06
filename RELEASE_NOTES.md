@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-6.5 — prywatny kandydat PAUSE-HEARTBEAT-10-V1
+
+- Oczekiwanie CI: prawdziwe obserwacje co 10 s, osobny zamiar pauzy i koniec, bez skrócenia Retry-After. Lokalny proces: domyślny odstęp obserwacji 10 s.
+- Zachowano pierwotny deadline i istniejące COMMAND-REENTRY-V1; 45 minut to jawny budżet konkretnej komendy, nie gwarancja hosta. Brak rekurencyjnego tworzenia czatów lub omijania limitów.
+- Kandydat źródłowy, wymaga exact-head CI i odrębnej weryfikacji wydania.
+
 # GitHub AutoPilot 0.43.3-6.4 — prywatny kandydat DURABLE-RECOVERY-V4
 
 - AP-134/135/136/137: #276, #277, #278, #279, #280, #284 — trwały znacznik końca, prywatny zakres CI, zachowanie opóźnień i limitów na granicach kalendarza, trzy próby naprawy, poprawna reprezentacja UTC przy braku lokalnej strefy.

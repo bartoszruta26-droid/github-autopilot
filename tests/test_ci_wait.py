@@ -412,11 +412,11 @@ class WaitTests(unittest.TestCase):
             return observation()
         result,clock,_=self.execute([],observe=read,on_wait=events.append)
         self.assertEqual(result["state"],"CI_PASS")
-        self.assertEqual(clock.delays,[60,60,25])
+        self.assertEqual(clock.delays,[10]*14+[5])
         self.assertEqual([e["status"] for e in events],
-                         ["WAIT_INTENT","WAITING","WAITING","WAIT_FINISHED"])
-        self.assertEqual([e["waitingSeconds"] for e in events if e["status"]=="WAITING"],[60,120])
-        self.assertEqual(calls,[0,4])
+                         ["WAIT_INTENT"]+["WAITING"]*14+["WAIT_FINISHED"])
+        self.assertEqual([e["waitingSeconds"] for e in events if e["status"]=="WAITING"],list(range(10,145,10)))
+        self.assertEqual(calls,[0,16])
 
     def test_slow_wait_reporter_cannot_sleep_after_deadline(self):
         clock=Clock()

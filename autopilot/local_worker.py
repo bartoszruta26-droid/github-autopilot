@@ -16,7 +16,7 @@ _MAX_OUTPUT = 1024 * 1024
 
 
 def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
-                     interval_seconds=20):
+                     interval_seconds=10):
     """Emit observed wait events while a local child is actually running.
 
     Output is drained through bounded private pipes, not exposed to telemetry. The caller
