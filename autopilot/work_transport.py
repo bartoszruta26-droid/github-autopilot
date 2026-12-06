@@ -245,6 +245,38 @@ class WorkCoordinator:
         record = self._record(key, version, "inspect")
         return inspect_work(record, authorized=True, **observations)
 
+    def watchdog_tick(self, key, version, *, clock, poll_bound=False,
+                      time_budget=None, reserve_seconds=0, thresholds=None,
+                      rate_limited=False, retry_at=None):
+        """Persist a diagnostic; optionally observe the same bound Work once.
+
+        No dispatch, retry, verification or background timer is implied.
+        The authorized adapter must honor its own read deadline.
+        """
+        if not callable(clock) or type(poll_bound) is not bool:
+            raise ValueError("Fresh clock and explicit poll preference required")
+        self._record(key, version, "inspect")
+        def observe(v, *, initial=False):
+            return self.store.observe_watchdog(key, v, observed_at=clock(),
+                    authorized=True, time_budget=time_budget,
+                    reserve_seconds=reserve_seconds, thresholds=thresholds,
+                    rate_limited=rate_limited if initial else False,
+                    retry_at=retry_at if initial else None)
+        diagnostic = observe(version, initial=True)
+        allowed = {"POLL_WORK", "INSPECT_WORK"}
+        if not poll_bound or diagnostic["action"] not in allowed:
+            return {**diagnostic, "polled": False}
+        # Authorization and a fresh time/hold gate precede the external read.
+        record = self._record(key, version, "poll")
+        adapter = self._adapter(record["packet"])
+        diagnostic = observe(version)
+        if diagnostic["action"] not in allowed:
+            return {**diagnostic, "polled": False}
+        receipt = adapter.observe(deepcopy(record["packet"]))
+        if receipt is not None:
+            record = self._record_observation(key, record, adapter, receipt)
+        return {**observe(record["version"]), "polled": True}
+
     def reconcile_failed(self, key, version, evidence, *, authenticate_independent):
         """Accept only a separate trusted verifier and fresh branch evidence."""
         record = self._record(key, version, "reconcile_failed")

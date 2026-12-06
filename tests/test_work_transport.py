@@ -339,3 +339,55 @@ class TransportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DurableWatchdogTransportTests(unittest.TestCase):
+    setUp = TransportTests.setUp
+    adapter = TransportTests.adapter
+    coordinator = TransportTests.coordinator
+    accept = TransportTests.accept
+
+    def test_tick_reads_original_bound_worker_only_after_gate(self):
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        running=c.dispatch(self.key,initial["version"],confirmation_required=False)
+        self.observe.side_effect=lambda p: receipt(p,status="SUCCEEDED",resultHead=RESULT)
+        result=c.watchdog_tick(self.key,running["version"],
+                  clock=lambda:"2026-12-06T14:00:00Z",poll_bound=True)
+        self.assertTrue(result["polled"])
+        self.assertEqual(result["action"],"VERIFY_RESULT")
+        self.assertEqual(self.store.read(self.key)["packet"]["state"],"VERIFY_PENDING")
+        self.launch.assert_called_once()
+        self.observe.assert_called_once()
+        self.probe.assert_not_called()
+
+    def test_tick_rechecks_deadline_before_read(self):
+        from autopilot.time_budget import start_budget
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        running=c.dispatch(self.key,initial["version"],confirmation_required=False)
+        start="2026-12-06T14:00:00Z"
+        clock=iter((start,"2026-12-06T14:45:00Z")).__next__
+        result=c.watchdog_tick(self.key,running["version"],clock=clock,poll_bound=True,
+                  time_budget=start_budget(start,minutes=45))
+        self.assertEqual(result["action"],"TIME_END")
+        self.assertFalse(result["polled"])
+        self.observe.assert_not_called()
+
+    def test_tick_respects_persisted_hold_and_no_implicit_dispatch(self):
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        start="2026-12-06T14:00:00Z"
+        result=c.watchdog_tick(self.key,initial["version"],clock=lambda:start,poll_bound=True)
+        self.assertEqual(result["action"],"HANDOFF_READY")
+        self.launch.assert_not_called()
+        running=c.dispatch(self.key,initial["version"],confirmation_required=False)
+        c.watchdog_tick(self.key,running["version"],clock=lambda:start,rate_limited=True,
+                        retry_at="2026-12-06T14:05:00Z",poll_bound=True)
+        self.store=WorkStore(self.store.path)
+        c=self.coordinator(self.adapter())
+        result=c.watchdog_tick(self.key,running["version"],
+                  clock=lambda:"2026-12-06T14:02:00Z",poll_bound=True)
+        self.assertEqual(result["action"],"WAIT_RETRY_AFTER")
+        self.assertFalse(result["polled"])
+        self.observe.assert_not_called()
