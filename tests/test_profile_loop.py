@@ -123,7 +123,7 @@ class ProfileLoopTests(unittest.TestCase):
 
     def test_expired_preclaim_admission_retries_are_bounded(self):
         from types import SimpleNamespace
-        ticks=iter((0,181,200,381,400,581))
+        ticks=iter((0,481,500,981,1000,1481))
         with patch("autopilot.profile_runner.time",SimpleNamespace(monotonic=ticks.__next__)), \
                 patch("autopilot.profile_runner.invoke") as invoked:
             result=self.run_loop(max_steps=10)

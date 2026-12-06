@@ -68,7 +68,7 @@ def main(argv=None):
     repeat=parser.add_mutually_exclusive_group()
     repeat.add_argument("--repeat-until-deadline",action="store_true",default=None,
                         help="Repeat verified local batches within the existing checkpoint deadline")
-    repeat.add_argument("--single-batch",dest="repeat_until_deadline",action="store_false",
+    repeat.add_argument("--single-batch",dest="repeat_until_deadline",action="store_false",default=None,
                         help="Explicitly stop at a single bounded batch")
     args=parser.parse_args(argv)
     try:
