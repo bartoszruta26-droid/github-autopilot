@@ -83,7 +83,9 @@ def main(argv=None):
     args=parser.parse_args(argv)
     report=observed_reporter(emit_profile_status)
     try:
-        report("PLAN","Initialize local profile command",stamp())
+        profiler=OperationProfiler()
+        if report("PLAN","Initialize local profile command",stamp()) is True:
+            profiler.local_emission()
         if args.verify_executable is not None and not args.execute:
             raise ValueError("Explicit execution is required for a verifier")
         cfg=_read_roadmap(args.roadmap)
@@ -106,7 +108,7 @@ def main(argv=None):
             max_steps=args.max_steps,versions=args.versions,works=args.works,
             tasks=args.tasks,commits=args.commits,later_commits=args.later_commits,
             commit_seconds=args.commit_seconds,report=report,
-            profiler=OperationProfiler(),**command_options)
+            profiler=profiler,**command_options)
     except (OSError,ValueError,RuntimeError) as exc:
         report("ERR","Local loop stopped: "+type(exc).__name__+
                             "; reconcile private checkpoint",stamp())
