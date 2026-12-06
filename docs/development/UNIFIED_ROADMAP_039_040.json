@@ -203,7 +203,7 @@
           "aliases": [],
           "status": "PARTIAL",
           "priority": "P1",
-          "acceptance": "Dwie linie, VERBOSE plan/DEBUG dowody; cel aktualizacji 20 s przy dostępnym sterowaniu, WAIT co 60 s rzeczywistej obserwacji; bez fikcyjnych heartbeat.",
+          "acceptance": "Dwie linie, VERBOSE plan/DEBUG dowody; cel aktualizacji 20 s przy dostępnym sterowaniu, WAIT co 10 s rzeczywistej obserwacji; bez fikcyjnych heartbeat.",
           "depends": [
             "AP-173"
           ],

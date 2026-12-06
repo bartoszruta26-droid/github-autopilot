@@ -262,3 +262,40 @@ class ProfileLoopTests(unittest.TestCase):
             invoked.assert_not_called()
         self.assertEqual(load_checkpoint_file(self.path),cp)
         self.assertTrue(all(t["state"]=="READY" for t in cp["tasks"]))
+
+
+    def test_command_reentry_rejects_unconfirmed_batch_receipt(self):
+        from autopilot.profile_loop import run_profile_command
+        with patch("autopilot.profile_loop.run_profile_loop",return_value={
+                "status":"COMPLETE","steps":1,"verifiedTaskIds":["a"]}) as loop:
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=lambda:START,execute=True,max_steps=1)
+        self.assertEqual((result["status"],result["nextAction"]),
+                         ("RECONCILE_REQUIRED","REVIEW_PROGRESS"))
+        self.assertEqual(result["verifiedTaskIds"],[])
+        loop.assert_called_once()
+
+    def test_command_reentry_45_minute_budget_survives_batch_boundaries(self):
+        from datetime import datetime, timedelta, timezone
+        from autopilot.profile_loop import run_profile_command
+        cp=load_checkpoint_file(self.path)
+        self.path.unlink()
+        cp["timeBudget"]=start_budget(START,minutes=45)
+        save_checkpoint_file(cp,self.path)
+        ticks=[0]
+        def clock():
+            ticks[0]+=1
+            return (datetime(2026,12,5,12,tzinfo=timezone.utc)+
+                    timedelta(seconds=ticks[0])).isoformat()
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=clock,execute=True,verify_effect=self.receipt,
+                verification_authorized=True,max_steps=1)
+        self.assertEqual(result["status"],"COMPLETE")
+        self.assertEqual(result["verifiedTaskIds"],["a","b"])
+        self.assertGreater(result["batches"],1)
+        self.assertEqual(load_checkpoint_file(self.path)["timeBudget"]["deadlineAt"],
+                         "2026-12-05T12:45:00+00:00")
+        self.assertEqual(self.calls,2)

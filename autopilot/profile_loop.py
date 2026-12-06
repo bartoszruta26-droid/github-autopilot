@@ -7,11 +7,13 @@ from copy import deepcopy
 from contextlib import nullcontext
 from pathlib import Path
 from autopilot.checkpoint import (advance_revision, load_checkpoint_file,
-                                  save_checkpoint_file)
+                                  save_checkpoint_file, validate_task_history,
+                                  validate_profile_history)
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
 from autopilot.runner import git, changes, stamp, _check_state_location
-from autopilot.time_budget import _instant, observe_budget, observe_retry_after
+from autopilot.time_budget import (_instant, observe_budget, observe_retry_after,
+                                   validate_retry_history)
 from autopilot.operation_profiler import OperationProfiler
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
@@ -281,12 +283,41 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
                      report=report,expected_state_identity=identity,**config)
         batches += 1
         steps += last["steps"]
-        for task in last["verifiedTaskIds"]:
-            if task not in verified:
-                verified.append(task)
         after, _ = _private_scope(worktree,path,repository,expected_identity=identity)
         if binding(after)!=original:
             return result("RECONCILE_REQUIRED","REVIEW_COMMAND_IDENTITY")
+        # A returned worker result is not authority for another batch.
+        # Independently re-read durable history before accepting its receipt.
+        before_ids = {row["id"] for row in before["tasks"]}
+        after_ids = {row["id"] for row in after["tasks"]}
+        done_ids = {row["id"] for row in after["tasks"] if row["state"] == "DONE"}
+        prior_done = {row["id"] for row in before["tasks"] if row["state"] == "DONE"}
+        claimed_verified = last["verifiedTaskIds"]
+        old_pass = before.get("profilePass")
+        new_pass = after.get("profilePass")
+        try:
+            validate_task_history(before["tasks"], after["tasks"])
+            validate_retry_history(before.get("retryAfter"), after.get("retryAfter"))
+            # A batch may traverse several valid transitions. Only compare
+            # individual windows when the pass number has not advanced.
+            if old_pass is not None:
+                if new_pass is None or new_pass["passNumber"] < old_pass["passNumber"]:
+                    raise ValueError("Batch pass regressed")
+                if new_pass["passNumber"] == old_pass["passNumber"]:
+                    validate_profile_history(before, after)
+        except ValueError:
+            return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
+        if (before_ids != after_ids
+                or after.get("checkpointRevision",0) < before.get("checkpointRevision",0)
+                or _instant(after["timeBudget"]["lastObservedAt"]) < _instant(before["timeBudget"]["lastObservedAt"])
+                or not isinstance(claimed_verified,list)
+                or any(not isinstance(task,str) or task not in done_ids-prior_done
+                       for task in claimed_verified)
+                or len(set(claimed_verified)) != len(claimed_verified)):
+            return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
+        for task in claimed_verified:
+            if task not in verified:
+                verified.append(task)
         if last["status"]!="STEP_LIMIT":
             return result(last["status"],last.get("nextAction"))
         # A revision alone may be a repeated clock write, not useful progress.

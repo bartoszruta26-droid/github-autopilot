@@ -12,6 +12,7 @@ from autopilot.time_budget import observe_budget, validate_budget, _instant
 
 
 DEFAULT_MAX_CHECKS=40
+WAIT_HEARTBEAT_SECONDS=10
 MAX_WAIT_SECONDS=35*60
 UNTRUSTED_CLOCK={"OBSERVE_CLOCK","CLOCK_REGRESSED","INVALID_CLOCK","CLOCK_READ_FAILED"}
 
@@ -196,7 +197,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                         break
                     if delay>=available:
                         return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
-                    chunk=min(60,delay) if on_wait is not None else delay
+                    chunk=min(WAIT_HEARTBEAT_SECONDS,delay) if on_wait is not None else delay
                     sleep(chunk)
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
@@ -205,7 +206,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     actual=_instant(state["budget"]["lastObservedAt"])
                     if actual<chunk_start+timedelta(seconds=chunk):
                         return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
-                    if on_wait is not None and chunk==60 and actual<target:
+                    if on_wait is not None and chunk==WAIT_HEARTBEAT_SECONDS and actual<target:
                         on_wait({"status":"WAITING","observedAt":actual.isoformat(),
                                  "nextCheckAt":state["nextCheckAt"],
                                  "waitingSeconds":int((actual-now).total_seconds())})
