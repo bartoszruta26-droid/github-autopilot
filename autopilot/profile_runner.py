@@ -273,6 +273,7 @@ def main(argv=None):
     parser.add_argument("--commit-seconds", type=int, default=180)
     args = parser.parse_args(argv)
     try:
+        emit_profile_status("PLAN", "Initialize local profile unit", stamp())
         cfg = _read_roadmap(args.roadmap)
         result = run_profile_unit(args.worktree, args.repo, args.checkpoint,
             roadmap=cfg["roadmap"], repair_ids=cfg["repairIds"], execute=args.execute,
