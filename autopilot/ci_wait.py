@@ -145,6 +145,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     def pending(reason,next_at=None):
         return save("PENDING_CI",reason,"RECHECK_CI",next_at if next_at is not None else state["nextCheckAt"])
 
+    def report_wait(event):
+        try:
+            on_wait(event)
+        except OSError:
+            return False
+        return True
+
     while True:
         seconds,reason=remaining()
         if state["pendingRetryAfterSeconds"] and reason not in UNTRUSTED_CLOCK:
@@ -182,9 +189,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 if delay>=seconds:
                     return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                 save("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
-                if on_wait is not None:
-                    on_wait({"status":"WAIT_INTENT","observedAt":now.isoformat(),
-                             "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay})
+                if on_wait is not None and not report_wait({
+                    "status":"WAIT_INTENT","observedAt":now.isoformat(),
+                    "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay,
+                }):
+                    return pending("WAIT_REPORT_FAILED")
                 while delay>0:
                     # Persistence and reporting callbacks may themselves take
                     # time. Re-observe the original deadline before each sleep.
@@ -198,7 +207,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     if delay>=available:
                         return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                     chunk=min(WAIT_HEARTBEAT_SECONDS,delay) if on_wait is not None else delay
-                    sleep(chunk)
+                    try:
+                        sleep(chunk)
+                    except OSError:
+                        # Keep the existing hold; a broken timer is not a CI read.
+                        return pending("TIMER_FAILED",state["nextCheckAt"])
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
                     if not available:
@@ -207,13 +220,16 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     if actual<chunk_start+timedelta(seconds=chunk):
                         return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
                     if on_wait is not None and chunk==WAIT_HEARTBEAT_SECONDS and actual<target:
-                        on_wait({"status":"WAITING","observedAt":actual.isoformat(),
-                                 "nextCheckAt":state["nextCheckAt"],
-                                 "waitingSeconds":int((actual-now).total_seconds())})
+                        if not report_wait({"status":"WAITING","observedAt":actual.isoformat(),
+                                            "nextCheckAt":state["nextCheckAt"],
+                                            "waitingSeconds":int((actual-now).total_seconds())}):
+                            return pending("WAIT_REPORT_FAILED")
                     delay=max(0,math.ceil((target-actual).total_seconds()))
-                if on_wait is not None:
-                    on_wait({"status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
-                             "nextCheckAt":state["nextCheckAt"]})
+                if on_wait is not None and not report_wait({
+                    "status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
+                    "nextCheckAt":state["nextCheckAt"],
+                }):
+                    return pending("WAIT_REPORT_FAILED")
             available,why=remaining()
             if not available:
                 return pending(why,state["nextCheckAt"])
