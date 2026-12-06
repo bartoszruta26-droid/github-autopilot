@@ -136,3 +136,23 @@ class ModularSkillTests(unittest.TestCase):
     def test_all_twenty_four_planned_profiles_are_registered(self):
         self.assertEqual(len(NAMES), 24)
         self.assertEqual(len(set(NAMES)), 24)
+
+    def test_auxiliary_execution_profiles_match_canonical_defaults(self):
+        for name in ("autonomous-task-loop", "scheduler-recovery",
+                     "live-telemetry-engine", "automatic-test-engine"):
+            with self.subTest(name=name):
+                content = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+                for stale in ("wspólny budżet 32 min (180 s na nowy commit)",
+                              "4 wersje × 12 prac × 12 zadań × do 8 merytorycznych commitów",
+                              "Jeden termin 32 min (jawne ustawienie ma pierwszeństwo), do 180 s na commit"):
+                    self.assertNotIn(stale, content)
+                for marker in ("PROFILE-SINGLE-AUTHORITY-V1", "CYCLIC-PASS-5-V1",
+                               "jedna aktywna wersja", "45 min", "480 s",
+                               "do 12 merytorycznych commitów na zadanie"):
+                    self.assertIn(marker, content)
+
+    def test_host_contract_does_not_require_engine_copy_in_target(self):
+        contract = (SKILLS / "github-batch-operator/references/host-execution-contract.md").read_text(encoding="utf-8")
+        self.assertIn("PORTABLE-REPO-BOOTSTRAP-V1", contract)
+        self.assertIn("Brak katalogu .autopilot nie jest warunkiem stop", contract)
+        self.assertIn("CYCLIC-PASS-5-V1", contract)
