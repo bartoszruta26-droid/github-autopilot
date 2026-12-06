@@ -119,6 +119,10 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
             deferred.append(path)
             continue
         if hit is not None:
+            hit = cache.get_verified(repo, head, path, expected_blob_sha=item["blobSha"],
+                                     expected_size=item["size"], scope_id=scope_id,
+                                     authorized=authorized)
+        if hit is not None:
             cache_hits += 1
             row = {"repository": repo, "head": head, "path": path, "data": hit[1],
                    "complete": True, "regular": True}
