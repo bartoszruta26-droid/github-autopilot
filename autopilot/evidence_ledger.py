@@ -235,9 +235,8 @@ def audit_candidate_host(host, *, candidate_version, candidate_sha):
     nor an all-PASS matrix independently verifies external host execution.
     Numeric staged versions match the package builder's release policy.
     """
-    if (not isinstance(candidate_version, str) or not re.fullmatch(
-            r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[1-9][0-9]*)?",
-            candidate_version)):
+    from autopilot.release_compatibility import VERSION
+    if not isinstance(candidate_version, str) or not VERSION.fullmatch(candidate_version):
         raise ValueError("Expected exact candidate package version")
     if not isinstance(candidate_sha, str) or not re.fullmatch(r"[a-f0-9]{40}", candidate_sha):
         raise ValueError("Expected immutable candidate SHA")
