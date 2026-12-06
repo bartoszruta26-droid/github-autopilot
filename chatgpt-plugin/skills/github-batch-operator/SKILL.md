@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-6.5
+# AutoPilot 0.43.3-6.6
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
@@ -187,3 +187,8 @@ TWO-LINE-TELEMETRY-V1: Każdy komunikat zawiera dwie linie. Pierwsza: 🤖 [AP] 
 
 ## PAUSE-HEARTBEAT-10-V1
 PAUSE-HEARTBEAT-10-V1: przed świadomą pauzą emituj [WAIT_INTENT] „Zamierzam zrobić pauzę”; podczas rzeczywistej pauzy emituj [WAIT] „Jestem w stanie pauzy” co 10 s, gdy autoryzowany timer i emisja są dostępne. Po zakończeniu [WAIT_END]. Nie skracaj Retry-After ani planowanego odpytywania CI; 10 s dotyczy telemetrii, nie zapytań GitHub. Nie odtwarzaj zaległych sygnałów. Bez timera lub przy blokującym wywołaniu raportuj ograniczenie, a niezależne autoryzowane zadania wykonuj wyłącznie w dozwolonej izolacji. Nie deklaruj pracy w tle ani pauzy całego wykonawcy, gdy czeka tylko konkretna operacja.
+
+
+## CLOCK-SOURCE-V3 / DURABLE-WATCHDOG-TICK-V2
+CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Odczyt istniejącego Work tylko po jawnej autoryzacji i świeżej bramce budżetu; brak postępu nie dowodzi awarii i nie uprawnia do ponownego launch. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
+Stosuj aktualne references/host-execution-contract.md oraz references/watchdog.md.

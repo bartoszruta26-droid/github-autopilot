@@ -1,3 +1,10 @@
+# GitHub AutoPilot 0.43.3-6.6 — prywatny kandydat CLOCK-SOURCE-V3 / DURABLE-WATCHDOG-TICK-V2
+
+- AP-173/176: zaobserwowany UTC jako fallback wyświetlania, rzeczywiste zegary i diagnostyka monotoniczna lokalnego procesu; I/O nie jest dowodem postępu merytorycznego.
+- AP-175/180/181: trwałe obserwacje Watchdoga w WorkStore, pierwotny budżet, zachowanie znanego embargo po nieznanej blokadzie, autoryzowany pojedynczy odczyt istniejącego Work po ponownej bramce czasu. Nie uruchamia automatycznie nowego Work.
+- AP-177/178: dokładny zbiór nowych DONE i zakaz fałszywego COMPLETE. Testy regresji oraz zachowanie bramek wydania.
+- Kandydat źródłowy, wymaga exact-head CI i osobnych dowodów rzeczywistego hosta.
+
 # GitHub AutoPilot 0.43.3-6.5 — prywatny kandydat PAUSE-HEARTBEAT-10-V1
 
 - Oczekiwanie CI: prawdziwe obserwacje co 10 s, osobny zamiar pauzy i koniec, bez skrócenia Retry-After. Lokalny proces: domyślny odstęp obserwacji 10 s.

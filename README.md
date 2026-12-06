@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.5 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.6 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -252,3 +252,7 @@ Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, pryw
 ## PAUSE-HEARTBEAT-10-V1 / COMMAND-REENTRY-RECEIPT-V2
 
 Świadoma pauza: zamiar, rzeczywiste obserwacje co 10 s i koniec, bez przyspieszania zapytań GitHub. Ponawianie lokalnych partii zachowuje jeden checkpoint i pierwotny deadline (np. jawne 45 min), uzgadnia odczytaną historię i potwierdzenia DONE przed kontynuacją. Nie tworzy nowych sesji ChatGPT ani nie zapewnia niezależnego timera hosta.
+
+## CLOCK-SOURCE-V3 / Watchdog V2
+
+CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Odczyt istniejącego Work tylko po jawnej autoryzacji i świeżej bramce budżetu; brak postępu nie dowodzi awarii i nie uprawnia do ponownego launch. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
