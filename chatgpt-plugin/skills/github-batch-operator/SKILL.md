@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-6.8
+# AutoPilot 0.43.3-6.9
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
