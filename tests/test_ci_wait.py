@@ -41,6 +41,33 @@ class WaitTests(unittest.TestCase):
         args.update(kw)
         return wait_for_ci(**args),clock,saved
 
+    def test_wait_intent_uses_clock_after_persisting_pause(self):
+        for write_seconds, expected_delay in ((4, 11), (20, 0)):
+            with self.subTest(write_seconds=write_seconds):
+                clock, events = Clock(), []
+
+                def persist(state):
+                    if state["reason"] == "PAUSE":
+                        clock.now += timedelta(seconds=write_seconds)
+
+                result, _, _ = self.execute(
+                    [observation("in_progress", None), observation()],
+                    clock=clock.stamp, sleep=clock.sleep, persist=persist,
+                    on_wait=events.append,
+                )
+                self.assertEqual(result["state"], "CI_PASS")
+                self.assertEqual(result["checks"], 2)
+                self.assertEqual(sum(clock.delays), expected_delay)
+                if expected_delay:
+                    first = events[0]
+                    self.assertEqual(first["status"], "WAIT_INTENT")
+                    self.assertEqual(first["delaySeconds"], expected_delay)
+                    self.assertEqual(datetime.fromisoformat(first["observedAt"]),
+                                     datetime.fromisoformat(START) + timedelta(seconds=write_seconds))
+                    self.assertEqual(events[-1]["status"], "WAIT_FINISHED")
+                else:
+                    self.assertEqual(events, [])
+
     def test_wait_reporting_failure_keeps_provider_checkpoint_pending(self):
         from autopilot.ci_wait import RetryAfter
 
