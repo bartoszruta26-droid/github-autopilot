@@ -198,3 +198,6 @@ DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyś
 
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: w każdym nowym przebiegu rozwojowym wybieraj jedną najwcześniejszą niedokończoną wersję roadmapy. Nie przechodź do następnej, dopóki bieżąca zawiera niezweryfikowane zadania; wyczerpanie okna 12 prac lub 12 zadań na pracę oznacza następny przebieg tej samej wersji. Po potwierdzeniu wszystkich zadań DONE przejdź w kolejnym przebiegu do następnej wersji. Do 12 merytorycznych commitów na zadanie w każdym przebiegu, cel czterech przebiegów, dalsze do pierwotnego deadline. Pierwszy przebieg naprawczy i jego konieczne zależności pozostają nadrzędne. Zachowuj istniejące okna i jawne limity; blokada nie oznacza ukończenia.
+
+
+PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: stosuj kanoniczny kontrakt i default-profile także poza repozytorium źródłowym AutoPilot. Nie wymagaj kopii silnika ani katalogu .autopilot w repozytorium celu; rozróżnij źródło instrukcji, docelowy HEAD, gotową pracę i rzeczywisty wykonawca. Jawne cykle po pięć przebiegów do terminu mają pierwszeństwo przed historycznym celem czterech przebiegów; nie resetuj deadline ani nie obiecuj pracy w tle.
