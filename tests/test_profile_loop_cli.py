@@ -132,3 +132,21 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertEqual(command.call_args.kwargs["development_passes"],5)
                 self.assertEqual(main(args+["--single-batch"]),2)
                 command.assert_called_once()
+
+
+    def test_cli_repeat_pass_cycles_requires_count_and_routes_to_command(self):
+        import io
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)
+            roadmap=path/"roadmap.json"
+            roadmap.write_text('{"roadmap":[],"repairIds":[]}')
+            args=["--repo","o/r","--worktree",cwd,"--checkpoint",str(path/"checkpoint.json"),
+                  "--roadmap",str(roadmap),"--execute","--repeat-pass-cycles"]
+            with patch("autopilot.profile_loop_cli.run_profile_command",
+                       return_value={"status":"COMPLETE"}) as command, \
+                    patch("sys.stdout",io.StringIO()),patch("sys.stderr",io.StringIO()):
+                self.assertEqual(main(args),2)
+                command.assert_not_called()
+                self.assertEqual(main(args+["--development-passes","5"]),0)
+                self.assertTrue(command.call_args.kwargs["repeat_pass_cycles"])
+                self.assertEqual(command.call_args.kwargs["development_passes"],5)
