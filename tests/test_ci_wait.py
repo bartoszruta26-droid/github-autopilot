@@ -62,6 +62,43 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(clock.delays, [])
         self.assertEqual(saved[-1], result)
 
+    def test_unrepresentable_retry_after_remains_pending_across_resume(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock.now = datetime(9999, 12, 31, 23, 57, tzinfo=timezone.utc)
+        budget = start_budget(clock.stamp(), until="9999-12-31T23:59:00Z")
+
+        def rate_limited(_timeout):
+            raise RetryAfter(86400)
+
+        initial, _, saved = self.execute([], observe=rate_limited, clock=clock.stamp,
+                                         sleep=clock.sleep, budget=budget)
+        self.assertEqual((initial["state"], initial["reason"]),
+                         ("PENDING_CI", "RETRY_AFTER_OUTSIDE_CALENDAR"))
+        self.assertEqual(initial["pendingRetryAfterSeconds"], 86400)
+        self.assertIsNone(initial["nextCheckAt"])
+        self.assertEqual(initial["budget"]["deadlineAt"], budget["deadlineAt"])
+        self.assertEqual(saved[-1], initial)
+
+        def unexpected(_timeout):
+            self.fail("provider must not be checked before its embargo")
+
+        resumed, _, _ = self.execute([], observe=unexpected, clock=clock.stamp, resume=initial,
+                                       sleep=clock.sleep, budget=budget)
+        self.assertEqual(resumed, initial)
+        self.assertEqual(clock.delays, [])
+
+    def test_unrepresentable_ordinary_check_respects_remaining_budget(self):
+        clock = Clock()
+        clock.now = datetime(9999, 12, 31, 23, 59, 54, tzinfo=timezone.utc)
+        budget = start_budget(clock.stamp(), until="9999-12-31T23:59:59Z")
+        result, _, _ = self.execute([{}], clock=clock.stamp, sleep=clock.sleep,
+                                     budget=budget, reserve_seconds=0)
+        self.assertEqual(result["reason"], "INSUFFICIENT_WAIT_BUDGET")
+        self.assertIsNone(result["nextCheckAt"])
+        self.assertEqual(clock.delays, [])
+
     def test_no_timer_preserves_pending_state(self):
         result,clock,saved=self.execute([{}],sleep=None)
         self.assertEqual(result["state"],"PENDING_CI")

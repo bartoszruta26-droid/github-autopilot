@@ -112,6 +112,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             return 0,"WAIT_WINDOW_END"
         return max(0,min(result["remainingSeconds"],wait_left)-reserve_seconds),result["state"]
 
+    def next_instant(delay):
+        now=_instant(state["budget"]["lastObservedAt"])
+        try:
+            return (now+timedelta(seconds=delay)).isoformat()
+        except OverflowError:
+            return None
+
     def pending(reason,next_at=None):
         return save("PENDING_CI",reason,"RECHECK_CI",next_at if next_at is not None else state["nextCheckAt"])
 
@@ -120,8 +127,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         if state["pendingRetryAfterSeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
             # The first valid observation after receipt is conservative: never
             # derive a deadline from a timestamp preceding the rate-limit response.
-            next_at=(_instant(state["budget"]["lastObservedAt"])+timedelta(
-                seconds=state["pendingRetryAfterSeconds"])).isoformat()
+            next_at=next_instant(state["pendingRetryAfterSeconds"])
+            if next_at is None:
+                # The embargo is real. Preserve its duration; no earlier
+                # absolute check can faithfully represent it.
+                return pending("RETRY_AFTER_OUTSIDE_CALENDAR")
             state["pendingRetryAfterSeconds"]=0
             save("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
         if not seconds:
@@ -233,7 +243,9 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         available,why=remaining()
         if not available:
             return pending(why)
-        next_at=(_instant(state["budget"]["lastObservedAt"])+timedelta(seconds=delay)).isoformat()
+        next_at=next_instant(delay)
+        if next_at is None:
+            return pending("INSUFFICIENT_WAIT_BUDGET")
         if state["checks"]>=max_checks:
             return pending("CHECK_LIMIT",next_at)
         if sleep is None:
