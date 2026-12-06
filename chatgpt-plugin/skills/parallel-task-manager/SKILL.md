@@ -28,3 +28,7 @@ The local reference can persist an explicitly authorized branch admission window
 
 ## Interactive stability override
 Follow INTERACTIVE-LIVENESS-V1 in the canonical host execution contract. Default to one external call in flight in interactive Chat. Enable concurrency only with observed independent result delivery, isolation and status emission. On ambiguous transport or interrupted execution, reconcile the outstanding effect before sequential fallback; never replay an uncertain write. Report each wait intent, actual wait observation and result independently.
+
+
+## Evidence-consistent diagnostics (AP-035/059)
+The local wait graph and verifiedResults count use the same retained evidence and independent verifier predicate as claim admission. A malformed or absent receipt, wrong scope, same-worker verifier or bare DONE label must not unlock dependent work or receive verified credit. The raw states count still reflects stored labels, not acceptance. Diagnostics are scoped, advisory, local-only and do not authenticate host evidence or resolve remote conflicts automatically. The interactive stability override and canonical single queue remain mandatory.
