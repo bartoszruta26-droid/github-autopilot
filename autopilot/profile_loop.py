@@ -240,6 +240,9 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
             raise ValueError("Development pass boundary exceeds checkpoint range")
         config["stop_before_pass"] = stop_before
     last_clock = _instant(initial["timeBudget"]["lastObservedAt"])
+    initial_clock = _instant(first) if first is not None else None
+    checkpoint_gap = (int((initial_clock-last_clock).total_seconds())
+                      if initial_clock is not None and initial_clock >= last_clock else None)
     verified = []
     steps = batches = completed_cycles = 0
     last = None
@@ -248,7 +251,14 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
         return {**(last or {}),"status":status,"nextAction":next_action,
                 "steps":steps,"batches":batches,"verifiedTaskIds":list(verified),
                 "developmentPassLimit":development_passes,"stopBeforePass":stop_before,
-                "repeatPassCycles":repeat_pass_cycles,"completedPassCycles":completed_cycles}
+                "repeatPassCycles":repeat_pass_cycles,"completedPassCycles":completed_cycles,
+                "checkpointObservationGapSeconds":checkpoint_gap}
+
+    def initial_gap_detail(detail):
+        if batches==0 and checkpoint_gap is not None and checkpoint_gap>=30:
+            return (detail+"; checkpointObservationGap="+str(checkpoint_gap)
+                    +"s; cause=UNKNOWN; no restart or stall proof")
+        return detail
 
     def checked_clock():
         nonlocal last_clock
@@ -288,7 +298,7 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
                     _check_state_location(worktree,path.parent,expected_identity=identity)
                     save_checkpoint_file(updated,path,expected_revision=revision)
             if report is not None:
-                report("BLOCKED","Command time gate: "+state,
+                report("BLOCKED",initial_gap_detail("Command time gate: "+state),
                        None if state in ("OBSERVE_CLOCK","CLOCK_REGRESSED") else now)
             return result(state if state!="DRAIN" else "TIME_DRAIN","RESUME_CHECKPOINT")
         last_clock = _instant(now)
@@ -296,11 +306,11 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
             hold = observe_retry_after(before["retryAfter"],now)
             if hold is not None:
                 if report is not None:
-                    report("WAIT","Command provider gate: "+hold,now)
+                    report("WAIT",initial_gap_detail("Command provider gate: "+hold),now)
                 return result("PENDING",hold)
         if report is not None:
-            report("PLAN","Command batch "+str(batches+1)+
-                   "; original deadline="+original[-1],now)
+            report("PLAN",initial_gap_detail("Command batch "+str(batches+1)+
+                   "; original deadline="+original[-1]),now)
         # Recheck the same private namespace and command binding after reporting.
         if _private_scope(worktree,path,repository,expected_identity=identity)[0]!=before:
             return result("RECONCILE_REQUIRED","REVIEW_COMMAND_IDENTITY")

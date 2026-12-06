@@ -12,7 +12,8 @@ import sys
 
 from autopilot.checkpoint import advance_revision, load_checkpoint_file, save_checkpoint_file, _identity
 from autopilot.concurrency import exclusive_file_lock
-from autopilot.profile_runner import _private_scope, _profile_commit_message
+from autopilot.profile_runner import _private_scope, _profile_commit_message, emit_profile_status
+from autopilot.live_clock import observed_reporter
 from autopilot.runner import git, changes, stamp, verify_repo, _check_state_location, _nul_paths, _protected
 from autopilot.time_budget import observe_budget
 
@@ -87,13 +88,16 @@ def main(argv=None):
     parser.add_argument("--operation-key",required=True)
     parser.add_argument("--execute",action="store_true",help="Confirm independent provenance review and authorize recovery")
     args=parser.parse_args(argv)
+    report=observed_reporter(emit_profile_status)
     try:
+        report("PLAN","Initialize local profile reconciliation",stamp())
         result=recover_profile_commit(args.worktree,args.repo,args.checkpoint,
             expected_commit=args.expected_commit,expected_operation_key=args.operation_key,
             observed_at=stamp(),authorized=args.execute)
     except (OSError,ValueError,RuntimeError) as exc:
-        print("Recovery not confirmed: "+type(exc).__name__,file=sys.stderr)
+        report("ERR","Recovery not confirmed: "+type(exc).__name__+"; retain prior state",stamp())
         return 2
+    report("OK","Observed reconciliation: "+result["action"]+"; no new task acceptance",stamp())
     print(json.dumps(result,sort_keys=True,allow_nan=False))
     return 0
 
