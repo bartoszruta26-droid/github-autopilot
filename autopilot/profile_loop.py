@@ -16,6 +16,7 @@ from autopilot.runner import git, changes, stamp, _check_state_location
 from autopilot.time_budget import (_instant, observe_budget, observe_retry_after,
                                    validate_retry_history, DEFAULT_COMMIT_SECONDS)
 from autopilot.operation_profiler import OperationProfiler
+from autopilot.live_clock import observed_reporter
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
 _TERMINAL = {"COMPLETE", "TIME_END", "TIME_DRAIN", "PASS_LIMIT"}
@@ -105,6 +106,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
             or later_commits is not None and (type(later_commits) is not int or not 1<=later_commits<=10000)
             or not callable(clock) or (profiler is not None and not isinstance(profiler,OperationProfiler))):
         raise ValueError("Invalid continuation policy")
+    report = observed_reporter(report)
     def measure(operation):
         return profiler.measure('local',operation) if profiler is not None else nullcontext()
     def measured_report(status,detail,when):
@@ -212,6 +214,7 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
             or development_passes is not None and (type(development_passes) is not int
                                                    or not 1 <= development_passes <= 10000)):
         raise ValueError("Invalid command continuation policy")
+    report = observed_reporter(report)
     first = clock()
     worktree, path = Path(worktree).resolve(), Path(path).absolute()
     identity = _check_state_location(worktree,path.parent)

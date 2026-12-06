@@ -264,3 +264,40 @@ class WaitCadenceAndBudgetTests(unittest.TestCase):
         self.assertIsNone(self.heartbeat("2026-12-05T10:04:39Z",
             last_emitted_at="2026-12-05T10:04:30Z",
             last_observed_at="2026-12-05T10:04:30Z")["marker"])
+
+
+class ObservedReporterTests(unittest.TestCase):
+    def test_gap_is_observation_not_stall_or_delivery_claim(self):
+        from autopilot.live_clock import observed_reporter
+        events=[]
+        def report(*event):
+            events.append(event)
+            return True
+        wrapped=observed_reporter(report)
+        self.assertIs(observed_reporter(wrapped),wrapped)
+        self.assertIsNone(observed_reporter(None))
+        self.assertTrue(wrapped("PLAN","start","2026-12-05T10:00:00Z"))
+        wrapped("WAIT","missing observation",None)
+        wrapped("WAIT","older observation","2026-12-05T09:59:59Z")
+        wrapped("OK","returned","2026-12-05T10:01:05Z")
+        wrapped("OK","next","2026-12-05T10:01:06Z")
+        self.assertIsNone(events[1][2])
+        self.assertIn("REGRESSED_OR_OLDER",events[2][1])
+        self.assertIn("reportObservationGap=65s; cause=UNKNOWN; stallUnconfirmed",events[3][1])
+        self.assertNotIn("reportObservationGap",events[4][1])
+        self.assertEqual(events[3][2],"2026-12-05T10:01:05Z")
+
+    def test_explicit_gap_threshold_and_callback_failure_preserved(self):
+        from autopilot.live_clock import ObservedReporter
+        calls=[]
+        def report(*event):
+            calls.append(event)
+            raise OSError("report unavailable")
+        wrapped=ObservedReporter(report,gap_seconds=10)
+        for seconds in ("00","10"):
+            with self.assertRaisesRegex(OSError,"report unavailable"):
+                wrapped("WAIT","observed","2026-12-05T10:00:"+seconds+"Z")
+        self.assertIn("reportObservationGap=10s",calls[-1][1])
+        for invalid in (False,0,None,1.5):
+            with self.assertRaises(ValueError):
+                ObservedReporter(report,gap_seconds=invalid)
