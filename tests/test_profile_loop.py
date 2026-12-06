@@ -441,3 +441,37 @@ class ProfileLoopTests(unittest.TestCase):
             self.assertIsNotNone(when)
         self.assertEqual(load_checkpoint_file(self.path)["timeBudget"]["deadlineAt"],
                          "2026-12-05T12:32:00+00:00")
+
+
+    def test_command_reports_saved_checkpoint_observation_gap_without_reset(self):
+        from autopilot.profile_loop import run_profile_command
+        events=[]
+        with patch("autopilot.profile_runner.invoke") as invoked:
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=lambda:"2026-12-05T12:01:05Z",execute=False,
+                report=lambda *args:events.append(args),max_steps=1)
+            invoked.assert_not_called()
+        self.assertEqual(result["status"],"PLAN_ONLY")
+        self.assertEqual(result["checkpointObservationGapSeconds"],65)
+        gaps=[row for row in events if "checkpointObservationGap=" in row[1]]
+        self.assertEqual(len(gaps),1)
+        self.assertIn("checkpointObservationGap=65s; cause=UNKNOWN; no restart or stall proof",gaps[0][1])
+        self.assertEqual(load_checkpoint_file(self.path)["timeBudget"]["deadlineAt"],
+                         "2026-12-05T12:32:00+00:00")
+
+    def test_checkpoint_gap_is_unknown_for_missing_or_regressed_clock(self):
+        from autopilot.profile_loop import run_profile_command
+        for now,status,gap in ((None,"OBSERVE_CLOCK",None),
+                               ("2026-12-05T11:59:59Z","CLOCK_REGRESSED",None),
+                               ("2026-12-05T12:32:00Z","TIME_END",1920)):
+            with self.subTest(now=now),patch("autopilot.profile_runner.invoke") as invoked:
+                events=[]
+                result=run_profile_command(self.wt,"o/r",self.path,
+                    roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                    clock=lambda:now,execute=True,report=lambda *args:events.append(args))
+                self.assertEqual(result["status"],status)
+                self.assertEqual(result["checkpointObservationGapSeconds"],gap)
+                self.assertEqual(any("checkpointObservationGap=" in row[1] for row in events),
+                                 gap is not None)
+                invoked.assert_not_called()
