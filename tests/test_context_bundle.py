@@ -75,7 +75,9 @@ class CachedContextTests(unittest.TestCase):
     def test_required_absence_never_becomes_ready(self):
         result = self.load(fetch=lambda repo,head,path: None)
         self.assertFalse(result["ready"])
-        self.assertEqual(result["fetchCalls"],2)
+        self.assertEqual(result["fetchCalls"],1)
+        self.assertEqual(result["deferredPaths"],["b"])
+        self.assertEqual(result["missing"],["a","b"])
 
     def test_wrong_source_cannot_pollute_cache(self):
         with self.assertRaises(ValueError):
@@ -125,3 +127,40 @@ class CachedContextTests(unittest.TestCase):
         self.assertTrue(result["ready"])
         self.assertEqual([x["path"] for x in result["sources"]], ["a", "b"])
         self.assertEqual(result["fetchCalls"], 2)
+
+
+    def test_required_sources_precede_optional_even_in_reordered_plan(self):
+        p = plan()
+        p["selected"].reverse()
+        def fetch(repo, head, path):
+            self.calls.append(path)
+            return None if path == "a" else observation(path)
+        result = self.load(p, fetch=fetch)
+        self.assertEqual(self.calls, ["a"])
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["deferredPaths"], ["b"])
+        self.assertEqual(result["payloadBytes"], 0)
+
+    def test_required_failure_defers_optional_cache_without_claiming_reuse(self):
+        self.cache.put("owner/repo", SHA, "b", data=DATA, blob_sha=git_blob_sha(DATA),
+                       observed_size=3, complete=True, regular=True, scope_id="session",
+                       authorized=True)
+        result = self.load(fetch=lambda *args: None)
+        self.assertEqual((result["cacheHits"], result["fetchCalls"]), (0, 1))
+        self.assertEqual(result["deferredPaths"], ["b"])
+        self.assertFalse(result["ready"])
+
+    def test_all_selected_paths_authorized_before_first_fetch(self):
+        from autopilot.immutable_cache import ImmutableReadCache
+        cache = ImmutableReadCache(scope_id="session", repository="owner/repo",
+                                   prefixes=("a",))
+        with self.assertRaises(PermissionError):
+            self.load(cache=cache)
+        self.assertEqual(self.calls, [])
+
+    def test_invalid_budget_rejected_even_when_required_observation_missing(self):
+        for invalid in (-1, True, None, "6"):
+            p = plan()
+            p["budgetBytes"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                build_context_bundle(p, [], authorized=True)

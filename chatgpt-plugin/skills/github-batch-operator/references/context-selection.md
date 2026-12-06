@@ -17,3 +17,6 @@ Metadane tego samego repozytorium i aktualnego commitu nie mogą wskazywać poto
 
 
 LIVENESS-RECOVERY-V2: stosuj kanoniczny kontrakt host-execution-contract.md. Odroczenie opcjonalnych integracji, kontrolowane odzyskiwanie DIRECT_GITHUB, izolacja awarii i prywatny skrót nie zastępują aktualnych uprawnień, niezależnej weryfikacji ani pełnego checkpointu. W lokalnym runnerze obserwuj faktyczne oczekiwanie; w Chat brak sterowania nie daje niezależnego timera.
+
+
+CONTEXT-REQUIRED-FIRST-V1: w lokalnym load_context_bundle sprawdź zakres wszystkich wybranych ścieżek przed pierwszym odczytem. Odczytaj źródła wymagane przed opcjonalnymi niezależnie od kolejności przekazanej listy. Gdy brakuje wymaganego źródła, nie wykonuj zbędnych odczytów opcjonalnych ani nie deklaruj ich ponownego użycia; raportuj deferredPaths oddzielnie od missing (nieobecne w paczce, nie dowód zdalnego braku). Zachowaj dokładną tożsamość blobów, liczniki faktycznych wywołań callbacku i bramkę gotowości. Brak gotowości nie uchyla walidacji budżetu. Nie utożsamiaj oszczędności w teście lokalnym z pomiarem hosta ChatGPT.
