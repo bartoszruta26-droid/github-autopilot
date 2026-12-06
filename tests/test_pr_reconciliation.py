@@ -67,3 +67,67 @@ class PRReconciliationTests(unittest.TestCase):
         main=snapshot("c","f",[])
         rows={r["path"]:r["state"] for r in self.classify(base,candidate,main)["changes"]}
         self.assertEqual(rows,{".env":"REVIEW_PROTECTED","src/a.py":"UNIQUE"})
+
+
+class ActualGitTreeReconciliationTests(unittest.TestCase):
+    def test_divergent_real_git_trees_and_no_repository_mutation(self):
+        import os
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        from autopilot.pr_reconciliation import classify_changes
+        env={k:v for k,v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=os.devnull)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            def git(*args):
+                return subprocess.run(["git",*args],cwd=root,env=env,check=True,
+                    capture_output=True,timeout=15).stdout
+            def commit(label):
+                git("add","-A")
+                git("commit","-qm",label)
+                return git("rev-parse","HEAD").decode().strip()
+            def write(path,data):
+                target=root/path
+                target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_text(data,encoding="utf-8")
+            def tree(commit_sha):
+                entries=[]
+                raw=git("ls-tree","-r","-t","-z",commit_sha)
+                for record in raw.split(b"\x00"):
+                    if not record:
+                        continue
+                    meta,path=record.split(b"\t",1)
+                    mode,kind,sha=meta.decode("ascii").split()
+                    entries.append({"path":path.decode("utf-8"),"mode":mode,
+                                    "type":kind,"sha":sha})
+                return {"repository":"fixture/recovery","commitSha":commit_sha,
+                        "treeSha":git("rev-parse",commit_sha+"^{tree}").decode().strip(),
+                        "truncated":False,"entries":entries}
+            git("init","-q")
+            git("config","user.name","Synthetic fixture")
+            git("config","user.email","fixture@example.invalid")
+            git("config","commit.gpgsign","false")
+            for path in ("same","conflict","delete"):
+                write(path,"base")
+            base=commit("base")
+            git("checkout","-qb","candidate")
+            write("same","shared")
+            write("conflict","candidate")
+            write("nested/item.py","unique")
+            (root/"delete").unlink()
+            candidate=commit("candidate")
+            git("checkout","-qb","reviewed",base)
+            write("same","shared")
+            write("conflict","main")
+            write("main-only","retained")
+            main=commit("main")
+            before=git("status","--porcelain")
+            report=classify_changes(tree(base),tree(candidate),tree(main),authorized=True)
+            self.assertEqual({row["path"]:row["state"] for row in report["changes"]},
+                {"same":"ALREADY_INTEGRATED","conflict":"CONFLICT",
+                 "nested/item.py":"UNIQUE","delete":"REVIEW_DELETE"})
+            self.assertEqual(report["mainTree"],tree(main)["treeSha"])
+            self.assertEqual(git("rev-parse","HEAD").decode().strip(),main)
+            self.assertEqual(git("status","--porcelain"),before)
+            self.assertFalse(report["mergeAuthorized"])
