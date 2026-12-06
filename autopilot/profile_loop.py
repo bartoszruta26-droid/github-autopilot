@@ -11,7 +11,7 @@ from autopilot.checkpoint import (advance_revision, load_checkpoint_file,
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
 from autopilot.runner import git, changes, stamp, _check_state_location
-from autopilot.time_budget import observe_budget, observe_retry_after
+from autopilot.time_budget import _instant, observe_budget, observe_retry_after
 from autopilot.operation_profiler import OperationProfiler
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
@@ -87,7 +87,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
                      execute=False, verify_effect=None, verification_authorized=False,
                      max_steps=576, versions=4, works=12, tasks=12, commits=8,
                      later_commits=None, commit_seconds=180, clock=stamp, report=None,
-                     profiler=None):
+                     profiler=None, expected_state_identity=None):
     """Continue safe units and pass transitions until an observed boundary.
 
     verify_effect receives a private copy of the exact checkpoint and selected
@@ -110,7 +110,8 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
             profiler.local_emission()
     reporter=measured_report if report is not None else None
     worktree, path = Path(worktree).resolve(), Path(path).absolute()
-    identity = _check_state_location(worktree,path.parent)
+    identity = _check_state_location(worktree,path.parent,
+                                     expected_identity=expected_state_identity)
     if identity is None:
         raise ValueError("Expected existing private checkpoint directory")
     verified=[]
@@ -184,3 +185,99 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
     return {"status":"STEP_LIMIT","nextAction":"RESUME_CHECKPOINT",
             "steps":max_steps,"verifiedTaskIds":verified,"lastDecision":last,
             "localMeasurements":profiler.summary() if profiler is not None else None}
+
+
+def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
+                        max_batches=10000, **options):
+    """Repeat the same authorized local command at bounded STEP_LIMIT boundaries.
+
+    Reuse the original private checkpoint, deadline, options and callbacks.
+    Never launch a new process or chat turn, replay PENDING, or reset attempts.
+    A fresh clock and durable semantic progress are required for every reentry.
+    """
+    if (not callable(clock) or (report is not None and not callable(report))
+            or type(max_batches) is not int or not 1 <= max_batches <= 10000
+            or "expected_state_identity" in options):
+        raise ValueError("Invalid command continuation policy")
+    first = clock()
+    worktree, path = Path(worktree).resolve(), Path(path).absolute()
+    identity = _check_state_location(worktree,path.parent)
+    if identity is None:
+        raise ValueError("Expected existing private checkpoint directory")
+    initial, _ = _private_scope(worktree,path,repository,expected_identity=identity)
+    def binding(cp):
+        return (cp["repository"],cp["branch"],cp.get("sessionId"),
+                cp["timeBudget"]["startedAt"],cp["timeBudget"]["deadlineAt"])
+    original = binding(initial)
+    # Copy only declarative inputs; callbacks retain their explicit authority.
+    config = dict(options)
+    for key in ("roadmap","repair_ids"):
+        if key in config:
+            config[key] = deepcopy(config[key])
+    last_clock = _instant(initial["timeBudget"]["lastObservedAt"])
+    verified = []
+    steps = batches = 0
+    last = None
+
+    def result(status, next_action):
+        return {**(last or {}),"status":status,"nextAction":next_action,
+                "steps":steps,"batches":batches,"verifiedTaskIds":list(verified)}
+
+    def checked_clock():
+        nonlocal last_clock
+        now = clock()
+        if now is not None:
+            current = _instant(now)
+            if current < last_clock:
+                raise ValueError("Command clock regressed; reconcile checkpoint")
+            last_clock = current
+        return now
+
+    def progress(cp):
+        return ({t["id"] for t in cp["tasks"] if t["state"]=="DONE"},
+                cp.get("profilePass"))
+
+    while batches < max_batches:
+        before, _ = _private_scope(worktree,path,repository,expected_identity=identity)
+        if binding(before)!=original:
+            return result("RECONCILE_REQUIRED","REVIEW_COMMAND_IDENTITY")
+        now = first if batches==0 else clock()
+        observed = observe_budget(before["timeBudget"],now,reserve_seconds=10)
+        state = observed["state"]
+        if now is not None and _instant(now)<last_clock:
+            state = "CLOCK_REGRESSED"
+        if state!="RUNNING":
+            if report is not None:
+                report("BLOCKED","Command time gate: "+state,
+                       None if state in ("OBSERVE_CLOCK","CLOCK_REGRESSED") else now)
+            return result(state if state!="DRAIN" else "TIME_DRAIN","RESUME_CHECKPOINT")
+        last_clock = _instant(now)
+        if "retryAfter" in before:
+            hold = observe_retry_after(before["retryAfter"],now)
+            if hold is not None:
+                if report is not None:
+                    report("WAIT","Command provider gate: "+hold,now)
+                return result("PENDING",hold)
+        if report is not None:
+            report("PLAN","Command batch "+str(batches+1)+
+                   "; original deadline="+original[-1],now)
+        # Recheck the same private namespace and command binding after reporting.
+        if _private_scope(worktree,path,repository,expected_identity=identity)[0]!=before:
+            return result("RECONCILE_REQUIRED","REVIEW_COMMAND_IDENTITY")
+        last = run_profile_loop(worktree,repository,path,clock=checked_clock,
+                     report=report,expected_state_identity=identity,**config)
+        batches += 1
+        steps += last["steps"]
+        for task in last["verifiedTaskIds"]:
+            if task not in verified:
+                verified.append(task)
+        after, _ = _private_scope(worktree,path,repository,expected_identity=identity)
+        if binding(after)!=original:
+            return result("RECONCILE_REQUIRED","REVIEW_COMMAND_IDENTITY")
+        if last["status"]!="STEP_LIMIT":
+            return result(last["status"],last.get("nextAction"))
+        # A revision alone may be a repeated clock write, not useful progress.
+        if (after.get("checkpointRevision",0)<=before.get("checkpointRevision",0)
+                or progress(after)==progress(before)):
+            return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
+    return result("BATCH_LIMIT","RESUME_CHECKPOINT")
