@@ -110,3 +110,17 @@ class ResamplerEvidenceTests(unittest.TestCase):
                     {**good,"amplitudes":{**good["amplitudes"],key:value}},strict=True)
         with self.assertRaises(ValueError):
             spectral_contract("upsample192",{**good,"sampleRate":192000.0},strict=True)
+
+    def test_benchmark_rejects_output_that_only_passes_gross_gate(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from autopilot.audio_resampler_compare import benchmark
+        # Independently synthesize a downsampled signal with the correct
+        # passband and an alias above the historical strict ceiling .005.
+        samples=array("f",(.3*math.sin(2*math.pi*1000*i/16000)
+                         +.006*math.sin(2*math.pi*4000*i/16000)
+                         for i in range(16000)))
+        with patch("autopilot.audio_resampler_compare.subprocess.run",
+                   return_value=SimpleNamespace(stdout=encode(samples))):
+            with self.assertRaisesRegex(RuntimeError,"Strict synthetic spectral regression"):
+                benchmark("fixture-ffmpeg","downsample16",1)
