@@ -38,3 +38,6 @@ DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyś
 
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: w każdym nowym przebiegu rozwojowym wybieraj jedną najwcześniejszą niedokończoną wersję roadmapy. Nie przechodź do następnej, dopóki bieżąca zawiera niezweryfikowane zadania; wyczerpanie okna 12 prac lub 12 zadań na pracę oznacza następny przebieg tej samej wersji. Po potwierdzeniu wszystkich zadań DONE przejdź w kolejnym przebiegu do następnej wersji. Do 12 merytorycznych commitów na zadanie w każdym przebiegu, cel czterech przebiegów, dalsze do pierwotnego deadline. Pierwszy przebieg naprawczy i jego konieczne zależności pozostają nadrzędne. Zachowuj istniejące okna i jawne limity; blokada nie oznacza ukończenia.
+
+
+CHECKPOINT-OBSERVATION-GAP-V1: w lokalnym profile_command porównaj pierwszy faktyczny odczyt czasu z zapisanym lastObservedAt checkpointu. Raportuj checkpointObservationGapSeconds, a przy ≥30 s oznacz cause=UNKNOWN. To różnica zaobserwowanych znaczników ściennych, nie czas pracy, dowód restartu, pauzy ani zawieszenia. Brak lub regres zegara daje null i zwykłą bramkę OBSERVE_CLOCK/CLOCK_REGRESSED. Nie resetuj terminu, prób ani checkpointu, nie uruchamiaj po TIME_END.
