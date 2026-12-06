@@ -147,3 +147,23 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
     return {"complete":not missing,"verifiedRequestIds":sorted(verified),
             "missingPaths":missing,"deferredRequestIds":deferred_ids,
             "allRequestedComplete":not missing and not deferred_ids}
+
+
+def partition_read_plan(plan, *, max_batch=20, authorized=False):
+    """Group only selected immutable reads into bounded advisory partitions.
+
+    Reuse the canonical inventory validator; cached or deferred items are
+    never added to selected remote work. No dispatch, readback or host batching
+    is performed and no provider-call savings are inferred.
+    """
+    from copy import deepcopy
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current authorization required")
+    if not authorized:
+        raise PermissionError("Read partition not authorized")
+    if type(max_batch) is not int or not 1<=max_batch<=100:
+        raise ValueError("Invalid bounded read partition size")
+    # Empty observations validate inventory without claiming any remote effect.
+    reconcile_reads(plan,[],authorized=True)
+    reads=plan["reads"]
+    return [deepcopy(reads[i:i+max_batch]) for i in range(0,len(reads),max_batch)]
