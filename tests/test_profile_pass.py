@@ -194,13 +194,13 @@ class ProfilePassTests(unittest.TestCase):
         self.assertEqual(result["selectedTaskIds"],["a"])
 
 
-    def test_four_pass_capacity_is_per_version_not_completed_work(self):
+    def test_single_pass_capacity_is_per_window_not_completed_work(self):
         rows=[task("a"),task("b"),task("c")]
         roadmap=[("1","w","a"),("1","w","b"),("2","w","c")]
         first=self.pick(rows,roadmap)
-        self.assertEqual(first["versionTargets"],[{"version":"1","targetPasses":4,
+        self.assertEqual(first["versionTargets"],[{"version":"1","targetPasses":1,
             "worksPerPass":12,"tasksPerWork":12,"commitsPerTask":12,
-            "targetWorkSlots":48,"targetTaskSlots":576,"targetCommitSlots":6912,
+            "targetWorkSlots":12,"targetTaskSlots":144,"targetCommitSlots":1728,
             "remainingTasks":2}])
         rows[0]=task("a","DONE")
         rows[1]=task("b","DONE")
@@ -213,6 +213,6 @@ class ProfilePassTests(unittest.TestCase):
 
     def test_capacity_respects_explicit_bounds_and_does_not_invent_tasks(self):
         first=self.pick([task("a")],[("1","w","a")],works=2,tasks=3,commits=5)
-        self.assertEqual(first["versionTargets"][0]["targetCommitSlots"],120)
+        self.assertEqual(first["versionTargets"][0]["targetCommitSlots"],30)
         self.assertEqual(first["selectedTaskIds"],["a"])
         self.assertEqual(self.pick([task("a","DONE")],[("1","w","a")])["versionTargets"],[])

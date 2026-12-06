@@ -58,7 +58,8 @@ def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at
     if (stop_before_pass is not None and number >= stop_before_pass
             and decision["action"] in {"EXECUTE", "NEXT_PASS", "REVIEW_BATCH_BLOCKERS"}):
         return {**decision, "action": "PASS_LIMIT", "terminal": True,
-                "selectedTaskIds": [], "nextPassNumber": None,
+                "selectedTaskIds": [], "taskId": None, "nextPassNumber": None,
+                "versionTargets": [], "passWindow": window,
                 "commitTimeoutSeconds": 0}
     if decision["action"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED", "OBSERVE_HEAD", "RECONCILE_HEAD"}:
         return decision
