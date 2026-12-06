@@ -255,11 +255,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             available,why=remaining()
             if not available:
                 return pending(why)
-            if read_ref(min(30,available))!=(expected_head,expected_tree):
-                return save("STALE","REF_CHANGED","RECONCILE_REF")
+            snapshot=read_ref(min(30,available))
             available,why=remaining()
             if not available:
                 return pending(why)
+            if snapshot!=(expected_head,expected_tree):
+                return save("STALE","REF_CHANGED","RECONCILE_REF")
             observations=observe(min(30,available))
             if not isinstance(observations,dict):
                 raise ValueError("Invalid CI observations")
@@ -275,11 +276,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             available,why=remaining()
             if not available:
                 return pending(why)
-            if read_ref(min(30,available))!=(expected_head,expected_tree):
-                return save("STALE","REF_CHANGED","RECONCILE_REF")
+            snapshot=read_ref(min(30,available))
             available,why=remaining()
             if not available:
                 return pending(why)
+            if snapshot!=(expected_head,expected_tree):
+                return save("STALE","REF_CHANGED","RECONCILE_REF")
             state["consecutiveObservationFailures"]=0
             if result["allRequiredPassed"]:
                 return save("CI_PASS","ALL_REQUIRED_PASSED","VERIFY_ACCEPTANCE")
