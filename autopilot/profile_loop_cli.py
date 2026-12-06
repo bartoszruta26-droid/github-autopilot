@@ -7,6 +7,7 @@ import sys
 from autopilot.checkpoint import _unique_json_object, _reject_json_constant, _finite_json_float
 from autopilot.local_worker import run_local_worker
 from autopilot.operation_profiler import OperationProfiler
+from autopilot.live_clock import observed_reporter
 from autopilot.profile_loop import run_profile_loop, run_profile_command
 from autopilot.profile_pass import DEFAULT_BATCH_STEPS
 from autopilot.profile_runner import _read_roadmap, emit_profile_status
@@ -80,8 +81,9 @@ def main(argv=None):
     repeat.add_argument("--single-batch",dest="repeat_until_deadline",action="store_false",default=None,
                         help="Explicitly stop at a single bounded batch")
     args=parser.parse_args(argv)
+    report=observed_reporter(emit_profile_status)
     try:
-        emit_profile_status("PLAN","Initialize local profile command",stamp())
+        report("PLAN","Initialize local profile command",stamp())
         if args.verify_executable is not None and not args.execute:
             raise ValueError("Explicit execution is required for a verifier")
         cfg=_read_roadmap(args.roadmap)
@@ -103,10 +105,10 @@ def main(argv=None):
             verify_effect=verifier,verification_authorized=verifier is not None,
             max_steps=args.max_steps,versions=args.versions,works=args.works,
             tasks=args.tasks,commits=args.commits,later_commits=args.later_commits,
-            commit_seconds=args.commit_seconds,report=emit_profile_status,
+            commit_seconds=args.commit_seconds,report=report,
             profiler=OperationProfiler(),**command_options)
     except (OSError,ValueError,RuntimeError) as exc:
-        emit_profile_status("ERR","Local loop stopped: "+type(exc).__name__+
+        report("ERR","Local loop stopped: "+type(exc).__name__+
                             "; reconcile private checkpoint",stamp())
         return 2
     print(json.dumps(result,ensure_ascii=False,allow_nan=False,sort_keys=True))
