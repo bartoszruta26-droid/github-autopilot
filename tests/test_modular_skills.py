@@ -169,3 +169,17 @@ class ModularSkillTests(unittest.TestCase):
                 self.assertIn("bez zmiany pierwotnego deadline", content)
                 self.assertNotIn("Cztery przebiegi to cel planowania", content)
                 self.assertNotIn("cel czterech przebiegów, dalsze", content)
+
+    def test_canonical_profile_and_user_instructions_have_no_stale_four_pass_goal(self):
+        paths = (
+            ROOT / "CUSTOM_INSTRUCTIONS.md",
+            SKILLS / "github-batch-operator" / "SKILL.md",
+            SKILLS / "github-batch-operator" / "references" / "default-profile.md",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                content = path.read_text(encoding="utf-8")
+                self.assertIn("CYCLIC-PASS-5-V1", content)
+                self.assertIn("bez zmiany pierwotnego deadline", content)
+                self.assertNotIn("Cztery przebiegi to cel planowania", content)
+                self.assertNotIn("cel czterech przebiegów, dalsze", content)
