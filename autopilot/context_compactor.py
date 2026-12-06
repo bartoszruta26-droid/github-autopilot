@@ -6,7 +6,7 @@ import json
 
 from autopilot.checkpoint import validate_checkpoint, plan_resume, requires_verification
 from autopilot.bootstrap import immutable_read_key, validate_branch_name
-from autopilot.time_budget import validate_budget
+from autopilot.time_budget import validate_budget, observe_budget
 
 
 def _digest(checkpoint):
@@ -15,7 +15,7 @@ def _digest(checkpoint):
 
 
 def compact_checkpoint(checkpoint, *, scope_id, authorized, observed_head=None,
-                       confirmed_operations=()):
+                       confirmed_operations=(), observed_at=None):
     """Preserve actionable records exactly, refer to all other records by digest.
 
     Keep the canonical private checkpoint intact. This is a private view, never
@@ -37,14 +37,24 @@ def compact_checkpoint(checkpoint, *, scope_id, authorized, observed_head=None,
     validate_branch_name(checkpoint["branch"])
     validate_budget(checkpoint["timeBudget"])
     decision = plan_resume(checkpoint, observed_head=observed_head,
-                           confirmed_operations=confirmed_operations)
+                           confirmed_operations=confirmed_operations,
+                           observed_at=observed_at)
+    profiled = "profilePass" in checkpoint
+    clock = (observe_budget(checkpoint["timeBudget"], observed_at)
+             if profiled or observed_at is not None else None)
+    if clock is not None and clock["state"] != "RUNNING":
+        decision = {"action": clock["state"], "taskId": None}
+    elif profiled and decision["action"] in {"EXECUTE", "VERIFY_EXISTING", "BLOCKED", "COMPLETE"}:
+        # The generic resume planner does not know the ordered roadmap,
+        # frozen membership or pass-specific caps. Require the full selector.
+        decision = {"action": "RESELECT_PROFILE", "taskId": None}
     selected = [task for task in checkpoint["tasks"]
                 if task["id"] == decision["taskId"] or task["state"] == "ACTIVE"
                 or requires_verification(task)]
     counts = Counter(task["state"] for task in checkpoint["tasks"])
     # The retained records include criteria, evidence, operationKey and attempts
     # without editing their contents. All omitted records remain in the source.
-    return {"schema": "PRIVATE-CONTEXT-V1", "scopeId": scope_id,
+    view = {"schema": "PRIVATE-CONTEXT-V1", "scopeId": scope_id,
             "checkpointDigest": _digest(checkpoint),
             "checkpointRevision": checkpoint.get("checkpointRevision", 0),
             "repository": checkpoint["repository"], "branch": checkpoint["branch"],
@@ -54,14 +64,20 @@ def compact_checkpoint(checkpoint, *, scope_id, authorized, observed_head=None,
             "retained": deepcopy(selected),
             "omittedCount": len(checkpoint["tasks"]) - len(selected),
             "fullCheckpointRequiredForWrite": True}
+    for key in ("profilePass", "retryAfter"):
+        if key in checkpoint:
+            view[key] = deepcopy(checkpoint[key])
+    if clock is not None:
+        view["clockObservation"] = clock
+    return view
 
 
 def verify_compact_context(view, checkpoint, *, scope_id, authorized,
-                           observed_head=None, confirmed_operations=()):
+                           observed_head=None, confirmed_operations=(), observed_at=None):
     """Rebuild from the complete current checkpoint before any continuation."""
     expected = compact_checkpoint(checkpoint, scope_id=scope_id,
         authorized=authorized, observed_head=observed_head,
-        confirmed_operations=confirmed_operations)
+        confirmed_operations=confirmed_operations, observed_at=observed_at)
     if view != expected:
         raise ValueError("Stale or changed compact context; reload full checkpoint")
     return deepcopy(expected["decision"])
