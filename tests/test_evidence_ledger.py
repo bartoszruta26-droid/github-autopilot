@@ -345,3 +345,20 @@ class CandidateHostAuditTests(unittest.TestCase):
                 self.audit(host(),**kw)
         with self.assertRaises(ValueError):
             self.audit("\n".join(host().splitlines()[:-1]))
+
+
+    def test_numeric_hotfix_versions_preserve_exact_host_evidence_identity(self):
+        for version in ("0.43.3-6.3","0.43.3-6.0","0.43.3-6.10"):
+            with self.subTest(version=version):
+                report=self.audit(self.record(version=version),candidate_version=version)
+                self.assertEqual(report["candidateVersion"],version)
+                self.assertEqual(report["counts"]["PASS"],1)
+                self.assertFalse(report["externallyVerified"])
+        with self.assertRaises(ValueError):
+            self.audit(self.record(version="0.43.3-6.2"),candidate_version="0.43.3-6.3")
+
+    def test_noncanonical_hotfix_candidate_versions_remain_invalid(self):
+        for version in ("0.43.3-6.03","0.43.3-06.3","0.43.3-6.",
+                        "0.43.3-6.rc","0.43.3-6.3+build","0.43.3-6.١"):
+            with self.subTest(version=version),self.assertRaises(ValueError):
+                self.audit(host(),candidate_version=version)
