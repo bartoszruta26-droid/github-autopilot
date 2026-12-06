@@ -89,11 +89,28 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
         stdin.write(prompt.encode("utf-8"))
         stdin.seek(0)
         emit("WAIT_INTENT",time.monotonic())
-        if time.monotonic() >= deadline:
+        # Admission can expire during the observer call, before any launch.
+        now = time.monotonic()
+        if now >= deadline:
+            try:
+                emit("ERR", now, errorCode="ADMISSION_EXPIRED",
+                     processState="NOT_STARTED", recoveryRequired=False)
+            except Exception:
+                pass
             raise TimeoutError("Local worker admission expired")
-        process = subprocess.Popen(command, cwd=cwd, stdin=stdin,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   bufsize=0, start_new_session=True)
+        try:
+            process = subprocess.Popen(command, cwd=cwd, stdin=stdin,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       bufsize=0, start_new_session=True)
+        except Exception:
+            # A failed launch call is not a returned process handle. Do not
+            # claim a worktree effect is absent or echo the exception payload.
+            try:
+                emit("ERR", time.monotonic(), errorCode="LAUNCH_FAILED",
+                     processState="LAUNCH_UNCONFIRMED", recoveryRequired=True)
+            except Exception:
+                pass
+            raise
         output = bytearray()
         sizes = {"stdout":0,"stderr":0}
         next_emission = start + interval_seconds
