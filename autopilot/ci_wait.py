@@ -44,6 +44,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             raise ValueError("Expected full source identity")
     validate_budget(budget)
     diagnose_required_workflows(expected_head,requirements=requirements,observations={})
+    # Keep the admitted workflow and job scope independent of caller callbacks.
+    requirements={key:tuple(names) for key,names in requirements.items()}
     if max_checks is None:
         max_checks=resume.get('maxChecks') if isinstance(resume,dict) else DEFAULT_MAX_CHECKS
     if type(max_checks) is not int or not 1<=max_checks<=DEFAULT_MAX_CHECKS:

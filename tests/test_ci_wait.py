@@ -305,3 +305,24 @@ class WaitTests(unittest.TestCase):
         result,_,_=self.execute([{}],sleep=lambda seconds:None,on_wait=events.append)
         self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
         self.assertEqual([e["status"] for e in events],["WAIT_INTENT"])
+
+    def test_callback_cannot_reduce_original_required_workflow_scope(self):
+        requirements={11:["unit"],12:["integration"]}
+        def observe(timeout):
+            requirements.pop(12,None)
+            return observation()
+        result,_,saved=self.execute([],requirements=requirements,
+            observe=observe,max_checks=1)
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["requirements"],[[11,["unit"]],[12,["integration"]]])
+        self.assertEqual(saved[-1],result)
+
+    def test_callback_cannot_reduce_original_required_job_scope(self):
+        requirements={11:["unit","integration"]}
+        def observe(timeout):
+            requirements[11].remove("integration")
+            return observation()
+        result,_,_=self.execute([],requirements=requirements,
+            observe=observe,max_checks=1)
+        self.assertEqual(result["state"],"PENDING_CI")
+        self.assertEqual(result["requirements"],[[11,["unit","integration"]]])

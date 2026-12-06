@@ -56,7 +56,9 @@ def validate_report(report, *, source_sha, digests, repeats, expected_schema=Non
     _require(type(report.get("differentialCasesPerBackend")) is int and
              report["differentialCasesPerBackend"]==sum(1 for _ in fixtures()),"differential coverage")
     if ffi:
-        _require(report.get("boundaryChecks")==dict.fromkeys(ARTIFACTS,11),"ABI coverage")
+        checks=report.get("boundaryChecks")
+        _require(isinstance(checks,dict) and set(checks)==ARTIFACTS and
+                 all(type(v) is int and v==11 for v in checks.values()),"ABI coverage")
         loads=report.get("initialLoadIncludingDigestNs")
         _require(isinstance(loads,dict) and set(loads)==ARTIFACTS and
                  all(type(v) is int and 0<v<=2**64-1 for v in loads.values()),"initial load")

@@ -15,6 +15,7 @@ from autopilot.concurrency import exclusive_file_lock
 from autopilot.github_ci_reader import GitHubCIReader
 from autopilot.github_get import GHGet
 from autopilot.runner import stamp, write_json, emit_ci_wait
+from autopilot.profile_runner import emit_profile_status
 from autopilot.time_budget import start_budget, validate_budget
 
 MAX_CHECKPOINT_BYTES=1024*1024
@@ -58,10 +59,11 @@ def _load(path):
 
 
 def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=False,
-                     clock=stamp, sleep=time.sleep, max_checks=None, on_wait=None):
+                     clock=stamp, sleep=time.sleep, max_checks=None, on_wait=None,
+                     started_at=None):
     if not isinstance(reader,GitHubCIReader) or type(resume) is not bool:
         raise ValueError("Explicit scoped reader and resume choice required")
-    if resume and minutes is not None:
+    if resume and (minutes is not None or started_at is not None):
         raise ValueError("Resume must preserve the original deadline")
     path=Path(state_dir).absolute()
     if path!=path.resolve():
@@ -88,7 +90,8 @@ def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=Fals
             if saved is not None:
                 raise ValueError("Existing checkpoint requires explicit resume or a new state directory")
             prior=None
-            budget=start_budget(clock(),minutes=32 if minutes is None else minutes)
+            budget=start_budget(clock() if started_at is None else started_at,
+                                minutes=32 if minutes is None else minutes)
 
         def persist(snapshot):
             record={"schema":"PUBLISHED-CI-1","scope":scope,"wait":snapshot}
@@ -126,11 +129,14 @@ def main():
     parser.add_argument("--minutes",type=int)
     parser.add_argument("--resume",action="store_true")
     args=parser.parse_args()
+    initial=stamp()
+    emit_profile_status("PLAN","Initialize published CI verification",initial)
     requirements=parse_requirements(args.require)
     transport=GHGet(repo=args.repo,ref=args.ref,executable=args.gh)
     reader=GitHubCIReader(repo=args.repo,ref=args.ref,requirements=requirements,event=args.event,get_json=transport)
     result=verify_published(reader,head=args.head,tree=args.tree,state_dir=args.state_dir,
-                            minutes=args.minutes,resume=args.resume,on_wait=emit_ci_wait)
+                            minutes=args.minutes,resume=args.resume,on_wait=emit_ci_wait,
+                            started_at=None if args.resume else initial)
     print(json.dumps(result,sort_keys=True,allow_nan=False))
     return 0 if result["state"]=="CI_PASS" else 2 if result["state"]=="PENDING_CI" else 1
 

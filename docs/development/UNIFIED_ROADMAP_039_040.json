@@ -528,7 +528,7 @@
           "id": "AP-135",
           "title": "Telemetria V6 i zgodność punktów wejścia",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "CLOCK-PREFIX-V2, rzeczywisty zegar lub TIME_UNKNOWN, VERBOSE/DEBUG 0–4, raport po commicie, unikalne liczniki, 32 min/180 s, trzy próby w Chat/Work/schedule/CLI; niedostępne środowiska jawnie NOT_RUN.",
           "depends": [
@@ -539,7 +539,15 @@
             "AP-010/083",
             "HOST-EXECUTION-CONTRACT-V6"
           ],
-          "targetVersion": "0.43.4"
+          "targetVersion": "0.43.4",
+          "candidateEvidence": [
+            "532d61204485df693a9c3a966d5ff0c3079d49fd"
+          ],
+          "remainingAcceptance": "Single-unit local CLI startup timestamp integrated; loop CLI reentry previously integrated in #264. Published CI CLI follow-up #274 still VERIFY at this snapshot; full Chat/Work/scheduled and level-specific acceptance remains open.",
+          "observedIntegration": {
+            "pr": 272,
+            "ciRun": 47627700308
+          }
         }
       ]
     },
@@ -588,7 +596,7 @@
           "id": "AP-136",
           "title": "CI-WAIT w podstawowym CLI i runnerze",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Jawny autoryzowany adapter read-only; exact SHA/tree/ref/workflow/job/run/attempt; WAIT_CI/PENDING_CI, 40 odczytów, 15/30/60 s, Retry-After i wspólny deadline; test brakującego workflow, stale SHA i limitów.",
           "depends": [
@@ -598,7 +606,15 @@
             "CI-WAIT-01/02/03/05/08",
             "runner.py:322–375"
           ],
-          "targetVersion": "0.43.5"
+          "targetVersion": "0.43.5",
+          "candidateEvidence": [
+            "e5cff808a46ff86bac83704e553a73ac0aad6a80"
+          ],
+          "remainingAcceptance": "Original workflow/job requirements frozen during CI observation; authenticated read-only smoke 47627976749 passed. Full integration into primary runner, host acceptance and recovery scenarios remain open.",
+          "observedIntegration": {
+            "pr": 273,
+            "ciRun": 47627976748
+          }
         },
         {
           "id": "AP-137",
@@ -651,9 +667,10 @@
           ],
           "targetVersion": "0.43.6",
           "candidateEvidence": [
-            "0462bb76354296749e12f34947edad08789e32fd"
+            "0462bb76354296749e12f34947edad08789e32fd",
+            "956ea08a1782f1daf8f8d1d162e5c75ea9d2f722"
           ],
-          "remainingAcceptance": "Historical inventory recovered; remaining PRs still need fresh reconciliation.",
+          "remainingAcceptance": "Historical PR #86, #124 and #149 closed as recovered/superseded after reconciliation. #274 is a new candidate, not historical debt. Fresh branch inventory and full historical acceptance remain open.",
           "observedIntegration": {
             "pr": 198,
             "ciRun": 47544638786
@@ -663,7 +680,7 @@
           "id": "AP-141",
           "title": "Odzyskanie historycznych zmian 0.39–0.40",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Uzgodnić trójstronne diff na świeżym main, chronić 0.43.3-1, zachować oba rodzice przy scalaniu gałęzi; odzyskać unikalne zmiany bez nieautoryzowanego merge main.",
           "depends": [
@@ -673,13 +690,18 @@
             "PR #124/#134 i zależności #113–133",
             "AP-026/028–041"
           ],
-          "targetVersion": "0.43.6"
+          "targetVersion": "0.43.6",
+          "candidateEvidence": [
+            "5a5825e63f33b076b5df09c28c2e0ac70a7f6a0b",
+            "319d4e58195bb1ca9e32bb7985389bb2763d0364"
+          ],
+          "remainingAcceptance": "Historical #124 closed as superseded; recovered scoped skill guidance and persistent embargo/artifact instructions integrated in #259/#260. Full historical criteria and host acceptance still open."
         },
         {
           "id": "AP-142",
           "title": "Odzyskanie niezintegrowanych zmian 0.41–0.44",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Sprawdzić blob/diff/test i deduplikację w aktualnym inwentarzu; zachować pozostałe kryteria natywne/CI/ONNX; nie powtarzać istniejących commitów.",
           "depends": [
@@ -689,13 +711,24 @@
             "PR #84–186, w tym #148/#152/#177/#180",
             "AP-097–123"
           ],
-          "targetVersion": "0.43.6"
+          "targetVersion": "0.43.6",
+          "candidateEvidence": [
+            "2661d13f6feabca2ab36304cfa1934c8031d0a5e",
+            "77c872b23184018dc844859692efeee3ca9904c2",
+            "bee7bf36583fc47fb42ab402dbc23b375a2f3a5a",
+            "733e8bb95f0e25b171556f3b84c54cd76f41392c"
+          ],
+          "remainingAcceptance": "Historical #86 and #149 closed as superseded; recovered Go fuzz workflow, historical evidence, exact ABI counts and strict spectral admission integrated. Full AP-097–123 acceptance, host throughput, GPU/NPU and production gates remain open.",
+          "observedIntegration": {
+            "pr": 271,
+            "ciRun": 47627351554
+          }
         },
         {
           "id": "AP-143",
           "title": "Kontrola regresji przy scalaniu starych gałęzi",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Pełna historia aktualnej bazy, zachowanie manifestów, skills, testów i workflow, V2/V6; exact tree i CI; ustawienia ochrony gałęzi tylko osobno autoryzowane.",
           "depends": [
@@ -707,7 +740,16 @@
             "AGENTS.md",
             "release-compatibility.yml"
           ],
-          "targetVersion": "0.43.6"
+          "targetVersion": "0.43.6",
+          "candidateEvidence": [
+            "2661d13f6feabca2ab36304cfa1934c8031d0a5e",
+            "733e8bb95f0e25b171556f3b84c54cd76f41392c"
+          ],
+          "remainingAcceptance": "Go workflow corruption regression and guarded exact-head integrations verified. Full combined-main CI and branch protection settings not established by this snapshot; no protection changes.",
+          "observedIntegration": {
+            "pr": 268,
+            "ciRun": 47622260275
+          }
         }
       ]
     },
@@ -820,7 +862,7 @@
           "id": "AP-144",
           "title": "Aktualizacja rejestru AP i dowodów",
           "aliases": [],
-          "status": "READY",
+          "status": "PARTIAL",
           "priority": "P0",
           "acceptance": "Uzgodnić AP-001–132 i nowe pakiety według pełnych kryteriów, SHA, CI i dowodów hosta; zachować historię statusów i aliasów; nie zaliczać pakietu po samym numerze wersji lub PR.",
           "depends": [
@@ -830,7 +872,11 @@
             "AP_PROGRESS_039.json",
             "UNIFIED_ROADMAP_039_040.json"
           ],
-          "targetVersion": "0.43.7"
+          "targetVersion": "0.43.7",
+          "candidateEvidence": [
+            "c2343d83327737e04efee8d3e828b33af2f65fbb"
+          ],
+          "remainingAcceptance": "Partial evidence ledger refresh for AP-135/136/140–143; all IDs, aliases, dependencies, target versions and acceptance criteria retained. Full AP and host evidence reconciliation remains open."
         },
         {
           "id": "AP-145",

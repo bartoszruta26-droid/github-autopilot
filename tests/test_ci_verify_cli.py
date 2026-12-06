@@ -75,3 +75,42 @@ class PublishedTests(unittest.TestCase):
         for items in (["0:unit"],["11:"],["11:unit","11:unit"],["x:unit"]):
             with self.assertRaises(ValueError):
                 parse_requirements(items)
+
+    def test_initial_cli_time_is_emitted_and_reused_only_for_fresh_budget(self):
+        import io
+        from autopilot.ci_verify_cli import main
+        initial=self.clock()
+        stream=io.StringIO()
+        argv=["ci_verify_cli","--repo","owner/project","--ref","refs/heads/ci",
+              "--head",HEAD,"--tree",TREE,"--event","push","--gh","/fixture/gh",
+              "--state-dir","/fixture/state","--require","11:unit"]
+        def transport(**kw):
+            self.assertIn("[2026-12-05T01:00:00+01:00] [VERBOSE 4] [PLAN]",
+                          stream.getvalue())
+            return object()
+        with patch("autopilot.ci_verify_cli.stamp",return_value=initial), \
+                patch("autopilot.ci_verify_cli.GHGet",side_effect=transport), \
+                patch("autopilot.ci_verify_cli.GitHubCIReader",return_value=self.reader), \
+                patch("autopilot.ci_verify_cli.verify_published",
+                      return_value={"state":"PENDING_CI"}) as verify, \
+                patch("sys.stderr",stream),patch("sys.stdout",io.StringIO()):
+            with patch("sys.argv",argv):
+                self.assertEqual(main(),2)
+            self.assertEqual(verify.call_args.kwargs.get("started_at"),initial)
+            stream.seek(0)
+            stream.truncate()
+            with patch("sys.argv",argv+["--resume"]):
+                self.assertEqual(main(),2)
+            self.assertIsNone(verify.call_args.kwargs.get("started_at"))
+
+    def test_explicit_initial_observation_counts_setup_time_without_deadline_reset(self):
+        initial=self.clock()
+        self.now+=dt.timedelta(minutes=3)
+        with tempfile.TemporaryDirectory() as d:
+            first=self.verify(d,sleep=None,minutes=10,started_at=initial)
+            self.assertEqual(first["budget"]["startedAt"],initial)
+            self.assertEqual(first["budget"]["deadlineAt"],
+                (dt.datetime.fromisoformat(initial)+dt.timedelta(minutes=10)).isoformat())
+            self.assertEqual(first["budget"]["lastObservedAt"],self.clock())
+            with self.assertRaises(ValueError):
+                self.verify(d,resume=True,sleep=None,started_at=self.clock())

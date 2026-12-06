@@ -240,3 +240,25 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(result["status"],"RECONCILE_REQUIRED")
         self.assertEqual(result["nextAction"],"REVIEW_PROGRESS")
         loop.assert_called_once()
+
+
+    def test_command_terminal_clock_watermark_survives_restart(self):
+        from autopilot.profile_loop import run_profile_command
+        options=dict(roadmap=[("v1","w","a"),("v2","w","b")],
+                     repair_ids=["a"],execute=True)
+        deadline="2026-12-05T12:32:00Z"
+        with patch("autopilot.profile_runner.invoke") as invoked:
+            result=run_profile_command(self.wt,"o/r",self.path,
+                                       clock=lambda:deadline,**options)
+            self.assertEqual(result["status"],"TIME_END")
+            cp=load_checkpoint_file(self.path)
+            self.assertEqual(cp["timeBudget"]["lastObservedAt"],
+                             "2026-12-05T12:32:00+00:00")
+            self.assertEqual(cp["timeBudget"]["deadlineAt"],
+                             start_budget(START,minutes=32)["deadlineAt"])
+            result=run_profile_command(self.wt,"o/r",self.path,
+                                       clock=lambda:START,**options)
+            self.assertEqual(result["status"],"CLOCK_REGRESSED")
+            invoked.assert_not_called()
+        self.assertEqual(load_checkpoint_file(self.path),cp)
+        self.assertTrue(all(t["state"]=="READY" for t in cp["tasks"]))

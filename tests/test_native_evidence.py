@@ -98,6 +98,15 @@ class NativeEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_provenance(dict(record,runAttempt=True),**kw)
 
+    def test_ffi_boundary_counts_are_exact_integers(self):
+        for backend in DIGESTS:
+            for value in (11.0, True, 10, 12):
+                report=fixture(True)
+                report["boundaryChecks"][backend]=value
+                with self.subTest(backend=backend,value=value),self.assertRaises(ValueError):
+                    self.validate(report)
+        self.validate(fixture(True))
+
 
 class NativeEvidenceFileTests(unittest.TestCase):
     def test_strict_file_and_numeric_bounds(self):
