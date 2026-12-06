@@ -69,3 +69,30 @@ Merged PR #236, exact head `358d92507652289c24c9c17fc95dc63ebc2ff912`, merge `b1
 | 512 | 1806617 | 1272416 | 2681528 |
 
 Artifact 15949263520, server-reported ZIP SHA-256 `8579a4eefe56bbabfe43e023850059efe5a3275e0e87c5608adbd741a3297efa`. Four duplicate auxiliary thread keys ignored in one profile under the narrow pinned-runtime rule; semantic evidence fields remain strict. Results are one synthetic runner observation, not a physical GPU/NPU benchmark, production acceleration or measured host improvement. AP-118 remains PARTIAL. No version release or deployment.
+
+## Historical #149 candidate records — recovered 2026-12-06
+
+The following two sections are transcribed verbatim from historical PR #149, exact head `76e7914c2dbd0bbcd06ad104dd0151be8278d536`, document blob `f252fc51057d4c15659e69dc67097c6b0990cb55`. They are preserved historical claims and references, not newly reproduced measurements or current release status. No old CI or artifact is treated as current acceptance; the current integrated gates remain mandatory.
+
+## AP-112.b — held-out GCC PGO evidence, 2026-12-04
+Exact measured candidate: PR #142, f640d8d95531d4cbb14e8d677aa8deb84e384eb5. SIMD CI 47441396196 SUCCESS; all eleven observed workflows succeeded at this exact head. Artifact 15898891949 downloaded; independently computed SHA-256 00fa228b0c19ae65663f64dc11ee851050d58d6cc9cac5d1fecfd6c228cfba31 matches the server receipt. Report APNC1-SIMD-3. Intel Xeon 6975P-C, fixed synthetic training lengths 19/37/79/191/333/777/1537; timed lengths disjoint from training sizes. GCC instrumented build 1.37 s; reported training wall time 0.00 s at the recording precision, not zero actual work. Missing-profile and coverage-mismatch warnings are errors. Profile digest recorded; each timed group has 11 samples and passes the existing differential/guard-page tests.
+
+Adaptive scanner timings in ns (median / p95):
+
+| Bytes | O3 | O3-LTO | O3-PGO |
+|---:|---:|---:|---:|
+| 16 | 2.633 / 2.725 | 2.845 / 3.158 | 3.251 / 3.498 |
+| 64 | 4.212 / 4.716 | 3.590 / 4.473 | 4.615 / 4.852 |
+| 256 | 6.055 / 7.201 | 5.004 / 6.934 | 4.622 / 5.069 |
+| 1024 | 13.706 / 17.349 | 13.702 / 14.209 | 14.546 / 16.642 |
+| 4096 | 55.833 / 57.309 | 55.673 / 57.394 | 56.692 / 58.608 |
+
+Decision: PARTIAL / no universal PGO promotion. On this runner the 256-byte median improves by approximately 23.7% vs O3, but 16, 64, 1024 and 4096 regress. Retain O3 as existing baseline; repeat on another appropriate CPU, use full APNC1 FFI and mixed valid/invalid timed fixtures, compare total build/training amortization. This is a scanner experiment, not evidence of ChatGPT throughput or actual host SIMD dispatch. No production flag changed. Documentation commit refers to the measured predecessor, not to a newly executed benchmark.
+
+
+## AP-105–118 integration checkpoint — 2026-12-05
+Integrated parent 7671781d69c694de62b94d40b8d989c81d574b4b (PR #149): all thirteen exact-head workflows completed SUCCESS. Eight constituent PRs #141–148, 18 work commits, 21 exact source blobs. AP-118 real CPU trace test passed in CI 47443604222 (job 145427330980; 52 tests). Go fuzz 47442438751: 710691 executions, PASS; independent differential 386 per backend. WASM 47442460038: 772 verified cases per build; baseline and simd128-enabled memory ceiling 67108864 bytes, observed peak 6553600 bytes; actual SIMD instructions not confirmed. Audio 47443015477: 16/16 spectral gates, maximum selected image/alias amplitude 3.931619447e-6. All three downloaded artifact digests independently matched server receipts.
+
+Second PGO measurement: parent 7671781d69c694de62b94d40b8d989c81d574b4b, run 47443967261, artifact 15897484819 SHA-256 2d5c6547b5969e4006bf6cc385cb3ba94a18492659d1391b8b01219f177e766d independently verified. AMD EPYC 7763, adaptive scanner 256 B O3 median/p95 9.979/10.506 ns, LTO 8.646/10.493 ns, PGO 9.571/10.936 ns. Intel result does not generalize to this second CPU: PGO gains only 4.1% median vs O3 at 256 B, with p95 higher. Retain conditional/no universal promotion. Different CPUs and separate runners; not full host evidence.
+
+AP-115 follow-up PR #150 adce1b176ee4e4f366328f96eb0b354036e1d563: 47444488517 and 47444488492 SUCCESS. Physical stored/DEFLATE stream integrity closes forged-prefix-size/CRC regression; exact source blobs reconciled against prior b17ed0eb81a6da88afa84f61da759cdbbe16e558. Current candidate requires new exact-head integrated CI. No main merge, publication, native dispatch or hardware acceleration claim. Remaining: full end-to-end host throughput, GPU/NPU actual execution, production authorization and release gates.
