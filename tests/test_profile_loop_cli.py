@@ -49,3 +49,21 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertEqual(req["deadlineAt"],cp["timeBudget"]["deadlineAt"])
                 self.assertNotIn("private-other",repr(req))
                 self.assertEqual(worker.call_args.kwargs["timeout_seconds"],180)
+
+    def test_explicit_reentry_reuses_parsed_options(self):
+        import io
+        with tempfile.TemporaryDirectory() as cwd:
+            path=Path(cwd)
+            roadmap=path/"roadmap.json"
+            roadmap.write_text('{"roadmap":[],"repairIds":[]}')
+            args=["--repo","o/r","--worktree",cwd,"--checkpoint",str(path/"checkpoint.json"),
+                  "--roadmap",str(roadmap),"--repeat-until-deadline","--max-steps","1",
+                  "--later-commits","12"]
+            with patch("autopilot.profile_loop_cli.run_profile_command",
+                       create=True,return_value={"status":"PLAN_ONLY"}) as command, \
+                    patch("sys.stdout",io.StringIO()),patch("sys.stderr",io.StringIO()):
+                self.assertEqual(main(args),0)
+                command.assert_called_once()
+                self.assertEqual(command.call_args.kwargs["later_commits"],12)
+                self.assertEqual(command.call_args.kwargs["max_steps"],1)
+                self.assertFalse(command.call_args.kwargs["execute"])

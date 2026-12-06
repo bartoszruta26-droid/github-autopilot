@@ -181,3 +181,62 @@ class ProfileLoopTests(unittest.TestCase):
         original=load_checkpoint_file(backup/"checkpoint.json")
         self.assertEqual(original["tasks"][0]["state"],"VERIFY")
         self.assertEqual(load_checkpoint_file(self.path),original)
+
+    def test_command_reentry_keeps_original_deadline_and_emits_fresh_start(self):
+        from datetime import datetime, timedelta, timezone
+        from autopilot import profile_loop
+        command=getattr(profile_loop,"run_profile_command",None)
+        self.assertTrue(callable(command),"Bounded command reentry is missing")
+        emitted=[]
+        ticks=[0]
+        def clock():
+            ticks[0]+=1
+            return (datetime(2026,12,5,12,tzinfo=timezone.utc)+
+                    timedelta(seconds=ticks[0])).isoformat()
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=clock,execute=True,verify_effect=self.receipt,
+                verification_authorized=True,max_steps=1,
+                report=lambda *args:emitted.append(args))
+        self.assertEqual(result["status"],"COMPLETE")
+        self.assertEqual(result["verifiedTaskIds"],["a","b"])
+        self.assertGreater(result["batches"],1)
+        self.assertEqual(self.calls,2)
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["timeBudget"]["deadlineAt"],start_budget(START,minutes=32)["deadlineAt"])
+        starts=[when for status,detail,when in emitted if status=="PLAN" and
+                detail.startswith("Command batch ")]
+        self.assertEqual(len(starts),result["batches"])
+        self.assertEqual(starts[0],"2026-12-05T12:00:01+00:00")
+        self.assertEqual(starts,sorted(set(starts)))
+
+    def test_command_reentry_stops_on_missing_clock_or_expired_budget(self):
+        from autopilot import profile_loop
+        command=getattr(profile_loop,"run_profile_command",None)
+        self.assertTrue(callable(command),"Bounded command reentry is missing")
+        for now,status in ((None,"OBSERVE_CLOCK"),
+                           ("2026-12-05T11:59:59Z","CLOCK_REGRESSED"),
+                           ("2026-12-05T12:32:00Z","TIME_END")):
+            emitted=[]
+            with self.subTest(now=now),patch("autopilot.profile_loop.run_profile_loop") as loop:
+                result=command(self.wt,"o/r",self.path,
+                    roadmap=[("v1","w","a")],repair_ids=["a"],
+                    clock=lambda:now,execute=True,report=lambda *args:emitted.append(args))
+                self.assertEqual(result["status"],status)
+                loop.assert_not_called()
+                self.assertTrue(emitted)
+                self.assertEqual(emitted[0][2],None if status in
+                                 ("OBSERVE_CLOCK","CLOCK_REGRESSED") else now)
+
+    def test_command_reentry_cannot_spin_on_unchanged_checkpoint(self):
+        from autopilot import profile_loop
+        command=getattr(profile_loop,"run_profile_command",None)
+        self.assertTrue(callable(command),"Bounded command reentry is missing")
+        with patch("autopilot.profile_loop.run_profile_loop",return_value={
+                "status":"STEP_LIMIT","steps":1,"verifiedTaskIds":[]}) as loop:
+            result=command(self.wt,"o/r",self.path,roadmap=[("v1","w","a")],
+                repair_ids=["a"],clock=lambda:START,execute=True,max_steps=1)
+        self.assertEqual(result["status"],"RECONCILE_REQUIRED")
+        self.assertEqual(result["nextAction"],"REVIEW_PROGRESS")
+        loop.assert_called_once()

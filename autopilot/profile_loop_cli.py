@@ -7,7 +7,7 @@ import sys
 from autopilot.checkpoint import _unique_json_object, _reject_json_constant, _finite_json_float
 from autopilot.local_worker import run_local_worker
 from autopilot.operation_profiler import OperationProfiler
-from autopilot.profile_loop import run_profile_loop
+from autopilot.profile_loop import run_profile_loop, run_profile_command
 from autopilot.profile_runner import _read_roadmap, emit_profile_status
 from autopilot.runner import stamp, emit_executor_wait
 from autopilot.time_budget import commit_admission
@@ -65,14 +65,18 @@ def main(argv=None):
     parser.add_argument("--later-commits",type=int)
     parser.add_argument("--commit-seconds",type=int,default=180)
     parser.add_argument("--max-steps",type=int,default=576)
+    parser.add_argument("--repeat-until-deadline",action="store_true",
+                        help="Repeat verified local batches within the existing checkpoint deadline")
     args=parser.parse_args(argv)
     try:
+        emit_profile_status("PLAN","Initialize local profile command",stamp())
         if args.verify_executable is not None and not args.execute:
             raise ValueError("Explicit execution is required for a verifier")
         cfg=_read_roadmap(args.roadmap)
         verifier=(make_local_verifier(args.verify_executable,worktree=args.worktree)
                   if args.verify_executable is not None else None)
-        result=run_profile_loop(args.worktree,args.repo,args.checkpoint,
+        runner=run_profile_command if args.repeat_until_deadline else run_profile_loop
+        result=runner(args.worktree,args.repo,args.checkpoint,
             roadmap=cfg["roadmap"],repair_ids=cfg["repairIds"],execute=args.execute,
             verify_effect=verifier,verification_authorized=verifier is not None,
             max_steps=args.max_steps,versions=args.versions,works=args.works,
