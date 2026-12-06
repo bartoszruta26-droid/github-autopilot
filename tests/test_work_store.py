@@ -395,3 +395,19 @@ class DurableWatchdogTests(unittest.TestCase):
                    observed_at="2026-12-06T13:59:59Z")
         self.assertEqual(second["action"],"CLOCK_REGRESSED")
         self.assertEqual(second["snapshot"],first["snapshot"])
+
+
+    def test_unknown_embargo_cannot_erase_known_later_floor(self):
+        initial=self.submit()
+        pending=self.store.reserve(self.key,initial["version"],**caps())
+        start="2026-12-06T14:00:00Z"
+        self.store.observe_watchdog(self.key,pending["version"],observed_at=start,
+                   authorized=True,rate_limited=True,retry_at="2026-12-06T14:10:00Z")
+        unknown=self.store.observe_watchdog(self.key,pending["version"],observed_at=start,
+                   authorized=True,rate_limited=True)
+        self.assertEqual(unknown["action"],"OBSERVE_RETRY_AFTER")
+        result=WorkStore(self.path).observe_watchdog(self.key,pending["version"],
+                   observed_at="2026-12-06T14:02:00Z",authorized=True,
+                   rate_limited=True,retry_at="2026-12-06T14:03:00Z")
+        self.assertEqual(result["action"],"WAIT_RETRY_AFTER")
+        self.assertEqual(result["delaySeconds"],480)

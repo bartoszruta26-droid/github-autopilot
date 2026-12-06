@@ -352,8 +352,10 @@ class DurableWatchdogTransportTests(unittest.TestCase):
         c=self.coordinator(self.adapter())
         running=c.dispatch(self.key,initial["version"],confirmation_required=False)
         self.observe.side_effect=lambda p: receipt(p,status="SUCCEEDED",resultHead=RESULT)
+        from autopilot.time_budget import start_budget
+        start="2026-12-06T14:00:00Z"
         result=c.watchdog_tick(self.key,running["version"],
-                  clock=lambda:"2026-12-06T14:00:00Z",poll_bound=True)
+                  clock=lambda:start,poll_bound=True,time_budget=start_budget(start,minutes=45))
         self.assertTrue(result["polled"])
         self.assertEqual(result["action"],"VERIFY_RESULT")
         self.assertEqual(self.store.read(self.key)["packet"]["state"],"VERIFY_PENDING")
@@ -389,5 +391,16 @@ class DurableWatchdogTransportTests(unittest.TestCase):
         result=c.watchdog_tick(self.key,running["version"],
                   clock=lambda:"2026-12-06T14:02:00Z",poll_bound=True)
         self.assertEqual(result["action"],"WAIT_RETRY_AFTER")
+        self.assertFalse(result["polled"])
+        self.observe.assert_not_called()
+
+
+    def test_tick_does_not_poll_without_bound_budget(self):
+        initial=self.accept()
+        c=self.coordinator(self.adapter())
+        running=c.dispatch(self.key,initial["version"],confirmation_required=False)
+        result=c.watchdog_tick(self.key,running["version"],
+                  clock=lambda:"2026-12-06T14:00:00Z",poll_bound=True)
+        self.assertEqual(result["pollReason"],"BUDGET_REQUIRED")
         self.assertFalse(result["polled"])
         self.observe.assert_not_called()

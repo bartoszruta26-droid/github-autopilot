@@ -264,14 +264,24 @@ class WorkCoordinator:
                     retry_at=retry_at if initial else None)
         diagnostic = observe(version, initial=True)
         allowed = {"POLL_WORK", "INSPECT_WORK"}
-        if not poll_bound or diagnostic["action"] not in allowed:
-            return {**diagnostic, "polled": False}
+        def poll_gate(row):
+            if row["action"] not in allowed:
+                return row["action"]
+            if row["time"] is None:
+                return "BUDGET_REQUIRED"
+            if row["time"]["state"] != "RUNNING":
+                return row["time"]["state"]
+            return None
+        reason = poll_gate(diagnostic)
+        if not poll_bound or reason is not None:
+            return {**diagnostic, "polled": False, "pollReason": reason or "POLL_DISABLED"}
         # Authorization and a fresh time/hold gate precede the external read.
         record = self._record(key, version, "poll")
         adapter = self._adapter(record["packet"])
         diagnostic = observe(version)
-        if diagnostic["action"] not in allowed:
-            return {**diagnostic, "polled": False}
+        reason = poll_gate(diagnostic)
+        if reason is not None:
+            return {**diagnostic, "polled": False, "pollReason": reason}
         receipt = adapter.observe(deepcopy(record["packet"]))
         if receipt is not None:
             record = self._record_observation(key, record, adapter, receipt)

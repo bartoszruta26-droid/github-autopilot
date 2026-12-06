@@ -121,10 +121,15 @@ class WorkStore:
                 raise Conflict("Checkpoint version changed")
             row = db.execute("SELECT payload FROM watchdog WHERE key=?", (key,)).fetchone()
             saved = (json.loads(row[0]) if row else
-                     {"snapshot": None, "budget": None, "rateLimited": False, "retryAt": None})
+                     {"snapshot": None, "budget": None, "rateLimited": False, "retryAt": None, "unknownHold": False})
+            # Preserve legacy snapshots and the last known embargo watermark.
+            if isinstance(saved, dict) and "unknownHold" not in saved:
+                saved["unknownHold"] = saved.get("rateLimited") is True and saved.get("retryAt") is None
             if (not isinstance(saved, dict) or set(saved) !=
-                    {"snapshot", "budget", "rateLimited", "retryAt"}
+                    {"snapshot", "budget", "rateLimited", "retryAt", "unknownHold"}
                     or type(saved["rateLimited"]) is not bool
+                    or type(saved["unknownHold"]) is not bool
+                    or (saved["unknownHold"] and not saved["rateLimited"])
                     or (saved["retryAt"] is not None and not saved["rateLimited"])):
                 raise Conflict("Invalid durable watchdog state")
             if saved["retryAt"] is not None:
@@ -141,21 +146,21 @@ class WorkStore:
             else:
                 budget = time_budget
             held, until = saved["rateLimited"], saved["retryAt"]
+            unknown = saved["unknownHold"]
             if rate_limited:
                 held = True
-                # A new unknown embargo is conservative. A later trusted
-                # timestamp can resolve it; omission on restart cannot.
-                if retry_at is None:
-                    until = None
-                elif until is None or _instant(retry_at) > _instant(until):
+                # Unknown embargo blocks reads but must not erase a known floor.
+                # A new trusted timestamp resolves unknown without shortening it.
+                unknown = retry_at is None
+                if retry_at is not None and (until is None or _instant(retry_at) > _instant(until)):
                     until = retry_at
             result = inspect_work(record, observed_at=observed_at, authorized=True,
                                   previous=saved["snapshot"], thresholds=thresholds,
                                   time_budget=budget, reserve_seconds=reserve_seconds,
-                                  rate_limited=held, retry_at=until)
+                                  rate_limited=held, retry_at=None if unknown else until)
             persisted = {"snapshot": result["snapshot"],
                          "budget": result["time"]["budget"] if result["time"] is not None else budget,
-                         "rateLimited": held, "retryAt": until}
+                         "rateLimited": held, "retryAt": until, "unknownHold": unknown}
             db.execute("INSERT INTO watchdog(key,payload) VALUES (?,?) "
                        "ON CONFLICT(key) DO UPDATE SET payload=excluded.payload",
                        (key, _encode(persisted)))
