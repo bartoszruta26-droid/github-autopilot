@@ -331,3 +331,36 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"DONE")
         self.assertEqual(self.calls,1)
         loop.assert_called_once()
+
+
+    def test_five_development_passes_stop_before_sixth_version(self):
+        from autopilot.profile_loop import run_profile_command
+        cp=load_checkpoint_file(self.path)
+        self.path.unlink()
+        cp["tasks"]=[{"id":str(i),"state":"READY","dependsOn":[],
+                      "acceptance":["check"],"evidence":[]} for i in range(6)]
+        save_checkpoint_file(cp,self.path)
+        roadmap=[("v"+str(i),"w",str(i)) for i in range(6)]
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=run_profile_command(self.wt,"o/r",self.path,roadmap=roadmap,
+                repair_ids=[],clock=lambda:START,execute=True,verify_effect=self.receipt,
+                verification_authorized=True,max_steps=2,development_passes=5)
+        self.assertEqual(result["status"],"PASS_LIMIT")
+        self.assertEqual(result["verifiedTaskIds"],["0","1","2","3","4"])
+        self.assertEqual(self.calls,5)
+        self.assertEqual(result["stopBeforePass"],7)
+        cp=load_checkpoint_file(self.path)
+        self.assertEqual(cp["profilePass"]["passNumber"],7)
+        self.assertEqual(cp["tasks"][5]["state"],"READY")
+        self.assertEqual(cp["timeBudget"]["deadlineAt"],start_budget(START,minutes=32)["deadlineAt"])
+
+    def test_development_pass_cap_does_not_count_repair_as_development(self):
+        from autopilot.profile_loop import run_profile_command
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=lambda:START,execute=True,verify_effect=self.receipt,
+                verification_authorized=True,development_passes=1)
+        self.assertEqual(result["status"],"COMPLETE")
+        self.assertEqual(result["verifiedTaskIds"],["a","b"])
+        self.assertEqual(self.calls,2)

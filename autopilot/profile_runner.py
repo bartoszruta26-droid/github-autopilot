@@ -58,7 +58,7 @@ def _profile_commit_message(task, claim_revision):
 def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
                      execute=False, versions=None, works=None, tasks=None, commits=None,
                      commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
-                     expected_state_identity=None):
+                     expected_state_identity=None, stop_before_pass=None):
     """Choose one unit and optionally perform an explicitly authorized local effect.
 
     The worktree lock is shared with the legacy runner. Every durable change
@@ -88,7 +88,7 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         _check_state_location(worktree, path.parent, expected_identity=identity)
         decision = select_profile_step(path, roadmap=roadmap, repair_ids=repair_ids,
             observed_head=head, observed_at=clock(), versions=versions,
-            works=works, tasks=tasks, commits=commits)
+            works=works, tasks=tasks, commits=commits, stop_before_pass=stop_before_pass)
         if not execute or decision["action"] != "EXECUTE":
             status = "WAIT" if decision["action"] in {"VERIFY_REMOTE", "RECONCILE_ACTIVE", "RECONCILE_HEAD", "VERIFY_EXISTING"} else "OK"
             emit(status, "Observed selector decision: " + decision["action"] + "; no executor invoked")

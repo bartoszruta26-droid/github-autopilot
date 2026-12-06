@@ -13,7 +13,8 @@ from autopilot.profile_pass import (plan_profile_pass, DEFAULT_VERSIONS, DEFAULT
 
 def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at,
                         commit_counts=None, versions=None, works=None, tasks=None,
-                        commits=None, blocked_tasks=(), confirmed_operations=()):
+                        commits=None, blocked_tasks=(), confirmed_operations=(),
+                        stop_before_pass=None):
     cp = load_checkpoint_file(path)
     revision = cp.get("checkpointRevision", 0)
     prior = cp.get("profilePass")
@@ -28,6 +29,9 @@ def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at
         before = prior["commitCounts"]
     else:
         number, window, before = 1, None, {}
+    if stop_before_pass is not None and (type(stop_before_pass) is not int
+            or not 2 <= stop_before_pass <= 1000001):
+        raise ValueError("Invalid absolute pass boundary")
     # Omitted bounds inherit an existing window; explicit conflicting bounds
     # are still rejected by the immutable scope check in plan_profile_pass.
     defaults = window["scope"]["bounds"] if window is not None else (
@@ -49,6 +53,13 @@ def select_profile_step(path, *, roadmap, repair_ids, observed_head, observed_at
         commit_counts=counts, versions=versions, works=works, tasks=tasks,
         commits=commits, blocked_tasks=blocked_tasks,
         confirmed_operations=confirmed_operations, pass_window=window)
+    # Do not open a new development window beyond the invocation's bound.
+    # Reconciliation, verification and clock gates retain priority.
+    if (stop_before_pass is not None and number >= stop_before_pass
+            and decision["action"] in {"EXECUTE", "NEXT_PASS", "REVIEW_BATCH_BLOCKERS"}):
+        return {**decision, "action": "PASS_LIMIT", "terminal": True,
+                "selectedTaskIds": [], "nextPassNumber": None,
+                "commitTimeoutSeconds": 0}
     if decision["action"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED", "OBSERVE_HEAD", "RECONCILE_HEAD"}:
         return decision
     updated = advance_revision(cp, revision)
