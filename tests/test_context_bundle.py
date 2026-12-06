@@ -100,3 +100,28 @@ class CachedContextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load(p)
         self.assertEqual(len(self.calls),2)
+
+
+    def test_transport_cannot_expand_or_rebind_validated_selection(self):
+        selected = plan()
+        def fetch(repo, head, path):
+            self.calls.append(path)
+            if path == "a":
+                selected["selected"][1]["path"] = "foreign"
+                selected["budgetBytes"] = 0
+            return observation(path)
+        result = self.load(selected, fetch=fetch)
+        self.assertTrue(result["ready"])
+        self.assertEqual(self.calls, ["a", "b"])
+        self.assertEqual([x["path"] for x in result["sources"]], ["a", "b"])
+        self.assertEqual(result["payloadBytes"], 3)
+
+    def test_transport_reusing_observation_dict_cannot_rewrite_prior_read(self):
+        shared = observation("a")
+        def fetch(repo, head, path):
+            shared["path"] = path
+            return shared
+        result = self.load(fetch=fetch)
+        self.assertTrue(result["ready"])
+        self.assertEqual([x["path"] for x in result["sources"]], ["a", "b"])
+        self.assertEqual(result["fetchCalls"], 2)
