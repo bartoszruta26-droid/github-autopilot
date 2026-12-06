@@ -57,7 +57,11 @@ def executor_wait_detail(event):
     elif status == "WAIT":
         body += "; process running or exiting, no verified result"
     elif status == "ERR":
-        body += "; error=" + event["errorCode"] + "; " + event["processState"] + "; reconcile effect before retry"
+        body += "; error=" + event["errorCode"] + "; " + event["processState"]
+        if event.get("recoveryRequired", True):
+            body += "; reconcile effect before retry"
+        else:
+            body += "; no child admitted; reconcile any existing caller claim"
     else:
         body += "; local process admission"
     if "watchdogPhase" in event:

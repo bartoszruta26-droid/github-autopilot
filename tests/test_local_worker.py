@@ -122,3 +122,49 @@ class LocalWorkerTests(unittest.TestCase):
 
     def test_new_limit_accepts_480_seconds_without_waiting(self):
         self.assertEqual(self.run_child("print('ok')",timeout_seconds=480).strip(),"ok")
+
+
+    def test_expired_admission_reports_no_started_child(self):
+        from unittest.mock import patch
+        with patch("autopilot.local_worker.time.monotonic",
+                   side_effect=[0,0,1.1]), \
+                patch("autopilot.local_worker.subprocess.Popen") as launch:
+            with self.assertRaisesRegex(TimeoutError,"admission expired"):
+                self.run_child("print('not started')",timeout_seconds=1)
+            launch.assert_not_called()
+        self.assertEqual([e["status"] for e in self.events],["WAIT_INTENT","ERR"])
+        error=self.events[-1]
+        self.assertEqual((error["errorCode"],error["processState"]),
+                         ("ADMISSION_EXPIRED","NOT_STARTED"))
+        self.assertFalse(error["recoveryRequired"])
+        self.assertFalse(error["semanticProgressVerified"])
+        self.assertEqual(error["remainingSeconds"],0)
+
+    def test_launch_error_is_reported_without_payload_or_false_completion(self):
+        from unittest.mock import patch
+        original=OSError("private executable path")
+        with patch("autopilot.local_worker.subprocess.Popen",side_effect=original) as launch:
+            with self.assertRaises(OSError) as exc:
+                self.run_child("print('not started')")
+            self.assertIs(exc.exception,original)
+            launch.assert_called_once()
+        self.assertEqual([e["status"] for e in self.events],["WAIT_INTENT","ERR"])
+        error=self.events[-1]
+        self.assertEqual((error["errorCode"],error["processState"]),
+                         ("LAUNCH_FAILED","LAUNCH_UNCONFIRMED"))
+        self.assertTrue(error["recoveryRequired"])
+        self.assertNotIn("private executable path",repr(error))
+
+    def test_launch_error_preserved_if_error_reporting_also_fails(self):
+        from unittest.mock import patch
+        original=OSError("launch")
+        events=[]
+        def observer(row):
+            events.append(row)
+            if row["status"]=="ERR":
+                raise RuntimeError("report unavailable")
+        with patch("autopilot.local_worker.subprocess.Popen",side_effect=original):
+            with self.assertRaises(OSError) as exc:
+                self.run_child("print('not started')",on_event=observer)
+            self.assertIs(exc.exception,original)
+        self.assertEqual([e["status"] for e in events],["WAIT_INTENT","ERR"])
