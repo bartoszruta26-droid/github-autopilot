@@ -414,6 +414,7 @@ class RunnerTests(unittest.TestCase):
         now=dt.datetime(2026,12,5,tzinfo=dt.timezone.utc)
         seen=[]
         reads=[]
+        sleeps=[]
         def executor(prompt,cwd):
             seen.append("execute")
             (cwd/"README.md").write_text(str(len(seen)))
@@ -432,7 +433,7 @@ class RunnerTests(unittest.TestCase):
             return {11:dict(run=r,runAfter=dict(r),jobs=[j],jobsComplete=True)}
         def sleep(seconds):
             nonlocal now
-            self.assertEqual(seconds,15)
+            sleeps.append(seconds)
             now+=dt.timedelta(seconds=seconds)
         adapter=LocalCIAdapter(requirements={11:["unit"]},observe=observe,read_ref=ref)
         with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
@@ -442,6 +443,7 @@ class RunnerTests(unittest.TestCase):
             result=run(self.root,"a/b","task",1,1,2,dry_run=False,ci_adapter=adapter)
         self.assertEqual(result["status"],"completed")
         self.assertEqual(result["committed"],2)
+        self.assertEqual(sleeps,[10,5,10,5])
         self.assertEqual(reads,[reads[0],reads[0],reads[2],reads[2]])
         self.assertNotEqual(reads[0],reads[2])
         self.assertTrue(all(x["test_evidence"]=="EXACT_REQUIRED_CI_PASS" for x in result["results"]))
