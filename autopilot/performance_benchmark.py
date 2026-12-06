@@ -5,7 +5,7 @@ import math
 import platform
 import uuid
 from autopilot.performance_evidence import record_local_sample, summarize_samples
-from autopilot.read_batch import plan_reads, _plan_reads
+from autopilot.read_batch import plan_reads, _plan_reads, partition_read_plan
 from autopilot.immutable_cache import git_blob_sha
 
 
@@ -35,8 +35,8 @@ def benchmark_read_planning(*, source_sha, work_count, unique_count, repeats=7,
     rows,workload=fixture(work_count,unique_count=unique_count)
     if type(max_batch) is not int or not 1<=max_batch<=100:
         raise ValueError("Invalid fixture batch size")
-    # max_batch is descriptive grouping only, not a remote call count.
-    workload=hashlib.sha256((workload+":released-read-planner:"+str(max_batch)).encode()).hexdigest()
+    # max_batch controls local advisory grouping, not a remote call count.
+    workload=hashlib.sha256((workload+":released-read-planner:bounded-partition-v1:"+str(max_batch)).encode()).hexdigest()
     expected=reference_keys(rows)
     # Adapt the alternate branch benchmark to the released planner contract.
     # Fixture construction is outside the measured interval for both methods.
@@ -48,7 +48,8 @@ def benchmark_read_planning(*, source_sha, work_count, unique_count, repeats=7,
                         max_bytes=unique_count*7)
         if not plan["ready"] or plan["deferred"] or plan["cacheHits"]:
             raise ValueError("Incomplete benchmark candidate")
-        return [(x["repository"],x["head"],x["path"]) for x in plan["reads"]]
+        groups=partition_read_plan(plan,max_batch=max_batch,authorized=True)
+        return [(x["repository"],x["head"],x["path"]) for batch in groups for x in batch]
     methods={"reference":lambda:reference_keys(rows),"candidate":candidate}
     env=platform.system()+"-"+platform.machine()+"-Python-"+platform.python_version()
     nonce=uuid.uuid4().hex
@@ -142,7 +143,7 @@ def validate_ci_report(report, provenance, *, head_sha, tree_sha, run_id, run_at
                 raise ValueError("Incomplete benchmark method coverage")
             workload=row.get("workload")
             _,fixture_digest=fixture(requested,unique_count=unique)
-            suffix=(":released-read-planner:20" if group=="reports"
+            suffix=(":released-read-planner:bounded-partition-v1:20" if group=="reports"
                     else ":validation-reuse-v1")
             expected_workload=hashlib.sha256((fixture_digest+suffix).encode()).hexdigest()
             if workload!=expected_workload:
