@@ -16,6 +16,8 @@ def build_context_bundle(plan, observations, *, authorized):
         raise PermissionError("Context not authorized")
     if not isinstance(plan,dict) or plan.get("ready") is not True:
         raise ValueError("Ready context plan required")
+    if type(plan.get("budgetBytes")) is not int or plan["budgetBytes"] < 0:
+        raise ValueError("Invalid context payload budget")
     repo,head,_=immutable_read_key(plan["repository"],plan["head"],"README.md")
     if not isinstance(observations,(list,tuple)):
         raise ValueError("Expected exact source observations")
@@ -107,8 +109,15 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
     cache.stats(scope_id=scope_id, authorized=authorized)
     observations = []
     cache_hits = fetch_calls = 0
-    for item, hit in entries:
+    required_missing = False
+    deferred = []
+    # Check every required source before optional transport calls, even if a
+    # caller supplies a reordered plan. Scope was checked for all paths above.
+    for item, hit in sorted(entries, key=lambda pair: not pair[0]["required"]):
         path = item["path"]
+        if required_missing and not item["required"]:
+            deferred.append(path)
+            continue
         if hit is not None:
             cache_hits += 1
             row = {"repository": repo, "head": head, "path": path, "data": hit[1],
@@ -117,6 +126,7 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
             fetch_calls += 1
             row = fetch(repo, head, path)
             if row is None:
+                required_missing = required_missing or item["required"]
                 continue
             if (not isinstance(row, dict)
                     or set(row) != {"repository", "head", "path", "data", "complete", "regular"}
@@ -131,4 +141,5 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
                       scope_id=scope_id, authorized=authorized)
         observations.append(dict(row))
     result = build_context_bundle(plan, observations, authorized=authorized)
-    return {**result, "cacheHits": cache_hits, "fetchCalls": fetch_calls}
+    return {**result, "cacheHits": cache_hits, "fetchCalls": fetch_calls,
+            "deferredPaths": deferred}
