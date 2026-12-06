@@ -180,6 +180,32 @@ class CachedContextTests(unittest.TestCase):
         self.assertEqual(self.calls, ["a", "b"])
         self.assertEqual((result["cacheHits"], result["fetchCalls"]), (0, 2))
 
+    def test_late_verified_hit_avoids_redundant_fetch(self):
+        def fetch(repo, head, path):
+            self.calls.append(path)
+            if path == "a":
+                self.cache.put(repo, head, "b", data=DATA, blob_sha=git_blob_sha(DATA),
+                               observed_size=3, complete=True, regular=True,
+                               scope_id="session", authorized=True)
+            return observation(path)
+        result = self.load(fetch=fetch)
+        self.assertTrue(result["ready"])
+        self.assertEqual(self.calls, ["a"])
+        self.assertEqual((result["cacheHits"], result["fetchCalls"]), (1, 1))
+        self.assertEqual([x["path"] for x in result["sources"]], ["a", "b"])
+
+    def test_late_conflicting_hit_rejected_before_fetch(self):
+        def fetch(repo, head, path):
+            self.calls.append(path)
+            if path == "a":
+                self.cache.put(repo, head, "b", data=b"bad", blob_sha=git_blob_sha(b"bad"),
+                               observed_size=3, complete=True, regular=True,
+                               scope_id="session", authorized=True)
+            return observation(path)
+        with self.assertRaises(ValueError):
+            self.load(fetch=fetch)
+        self.assertEqual(self.calls, ["a"])
+
     def test_conflicting_replacement_is_rejected_before_use(self):
         self.cache.put("owner/repo", SHA, "b", data=DATA, blob_sha=git_blob_sha(DATA),
                        observed_size=3, complete=True, regular=True, scope_id="session",
