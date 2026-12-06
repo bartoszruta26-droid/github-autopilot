@@ -14,13 +14,16 @@ from autopilot.runner import stamp, emit_executor_wait
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
 
 
-def make_local_verifier(executable, *, worktree, clock=stamp):
+def make_local_verifier(executable, *, worktree, clock=stamp,
+                        commit_seconds=DEFAULT_COMMIT_SECONDS):
     """Use a separately selected trusted executable, never a shell or model output.
 
     The verifier must independently inspect all criteria. It may return null
     if evidence is unavailable. The caller must trust its actual authorization;
     a distinct executable alone is not proof of independent verification.
     """
+    if type(commit_seconds) is not int or not 1 <= commit_seconds <= DEFAULT_COMMIT_SECONDS:
+        raise ValueError("Invalid verifier time limit")
     path=Path(executable)
     if not path.is_absolute() or not path.is_file() or not os.access(path,os.X_OK):
         raise ValueError("Explicit absolute executable verifier required")
@@ -30,7 +33,8 @@ def make_local_verifier(executable, *, worktree, clock=stamp):
     worktree=Path(worktree).resolve()
     def verify(cp,task_id):
         row=next(t for t in cp["tasks"] if t["id"]==task_id)
-        admission=commit_admission(cp["timeBudget"],clock(),reserve_seconds=10)
+        admission=commit_admission(cp["timeBudget"],clock(),reserve_seconds=10,
+                                   per_commit_seconds=commit_seconds)
         if not admission["admit"]:
             return None
         request={"repository":cp["repository"],"branch":cp["branch"],"head":cp["head"],
@@ -77,7 +81,8 @@ def main(argv=None):
         if args.verify_executable is not None and not args.execute:
             raise ValueError("Explicit execution is required for a verifier")
         cfg=_read_roadmap(args.roadmap)
-        verifier=(make_local_verifier(args.verify_executable,worktree=args.worktree)
+        verifier=(make_local_verifier(args.verify_executable,worktree=args.worktree,
+                                      commit_seconds=args.commit_seconds)
                   if args.verify_executable is not None else None)
         repeat_enabled=args.execute if args.repeat_until_deadline is None else args.repeat_until_deadline
         runner=run_profile_command if repeat_enabled else run_profile_loop
