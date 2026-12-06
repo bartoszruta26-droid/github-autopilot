@@ -50,6 +50,55 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["checks"],4)
         self.assertEqual(saved[-1],result)
 
+    def test_wait_horizon_keeps_a_representable_deadline_at_calendar_end(self):
+        clock = Clock()
+        clock.now = datetime(9999, 12, 31, 23, 57, tzinfo=timezone.utc)
+        budget = start_budget(clock.stamp(), until="9999-12-31T23:59:00Z")
+        result, _, saved = self.execute([observation()], clock=clock.stamp,
+                                        sleep=clock.sleep, budget=budget)
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(result["budget"]["deadlineAt"], budget["deadlineAt"])
+        self.assertEqual(result["checks"], 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], result)
+
+    def test_unrepresentable_retry_after_remains_pending_across_resume(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock.now = datetime(9999, 12, 31, 23, 57, tzinfo=timezone.utc)
+        budget = start_budget(clock.stamp(), until="9999-12-31T23:59:00Z")
+
+        def rate_limited(_timeout):
+            raise RetryAfter(86400)
+
+        initial, _, saved = self.execute([], observe=rate_limited, clock=clock.stamp,
+                                         sleep=clock.sleep, budget=budget)
+        self.assertEqual((initial["state"], initial["reason"]),
+                         ("PENDING_CI", "RETRY_AFTER_OUTSIDE_CALENDAR"))
+        self.assertEqual(initial["pendingRetryAfterSeconds"], 86400)
+        self.assertIsNone(initial["nextCheckAt"])
+        self.assertEqual(initial["budget"]["deadlineAt"], budget["deadlineAt"])
+        self.assertEqual(saved[-1], initial)
+
+        def unexpected(_timeout):
+            self.fail("provider must not be checked before its embargo")
+
+        resumed, _, _ = self.execute([], observe=unexpected, clock=clock.stamp, resume=initial,
+                                       sleep=clock.sleep, budget=budget)
+        self.assertEqual(resumed, initial)
+        self.assertEqual(clock.delays, [])
+
+    def test_unrepresentable_ordinary_check_respects_remaining_budget(self):
+        clock = Clock()
+        clock.now = datetime(9999, 12, 31, 23, 59, 54, tzinfo=timezone.utc)
+        budget = start_budget(clock.stamp(), until="9999-12-31T23:59:59Z")
+        result, _, _ = self.execute([{}], clock=clock.stamp, sleep=clock.sleep,
+                                     budget=budget, reserve_seconds=0)
+        self.assertEqual(result["reason"], "INSUFFICIENT_WAIT_BUDGET")
+        self.assertIsNone(result["nextCheckAt"])
+        self.assertEqual(clock.delays, [])
+
     def test_no_timer_preserves_pending_state(self):
         result,clock,saved=self.execute([{}],sleep=None)
         self.assertEqual(result["state"],"PENDING_CI")
@@ -130,6 +179,151 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["pendingRetryAfterSeconds"],0)
         self.assertEqual(result["budget"]["deadlineAt"],initial["budget"]["deadlineAt"])
         self.assertEqual((datetime.fromisoformat(calls[1])-datetime.fromisoformat(calls[0])).total_seconds(),46)
+
+    def test_transient_retry_survives_missing_or_regressing_clock(self):
+        for clock_failure, reason in ((None, "OBSERVE_CLOCK"),
+                                      ("2026-12-05T05:00:00Z", "CLOCK_REGRESSED"),
+                                      ("unparseable", "INVALID_CLOCK")):
+            with self.subTest(reason=reason):
+                clock = Clock()
+                failed = False
+                seen = []
+
+                def stamp():
+                    return clock_failure if failed else clock.stamp()
+
+                def provider_failure(_timeout):
+                    nonlocal failed
+                    seen.append(clock.now)
+                    failed = True
+                    raise TimeoutError("synthetic transport timeout")
+
+                paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep,
+                                                observe=provider_failure)
+                self.assertEqual((paused["state"], paused["reason"]), ("PENDING_CI", reason))
+                self.assertEqual(paused["pendingObservationDelaySeconds"], 5)
+                self.assertEqual(paused["consecutiveObservationFailures"], 1)
+                self.assertIsNone(paused["nextCheckAt"])
+                self.assertEqual(saved[-1], paused)
+                failed = False
+                clock.now += timedelta(seconds=1)
+
+                def recovered(_timeout):
+                    seen.append(clock.now)
+                    return observation()
+
+                done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep,
+                                           observe=recovered, resume=paused)
+                self.assertEqual(clock.delays, [5])
+                self.assertEqual((seen[1] - seen[0]).total_seconds(), 6)
+                self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+                self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
+
+    def test_malformed_clock_checkpoints_without_reading_or_resetting_budget(self):
+        budget = start_budget(START, minutes=32)
+
+        def unexpected(_timeout):
+            self.fail("no remote observation with an invalid clock")
+
+        result, _, saved = self.execute([], budget=budget,
+                                        clock=lambda: "2026-12-05T07:40:00",
+                                        read_ref=unexpected, observe=unexpected)
+        self.assertEqual((result["state"], result["reason"]), ("PENDING_CI", "INVALID_CLOCK"))
+        self.assertEqual(result["checks"], 0)
+        self.assertEqual(result["budget"], budget)
+        self.assertEqual(saved, [result])
+
+    def test_malformed_clock_preserves_provider_hold_on_resume(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock_bad = False
+        seen = []
+
+        def stamp():
+            return "invalid time" if clock_bad else clock.stamp()
+
+        def rate_limited(_timeout):
+            nonlocal clock_bad
+            seen.append(clock.now)
+            clock_bad = True
+            raise RetryAfter(45)
+
+        paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep, observe=rate_limited)
+        self.assertEqual((paused["state"], paused["reason"]), ("PENDING_CI", "INVALID_CLOCK"))
+        self.assertEqual(paused["pendingRetryAfterSeconds"], 45)
+        self.assertIsNone(paused["nextCheckAt"])
+        self.assertEqual(saved[-1], paused)
+        clock_bad = False
+        clock.now += timedelta(seconds=1)
+
+        def verified(_timeout):
+            seen.append(clock.now)
+            return observation()
+
+        done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep, observe=verified, resume=paused)
+        self.assertEqual(clock.delays, [45])
+        self.assertEqual((seen[1]-seen[0]).total_seconds(), 46)
+        self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+        self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
+
+    def test_clock_transport_failure_is_checkpointed_before_any_provider_read(self):
+        budget = start_budget(START, minutes=32)
+
+        def unavailable():
+            raise TimeoutError("local clock adapter unavailable")
+
+        def unexpected(_timeout):
+            self.fail("no provider read without a trusted clock")
+
+        result, _, saved = self.execute([], budget=budget, clock=unavailable,
+                                        read_ref=unexpected, observe=unexpected)
+        self.assertEqual((result["state"], result["reason"]),
+                         ("PENDING_CI", "CLOCK_READ_FAILED"))
+        self.assertEqual(result["checks"], 0)
+        self.assertEqual(result["consecutiveObservationFailures"], 0)
+        self.assertEqual(result["budget"], budget)
+        self.assertEqual(saved, [result])
+
+    def test_clock_transport_failure_preserves_retry_after_without_provider_retry(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock_unavailable = False
+        reads = []
+
+        def stamp():
+            if clock_unavailable:
+                raise OSError("clock detached")
+            return clock.stamp()
+
+        def rate_limited(_timeout):
+            nonlocal clock_unavailable
+            reads.append(clock.now)
+            clock_unavailable = True
+            raise RetryAfter(45)
+
+        paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep, observe=rate_limited)
+        self.assertEqual((paused["state"], paused["reason"]),
+                         ("PENDING_CI", "CLOCK_READ_FAILED"))
+        self.assertEqual(paused["pendingRetryAfterSeconds"], 45)
+        self.assertEqual(paused["consecutiveObservationFailures"], 0)
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], paused)
+        clock_unavailable = False
+        clock.now += timedelta(seconds=2)
+
+        def verified(_timeout):
+            reads.append(clock.now)
+            return observation()
+
+        done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep,
+                                 observe=verified, resume=paused)
+        self.assertEqual(clock.delays, [45])
+        self.assertEqual((reads[1] - reads[0]).total_seconds(), 47)
+        self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+        self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
 
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
