@@ -88,7 +88,11 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
     if (not isinstance(plan, dict) or not isinstance(plan.get("selected"), (list, tuple))
             or type(plan.get("budgetBytes")) is not int or plan["budgetBytes"] < 0):
         raise ValueError("Invalid selected context plan")
-    # Validate the full plan before making any external calls.
+    # Freeze the validated selection before invoking caller-owned transport.
+    # A callback may retain and mutate the original plan; it must not change
+    # the admitted identities, required flags or byte budget mid-read.
+    from copy import deepcopy
+    plan = deepcopy(plan)
     build_context_bundle(plan, [], authorized=True)
     if sum(item["size"] for item in plan["selected"]) > plan["budgetBytes"]:
         raise ValueError("Selected source exceeds declared budget")
@@ -125,6 +129,6 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
             cache.put(repo, head, path, data=row["data"], blob_sha=item["blobSha"],
                       observed_size=item["size"], complete=True, regular=True,
                       scope_id=scope_id, authorized=authorized)
-        observations.append(row)
+        observations.append(dict(row))
     result = build_context_bundle(plan, observations, authorized=authorized)
     return {**result, "cacheHits": cache_hits, "fetchCalls": fetch_calls}
