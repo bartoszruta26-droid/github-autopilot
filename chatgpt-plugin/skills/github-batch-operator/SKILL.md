@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-6.9
+# AutoPilot 0.43.3-6.10
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
@@ -194,10 +194,13 @@ CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy 
 Stosuj aktualne references/host-execution-contract.md oraz references/watchdog.md.
 
 
-DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie jedna aktywna wersja × 12 prac × 12 zadań × do 12 commitów na zadanie. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.
+DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie jedna aktywna wersja × 12 prac × 12 zadań × do 12 commitów na zadanie. Historyczny cel czterech przebiegów nie jest obowiązującym limitem; przy poleceniu pięciu przebiegów powtarzanych do terminu stosuj cykle po pięć zgodnie z CYCLIC-PASS-5-V1, a bez jawnej liczby: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.
 
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: w każdym nowym przebiegu rozwojowym wybieraj jedną najwcześniejszą niedokończoną wersję roadmapy. Nie przechodź do następnej, dopóki bieżąca zawiera niezweryfikowane zadania; wyczerpanie okna 12 prac lub 12 zadań na pracę oznacza następny przebieg tej samej wersji. Po potwierdzeniu wszystkich zadań DONE przejdź w kolejnym przebiegu do następnej wersji. Do 12 merytorycznych commitów na zadanie w każdym przebiegu, cel czterech przebiegów, dalsze do pierwotnego deadline. Pierwszy przebieg naprawczy i jego konieczne zależności pozostają nadrzędne. Zachowuj istniejące okna i jawne limity; blokada nie oznacza ukończenia.
 
 
 PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: stosuj kanoniczny kontrakt i default-profile także poza repozytorium źródłowym AutoPilot. Nie wymagaj kopii silnika ani katalogu .autopilot w repozytorium celu; rozróżnij źródło instrukcji, docelowy HEAD, gotową pracę i rzeczywisty wykonawca. Jawne cykle po pięć przebiegów do terminu mają pierwszeństwo przed historycznym celem czterech przebiegów; nie resetuj deadline ani nie obiecuj pracy w tle.
+
+
+COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
