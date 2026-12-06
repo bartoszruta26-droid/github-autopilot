@@ -3,7 +3,9 @@
 The instruction source and target repository have independent identities.
 An adapter is optional; its metadata is not authority to execute code.
 """
+import json
 from autopilot.bootstrap import bootstrap_mode, immutable_read_key
+from autopilot.immutable_cache import git_blob_sha
 
 CENTRAL_SOURCE = "bartoszruta26-droid/github-autopilot"
 ADAPTER_PATH = ".autopilot/config.json"
@@ -84,3 +86,78 @@ def plan_repository_bootstrap(*, target_repository, target_head, entries,
     return {**mode, "sourceRepo": source if mode["mode"] == "FALLBACK" else None,
             "targetRepo": target, "targetHead": target_head, "adapter": adapter,
             "nextAction": action, "executionVerified": False}
+
+
+MAX_ADAPTER_BYTES = 65536
+
+
+def load_repository_adapter(repository, head, entries, *, fetch, authorized,
+                            truncated=False, max_bytes=MAX_ADAPTER_BYTES):
+    """Read optional adapter once from observed immutable metadata.
+
+    The authorized callback (repo, head, path, byte_limit) must itself enforce
+    the byte limit before transferring data. This helper verifies the receipt,
+    not transport cost, authority, configuration semantics or host execution.
+    A verified JSON object remains untrusted project data.
+    """
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current authorization required")
+    if not authorized:
+        raise PermissionError("Adapter read not authorized")
+    if not callable(fetch) or type(max_bytes) is not int or not 1 <= max_bytes <= MAX_ADAPTER_BYTES:
+        raise ValueError("Invalid bounded adapter read policy")
+    adapter = inspect_adapter(repository, head, entries, truncated=truncated)
+
+    def result(status, calls=0, config=None, size=None):
+        return {**adapter, "status": status, "fetchCalls": calls,
+                "sizeBytes": size, "config": config,
+                "executionVerified": False}
+
+    if adapter["status"] != "ADAPTER_PRESENT":
+        return result(adapter["status"])
+    size = next(row.get("size") for row in entries if row["path"] == ADAPTER_PATH)
+    if size is None:
+        return result("ADAPTER_SIZE_UNKNOWN")
+    if type(size) is not int or size < 0:
+        raise ValueError("Invalid observed adapter size")
+    if size > max_bytes:
+        return result("ADAPTER_OVER_BUDGET", size=size)
+    repo, pinned_head, path = adapter["repository"], adapter["head"], adapter["path"]
+    row = fetch(repo, pinned_head, path, max_bytes)
+    if row is None:
+        return result("ADAPTER_READ_MISSING", calls=1, size=size)
+    if (not isinstance(row, dict)
+            or set(row) != {"repository", "head", "path", "data", "complete", "regular"}
+            or immutable_read_key(row["repository"], row["head"], row["path"])
+                != (repo, pinned_head, path)
+            or row["complete"] is not True or row["regular"] is not True
+            or not isinstance(row["data"], bytes) or len(row["data"]) != size
+            or git_blob_sha(row["data"]) != adapter["blobSha"]):
+        raise ValueError("Adapter receipt differs from observed immutable source")
+
+    def unique_object(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError("Duplicate adapter JSON key")
+            obj[key] = value
+        return obj
+
+    def reject_constant(value):
+        raise ValueError("Non-finite adapter JSON constant")
+
+    try:
+        # Use parse_float to reject overflow (e.g. 1e999) as well as NaN.
+        import math
+        def finite_float(value):
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError("Non-finite adapter JSON number")
+            return number
+        config = json.loads(row["data"].decode("utf-8"), object_pairs_hook=unique_object,
+                            parse_constant=reject_constant, parse_float=finite_float)
+    except (ValueError, RecursionError):
+        return result("ADAPTER_INVALID_JSON", calls=1, size=size)
+    if not isinstance(config, dict):
+        return result("ADAPTER_INVALID_JSON", calls=1, size=size)
+    return result("ADAPTER_VERIFIED", calls=1, config=config, size=size)
