@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-6.4 — prywatny kandydat DURABLE-RECOVERY-V4
+
+- AP-134/135/136/137: #276, #277, #278, #279, #280, #284 — trwały znacznik końca, prywatny zakres CI, zachowanie opóźnień i limitów na granicach kalendarza, trzy próby naprawy, poprawna reprezentacja UTC przy braku lokalnej strefy.
+- AP-140/142/143/144/148: #281, #282, #283, #285 — ochrona kontraktu ponawiania, dokładna wersja dowodów hosta, klasyfikacja trzech drzew i test rzeczywistych lokalnych drzew Git.
+- Zintegrowana podstawa `3f66cca37f2edf1a220f8877622ab91e0b8626c7`; wszystkie wymienione PR scalone po pozytywnych exact-head kontrolach. Zachować nowe CI kandydata, weryfikację pakietu i osobne dowody hosta. Nie oznacza pełnej akceptacji 0.43.4–0.43.7 ani nowej publikacji.
+
 # GitHub AutoPilot 0.43.3-6.3 — prywatny kandydat COMMAND-REENTRY-V1
 
 - PR #264: świeża obserwacja zegara na początku lokalnego CLI i przy ponawianiu partii, jawna opcja --repeat-until-deadline; zachowanie oryginalnego budżetu, checkpointu, parametrów i niezależnej akceptacji. Testy braku zegara, regresji czasu, upływu terminu i pętli bez postępu.
