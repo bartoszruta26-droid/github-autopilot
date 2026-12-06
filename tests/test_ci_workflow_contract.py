@@ -201,3 +201,16 @@ class MeasuredPerformanceContractTests(unittest.TestCase):
                        "HEAD^{tree}", "GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT",
                        "GITHUB_JOB","repeats=7"):
             self.assertIn(marker,verify[check:end])
+
+
+class GoNativeWorkflowIntegrityTests(unittest.TestCase):
+    def test_exact_fuzz_command_and_single_workflow_body(self):
+        workflow=(WORKFLOW.parent/"native-go-compare.yml").read_text(encoding="utf-8")
+        command="go test -run='^$' -fuzz='^FuzzCanonicalize$' -fuzztime=15s -parallel=2 ./native/identity/go | tee .go-evidence/fuzz.txt"
+        self.assertEqual(workflow.count(command),1)
+        for marker in ("go build -trimpath -o /tmp/apnc-go",
+                       "- name: Compare exact outputs and complete call times",
+                       "- uses: actions/upload-artifact@v4"):
+            self.assertEqual(workflow.count(marker),1)
+        self.assertNotIn("continue-on-error",workflow)
+        self.assertIn("set -euo pipefail",workflow)
