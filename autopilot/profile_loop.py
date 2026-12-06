@@ -247,6 +247,19 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
         if now is not None and _instant(now)<last_clock:
             state = "CLOCK_REGRESSED"
         if state!="RUNNING":
+            # Persist a genuine drain/end observation before returning. A restart
+            # must not admit work using a clock older than the observed expiry.
+            if state in ("TIME_END","DRAIN") and observed["budget"]!=before["timeBudget"]:
+                git_dir=Path(git(worktree,"rev-parse","--absolute-git-dir")).resolve()
+                with exclusive_file_lock(git_dir/"autopilot-run"):
+                    current,_=_private_scope(worktree,path,repository,expected_identity=identity)
+                    if current!=before:
+                        return result("RECONCILE_REQUIRED","REVIEW_COMMAND_IDENTITY")
+                    revision=before.get("checkpointRevision",0)
+                    updated=advance_revision(before,revision)
+                    updated["timeBudget"]=observed["budget"]
+                    _check_state_location(worktree,path.parent,expected_identity=identity)
+                    save_checkpoint_file(updated,path,expected_revision=revision)
             if report is not None:
                 report("BLOCKED","Command time gate: "+state,
                        None if state in ("OBSERVE_CLOCK","CLOCK_REGRESSED") else now)
