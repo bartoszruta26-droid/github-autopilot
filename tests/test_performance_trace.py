@@ -54,6 +54,20 @@ class PerformanceTraceTests(unittest.TestCase):
         self.assertEqual(result["lower"], wall / 2)
         self.assertEqual(result["upper"], result["lower"])
 
+    def test_amdahl_full_acceleration_returns_max_finite_speedup(self):
+        from sys import float_info
+        from autopilot.performance_trace import amdahl_bounds
+        record = trace(wallNs=2, spans=[
+            {"phase":"local_compute","startNs":0,"endNs":1,"evidenceRef":"cpu"},
+        ])
+        result = amdahl_bounds(record, "local_compute", float_info.max)
+        self.assertAlmostEqual(result["lower"], 2.0)
+        self.assertEqual(result["upper"], float_info.max)
+        record["spans"][0]["endNs"] = 2
+        result = amdahl_bounds(record, "local_compute", float_info.max)
+        self.assertEqual(result["lower"], result["upper"])
+        self.assertEqual(result["upper"], float_info.max)
+
     def test_trace_comparison_requires_distinct_receipts_and_comparable_context(self):
         from autopilot.performance_trace import compare_traces
         a=trace()

@@ -86,6 +86,8 @@ def amdahl_bounds(record, phase, speedup):
     def gain(accelerated_ns):
         # Subtract exact counts first so rounding cannot erase measured time.
         unchanged_ns = wall - accelerated_ns
+        if unchanged_ns == 0:
+            return speedup
         return wall / (unchanged_ns + accelerated_ns / speedup)
     return {"status":"HYPOTHETICAL","lower":gain(measured),
             "upper":gain(measured+s["unclassifiedNs"])}
