@@ -103,3 +103,7 @@ class ReleaseCompatibilityTests(unittest.TestCase):
                 interface["defaultPrompt"][0] = interface["defaultPrompt"][0].replace("480 sekund", "180 sekund")
             self.rewrite(path, downgrade)
         self.assertIn("CURRENT_PROFILE_REGRESSION", self.audit())
+
+    def test_single_version_contract_cannot_disappear(self):
+        self.contents[CONTRACT]=self.contents[CONTRACT].replace("SINGLE-VERSION-V1","REMOVED")
+        self.assertIn("SINGLE_VERSION_CONTRACT_REGRESSION",self.audit())

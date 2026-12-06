@@ -11,10 +11,11 @@ from autopilot.checkpoint import validate_checkpoint
 from autopilot.continuity import decide_run
 from autopilot.time_budget import observe_budget, commit_admission
 
-DEFAULT_VERSIONS=4
+DEFAULT_VERSIONS=1
 DEFAULT_WORKS=12
 DEFAULT_TASKS=12
-DEFAULT_COMMITS=8
+DEFAULT_COMMITS=12
+DEFAULT_BATCH_STEPS=DEFAULT_VERSIONS*DEFAULT_WORKS*DEFAULT_TASKS
 
 
 def _positive(value, ceiling=10000):

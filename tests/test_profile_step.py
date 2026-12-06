@@ -78,3 +78,11 @@ class ProfileStepTests(unittest.TestCase):
         self.assertEqual(self.select(repair_ids=[])["action"],"RECHECK_PASS")
         self.assertEqual(self.select(repair_ids=[])["action"],"NEXT_PASS")
         self.assertEqual(self.select(repair_ids=[])["action"],"EXECUTE")
+
+    def test_legacy_window_inherits_all_bounds_without_rewriting(self):
+        first=self.select(versions=4,works=3,tasks=2,commits=8)
+        self.assertEqual(first["passWindow"]["scope"]["bounds"],[4,3,2,8])
+        second=self.select()
+        self.assertEqual(second["passWindow"],first["passWindow"])
+        with self.assertRaises(ValueError):
+            self.select(versions=1)

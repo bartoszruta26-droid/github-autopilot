@@ -25,6 +25,7 @@ PROMPT_TERMS = ("w pierwszym przebiegu", "4 kolejne wersje", "12 prac",
                 "12 zadań", "8 merytorycznych commitów", "180 sekund",
                 "32 minut", "po każdym commicie verbose")
 CURRENT_PROFILE_TERMS = ("45 minut", "480 sekund", "do 12 w kolejnych", "REPEAT-UNTIL-DEADLINE-V2")
+SINGLE_PROFILE_TERMS = ("jedna aktywna wersja", "12 merytorycznych commitów na zadanie", "SINGLE-VERSION-V1", "COMMIT-12-V1")
 CURRENT_CONTRACT_TERMS = ("DEFAULT-TIME-45-V2", "COMMIT-480-V1", "REPEAT-UNTIL-DEADLINE-V2", "45 min", "480 s")
 CONTRACT_TERMS = ("HOST-EXECUTION-CONTRACT-V6", "DEFAULT-PROFILE-V2",
                   "CLOCK-PREFIX-V2", "TIME_UNKNOWN", "VERBOSE 4", "DEBUG 4",
@@ -94,6 +95,11 @@ def evaluate(base_tree, head_tree, read, base, head):
                 issues.append("CURRENT_PROFILE_REGRESSION")
             if any(term not in texts[CONTRACT] for term in CURRENT_CONTRACT_TERMS):
                 issues.append("CURRENT_CONTRACT_REGRESSION")
+        if "SINGLE-VERSION-V1" in prior_prompt or "SINGLE-VERSION-V1" in pa[0]:
+            if any(term.casefold() not in pa[0].casefold() for term in SINGLE_PROFILE_TERMS):
+                issues.append("SINGLE_VERSION_PROFILE_REGRESSION")
+            if any(marker not in texts[CONTRACT] for marker in ("SINGLE-VERSION-V1", "COMMIT-12-V1")):
+                issues.append("SINGLE_VERSION_CONTRACT_REGRESSION")
         for path in (PROFILE, SKILL):
             if "DEFAULT-PROFILE-V2" not in texts[path] or "po każdym commicie" not in texts[path].casefold():
                 issues.append("PER_COMMIT_PROFILE_REGRESSION:" + path)

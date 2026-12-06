@@ -81,8 +81,10 @@ class ProfileLoopCLITests(unittest.TestCase):
                     patch("sys.stdout",io.StringIO()),patch("sys.stderr",io.StringIO()):
                 self.assertEqual(main(args),0)
                 self.assertEqual(repeat.call_args.kwargs["commit_seconds"],480)
-                self.assertEqual(repeat.call_args.kwargs["later_commits"],12)
-                self.assertEqual(repeat.call_args.kwargs["commits"],8)
+                self.assertIsNone(repeat.call_args.kwargs["later_commits"])
+                self.assertIsNone(repeat.call_args.kwargs["commits"])
+                self.assertIsNone(repeat.call_args.kwargs["versions"])
+                self.assertEqual(repeat.call_args.kwargs["max_steps"],144)
                 single.assert_not_called()
                 self.assertEqual(main(args+["--single-batch","--commit-seconds","180"]),0)
                 self.assertEqual(single.call_args.kwargs["commit_seconds"],180)
