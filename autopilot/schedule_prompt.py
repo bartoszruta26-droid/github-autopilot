@@ -149,6 +149,36 @@ V6_BLOCK = (
 )
 
 
+# Exact historical policy bytes: never interpret a modified block as a known release.
+_V6_LEGACY_1 = (
+    V6_MARKER + " — wspólny kontrakt wykonania\n"
+    "Pierwszy przebieg: odzyskaj i dokończ pominięte lub niedokończone funkcje, wersje i weryfikacje. "
+    "Drugi i kolejne przebiegi: 4 kolejne wersje, 12 prac na wersję, 12 zadań na pracę, "
+    "do 8 merytorycznych commitów na zadanie w pierwszym przebiegu rozwojowym i do 12 w kolejnych, jeżeli brak jawnych innych ustawień. "
+    "Zapisuj na bieżąco; po każdym commicie raportuj VERBOSE z rzeczywistym SHA, wynikiem i następnym krokiem. "
+    "Domyślnie VERBOSE 4 / DEBUG 4, znacznik czasu ISO 8601 Europe/Warsaw lub TIME_UNKNOWN i 🤖 [AP]. "
+    "Jeden wspólny termin 45 min od przyjęcia komendy lub pierwszej obserwacji, do 480 s na commit; "
+    "kontynuuj kolejne przebiegi bez resetowania terminu. Jawne ustawienia użytkownika zachowaj. "
+    "Maksymalnie trzy próby przejściowego błędu; CI do 40 odczytów, 15/30/60 s, do 35 min w granicach wspólnego terminu. "
+    "Nie udawaj timera, nie powtarzaj skutecznych zapisów, nie obiecuj pracy w tle. "
+    "Nie zmieniaj zakresu, zgód, częstotliwości harmonogramu ani jawnych limitów.\n\n"
+)
+
+_V6_LEGACY_2 = (
+    V6_MARKER + " — wspólny kontrakt wykonania\n"
+    "Pierwszy przebieg: odzyskaj i dokończ pominięte lub niedokończone funkcje, wersje i weryfikacje. "
+    "Drugi i kolejne przebiegi: 4 kolejne wersje, 12 prac na wersję, 12 zadań na pracę, "
+    "do 8 merytorycznych commitów na zadanie, jeżeli brak jawnych innych ustawień. "
+    "Zapisuj na bieżąco; po każdym commicie raportuj VERBOSE z rzeczywistym SHA, wynikiem i następnym krokiem. "
+    "Domyślnie VERBOSE 4 / DEBUG 4, znacznik czasu ISO 8601 Europe/Warsaw lub TIME_UNKNOWN i 🤖 [AP]. "
+    "Jeden wspólny termin 32 min od przyjęcia komendy lub pierwszej obserwacji, do 180 s na commit; "
+    "kontynuuj kolejne przebiegi bez resetowania terminu. Jawne ustawienia użytkownika zachowaj. "
+    "Maksymalnie trzy próby przejściowego błędu; CI do 40 odczytów, 15/30/60 s, do 35 min w granicach wspólnego terminu. "
+    "Nie udawaj timera, nie powtarzaj skutecznych zapisów, nie obiecuj pracy w tle. "
+    "Nie zmieniaj zakresu, zgód, częstotliwości harmonogramu ani jawnych limitów.\n\n"
+)
+
+
 def propose_v6_addendum(prompt, *, expected_sha256):
     """Propose an exact insertion into recognized V2/V3 schedules; no host write."""
     before = prompt_sha256(prompt)
@@ -169,7 +199,7 @@ def propose_v6_addendum(prompt, *, expected_sha256):
         prefix, rest = v2, body[len(v2):]
     else:
         first, newline, rest = body.partition(sep)
-        if (not newline or not re.fullmatch(r"AUTOPILOT-START-V3(?:[ \\t]+[—–-][ \\t]+[^\\r\\n]+)?", first)
+        if (not newline or not re.fullmatch(r"AUTOPILOT-START-V3(?:[ \t]+[—–-][ \t]+[^\r\n]+)?", first)
                 or body.count(V3_MARKER) != 1 or MARKER in body):
             raise ValueError("Unrecognized or ambiguous startup policy")
         prefix = first + sep
@@ -179,11 +209,16 @@ def propose_v6_addendum(prompt, *, expected_sha256):
             prefix += v5
             rest = rest[len(v5):]
     if V6_MARKER in body:
-        if body.count(V6_MARKER) != 1 or not rest.startswith(v6):
+        known = (v6, _V6_LEGACY_1.replace("\n", sep), _V6_LEGACY_2.replace("\n", sep))
+        matched = next((block for block in known if rest.startswith(block)), None)
+        if body.count(V6_MARKER) != 1 or matched is None:
             raise ValueError("Existing V6 text requires review")
-        if not rest[len(v6):].strip():
+        scope = rest[len(matched):]
+        if not scope.strip():
             raise ValueError("Missing original scope")
-        proposal = prompt
+        # Update only a recognized generated default; leave the original scope
+        # and explicit overrides byte-for-byte unchanged. Never write to host.
+        proposal = header + prefix + v6 + scope
     else:
         if not rest.strip():
             raise ValueError("Missing original scope")
