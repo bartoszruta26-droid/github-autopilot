@@ -189,11 +189,24 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 if delay>=seconds:
                     return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                 save("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
-                if on_wait is not None and not report_wait({
-                    "status":"WAIT_INTENT","observedAt":now.isoformat(),
-                    "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay,
-                }):
-                    return pending("WAIT_REPORT_FAILED")
+                intent_reported=False
+                if on_wait is not None:
+                    # Persistence may take time. Emit the current observation,
+                    # not a stale estimate captured before the checkpoint write.
+                    available,why=remaining()
+                    if not available:
+                        return pending(why,state["nextCheckAt"])
+                    now=_instant(state["budget"]["lastObservedAt"])
+                    delay=max(0,math.ceil((target-now).total_seconds()))
+                    if delay>=available:
+                        return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
+                    if delay:
+                        if not report_wait({
+                            "status":"WAIT_INTENT","observedAt":now.isoformat(),
+                            "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay,
+                        }):
+                            return pending("WAIT_REPORT_FAILED")
+                        intent_reported=True
                 while delay>0:
                     # Persistence and reporting callbacks may themselves take
                     # time. Re-observe the original deadline before each sleep.
@@ -225,7 +238,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                                             "waitingSeconds":int((actual-now).total_seconds())}):
                             return pending("WAIT_REPORT_FAILED")
                     delay=max(0,math.ceil((target-actual).total_seconds()))
-                if on_wait is not None and not report_wait({
+                if intent_reported and not report_wait({
                     "status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
                     "nextCheckAt":state["nextCheckAt"],
                 }):
