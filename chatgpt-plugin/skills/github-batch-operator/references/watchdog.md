@@ -50,3 +50,7 @@ Lokalne ścieżki runner oraz profile_runner stosują ten sam renderer zdarzeń 
 
 ## COOPERATIVE-WAIT-10-V2
 `live_clock.wait_heartbeat` domyślnie emituje jeden znacznik przy rzeczywistej obserwacji po 10 s od ostatniej potwierdzonej emisji; zwykły znacznik czasu nadal ma 60 s. Jawny interwał zachowaj. Raportuj idleSeconds, idleLimitReached, plannedWait i failureProven=False. Jawny krótszy limit diagnostyczny 1–480 s jest odrębny od terminu wykonania, nie upoważnia do anulowania ani ponowienia. Zaplanowaną pauzę oznacz oddzielnie od nieznanego stanu transportu, nie skracaj Retry-After. Brak postępu, brak emisji i cisza procesu nie są dowodem namysłu modelu. Po odzyskaniu sterowania nie odtwarzaj historycznych znaczników.
+
+
+## LOCAL-WATCHDOG-ADMISSION-V1
+Przekroczenie terminu podczas raportowania WAIT_INTENT przed wywołaniem Popen oznacza ADMISSION_EXPIRED / NOT_STARTED; raportuj rzeczywisty czas, nie uruchamiaj procesu. Jeżeli istnieje już ACTIVE po stronie wywołującej, uzgodnij jego trwały stan przed kolejną próbą. Wyjątek z samego Popen oznacza LAUNCH_FAILED / LAUNCH_UNCONFIRMED i wymaga uzgodnienia, nie dowodzi braku skutku. Błąd wtórnego raportowania nie maskuje pierwotnego wyjątku. Nie ujawniaj ścieżek, argumentów ani treści wyjątków w telemetrii.
