@@ -144,3 +144,34 @@ class V5AddendumTests(unittest.TestCase):
         proposal = self.proposal(prompt)["prompt"]
         with self.assertRaises(ValueError):
             self.proposal(proposal.replace("NO_VERIFIED_WORK", "SUCCESS"))
+
+
+class V6HistoricalMigrationTests(unittest.TestCase):
+    def proposal(self, prompt):
+        return schedule_prompt.propose_v6_addendum(
+            prompt, expected_sha256=schedule_prompt.prompt_sha256(prompt))
+
+    def test_exact_legacy_versions_update_without_touching_scope(self):
+        for old in (schedule_prompt._V6_LEGACY_1, schedule_prompt._V6_LEGACY_2):
+            for prefix in (schedule_prompt.BLOCK,
+                           "AUTOPILOT-START-V3 — WYKONANIE\n" + schedule_prompt.V5_BLOCK):
+                for sep in ("\n", "\r\n"):
+                    with self.subTest(old=old[:100], prefix=prefix[:30], sep=sep):
+                        scope = "VERBOSE 2 / DEBUG 2\nJawnie 32 min, 180 s.\n" + SCOPE
+                        before = (HEADER + prefix + old + scope).replace("\n", sep)
+                        expected = (HEADER + prefix + schedule_prompt.V6_BLOCK + scope).replace("\n", sep)
+                        result = self.proposal(before)
+                        self.assertEqual(result["prompt"], expected)
+                        self.assertTrue(result["requiresAuthorization"])
+                        self.assertFalse(self.proposal(expected)["changed"])
+
+    def test_modified_historical_block_is_not_silently_overwritten(self):
+        prompt = HEADER + schedule_prompt.BLOCK + schedule_prompt._V6_LEGACY_1.replace(
+            "45 min", "46 min") + SCOPE
+        with self.assertRaises(ValueError):
+            self.proposal(prompt)
+
+    def test_duplicate_or_scope_missing_is_rejected(self):
+        for tail in ("", schedule_prompt.V6_BLOCK + SCOPE):
+            with self.assertRaises(ValueError):
+                self.proposal(HEADER + schedule_prompt.BLOCK + schedule_prompt._V6_LEGACY_2 + tail)
