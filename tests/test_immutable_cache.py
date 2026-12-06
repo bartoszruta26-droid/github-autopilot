@@ -81,3 +81,10 @@ class ImmutableCacheTests(unittest.TestCase):
         for prefixes in (["src","src"],[".env"],"src"):
             with self.subTest(prefixes=prefixes),self.assertRaises(ValueError):
                 ImmutableReadCache(scope_id="session",prefixes=prefixes)
+
+    def test_scope_identity_rejects_nonprintable_characters(self):
+        for scope in ("session\nother","session\x00","session\u200b"):
+            with self.subTest(scope=scope),self.assertRaises(ValueError):
+                ImmutableReadCache(scope_id=scope)
+        self.assertEqual(ImmutableReadCache(scope_id="sesja-ą").stats(
+            scope_id="sesja-ą",authorized=True),{"entries":0,"bytes":0})

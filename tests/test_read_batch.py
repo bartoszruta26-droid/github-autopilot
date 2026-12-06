@@ -153,3 +153,17 @@ class ReadBatchTests(unittest.TestCase):
                 partition(bad,max_batch=2,authorized=True)
         self.assertEqual(partition(self.plan([request("a")],max_reads=0),
                                    max_batch=2,authorized=True),[])
+
+    def test_empty_plan_and_reconciliation_validate_cache_scope(self):
+        from autopilot.immutable_cache import ImmutableReadCache
+        from autopilot.read_batch import reconcile_reads
+        cache=ImmutableReadCache(scope_id="session")
+        plan=self.plan([],cache=cache,scope_id="session")
+        self.assertTrue(plan["ready"])
+        self.assertTrue(reconcile_reads(plan,[],cache=cache,
+            scope_id="session",authorized=True)["allRequestedComplete"])
+        for scope in (None,"other"):
+            with self.subTest(scope=scope),self.assertRaises(PermissionError):
+                self.plan([],cache=cache,scope_id=scope)
+            with self.subTest(scope=scope),self.assertRaises(PermissionError):
+                reconcile_reads(plan,[],cache=cache,scope_id=scope,authorized=True)
