@@ -75,3 +75,83 @@ class RepositoryBridgeTests(unittest.TestCase):
                        {"direct_authorized":"true"}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.plan(**kwargs)
+
+
+class BoundedAdapterReadTests(unittest.TestCase):
+    def setUp(self):
+        from autopilot.immutable_cache import git_blob_sha
+        self.data = b'{"profile":"fixture"}'
+        self.config = {**CONFIG, "sha": git_blob_sha(self.data), "size": len(self.data)}
+        self.calls = []
+
+    def observation(self, **kw):
+        return {"repository": "owner/other", "head": HEAD, "path": CONFIG["path"],
+                "data": self.data, "complete": True, "regular": True, **kw}
+
+    def fetch(self, *args):
+        self.calls.append(args)
+        return self.observation()
+
+    def load(self, **kw):
+        from autopilot.repository_bridge import load_repository_adapter
+        return load_repository_adapter(**{
+            "repository": "Owner/Other", "head": HEAD, "entries": [PARENT, self.config],
+            "fetch": self.fetch, "authorized": True, **kw})
+
+    def test_exact_bytes_and_identity_checked_once(self):
+        result = self.load(max_bytes=32)
+        self.assertEqual(self.calls, [("owner/other", HEAD, CONFIG["path"], 32)])
+        self.assertEqual(result["status"], "ADAPTER_VERIFIED")
+        self.assertEqual(result["fetchCalls"], 1)
+        self.assertEqual(result["sizeBytes"], len(self.data))
+        self.assertEqual(result["config"], {"profile": "fixture"})
+        self.assertFalse(result["executionVerified"])
+
+    def test_optional_absent_rejected_unknown_and_large_do_not_fetch(self):
+        for entries, truncated, expected in (
+                ([], False, "ADAPTER_ABSENT"),
+                ([], True, "UNKNOWN"),
+                ([PARENT, CONFIG], False, "ADAPTER_SIZE_UNKNOWN"),
+                ([PARENT, {**self.config, "size": 65537}], False, "ADAPTER_OVER_BUDGET"),
+                ([PARENT, {**self.config, "mode": "120000"}], False, "ADAPTER_REJECTED")):
+            with self.subTest(expected=expected):
+                result = self.load(entries=entries, truncated=truncated)
+                self.assertEqual(result["status"], expected)
+                self.assertEqual(result["fetchCalls"], 0)
+                self.assertIsNone(result["config"])
+        self.assertEqual(self.calls, [])
+
+    def test_scope_and_budget_required_before_fetch(self):
+        with self.assertRaises(PermissionError):
+            self.load(authorized=False)
+        for limit in (False, 0, 65537, 1.5):
+            with self.subTest(limit=limit), self.assertRaises(ValueError):
+                self.load(max_bytes=limit)
+        self.assertEqual(self.calls, [])
+
+    def test_reject_foreign_stale_incomplete_and_wrong_bytes(self):
+        for kw in ({"repository": "other/repo"}, {"head": SOURCE},
+                   {"path": "other.json"}, {"complete": False},
+                   {"regular": False}, {"data": b"x" * len(self.data)}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                self.load(fetch=lambda *args: self.observation(**kw))
+
+    def test_absence_and_invalid_json_remain_distinct(self):
+        from autopilot.immutable_cache import git_blob_sha
+        self.assertEqual(self.load(fetch=lambda *args: None)["status"], "ADAPTER_READ_MISSING")
+        for data in (b'{"x":1,"x":2}', b'{"x":NaN}', b'{"x":1e999}',
+                     b'[]', b'\xff', b'{"x":'):
+            with self.subTest(data=data):
+                self.data = data
+                self.config = {**CONFIG, "sha": git_blob_sha(data), "size": len(data)}
+                result = self.load()
+                self.assertEqual(result["status"], "ADAPTER_INVALID_JSON")
+                self.assertIsNone(result["config"])
+                self.assertFalse(result["executionVerified"])
+
+    def test_callback_cannot_change_admitted_size_or_blob(self):
+        def fetch(*args):
+            self.config["sha"] = SOURCE
+            self.config["size"] = 0
+            return self.observation()
+        self.assertEqual(self.load(fetch=fetch)["status"], "ADAPTER_VERIFIED")
