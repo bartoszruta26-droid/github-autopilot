@@ -91,6 +91,10 @@ def evaluate(base_tree, head_tree, read, base, head):
                 issues.append("PER_COMMIT_PROFILE_REGRESSION:" + path)
         if "HOST-EXECUTION-CONTRACT-V6" not in texts[CONTRACT]:
             issues.append("CANONICAL_CONTRACT_REGRESSION")
+        prior_contract = read(base, CONTRACT)
+        if any(marker in prior_contract and marker not in texts[CONTRACT]
+               for marker in ("COMMAND-REENTRY-V1", "--repeat-until-deadline")):
+            issues.append("COMMAND_REENTRY_REGRESSION")
     except (ValueError, KeyError, TypeError, UnicodeError) as exc:
         issues.append("INVALID_RELEASE_METADATA:" + type(exc).__name__)
     return issues
