@@ -22,6 +22,8 @@ def _plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None,
         raise ValueError("Invalid read budget")
     if not isinstance(requests,(list,tuple)):
         raise ValueError("Expected read request list")
+    if cache is not None:
+        cache.stats(scope_id=scope_id,authorized=authorized)
     grouped,ids={},set()
     validated={}
     if type(reuse_validation) is not bool:
@@ -91,6 +93,8 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
         raise ValueError("Ready read plan required")
     if not isinstance(observations,(list,tuple)):
         raise ValueError("Expected read observations")
+    if cache is not None:
+        cache.stats(scope_id=scope_id,authorized=authorized)
     keys, request_ids = set(), set()
     for category in ("reads","cacheHits","deferred"):
         rows=plan.get(category)
