@@ -41,7 +41,10 @@ def summarize_trace(record):
         raise ValueError("Expected observed spans")
     seen, checked = set(), []
     for span in spans:
-        if not isinstance(span,dict) or set(span)!=_SPAN or span["phase"] not in PHASES:
+        if not isinstance(span, dict) or set(span) != _SPAN:
+            raise ValueError("Invalid phase span")
+        phase = span["phase"]
+        if not isinstance(phase, str) or phase not in PHASES:
             raise ValueError("Invalid phase span")
         start,end = _ns(span["startNs"]),_ns(span["endNs"])
         receipt = span["evidenceRef"]
@@ -50,7 +53,7 @@ def summarize_trace(record):
         if not start < end <= wall:
             raise ValueError("Span outside measured wall interval")
         seen.add(receipt)
-        checked.append((start,end,span["phase"]))
+        checked.append((start,end,phase))
     totals = dict.fromkeys(sorted(PHASES),0)
     previous = 0
     for start,end,phase in sorted(checked):

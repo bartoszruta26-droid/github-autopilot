@@ -20,7 +20,8 @@ class PerformanceTraceTests(unittest.TestCase):
 
     def test_invalid_span_and_duplicate_evidence_fail_closed(self):
         for changes in ({"startNs":29},{"endNs":101},{"startNs":True},
-                        {"evidenceRef":"read-1"},{"phase":"guessed_model"}):
+                        {"evidenceRef":"read-1"},{"phase":"guessed_model"},
+                        {"phase":["tool_read"]},{"phase":{"label":"tool_read"}}):
             with self.subTest(changes=changes),self.assertRaises(ValueError):
                 r=trace()
                 r["spans"][1].update(changes)
