@@ -208,6 +208,21 @@ class ReadExecutionTests(unittest.TestCase):
         self.assertEqual(r["batchCalls"],1)
         self.assertEqual(r["verifiedRequestIds"],["0"])
         self.assertEqual(r["missingPaths"],["src/1","src/2"])
+    def test_reordered_plan_dispatches_required_before_optional(self):
+        self.rows[0]["required"] = False
+        p = self.plan()
+        p["reads"].reverse()  # A persisted plan may arrive in another order.
+        # Move the optional source to the front explicitly.
+        p["reads"].sort(key=lambda row: row["required"])
+        def missing(batch):
+            self.calls.append([item["path"] for item in batch])
+            return []
+        r = self.run_plan(p, fetch_batch=missing, max_batch=1)
+        self.assertFalse(r["complete"])
+        self.assertEqual(self.calls, [["src/2"]])
+        self.assertEqual(r["batchCalls"], 1)
+        self.assertEqual(r["verifiedRequestIds"], [])
+
     def test_foreign_scope_and_evicted_hit_stop_before_dispatch(self):
         with self.assertRaises(PermissionError):
             self.run_plan(scope_id="other")
