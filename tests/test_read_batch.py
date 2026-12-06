@@ -120,3 +120,36 @@ class ReadBatchTests(unittest.TestCase):
                 self.plan(rows+[request("last",**changes)])
         with self.assertRaises(ValueError):
             self.plan(rows+[request("0")])
+
+    def test_partition_selected_reads_preserves_identity_and_excludes_deferred(self):
+        from autopilot import read_batch
+        partition=getattr(read_batch,"partition_read_plan",None)
+        self.assertTrue(callable(partition),"Bounded read partition is missing")
+        rows=[request("a"),request("alias",repository="OWNER/REPO"),
+              request("b",path="b",required=True),request("c",path="c"),
+              request("d",path="d"),request("deferred",path="e")]
+        plan=self.plan(rows,max_reads=4,max_bytes=16)
+        grouped=partition(plan,max_batch=3,authorized=True)
+        self.assertEqual([len(g) for g in grouped],[3,1])
+        self.assertEqual([x for g in grouped for x in g],plan["reads"])
+        self.assertEqual(grouped[0][1]["requestIds"],["a","alias"])
+        self.assertEqual(plan["deferred"][0]["requestIds"],["deferred"])
+        grouped[0][1]["requestIds"].append("foreign")
+        self.assertNotIn("foreign",plan["reads"][1]["requestIds"])
+
+    def test_partition_rejects_unauthorized_invalid_and_duplicate_plans(self):
+        from autopilot import read_batch
+        partition=getattr(read_batch,"partition_read_plan",None)
+        self.assertTrue(callable(partition),"Bounded read partition is missing")
+        plan=self.plan([request("a")])
+        with self.assertRaises(PermissionError):
+            partition(plan,max_batch=2,authorized=False)
+        for size in (True,0,101):
+            with self.subTest(size=size),self.assertRaises(ValueError):
+                partition(plan,max_batch=size,authorized=True)
+        for bad in ({**plan,"ready":False},{**plan,"reads":plan["reads"]*2},
+                    {**plan,"deferred":plan["reads"]}):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                partition(bad,max_batch=2,authorized=True)
+        self.assertEqual(partition(self.plan([request("a")],max_reads=0),
+                                   max_batch=2,authorized=True),[])
