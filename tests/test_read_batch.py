@@ -237,3 +237,41 @@ class ReadExecutionTests(unittest.TestCase):
             self.run_plan(fetch_batch=corrupt)
         self.assertEqual(len(self.calls),1)
         self.assertEqual(self.cache.stats(scope_id="session",authorized=True)["entries"],0)
+
+
+    def test_duplicate_evidence_across_partitions_stops_without_cache_write(self):
+        def repeated(batch):
+            result=self.fetch(batch)
+            for row in result:
+                row["evidenceRef"]="shared"
+            return result
+        with self.assertRaisesRegex(ValueError,"across partitions"):
+            self.run_plan(fetch_batch=repeated,max_batch=1)
+        self.assertEqual(len(self.calls),2)
+        self.assertEqual(self.cache.stats(scope_id="session",authorized=True)["entries"],0)
+
+    def test_invalidated_cache_hit_stops_before_next_partition(self):
+        self.cache.put("owner/repo","a"*40,"src/0",data=b"1234",
+            blob_sha=self.digest,observed_size=4,complete=True,regular=True,
+            scope_id="session",authorized=True)
+        p=self.plan()
+        def invalidate(batch):
+            result=self.fetch(batch)
+            self.cache.clear(scope_id="session",authorized=True)
+            return result
+        with self.assertRaisesRegex(ValueError,"cache hit unavailable"):
+            self.run_plan(p,fetch_batch=invalidate,max_batch=1)
+        self.assertEqual(self.calls,[["src/1"]])
+
+    def test_receipt_reconciliation_does_not_rescan_all_prior_batches(self):
+        from unittest.mock import patch
+        from autopilot import read_batch
+        lengths=[]
+        original=read_batch.reconcile_reads
+        def count(plan,observations,**kwargs):
+            lengths.append(len(observations))
+            return original(plan,observations,**kwargs)
+        with patch.object(read_batch,"reconcile_reads",side_effect=count):
+            result=self.run_plan(max_batch=1)
+        self.assertTrue(result["complete"])
+        self.assertEqual(lengths,[0,0,1,1,1,3])

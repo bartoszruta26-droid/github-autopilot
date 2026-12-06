@@ -201,14 +201,20 @@ def execute_read_plan(plan, *, fetch_batch, authorized=False, max_batch=20,
             cache.get_verified(item["repository"], item["head"], item["path"],
                 expected_blob_sha=item["blobSha"], expected_size=item["size"],
                 scope_id=scope_id, authorized=True)
-    for item in frozen["cacheHits"]:
-        if cache is None or cache.get_verified(item["repository"], item["head"],
-                item["path"], expected_blob_sha=item["blobSha"],
-                expected_size=item["size"], scope_id=scope_id, authorized=True) is None:
-            raise ValueError("Planned cache hit unavailable; replan before dispatch")
+    def check_hits():
+        for item in frozen["cacheHits"]:
+            if cache is None or cache.get_verified(item["repository"], item["head"],
+                    item["path"], expected_blob_sha=item["blobSha"],
+                    expected_size=item["size"], scope_id=scope_id, authorized=True) is None:
+                raise ValueError("Planned cache hit unavailable; replan before dispatch")
+    check_hits()
     observations = []
+    evidence_refs = set()
     calls = 0
     for batch in batches:
+        # A previous callback may have invalidated the cache.
+        if calls:
+            check_hits()
         # A caller cannot mutate the admitted partition via its input argument.
         returned = fetch_batch(deepcopy(batch))
         calls += 1
@@ -218,10 +224,13 @@ def execute_read_plan(plan, *, fetch_batch, authorized=False, max_batch=20,
         local = {"ready": True, "reads": batch, "cacheHits": [], "deferred": [],
                  "plannedBytes": sum(item["size"] for item in batch)}
         receipt = reconcile_reads(local, returned, authorized=True)
+        # Each partition is independently validated once. Track evidence
+        # identities across partitions without rescanning all previous blobs.
+        refs = {row["evidenceRef"] for row in returned}
+        if evidence_refs.intersection(refs):
+            raise ValueError("Duplicate evidence reference across partitions")
+        evidence_refs.update(refs)
         observations.extend(returned)
-        # Reject reused evidence across partitions before further dispatch.
-        reconcile_reads(frozen, observations, cache=cache, scope_id=scope_id,
-                        authorized=True)
         if not receipt["complete"]:
             break
     result = reconcile_reads(frozen, observations, cache=cache, scope_id=scope_id,
