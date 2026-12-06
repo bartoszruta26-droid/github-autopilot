@@ -267,6 +267,64 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
         self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
 
+    def test_clock_transport_failure_is_checkpointed_before_any_provider_read(self):
+        budget = start_budget(START, minutes=32)
+
+        def unavailable():
+            raise TimeoutError("local clock adapter unavailable")
+
+        def unexpected(_timeout):
+            self.fail("no provider read without a trusted clock")
+
+        result, _, saved = self.execute([], budget=budget, clock=unavailable,
+                                        read_ref=unexpected, observe=unexpected)
+        self.assertEqual((result["state"], result["reason"]),
+                         ("PENDING_CI", "CLOCK_READ_FAILED"))
+        self.assertEqual(result["checks"], 0)
+        self.assertEqual(result["consecutiveObservationFailures"], 0)
+        self.assertEqual(result["budget"], budget)
+        self.assertEqual(saved, [result])
+
+    def test_clock_transport_failure_preserves_retry_after_without_provider_retry(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock_unavailable = False
+        reads = []
+
+        def stamp():
+            if clock_unavailable:
+                raise OSError("clock detached")
+            return clock.stamp()
+
+        def rate_limited(_timeout):
+            nonlocal clock_unavailable
+            reads.append(clock.now)
+            clock_unavailable = True
+            raise RetryAfter(45)
+
+        paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep, observe=rate_limited)
+        self.assertEqual((paused["state"], paused["reason"]),
+                         ("PENDING_CI", "CLOCK_READ_FAILED"))
+        self.assertEqual(paused["pendingRetryAfterSeconds"], 45)
+        self.assertEqual(paused["consecutiveObservationFailures"], 0)
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], paused)
+        clock_unavailable = False
+        clock.now += timedelta(seconds=2)
+
+        def verified(_timeout):
+            reads.append(clock.now)
+            return observation()
+
+        done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep,
+                                 observe=verified, resume=paused)
+        self.assertEqual(clock.delays, [45])
+        self.assertEqual((reads[1] - reads[0]).total_seconds(), 47)
+        self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+        self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")

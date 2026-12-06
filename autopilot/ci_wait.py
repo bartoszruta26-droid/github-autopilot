@@ -13,7 +13,7 @@ from autopilot.time_budget import observe_budget, validate_budget, _instant
 
 DEFAULT_MAX_CHECKS=40
 MAX_WAIT_SECONDS=35*60
-UNTRUSTED_CLOCK={"OBSERVE_CLOCK","CLOCK_REGRESSED","INVALID_CLOCK"}
+UNTRUSTED_CLOCK={"OBSERVE_CLOCK","CLOCK_REGRESSED","INVALID_CLOCK","CLOCK_READ_FAILED"}
 
 
 class CheckpointWriteError(RuntimeError):
@@ -112,7 +112,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         return deepcopy(state)
 
     def remaining():
-        observed_at=clock()
+        try:
+            observed_at=clock()
+        except OSError:
+            # A clock adapter failure is not a failed GitHub observation.
+            # Keep the existing budget and delays until a trustworthy reading.
+            return 0,"CLOCK_READ_FAILED"
         try:
             result=observe_budget(state["budget"],observed_at,reserve_seconds=reserve_seconds)
         except ValueError:
