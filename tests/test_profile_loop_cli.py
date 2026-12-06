@@ -50,6 +50,33 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertNotIn("private-other",repr(req))
                 self.assertEqual(worker.call_args.kwargs["timeout_seconds"],480)
 
+    def test_profiler_records_first_confirmed_startup_emission(self):
+        import io
+        from autopilot.operation_profiler import OperationProfiler
+        with tempfile.TemporaryDirectory() as cwd:
+            path = Path(cwd)
+            roadmap = path / "roadmap.json"
+            roadmap.write_text('{"roadmap":[],"repairIds":[]}')
+            args = ["--repo", "o/r", "--worktree", cwd, "--checkpoint",
+                    str(path / "checkpoint.json"), "--roadmap", str(roadmap)]
+            for emitted, expected in ((True, 5), (False, None)):
+                with self.subTest(emitted=emitted):
+                    now = [0]
+                    def factory():
+                        return OperationProfiler(clock_ns=lambda: now[0])
+                    def report(*args):
+                        now[0] = 5_000_000
+                        return emitted
+                    def run(*args, **kwargs):
+                        self.assertEqual(kwargs["profiler"].summary()["firstLocalEmissionMs"],
+                                         expected)
+                        return {"status": "PLAN_ONLY"}
+                    with patch("autopilot.profile_loop_cli.OperationProfiler", side_effect=factory), \
+                            patch("autopilot.profile_loop_cli.emit_profile_status", side_effect=report), \
+                            patch("autopilot.profile_loop_cli.run_profile_loop", side_effect=run), \
+                            patch("sys.stdout", io.StringIO()):
+                        self.assertEqual(main(args), 0)
+
     def test_explicit_reentry_reuses_parsed_options(self):
         import io
         with tempfile.TemporaryDirectory() as cwd:
