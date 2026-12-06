@@ -377,7 +377,7 @@ class RunnerTests(unittest.TestCase):
                 patch("autopilot.runner.subprocess.run") as process:
             process.return_value.stdout='{"summary":"no change","changed":false}'
             invoke("task", self.root)
-            self.assertEqual(process.call_args.kwargs["timeout"],180)
+            self.assertEqual(process.call_args.kwargs["timeout"],480)
 
     def test_executor_budget_clamped_to_remaining_session(self):
         from autopilot.runner import _EXECUTOR_TIMEOUT
@@ -391,10 +391,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["status"],"partial")
         self.assertEqual(len(observed),1)
         self.assertTrue(1<=observed[0]<=50)
-        self.assertEqual(_EXECUTOR_TIMEOUT.get(),180)
+        self.assertEqual(_EXECUTOR_TIMEOUT.get(),480)
 
     def test_invalid_time_limits_rejected(self):
-        for kw in ({"minutes":True},{"minutes":0},{"commit_seconds":181},{"commit_seconds":True}):
+        for kw in ({"minutes":True},{"minutes":0},{"commit_seconds":481},{"commit_seconds":True}):
             with self.assertRaises(ValueError):
                 run(self.root,"a/b","task",**kw)
 

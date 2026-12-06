@@ -10,7 +10,7 @@ from autopilot.operation_profiler import OperationProfiler
 from autopilot.profile_loop import run_profile_loop, run_profile_command
 from autopilot.profile_runner import _read_roadmap, emit_profile_status
 from autopilot.runner import stamp, emit_executor_wait
-from autopilot.time_budget import commit_admission
+from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
 
 
 def make_local_verifier(executable, *, worktree, clock=stamp):
@@ -62,11 +62,14 @@ def main(argv=None):
     parser.add_argument("--works",type=int,default=12)
     parser.add_argument("--tasks",type=int,default=12)
     parser.add_argument("--commits",type=int,default=8)
-    parser.add_argument("--later-commits",type=int)
-    parser.add_argument("--commit-seconds",type=int,default=180)
+    parser.add_argument("--later-commits",type=int,default=12)
+    parser.add_argument("--commit-seconds",type=int,default=DEFAULT_COMMIT_SECONDS)
     parser.add_argument("--max-steps",type=int,default=576)
-    parser.add_argument("--repeat-until-deadline",action="store_true",
+    repeat=parser.add_mutually_exclusive_group()
+    repeat.add_argument("--repeat-until-deadline",action="store_true",default=None,
                         help="Repeat verified local batches within the existing checkpoint deadline")
+    repeat.add_argument("--single-batch",dest="repeat_until_deadline",action="store_false",
+                        help="Explicitly stop at a single bounded batch")
     args=parser.parse_args(argv)
     try:
         emit_profile_status("PLAN","Initialize local profile command",stamp())
@@ -75,7 +78,8 @@ def main(argv=None):
         cfg=_read_roadmap(args.roadmap)
         verifier=(make_local_verifier(args.verify_executable,worktree=args.worktree)
                   if args.verify_executable is not None else None)
-        runner=run_profile_command if args.repeat_until_deadline else run_profile_loop
+        repeat_enabled=args.execute if args.repeat_until_deadline is None else args.repeat_until_deadline
+        runner=run_profile_command if repeat_enabled else run_profile_loop
         result=runner(args.worktree,args.repo,args.checkpoint,
             roadmap=cfg["roadmap"],repair_ids=cfg["repairIds"],execute=args.execute,
             verify_effect=verifier,verification_authorized=verifier is not None,

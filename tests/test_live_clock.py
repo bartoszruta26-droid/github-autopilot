@@ -128,13 +128,13 @@ class StallDiagnosticTests(unittest.TestCase):
     def test_exact_thresholds_and_no_fake_failure(self):
         for elapsed, phase in ((0,"ACTIVE"),(9,"ACTIVE"),(10,"SLOW"),(20,"WATCH"),
                               (29,"WATCH"),(30,"STALL"),(59,"STALL"),(60,"RECOVERY"),
-                              (119,"RECOVERY"),(120,"CHECKPOINT"),(179,"CHECKPOINT"),(180,"CHECKPOINT")):
+                              (119,"RECOVERY"),(120,"CHECKPOINT"),(179,"CHECKPOINT"),(180,"CHECKPOINT"),(479,"CHECKPOINT"),(480,"CHECKPOINT")):
             with self.subTest(elapsed=elapsed):
                 row = self.observation(elapsed)
                 self.assertEqual(row["phase"], phase)
                 self.assertFalse(row["failureProven"])
                 self.assertEqual(row["transportState"], "UNKNOWN")
-                self.assertEqual(row["idleLimitReached"], elapsed >= 180)
+                self.assertEqual(row["idleLimitReached"], elapsed >= 480)
 
     def test_pending_write_requires_reconciliation_not_retry(self):
         for elapsed in (30, 60, 120, 180, 600):

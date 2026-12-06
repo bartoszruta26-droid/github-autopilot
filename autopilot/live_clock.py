@@ -4,7 +4,7 @@ No timer, sleep, background task or delivery mechanism. The caller supplies
 fresh real clock observations and persists the last emitted marker.
 """
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from autopilot.time_budget import _instant, observe_budget
+from autopilot.time_budget import _instant, observe_budget, DEFAULT_COMMIT_SECONDS
 
 DEFAULT_INTERVAL_MINUTES = 1
 DEFAULT_ZONE = "Europe/Warsaw"
@@ -128,7 +128,7 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
         return {**result, "phase": "CLOCK_REGRESSED"}
     idle = int((current - progress).total_seconds())
     result.update(idleSeconds=idle, elapsedSeconds=int((current - start).total_seconds()),
-                  idleLimitReached=idle >= 180 and not planned_wait,
+                  idleLimitReached=idle >= DEFAULT_COMMIT_SECONDS and not planned_wait,
                   lastObservedAt=current.isoformat())
     if planned_wait:
         phase, action = "PLANNED_WAIT", "RESPECT_WAIT"

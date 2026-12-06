@@ -12,6 +12,7 @@ import selectors
 import subprocess
 import tempfile
 import time
+from autopilot.time_budget import DEFAULT_COMMIT_SECONDS
 
 _MAX_OUTPUT = 1024 * 1024
 
@@ -62,7 +63,7 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
         raise ValueError("Expected explicit absolute executor command")
     if not isinstance(prompt, str) or len(prompt.encode("utf-8")) > _MAX_OUTPUT:
         raise ValueError("Invalid bounded executor input")
-    if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 180:
+    if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= DEFAULT_COMMIT_SECONDS:
         raise ValueError("Invalid local worker timeout")
     if (type(interval_seconds) not in (int,float) or not math.isfinite(interval_seconds)
             or not 0.02 <= interval_seconds <= 60 or not callable(on_event)):

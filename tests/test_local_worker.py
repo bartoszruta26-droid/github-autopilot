@@ -39,7 +39,7 @@ class LocalWorkerTests(unittest.TestCase):
     def test_output_bound_and_invalid_options(self):
         with self.assertRaises(ValueError):
             self.run_child("print('x'*1100000)")
-        for kw in ({"timeout_seconds":181},{"interval_seconds":0},{"interval_seconds":float("inf")}):
+        for kw in ({"timeout_seconds":481},{"interval_seconds":0},{"interval_seconds":float("inf")}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 self.run_child("print('x')",**kw)
 
@@ -119,3 +119,6 @@ class LocalWorkerTests(unittest.TestCase):
             self.run_child("print('done')",on_event=observer,timeout_seconds=1)
         self.assertEqual(events[-1]["status"],"ERR")
         self.assertTrue(events[-1]["recoveryRequired"])
+
+    def test_new_limit_accepts_480_seconds_without_waiting(self):
+        self.assertEqual(self.run_child("print('ok')",timeout_seconds=480).strip(),"ok")

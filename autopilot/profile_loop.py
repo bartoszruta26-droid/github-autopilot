@@ -13,7 +13,7 @@ from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_runner import run_profile_unit, _private_scope
 from autopilot.runner import git, changes, stamp, _check_state_location
 from autopilot.time_budget import (_instant, observe_budget, observe_retry_after,
-                                   validate_retry_history)
+                                   validate_retry_history, DEFAULT_COMMIT_SECONDS)
 from autopilot.operation_profiler import OperationProfiler
 
 _TRANSITIONS = {"NEXT_PASS", "RECHECK_PASS"}
@@ -88,7 +88,7 @@ def accept_verified_effect(worktree, repository, path, receipt, *, authorized, o
 def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
                      execute=False, verify_effect=None, verification_authorized=False,
                      max_steps=576, versions=4, works=12, tasks=12, commits=8,
-                     later_commits=None, commit_seconds=180, clock=stamp, report=None,
+                     later_commits=12, commit_seconds=DEFAULT_COMMIT_SECONDS, clock=stamp, report=None,
                      profiler=None, expected_state_identity=None):
     """Continue safe units and pass transitions until an observed boundary.
 
@@ -124,6 +124,10 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
         before=load_checkpoint_file(path)
         number=before.get("profilePass",{}).get("passNumber",1)
         limit=later_commits if number>=3 and later_commits is not None else commits
+        # An existing pass retains its durable commit cap when defaults change.
+        window=before.get("profilePass",{}).get("passWindow")
+        if window is not None:
+            limit=window["scope"]["bounds"][3]
         with measure("profile-unit"):
             last=run_profile_unit(worktree,repository,path,roadmap=roadmap,repair_ids=repair_ids,
                 execute=execute,versions=versions,works=works,tasks=tasks,commits=limit,

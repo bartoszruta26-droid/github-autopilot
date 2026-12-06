@@ -96,24 +96,24 @@ class DefaultCommandBudgetTests(unittest.TestCase):
     def test_default_counts_from_receipt_not_initialization(self):
         from autopilot.time_budget import command_budget
         r=command_budget("2026-12-04T22:26:00Z",command_started_at="2026-12-04T23:21:22+01:00")
-        self.assertEqual(r["budget"]["deadlineAt"],"2026-12-04T22:53:22+00:00")
+        self.assertEqual(r["budget"]["deadlineAt"],"2026-12-04T23:06:22+00:00")
         self.assertEqual((r["startSource"],r["elapsedSeconds"],r["remainingSeconds"]),
-                         ("COMMAND_RECEIPT",278,1642))
+                         ("COMMAND_RECEIPT",278,2422))
 
     def test_proxy_and_explicit_duration_and_deadline(self):
         from autopilot.time_budget import command_budget
         r=command_budget(START)
-        self.assertEqual((r["startSource"],r["remainingSeconds"]),("FIRST_OBSERVATION",1920))
+        self.assertEqual((r["startSource"],r["remainingSeconds"]),("FIRST_OBSERVATION",2700))
         self.assertEqual(command_budget(START,minutes=7)["remainingSeconds"],420)
         self.assertEqual(command_budget(START,until="2026-12-03T18:12:00+01:00")["remainingSeconds"],720)
 
     def test_resume_never_resets(self):
         from autopilot.time_budget import command_budget
         b=command_budget(START)["budget"]
-        r=command_budget("2026-12-03T17:31:59Z",saved_budget=b)
+        r=command_budget("2026-12-03T17:44:59Z",saved_budget=b)
         self.assertEqual(r["remainingSeconds"],1)
         self.assertEqual(r["budget"]["deadlineAt"],b["deadlineAt"])
-        self.assertEqual(command_budget("2026-12-03T17:32:00Z",saved_budget=r["budget"])["state"],"TIME_END")
+        self.assertEqual(command_budget("2026-12-03T17:45:00Z",saved_budget=r["budget"])["state"],"TIME_END")
         for kw in (dict(minutes=32),dict(count_only=True),dict(command_started_at="2026-12-03T17:01:00Z")):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 command_budget(START,saved_budget=b,**kw)
@@ -133,13 +133,13 @@ class DefaultCommandBudgetTests(unittest.TestCase):
     def test_commit_window_clamps_to_session_and_reserve(self):
         from autopilot.time_budget import command_budget,commit_admission
         b=command_budget(START)["budget"]
-        self.assertEqual(commit_admission(b,START)["timeoutSeconds"],180)
-        late="2026-12-03T17:30:00Z"
+        self.assertEqual(commit_admission(b,START)["timeoutSeconds"],480)
+        late="2026-12-03T17:43:00Z"
         self.assertEqual(commit_admission(b,late,reserve_seconds=30)["timeoutSeconds"],90)
         self.assertFalse(commit_admission(b,late,estimated_seconds=91,reserve_seconds=30)["admit"])
-        for at in (None,"2026-12-03T17:32:00Z","2026-12-03T16:59:59Z"):
+        for at in (None,"2026-12-03T17:45:00Z","2026-12-03T16:59:59Z"):
             self.assertFalse(commit_admission(b,at)["admit"])
-        self.assertFalse(commit_admission(b,"2026-12-03T17:31:59.500000Z")["admit"])
+        self.assertFalse(commit_admission(b,"2026-12-03T17:44:59.500000Z")["admit"])
 
 
 class CalendarBudgetBoundaryTests(unittest.TestCase):
