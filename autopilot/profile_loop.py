@@ -197,7 +197,7 @@ def run_profile_loop(worktree, repository, path, *, roadmap, repair_ids,
 
 
 def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
-                        max_batches=10000, development_passes=None, **options):
+                        max_batches=10000, development_passes=None, repeat_pass_cycles=False, **options):
     """Repeat the same authorized local command at bounded STEP_LIMIT boundaries.
 
     Reuse the original private checkpoint, deadline, options and callbacks.
@@ -206,6 +206,8 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
     """
     if (not callable(clock) or (report is not None and not callable(report))
             or type(max_batches) is not int or not 1 <= max_batches <= 10000
+            or type(repeat_pass_cycles) is not bool
+            or repeat_pass_cycles and development_passes is None
             or "expected_state_identity" in options or "stop_before_pass" in options
             or development_passes is not None and (type(development_passes) is not int
                                                    or not 1 <= development_passes <= 10000)):
@@ -236,13 +238,14 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
         config["stop_before_pass"] = stop_before
     last_clock = _instant(initial["timeBudget"]["lastObservedAt"])
     verified = []
-    steps = batches = 0
+    steps = batches = completed_cycles = 0
     last = None
 
     def result(status, next_action):
         return {**(last or {}),"status":status,"nextAction":next_action,
                 "steps":steps,"batches":batches,"verifiedTaskIds":list(verified),
-                "developmentPassLimit":development_passes,"stopBeforePass":stop_before}
+                "developmentPassLimit":development_passes,"stopBeforePass":stop_before,
+                "repeatPassCycles":repeat_pass_cycles,"completedPassCycles":completed_cycles}
 
     def checked_clock():
         nonlocal last_clock
@@ -341,6 +344,21 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
         for task in claimed_verified:
             if task not in verified:
                 verified.append(task)
+        if last["status"]=="PASS_LIMIT":
+            # The prior boundary must be reached exactly, with no sixth window
+            # admitted. Do not treat a fabricated or overshot boundary as progress.
+            if new_pass["passNumber"] != stop_before or new_pass["passWindow"] is not None:
+                return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
+            completed_cycles += 1
+            if not repeat_pass_cycles:
+                return result("PASS_LIMIT",last.get("nextAction"))
+            if stop_before + development_passes > 1000001:
+                return result("PASS_LIMIT","RESUME_CHECKPOINT")
+            stop_before += development_passes
+            config["stop_before_pass"] = stop_before
+            # Next iteration rechecks the actual clock, original deadline,
+            # provider hold and checkpoint before starting another cycle.
+            continue
         if last["status"]!="STEP_LIMIT":
             return result(last["status"],last.get("nextAction"))
         # A revision alone may be a repeated clock write, not useful progress.
