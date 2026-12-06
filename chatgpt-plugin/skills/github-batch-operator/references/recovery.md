@@ -71,3 +71,6 @@ DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyś
 
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: w każdym nowym przebiegu rozwojowym wybieraj jedną najwcześniejszą niedokończoną wersję roadmapy. Nie przechodź do następnej, dopóki bieżąca zawiera niezweryfikowane zadania; wyczerpanie okna 12 prac lub 12 zadań na pracę oznacza następny przebieg tej samej wersji. Po potwierdzeniu wszystkich zadań DONE przejdź w kolejnym przebiegu do następnej wersji. Do 12 merytorycznych commitów na zadanie w każdym przebiegu, cel czterech przebiegów, dalsze do pierwotnego deadline. Pierwszy przebieg naprawczy i jego konieczne zależności pozostają nadrzędne. Zachowuj istniejące okna i jawne limity; blokada nie oznacza ukończenia.
+
+
+LOCAL-RECOVERY-TELEMETRY-V1: przed lokalnym profile_recovery CLI emituj rzeczywistą obserwację czasu i plan, po wyniku oddzielne OK/ERR z nową obserwacją; nie ujawniaj operationKey ani treści wyjątku. Wspólny ObservedReporter oznacza przerwy ≥30 s również podczas inicjalizacji CLI i odzyskiwania. Odtworzenie commitu do VERIFY nie stanowi DONE ani nowego commitu; JSON wyniku pozostaje na stdout, telemetria na stderr. Nie twierdź, że raport podczas blokady był dostarczony.

@@ -150,3 +150,39 @@ class ProfileLoopCLITests(unittest.TestCase):
                 self.assertEqual(main(args+["--development-passes","5"]),0)
                 self.assertTrue(command.call_args.kwargs["repeat_pass_cycles"])
                 self.assertEqual(command.call_args.kwargs["development_passes"],5)
+
+
+class ReconciliationStartupTelemetryTests(unittest.TestCase):
+    def test_recovery_failure_has_real_clock_gap_and_does_not_expose_arguments(self):
+        import io
+        from autopilot.profile_recovery import main
+        args=["--repo","o/r","--worktree","/tmp/work","--checkpoint","/tmp/state/checkpoint.json",
+              "--expected-commit","a"*40,"--operation-key","private-operation","--execute"]
+        ticks=["2026-12-05T12:00:00Z","2026-12-05T12:00:01Z",
+               "2026-12-05T12:01:06Z"]
+        with patch("autopilot.profile_recovery.stamp",side_effect=ticks), \
+                patch("autopilot.profile_recovery.recover_profile_commit",
+                      side_effect=ValueError("private payload")) as recover, \
+                patch("sys.stderr",io.StringIO()) as err,patch("sys.stdout",io.StringIO()) as out:
+            self.assertEqual(main(args),2)
+            recover.assert_called_once()
+            self.assertEqual(recover.call_args.kwargs["observed_at"],ticks[1])
+            self.assertIn("[2026-12-05T13:00:00+01:00] [VERBOSE 4] [PLAN]",err.getvalue())
+            self.assertIn("[2026-12-05T13:01:06+01:00] [DEBUG 4] [ERR]",err.getvalue())
+            self.assertIn("reportObservationGap=66s",err.getvalue())
+            self.assertNotIn("private payload",err.getvalue())
+            self.assertNotIn("private-operation",err.getvalue())
+            self.assertEqual(out.getvalue(),"")
+
+    def test_recovery_success_is_not_new_task_acceptance(self):
+        import io
+        from autopilot.profile_recovery import main
+        args=["--repo","o/r","--worktree","/tmp/work","--checkpoint","/tmp/state/checkpoint.json",
+              "--expected-commit","a"*40,"--operation-key","private-operation","--execute"]
+        receipt={"action":"VERIFY_REMOTE","commitSha":"a"*40,"taskId":"a","checkpointRevision":3}
+        with patch("autopilot.profile_recovery.stamp",return_value="2026-12-05T12:00:00Z"), \
+                patch("autopilot.profile_recovery.recover_profile_commit",return_value=receipt), \
+                patch("sys.stderr",io.StringIO()) as err,patch("sys.stdout",io.StringIO()) as out:
+            self.assertEqual(main(args),0)
+            self.assertIn("VERIFY_REMOTE; no new task acceptance",err.getvalue())
+            self.assertEqual(json.loads(out.getvalue()),receipt)
