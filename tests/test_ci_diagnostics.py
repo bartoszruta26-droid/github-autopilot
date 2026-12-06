@@ -429,3 +429,22 @@ class StartupFailureTests(unittest.TestCase):
         for outcome,complete in (("startup_failure",False),("failure",True),("success",True)):
             result=diagnose_ci(SHA,run(conclusion=outcome),[],required_jobs=["unit"],jobs_complete=complete)
             self.assertEqual(result["state"],"INCOMPLETE")
+
+
+class CodeRepairBudgetTests(unittest.TestCase):
+    def test_code_repair_never_admits_fourth_attempt(self):
+        for retries in (0,1,2):
+            with self.subTest(retries=retries):
+                self.assertEqual(plan_repair(failed(),authorized=True,
+                    reproduced=True,scope_confirmed=True,retries=retries)["action"],"FIX_CODE")
+        for retries in (3,4,100):
+            for reproduced in (True,False):
+                with self.subTest(retries=retries,reproduced=reproduced):
+                    self.assertEqual(plan_repair(failed(),authorized=True,
+                        reproduced=reproduced,scope_confirmed=True,retries=retries)["action"],
+                        "REVIEW_BLOCKER")
+
+    def test_exhausted_repair_preserves_read_only_acceptance_and_inspection(self):
+        self.assertEqual(plan_repair({"state":"PASS"},retries=3)["action"],"VERIFY_ACCEPTANCE")
+        self.assertEqual(plan_repair({"state":"UNKNOWN_FAILURE"},retries=3)["action"],"INSPECT")
+        self.assertEqual(plan_repair(failed(),authorized=False,retries=3)["action"],"BLOCKED")
