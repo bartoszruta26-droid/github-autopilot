@@ -41,6 +41,36 @@ class WaitTests(unittest.TestCase):
         args.update(kw)
         return wait_for_ci(**args),clock,saved
 
+    def test_mismatch_from_ref_read_after_deadline_is_not_a_fresh_result(self):
+        for slow_step, expected_observations in ((1, 0), (2, 1)):
+            with self.subTest(slow_step=slow_step):
+                clock, refs, observations = Clock(), [], []
+                budget = start_budget(START, minutes=1)
+
+                def ref(timeout):
+                    refs.append(timeout)
+                    if len(refs) == slow_step:
+                        clock.now += timedelta(seconds=60)
+                        return ("c" * 40, TREE)
+                    return (SHA, TREE)
+
+                def observe(timeout):
+                    observations.append(timeout)
+                    return observation()
+
+                result, _, saved = self.execute(
+                    [], read_ref=ref, observe=observe, clock=clock.stamp,
+                    sleep=clock.sleep, budget=budget,
+                )
+                self.assertEqual((result["state"], result["reason"]),
+                                 ("PENDING_CI", "TIME_END"))
+                self.assertEqual(result["budget"]["deadlineAt"], budget["deadlineAt"])
+                self.assertEqual(datetime.fromisoformat(result["budget"]["lastObservedAt"]), clock.now)
+                self.assertEqual(len(refs), slow_step)
+                self.assertEqual(len(observations), expected_observations)
+                self.assertEqual(saved[-1], result)
+                self.assertEqual(clock.delays, [])
+
     def test_wait_intent_uses_clock_after_persisting_pause(self):
         for write_seconds, expected_delay in ((4, 11), (20, 0)):
             with self.subTest(write_seconds=write_seconds):
