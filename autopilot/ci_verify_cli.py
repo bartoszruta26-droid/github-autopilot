@@ -10,7 +10,7 @@ from pathlib import Path
 import stat
 import time
 
-from autopilot.ci_wait import wait_for_ci
+from autopilot.ci_wait import CheckpointWriteError, wait_for_ci
 from autopilot.concurrency import exclusive_file_lock
 from autopilot.github_ci_reader import GitHubCIReader
 from autopilot.github_get import GHGet
@@ -75,7 +75,23 @@ def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=Fals
     scope={"repository":reader.repo,"ref":reader.ref,"event":reader.event,
            "headSha":head,"treeSha":tree,
            "requirements":[[key,list(reader.requirements[key])] for key in sorted(reader.requirements)]}
+    def check_namespace():
+        current=path.lstat()
+        if (path!=path.resolve() or not stat.S_ISDIR(current.st_mode)
+                or current.st_uid!=os.geteuid() or current.st_mode&0o077
+                or (current.st_dev,current.st_ino)!=(info.st_dev,info.st_ino)):
+            raise ValueError("CI state directory identity or privacy changed")
+
+    def guarded_read(callback, *args):
+        try:
+            check_namespace()
+        except (OSError,ValueError) as exc:
+            # Namespace loss is not a transient provider failure.
+            raise CheckpointWriteError("CI state namespace no longer trusted") from exc
+        return callback(*args)
+
     with exclusive_file_lock(path/"ci-verify"):
+        check_namespace()
         saved=_load(checkpoint)
         if resume:
             if not saved or saved.get("schema")!="PUBLISHED-CI-1" or saved.get("scope")!=scope:
@@ -98,13 +114,12 @@ def verify_published(reader, *, head, tree, state_dir, minutes=None, resume=Fals
             raw=json.dumps(record,ensure_ascii=False,allow_nan=False,indent=2).encode("utf-8")
             if len(raw)+1>MAX_CHECKPOINT_BYTES:
                 raise ValueError("CI checkpoint exceeds byte bound")
-            if path!=path.resolve() or path.lstat().st_ino!=info.st_ino or path.lstat().st_dev!=info.st_dev:
-                raise ValueError("CI state directory changed")
+            check_namespace()
             write_json(checkpoint,record)
 
         return wait_for_ci(expected_head=head,expected_tree=tree,requirements=reader.requirements,
-                           budget=budget,observe=lambda timeout:reader.observe(reader.repo,reader.ref,head,timeout),
-                           read_ref=lambda timeout:reader.read_ref(reader.repo,reader.ref,timeout),
+                           budget=budget,observe=lambda timeout:guarded_read(reader.observe,scope["repository"],scope["ref"],head,timeout),
+                           read_ref=lambda timeout:guarded_read(reader.read_ref,scope["repository"],scope["ref"],timeout),
                            clock=clock,sleep=sleep,persist=persist,max_checks=max_checks,resume=prior,on_wait=on_wait)
 
 
