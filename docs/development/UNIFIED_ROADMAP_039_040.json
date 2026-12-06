@@ -75,9 +75,10 @@
           "targetVersion": "0.43.3-4",
           "candidateEvidence": [
             "6995faf3e289800ddb42c4f32ee05f54f11c2150",
-            "71bc9514104ff925921948fe4d29c593bdd26057"
+            "71bc9514104ff925921948fe4d29c593bdd26057",
+            "dccaaa864c1639baae92f31845cf93f1e7acb499"
           ],
-          "remainingAcceptance": "Integrate callback into a real authorized host/runner; measure actual remote read reductions."
+          "remainingAcceptance": "Verified merged local read-plan execution, immutable cache reuse and exact observation tests (PR 293); actual host/runner integration and measured remote-call reductions remain pending."
         },
         {
           "id": "AP-171",
@@ -145,9 +146,14 @@
           "targetVersion": "0.43.3-5",
           "candidateEvidence": [
             "6995faf3e289800ddb42c4f32ee05f54f11c2150",
-            "71bc9514104ff925921948fe4d29c593bdd26057"
+            "71bc9514104ff925921948fe4d29c593bdd26057",
+            "4e19bb9cea6649e784fb3af314db1cb14c2206c9",
+            "aea5d72b15e1fcfd6968fa607559033c3a88b01c",
+            "51b60ac90dced7881245479802d05130b6cc15d6",
+            "d03b56f3071c115f4a111cbe0ce11e191d41a42d",
+            "7f5bafba16e1c366b019aacf61323405148c3d94"
           ],
-          "remainingAcceptance": "Integrate into actual runner/host observations; independently verify recovery and real latency; elapsed time does not reset the commit deadline."
+          "remainingAcceptance": "Local worker admission, bounded Git, wait cadence and saved observation gaps merged and tested (PRs 300–302, 304, 306). Actual host recovery, restart/latency measurements and transport evidence remain pending; no claim of hidden reasoning or independent Chat timer."
         },
         {
           "id": "AP-174",
@@ -213,9 +219,13 @@
           ],
           "targetVersion": "0.43.3-5",
           "candidateEvidence": [
-            "dd3198efdc5b7652259864f3010101d6d70fd389"
+            "dd3198efdc5b7652259864f3010101d6d70fd389",
+            "4e19bb9cea6649e784fb3af314db1cb14c2206c9",
+            "aea5d72b15e1fcfd6968fa607559033c3a88b01c",
+            "3ce7bcda680e16eede2e0d2169072dc5b0249236",
+            "8041f2ff9b78049a1273ab45a8681fb56bc6d8b2"
           ],
-          "remainingAcceptance": "Local POSIX worker and stderr observations; Chat delivery timing not verified.",
+          "remainingAcceptance": "Merged local renderer, 10 s wait cadence, report-gap diagnostics and startup/recovery telemetry (PRs 300, 301, 303, 305); actual Chat/Work delivery timing and mobile visibility remain unverified.",
           "observedIntegration": {
             "pr": 197,
             "ciRun": 47544171535
@@ -242,9 +252,11 @@
           "targetVersion": "0.43.3-6",
           "candidateEvidence": [
             "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974",
-            "030a0c70852f206db5e611f91f0aa99ad69654e0"
+            "030a0c70852f206db5e611f91f0aa99ad69654e0",
+            "0b164bcf29d281050d6b15218d574e9297aebc14",
+            "1ecb63324adbd6c0f7367f95f86662e6bc6cf12f"
           ],
-          "remainingAcceptance": "Explicit bounded local profile loop CLI; actual Chat/Work final gate pending.",
+          "remainingAcceptance": "Local profile pass/cycle boundaries and original-deadline guards merged (PRs 295–296); actual Chat/Work final gate and host tests remain pending.",
           "observedIntegration": {
             "pr": 198,
             "ciRun": 47544638786
@@ -316,9 +328,13 @@
           "targetVersion": "0.43.3-6",
           "candidateEvidence": [
             "d5b12a14bcd3d9fb7a6cbff1d244e6457d70e974",
-            "030a0c70852f206db5e611f91f0aa99ad69654e0"
+            "030a0c70852f206db5e611f91f0aa99ad69654e0",
+            "b6bef3f67d259aec1ff980c9a4ac7bf54fa2f7b9",
+            "51b60ac90dced7881245479802d05130b6cc15d6",
+            "d03b56f3071c115f4a111cbe0ce11e191d41a42d",
+            "8041f2ff9b78049a1273ab45a8681fb56bc6d8b2"
           ],
-          "remainingAcceptance": "Local resume loop and exact receipt bound to session/deadline; host restart tests pending.",
+          "remainingAcceptance": "Merged CI checkpoint preservation, local admission/unknown commit handling and recovery CLI telemetry (PRs 297, 302, 304, 305); actual host process-loss and restart tests remain pending.",
           "observedIntegration": {
             "pr": 198,
             "ciRun": 47544638786
@@ -3406,7 +3422,8 @@
       "Historical release gates AP-016/025/068 remain binding: reconcile equivalent evidence without downgrade; if literal historical criterion cannot be satisfied preserve BLOCKED and seek authorized decision. Independent isolated work only as original policy permits.",
       "First repair pass, later 4×12×12×8, 32 min, 180 s, V6 and AGENTS.md unchanged. Do not select solely by version or reset checkpoint.",
       "CI-WAIT-01–12, H1–H5, E01–E447, R39/LEG/C40/EDGE-40 and AB-01–36 retain original identifiers and acceptance. New AP are explicit integration/evidence packages, not duplicate proof or credit.",
-      "LIVENESS-REPAIR-20261205: AP-169–183 in four hotfix targets; existing AP-001–168 unchanged. READY is not implemented."
+      "LIVENESS-REPAIR-20261205: AP-169–183 in four hotfix targets; existing AP-001–168 unchanged. READY is not implemented.",
+      "2026-12-06: earlier note 32 min / 180 s / 4×12×12×8 is historical, not effective policy. Current canonical default is 45 min, 480 s, one active unfinished version, 12×12×12; explicit five-pass cycles may repeat within original deadline. Preserve explicit and checkpoint-bound limits. See chatgpt-plugin/skills/github-batch-operator/references/default-profile.md. No status changed by evidence reconciliation."
     ],
     "openPullRequestsObserved": 97,
     "openPullRequests": [
