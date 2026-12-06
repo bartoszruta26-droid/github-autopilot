@@ -458,3 +458,18 @@ Najpierw pomiary rzeczywiste, później komunikacja/cache/kontekst i selekcja te
 
 ### Evidence update 2026-12-04 — AP-097–105
 AP-097–105 are PARTIAL: published main 31265147bad8c0773a5736fa80a9b2d6c3fa5582 contains local reference implementations, and PR #90 exact head e97e0482dc69798c52332e3e74293b8ec5287649 passed both required jobs in CI 47384559023. Verified artifact 15865476850 contains a synthetic benchmark, not an actual host workload. Further regression/measurement work is in the candidate branch; see PERFORMANCE_BASELINE_041.md. No acceptance or status change for AP-106–132 or AP-025; no new release implied. IDs, dependencies, and acceptance criteria unchanged.
+
+## Evidence checkpoint — 2026-12-06, AP-135/136/140–144
+
+Snapshot main `c2343d83327737e04efee8d3e828b33af2f65fbb`; private plugin 0.43.3-6.3 independently observed at session initialization. Historical #86/#124/#149 closed as superseded, not merged directly. Preserve all original package criteria and host NOT_RUN distinctions. AP-135/136/141/142/143/144 move READY -> PARTIAL only; AP-140 remains PARTIAL. No package is declared DONE by this evidence.
+
+| Package | Integrated evidence | Remaining |
+|---|---|---|
+| AP-135 (0.43.4) | #272, head 532d61204485df693a9c3a966d5ff0c3079d49fd, CI 47627700308 | #274 VERIFY; full host telemetry acceptance |
+| AP-136 (0.43.5) | #273, head e5cff808a46ff86bac83704e553a73ac0aad6a80, CI 47627976748, authenticated smoke 47627976749 | Primary runner/host integration and acceptance |
+| AP-140/141 (0.43.6) | #259/#260; historical #124 closed; #86 and #149 closure comments | Complete branch inventory and historical criteria |
+| AP-142 (0.43.6) | #266/#267/#268/#269/#270/#271; #271 exact CI 47627351554 and AP116 47627351548 | Full native/host/production acceptance |
+| AP-143 (0.43.6) | #268 exact Go CI 47622260287 and core CI 47622260275; guarded fresh-base integration | Combined-main CI and full protection contract |
+| AP-144 (0.43.7) | This scoped ledger reconciliation | Full AP-001–183 and host-evidence reconciliation |
+
+No release publication or schedule change in this checkpoint. The session's original observed start was 09:12:58 CET and its deadline 09:57:58 CET; this record does not assert continuous host execution or completion of all planned batches.
