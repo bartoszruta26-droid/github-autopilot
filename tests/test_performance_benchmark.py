@@ -138,3 +138,17 @@ class BenchmarkTests(unittest.TestCase):
             bad["validationComparisons"][0]["localMedianRatio"]=ratio
             with self.subTest(ratio=ratio),self.assertRaises(ValueError):
                 validate_ci_report(bad,receipt,**expected)
+
+    def test_read_planning_benchmark_exercises_actual_bounded_partition(self):
+        from unittest.mock import patch
+        from autopilot import performance_benchmark as benchmark
+        from autopilot import read_batch
+        partition=getattr(read_batch,"partition_read_plan",None)
+        self.assertTrue(callable(partition),"Bounded read partition is missing")
+        with patch.object(benchmark,"partition_read_plan",wraps=partition,create=True) as call:
+            result=benchmark.benchmark_read_planning(source_sha="a"*40,work_count=9,
+                unique_count=5,repeats=3,max_batch=2,authorized=True)
+        self.assertEqual(call.call_count,3)
+        self.assertTrue(all(c.kwargs["max_batch"]==2 for c in call.call_args_list))
+        self.assertTrue(result["equivalent"])
+        self.assertIsNone(result["providerCallSavings"])
