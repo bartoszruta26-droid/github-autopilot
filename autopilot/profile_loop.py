@@ -313,7 +313,9 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
                 or not isinstance(claimed_verified,list)
                 or any(not isinstance(task,str) or task not in done_ids-prior_done
                        for task in claimed_verified)
-                or len(set(claimed_verified)) != len(claimed_verified)):
+                or len(set(claimed_verified)) != len(claimed_verified)
+                or set(claimed_verified) != done_ids-prior_done
+                or (last["status"] == "COMPLETE" and done_ids != after_ids)):
             return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
         for task in claimed_verified:
             if task not in verified:

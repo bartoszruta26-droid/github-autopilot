@@ -53,3 +53,6 @@ PAUSE-HEARTBEAT-10-V1: przed świadomą pauzą emituj [WAIT_INTENT] „Zamierzam
 
 
 **CLOCK-SOURCE-V3:** przed istotnym komunikatem wybierz rzeczywiście udostępnione źródło bieżącego czasu: odczyt czasu hosta lub narzędzie bieżącego czasu lokalnego, a dla autoryzowanego lokalnego wykonawcy jego zegar systemowy. Nie zakładaj dostępności żadnej konkretnej akcji, odkryj ją w bieżącym hoście. Jeżeli konwersja Europe/Warsaw jest niedostępna, wyświetl rzeczywiście zaobserwowany UTC z przesunięciem +00:00; TIME_UNKNOWN wyłącznie bez wiarygodnej obserwacji. Nie podstawiaj czasu commitu, daty systemowej z kontekstu ani prognozy za świeży odczyt. Przy braku zegara nie rozpoczynaj operacji wymagającej budżetu; przy pierwszej wiarygodnej obserwacji zachowaj jeden deadline i źródło FIRST_OBSERVATION. Zegar nie jest dowodem postępu ani niezależnym timerem hosta.
+
+
+**COMMAND-REENTRY-RECEIPT-V3:** lista verifiedTaskIds musi być dokładnie równa zbiorowi nowych trwałych DONE pomiędzy odczytanymi checkpointami; nadmiar i pominięcie są niezgodnością. COMPLETE tylko jeżeli wszystkie zadania pierwotnego autoryzowanego zakresu mają trwałe DONE. Nie powtarzaj zapisu po niezgodności, zachowaj checkpoint i uzgodnij wynik.
