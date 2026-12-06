@@ -161,6 +161,28 @@ class ProfilePassTests(unittest.TestCase):
         self.assertEqual(self.pick(rows,roadmap,tasks=1,pass_window=first["passWindow"])["action"],
                          "NEXT_PASS")
 
+    def test_fresh_window_prefers_eligible_work_over_blocked_slot(self):
+        for first, options in (
+            (task("blocked", "BLOCKED"), {}),
+            (task("blocked"), {"blocked_tasks": ["blocked"]}),
+            ({**task("blocked"), "attempts": 3}, {}),
+            ({**task("blocked"), "externalDependsOn": ["other/repo#remote"]}, {}),
+        ):
+            with self.subTest(first=first, options=options):
+                rows = [first, task("ready"), task("later")]
+                roadmap = [("1", "w", "blocked"), ("1", "w", "ready"),
+                           ("2", "w", "later")]
+                p = self.pick(rows, roadmap, tasks=1, **options)
+                self.assertEqual((p["action"], p["taskId"]), ("EXECUTE", "ready"))
+                self.assertEqual(p["passWindow"]["taskIds"], ["ready"])
+                rows[1] = task("ready", "DONE")
+                end = self.pick(rows, roadmap, tasks=1,
+                                pass_window=p["passWindow"], **options)
+                self.assertEqual(end["action"], "NEXT_PASS")
+                blocked = self.pick(rows, roadmap, tasks=1, **options)
+                self.assertEqual(blocked["action"], "REVIEW_BATCH_BLOCKERS")
+                self.assertEqual(blocked["selectedTaskIds"], ["blocked"])
+
     def test_development_does_not_expand_allowed_version_window(self):
         rows=[task("dependent",deps=("base",)),task("base")]
         roadmap=[("1","w","dependent"),("2","w","base")]

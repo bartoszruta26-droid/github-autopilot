@@ -101,6 +101,21 @@ class FastStartupTests(unittest.TestCase):
         p = self.plan({"GitHub":"AVAILABLE","Superpowers":"UNAVAILABLE","Replit":"NOT_CONNECTED"})
         self.assertTrue(p["canProceed"])
 
+    def test_deferred_status_conflicts_do_not_block_independent_startup(self):
+        for observed in (
+            {"GitHub": "AVAILABLE", "Replit": "AVAILABLE", "@Replit": "UNAVAILABLE"},
+            {"GitHub": "AVAILABLE", "Replit": "INVALID"},
+        ):
+            with self.subTest(observed=observed):
+                result = self.plan(observed)
+                self.assertEqual(result["nextAction"], "EXECUTE_NEXT_TASK")
+                self.assertEqual(result["requiredNames"], ["GitHub"])
+                self.assertIn("Replit", result["deferredNames"])
+                with self.assertRaises(ValueError):
+                    self.plan(observed, required=["Replit"])
+                with self.assertRaises(ValueError):
+                    startup_plan(observed)
+
     def test_target_read_before_optional_discovery(self):
         p = self.plan(required=["Context7"],target_read=False)
         self.assertEqual((p["nextAction"],p["integration"]),("READ_TARGET","GitHub"))

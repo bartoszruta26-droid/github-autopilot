@@ -229,6 +229,29 @@ class ProfileLoopTests(unittest.TestCase):
                 self.assertEqual(emitted[0][2],None if status in
                                  ("OBSERVE_CLOCK","CLOCK_REGRESSED") else now)
 
+    def test_command_measurements_cover_early_gate_and_first_emission(self):
+        from autopilot.profile_loop import run_profile_command
+        from autopilot.operation_profiler import OperationProfiler
+        for now, expected_status in ((START, "PLAN_ONLY"),
+                                     ("2026-12-05T12:32:00Z", "TIME_END")):
+            for emitted in (True, False):
+                with self.subTest(now=now, emitted=emitted):
+                    ticks = [0]
+                    profiler = OperationProfiler(clock_ns=lambda: ticks[0])
+                    def report(*args):
+                        ticks[0] += 5_000_000
+                        return emitted
+                    result = run_profile_command(self.wt, "o/r", self.path,
+                        roadmap=[("v1", "w", "a"), ("v2", "w", "b")],
+                        repair_ids=["a"], clock=lambda: now, execute=False,
+                        report=report, profiler=profiler)
+                    self.assertEqual(result["status"], expected_status)
+                    metrics = result.get("localMeasurements")
+                    self.assertIsNotNone(metrics)
+                    self.assertEqual(metrics["firstLocalEmissionMs"],
+                                     5 if emitted else None)
+                    self.assertFalse(metrics["hostEvidenceReady"])
+
     def test_command_reentry_cannot_spin_on_unchanged_checkpoint(self):
         from autopilot import profile_loop
         command=getattr(profile_loop,"run_profile_command",None)

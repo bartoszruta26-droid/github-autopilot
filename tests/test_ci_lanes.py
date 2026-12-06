@@ -59,6 +59,21 @@ class CILaneTests(unittest.TestCase):
         self.assertEqual(self.plan([{**self.ready,"estimatedSeconds":55}])["action"],
                          "PRESERVE_PENDING_CI")
 
+    def test_lane_uses_current_commit_limit_and_respects_explicit_legacy_cap(self):
+        self.pending["nextCheckAt"] = "2026-12-05T12:09:00Z"
+        candidate = {**self.ready, "estimatedSeconds": 480}
+        self.assertEqual(self.plan([candidate])["action"], "SELECT_ISOLATED_TASK")
+        self.assertEqual(self.plan([candidate], per_commit_seconds=180)["action"],
+                         "PRESERVE_PENDING_CI")
+        self.pending["nextCheckAt"] = "2026-12-05T12:08:00Z"
+        self.assertEqual(self.plan([candidate])["action"], "PRESERVE_PENDING_CI")
+        self.pending["nextCheckAt"] = "2026-12-05T12:09:00Z"
+        with self.assertRaises(ValueError):
+            self.plan([{**candidate, "estimatedSeconds": 481}])
+        for invalid in (True, 0, 481):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.plan(per_commit_seconds=invalid)
+
     def test_same_repository_task_cannot_be_replayed_on_another_lane(self):
         duplicate={**self.ready,"repository":"O/R","taskId":self.pending["taskId"]}
         result=self.plan([duplicate,self.ready])

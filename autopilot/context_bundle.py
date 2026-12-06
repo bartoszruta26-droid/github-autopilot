@@ -99,12 +99,11 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
     if sum(item["size"] for item in plan["selected"]) > plan["budgetBytes"]:
         raise ValueError("Selected source exceeds declared budget")
     repo, head, _ = immutable_read_key(plan["repository"], plan["head"], "README.md")
-    entries = []
-    for item in plan["selected"]:
-        hit = cache.get_verified(repo, head, item["path"], expected_blob_sha=item["blobSha"],
-                                 expected_size=item["size"], scope_id=scope_id,
-                                 authorized=authorized)
-        entries.append((item, hit))
+    entries = plan["selected"]
+    for item in entries:
+        cache.get_verified(repo, head, item["path"], expected_blob_sha=item["blobSha"],
+                           expected_size=item["size"], scope_id=scope_id,
+                           authorized=authorized)
     # Even an empty selection must validate current cache scope.
     cache.stats(scope_id=scope_id, authorized=authorized)
     observations = []
@@ -113,15 +112,16 @@ def load_context_bundle(plan, *, cache, fetch, scope_id, authorized):
     deferred = []
     # Check every required source before optional transport calls, even if a
     # caller supplies a reordered plan. Scope was checked for all paths above.
-    for item, hit in sorted(entries, key=lambda pair: not pair[0]["required"]):
+    for item in sorted(entries, key=lambda row: not row["required"]):
         path = item["path"]
         if required_missing and not item["required"]:
             deferred.append(path)
             continue
-        if hit is not None:
-            hit = cache.get_verified(repo, head, path, expected_blob_sha=item["blobSha"],
-                                     expected_size=item["size"], scope_id=scope_id,
-                                     authorized=authorized)
+        # Earlier callbacks may evict or populate any admitted cache entry.
+        # Recheck both initial hits and misses against the pinned source identity.
+        hit = cache.get_verified(repo, head, path, expected_blob_sha=item["blobSha"],
+                                 expected_size=item["size"], scope_id=scope_id,
+                                 authorized=authorized)
         if hit is not None:
             cache_hits += 1
             row = {"repository": repo, "head": head, "path": path, "data": hit[1],

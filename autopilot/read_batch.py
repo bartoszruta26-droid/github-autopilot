@@ -169,7 +169,9 @@ def partition_read_plan(plan, *, max_batch=20, authorized=False):
         raise ValueError("Invalid bounded read partition size")
     # Empty observations validate inventory without claiming any remote effect.
     reconcile_reads(plan,[],authorized=True)
-    reads=plan["reads"]
+    # A recovered plan may be reordered; mandatory evidence still takes priority.
+    # Python sorting is stable within each priority group.
+    reads=sorted(plan["reads"], key=lambda item: not item["required"])
     return [deepcopy(reads[i:i+max_batch]) for i in range(0,len(reads),max_batch)]
 
 
