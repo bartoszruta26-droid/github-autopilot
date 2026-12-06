@@ -316,6 +316,31 @@ class ProfileRunnerTests(unittest.TestCase):
         self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"VERIFY")
 
 
+    def test_git_commit_timeout_preserves_active_claim_and_does_not_retry(self):
+        from autopilot.runner import GitOperationTimeout
+        calls=[]
+        def executor(prompt,cwd):
+            (cwd/"README.md").write_text("changed")
+            return {"summary":"edit","changed":True}
+        def bounded_git(cwd,*args,**kwargs):
+            if args[0]=="commit":
+                calls.append(kwargs["timeout"])
+                raise GitOperationTimeout("Local Git operation timed out; reconcile effect")
+            return git(cwd,*args,**kwargs)
+        with patch("autopilot.profile_runner.invoke",side_effect=executor) as invoked, \
+                patch("autopilot.profile_runner.git",side_effect=bounded_git):
+            with self.assertRaises(GitOperationTimeout):
+                self.call(execute=True,commit_seconds=30)
+            self.assertEqual(len(calls),1)
+            self.assertTrue(1<=calls[0]<=30)
+            cp=load_checkpoint_file(self.path)
+            self.assertEqual(cp["tasks"][0]["state"],"ACTIVE")
+            self.assertEqual(cp["tasks"][0]["attempts"],1)
+            self.assertEqual(cp["head"],self.head)
+            invoked.assert_called_once()
+        self.assertEqual(git(self.worktree,"rev-parse","HEAD"),self.head)
+
+
 class ProfileUnitStartupTelemetryTests(unittest.TestCase):
     def test_initial_observed_time_precedes_roadmap_read_even_on_failure(self):
         import io

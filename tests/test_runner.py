@@ -496,3 +496,31 @@ class ObservedExecutorAdapterTests(unittest.TestCase):
             emit_executor_wait({"status":"WAIT_END","elapsedSeconds":10})
         self.assertIn("[WAIT_END]",output.getvalue())
         self.assertIn("not yet verified",output.getvalue())
+
+
+class BoundedGitOperationTests(unittest.TestCase):
+    def test_default_and_explicit_git_timeouts(self):
+        from autopilot.runner import git, changes
+        with patch("autopilot.runner.subprocess.run") as process:
+            process.return_value.stdout="ok"
+            self.assertEqual(git(Path.cwd(),"rev-parse","HEAD"),"ok")
+            self.assertEqual(process.call_args.kwargs["timeout"],60)
+            git(Path.cwd(),"commit","-m","fixture",timeout=17)
+            self.assertEqual(process.call_args.kwargs["timeout"],17)
+            process.return_value.stdout=b""
+            self.assertEqual(changes(Path.cwd()),[])
+            self.assertEqual(process.call_args.kwargs["timeout"],60)
+            for bad in (False,0,481,2.5):
+                with self.assertRaises(ValueError):
+                    git(Path.cwd(),"status",timeout=bad)
+            self.assertEqual(process.call_count,3)
+
+    def test_timeout_redacts_args_and_is_not_replayed(self):
+        from autopilot.runner import git, GitOperationTimeout
+        failure=subprocess.TimeoutExpired(["git","private argument"],60,output=b"private output")
+        with patch("autopilot.runner.subprocess.run",side_effect=failure) as process:
+            with self.assertRaises(GitOperationTimeout) as exc:
+                git(Path.cwd(),"status")
+            process.assert_called_once()
+        self.assertNotIn("private",str(exc.exception))
+        self.assertIn("reconcile",str(exc.exception))
