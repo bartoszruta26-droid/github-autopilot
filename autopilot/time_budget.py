@@ -36,7 +36,10 @@ def start_budget(observed_at, *, minutes=None, until=None):
     if minutes is not None:
         if type(minutes) is not int or not 1 <= minutes <= 1440:
             raise ValueError("Expected 1–1440 whole minutes")
-        deadline = start + timedelta(minutes=minutes)
+        try:
+            deadline = start + timedelta(minutes=minutes)
+        except OverflowError as exc:
+            raise ValueError("Unrepresentable run deadline") from exc
     else:
         deadline = _instant(until)
     budget = {"startedAt": start.isoformat(), "deadlineAt": deadline.isoformat(),

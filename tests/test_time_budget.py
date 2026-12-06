@@ -14,6 +14,13 @@ def cp(*tasks,**kw):
 class TimeBudgetTests(unittest.TestCase):
     def setUp(self):
         self.b=start_budget(START,minutes=5)
+    def test_clock_near_maximum_reports_unrepresentable_deadline(self):
+        clock = "9999-12-31T23:59:00Z"
+        with self.assertRaisesRegex(ValueError, "Unrepresentable run deadline"):
+            start_budget(clock, minutes=1)
+        valid = start_budget(clock, until="9999-12-31T23:59:59Z")
+        self.assertEqual(observe_budget(valid, clock)["remainingSeconds"], 59)
+
     def test_deadline_normalized_to_utc(self):
         self.assertEqual(self.b["deadlineAt"],"2026-12-03T17:05:00+00:00")
     def test_actual_elapsed_not_task_count(self):
