@@ -439,7 +439,7 @@ class RunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
                 patch("autopilot.runner.invoke",side_effect=executor), \
                 patch("autopilot.runner.stamp",side_effect=lambda:now.isoformat()), \
-                patch("autopilot.runner.time.sleep",side_effect=sleep):
+                patch("autopilot.runner._ci_sleep",side_effect=sleep):
             result=run(self.root,"a/b","task",1,1,2,dry_run=False,ci_adapter=adapter)
         self.assertEqual(result["status"],"completed")
         self.assertEqual(result["committed"],2)

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from time import sleep as _ci_sleep
 import contextvars
 
 from autopilot.concurrency import exclusive_file_lock, session_state_key
@@ -426,7 +427,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                         def pause(seconds):
                             if seconds >= deadline - time.monotonic() - 10:
                                 raise BudgetExhausted('CI wait exceeds monotonic budget')
-                            time.sleep(seconds)
+                            _ci_sleep(seconds)
                         result = wait_for_ci(expected_head=sha, expected_tree=tree,
                             requirements=ci_adapter.requirements, budget=ci_budget,
                             observe=lambda timeout: ci_adapter.observe(repo, ref, sha, bounded_timeout(timeout)),
