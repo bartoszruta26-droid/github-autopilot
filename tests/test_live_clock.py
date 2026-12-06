@@ -184,3 +184,31 @@ class StallDiagnosticTests(unittest.TestCase):
                 self.assertIn("RECONCILE_WRITE",detail)
                 self.assertEqual(marker["delivery"],"UNCONFIRMED")
                 self.assertNotIn("\x1b",marker["text"])
+
+
+class LocalTimeAvailabilityTests(unittest.TestCase):
+    def test_missing_default_zone_retains_real_utc_without_inventing_local_time(self):
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfoNotFoundError
+        from autopilot.live_clock import heartbeat_due
+        from autopilot.verbose import two_line_message
+        start="2026-12-03T11:00:00Z"
+        now="2026-12-03T11:01:00Z"
+        budget=start_budget(start,minutes=5)
+        with patch("autopilot.live_clock.ZoneInfo",side_effect=ZoneInfoNotFoundError("missing timezone data")):
+            self.assertEqual(timestamp(now),
+                {"observedAt":"2026-12-03T11:01:00+00:00","localTime":None})
+            marker=time_marker(budget,now)
+            self.assertIn("TIME_UNKNOWN",marker["marker"]["text"])
+            self.assertEqual(marker["budget"]["deadlineAt"],budget["deadlineAt"])
+            beat=heartbeat_due(started_at=start,last_emitted_at=None,
+                               last_observed_at=start,observed_at=now)
+            self.assertIn("TIME_UNKNOWN",beat["marker"]["text"])
+            self.assertIn("[TIME_UNKNOWN]",two_line_message("PLAN","Initialize",observed_at=now))
+            with self.assertRaises(ZoneInfoNotFoundError):
+                timestamp(now,zone="Invalid/Zone")
+
+    def test_local_calendar_overflow_preserves_observed_utc(self):
+        observed="9999-12-31T23:59:59Z"
+        self.assertEqual(timestamp(observed),
+            {"observedAt":"9999-12-31T23:59:59+00:00","localTime":None})
