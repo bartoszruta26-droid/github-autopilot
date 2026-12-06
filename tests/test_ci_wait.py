@@ -41,6 +41,40 @@ class WaitTests(unittest.TestCase):
         args.update(kw)
         return wait_for_ci(**args),clock,saved
 
+    def test_timer_transport_failure_preserves_next_check_and_provider_hold(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        observations = []
+        events = []
+
+        def limited(timeout):
+            observations.append(timeout)
+            raise RetryAfter(95)
+
+        def unavailable(seconds):
+            clock.sleep(2)  # The host can fail after part of the wait.
+            raise OSError("timer disconnected")
+
+        stopped, _, saved = self.execute([], observe=limited, clock=clock.stamp,
+                                         sleep=unavailable, on_wait=events.append)
+        self.assertEqual((stopped["state"], stopped["reason"]),
+                         ("PENDING_CI", "TIMER_FAILED"))
+        self.assertEqual(datetime.fromisoformat(stopped["nextCheckAt"]),
+                         datetime.fromisoformat(START) + timedelta(seconds=95))
+        self.assertEqual(stopped["checks"], 1)
+        self.assertEqual(stopped["consecutiveObservationFailures"], 0)
+        self.assertEqual(len(observations), 1)
+        self.assertEqual([x["status"] for x in events], ["WAIT_INTENT"])
+        self.assertEqual(saved[-1], stopped)
+
+        resumed, _, _ = self.execute([observation()], clock=clock.stamp,
+                                     sleep=clock.sleep, resume=stopped)
+        self.assertEqual(resumed["state"], "CI_PASS")
+        self.assertEqual(resumed["checks"], 2)
+        self.assertEqual(resumed["budget"]["deadlineAt"], stopped["budget"]["deadlineAt"])
+        self.assertEqual(clock.delays, [2, 93])
+
     def test_wait_and_resume_after_verified_success(self):
         result,clock,saved=self.execute([{},observation("queued",None),
                                           observation("in_progress",None),observation()])

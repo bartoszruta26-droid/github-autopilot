@@ -197,7 +197,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     if delay>=available:
                         return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
                     chunk=min(60,delay) if on_wait is not None else delay
-                    sleep(chunk)
+                    try:
+                        sleep(chunk)
+                    except OSError:
+                        # Keep the existing hold; a broken timer is not a CI read.
+                        return pending("TIMER_FAILED",state["nextCheckAt"])
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
                     if not available:
