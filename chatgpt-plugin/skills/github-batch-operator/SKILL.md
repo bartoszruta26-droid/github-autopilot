@@ -2,7 +2,9 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-6.2
+# AutoPilot 0.43.3-6.3
+
+**COMMAND-REENTRY-V1:** przed pierwszą emisją odczytaj rzeczywisty zegar hosta, jeśli dostępny; przy każdym ponowieniu obserwuj świeży czas, zachowaj pierwotne polecenie, deadline, sessionId i checkpoint. Ponawiaj bezpieczne partie w tym samym autoryzowanym wykonawcy zgodnie z kanonicznym kontraktem; nie twórz nowej wiadomości użytkownika ani nowej sesji. Brak czasu, postępu lub dowodów blokuje reentry.
 
 **QUEUE-LIVENESS-REPAIR-V1:** przy odzyskiwaniu zaległości stosuj `../queue-liveness-repair/SKILL.md`, zachowując kanoniczny profil, kolejkę, zgody i bramki wydania.
 
