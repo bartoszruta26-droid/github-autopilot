@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-6.3 — prywatny kandydat COMMAND-REENTRY-V1
+
+- PR #264: świeża obserwacja zegara na początku lokalnego CLI i przy ponawianiu partii, jawna opcja --repeat-until-deadline; zachowanie oryginalnego budżetu, checkpointu, parametrów i niezależnej akceptacji. Testy braku zegara, regresji czasu, upływu terminu i pętli bez postępu.
+- Instrukcje hosta nie tworzą nowego czatu, harmonogramu ani dodatkowego budżetu; pełna ewaluacja hosta pozostaje otwarta.
+- Poprzedni prywatny pakiet 0.43.3-6.2 opublikowany i odczytany przez Plugin Creator; 77 plików, 26 umiejętności, źródło 728d161751cc026dae38d5d3a801f0df51e82d53, CI 47618987071. Zachowano wszystkie historyczne bramki wydania.
+
 # GitHub AutoPilot 0.43.3-6.2 — prywatny kandydat integracyjny
 
 - Synchronizacja z odczytanym prywatnym wydaniem 0.43.3-6.1: zachowano oryginalną umiejętność queue-liveness-repair, tożsamość wtyczki, interfejs i domyślne polecenia.
