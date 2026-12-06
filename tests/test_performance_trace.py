@@ -38,7 +38,7 @@ class PerformanceTraceTests(unittest.TestCase):
         self.assertAlmostEqual(r["lower"],1/0.91)
         self.assertAlmostEqual(r["upper"],1/0.28)
         self.assertIsNone(amdahl_bounds(trace(),"model_observed",10)["lower"])
-        for speed in (0,True,float("inf")):
+        for speed in (0,True,float("inf"),10**400):
             with self.assertRaises(ValueError):
                 amdahl_bounds(trace(),"local_compute",speed)
 

@@ -71,7 +71,13 @@ def summarize_trace(record):
 def amdahl_bounds(record, phase, speedup):
     """Hypothetical gain bounds; unclassified time is never assumed to be CPU."""
     import math
-    if phase not in PHASES or type(speedup) not in (int,float) or not math.isfinite(speedup) or speedup<1:
+    if type(speedup) not in (int, float) or not isinstance(phase, str) or phase not in PHASES:
+        raise ValueError("Invalid hypothetical acceleration")
+    try:
+        speedup = float(speedup)
+    except OverflowError as exc:
+        raise ValueError("Invalid hypothetical acceleration") from exc
+    if not math.isfinite(speedup) or speedup < 1:
         raise ValueError("Invalid hypothetical acceleration")
     s = summarize_trace(record)
     wall, measured = s["wallNs"], s["phaseNs"][phase]
