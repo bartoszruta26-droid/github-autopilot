@@ -110,7 +110,7 @@ def benchmark(ffmpeg,name,repeats):
             digest=hashlib.sha256(r.stdout).hexdigest()
             if p not in outputs:
                 outputs[p]=analyze(r.stdout,dst,1,freqs)
-                outputs[p]["contract"]=spectral_contract(name,outputs[p])
+                outputs[p]["contract"]=spectral_contract(name,outputs[p],strict=True)
             elif digest!=outputs[p]["sha256"]: raise RuntimeError("Non-deterministic PCM")
             timings[p].append(ns)
     return {"workload":name,"inputRate":src,"outputRate":dst,"durationSeconds":1,
