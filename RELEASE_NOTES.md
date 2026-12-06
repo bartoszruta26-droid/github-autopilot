@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-6.7 — DEFAULT-TIME-45-V2 / COMMIT-480-V1
+
+DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie 4 kolejne wersje × 12 prac × 12 zadań × do 8 commitów w pierwszym przebiegu rozwojowym i do 12 w kolejnych. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.
+
+- Ujednolicono lokalne limity, CLI, zegar, testy i instrukcje. Zachowano wcześniejszy kandydat 0.43.3-6.6 oraz jego historię.
+
 # GitHub AutoPilot 0.43.3-6.6 — prywatny kandydat CLOCK-SOURCE-V3 / DURABLE-WATCHDOG-TICK-V2
 
 - AP-173/176: zaobserwowany UTC jako fallback wyświetlania, rzeczywiste zegary i diagnostyka monotoniczna lokalnego procesu; I/O nie jest dowodem postępu merytorycznego.
