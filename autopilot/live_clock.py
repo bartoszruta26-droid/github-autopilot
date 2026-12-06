@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from autopilot.time_budget import _instant, observe_budget, DEFAULT_COMMIT_SECONDS
 
 DEFAULT_INTERVAL_MINUTES = 1
+DEFAULT_WAIT_INTERVAL_SECONDS = 10
 DEFAULT_ZONE = "Europe/Warsaw"
 
 
@@ -104,7 +105,8 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
 
 
 def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_at,
-                    planned_wait=False, write_pending=False):
+                    planned_wait=False, write_pending=False,
+                    idle_limit_seconds=DEFAULT_COMMIT_SECONDS):
     """Classify a real observation without claiming a timeout or transport failure.
 
     The caller owns authorization, real observation, persistence and recovery.
@@ -112,6 +114,8 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
     """
     if any(type(flag) is not bool for flag in (planned_wait, write_pending)):
         raise ValueError("Explicit wait and pending-write observations required")
+    if type(idle_limit_seconds) is not int or not 1 <= idle_limit_seconds <= DEFAULT_COMMIT_SECONDS:
+        raise ValueError("Invalid idle diagnostic limit")
     start = _instant(started_at)
     progress = _instant(last_progress_at)
     previous = _instant(last_observed_at)
@@ -128,7 +132,7 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
         return {**result, "phase": "CLOCK_REGRESSED"}
     idle = int((current - progress).total_seconds())
     result.update(idleSeconds=idle, elapsedSeconds=int((current - start).total_seconds()),
-                  idleLimitReached=idle >= DEFAULT_COMMIT_SECONDS and not planned_wait,
+                  idleLimitReached=idle >= idle_limit_seconds and not planned_wait,
                   lastObservedAt=current.isoformat())
     if planned_wait:
         phase, action = "PLANNED_WAIT", "RESPECT_WAIT"
@@ -150,8 +154,9 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
 
 
 def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at,
-                   last_observed_at, interval_seconds=60, ascii_only=False,
-                   last_progress_at=None, planned_wait=False, write_pending=False):
+                   last_observed_at, interval_seconds=DEFAULT_WAIT_INTERVAL_SECONDS, ascii_only=False,
+                   last_progress_at=None, planned_wait=False, write_pending=False,
+                   idle_limit_seconds=DEFAULT_COMMIT_SECONDS):
     """Cooperative wait-only heartbeat, not a timer or transport probe."""
     if (not isinstance(integration, str) or not integration or len(integration) > 64
             or not integration.isascii() or not all(c.isalnum() or c in " _.-" for c in integration)):
@@ -162,7 +167,8 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
     diagnostic = wait_diagnostic(started_at=wait_started_at,
                                  last_progress_at=wait_started_at if last_progress_at is None else last_progress_at,
                                  last_observed_at=last_observed_at, observed_at=observed_at,
-                                 planned_wait=planned_wait, write_pending=write_pending)
+                                 planned_wait=planned_wait, write_pending=write_pending,
+                                 idle_limit_seconds=idle_limit_seconds)
     result["diagnostic"] = diagnostic
     if result["marker"] is not None:
         elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
@@ -171,9 +177,15 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
         from autopilot.verbose import two_line_message
         detail = ("[WAIT] " + integration + " elapsed=" + str(elapsed)
                   + "s transport=UNKNOWN phase=" + diagnostic["phase"]
+                  + " idle=" + str(diagnostic["idleSeconds"]) + "s"
+                  + " idleLimitReached=" + str(diagnostic["idleLimitReached"]).lower()
                   + " nextAction=" + diagnostic["nextAction"])
+        if planned_wait:
+            detail += "; Jestem w stanie pauzy (planowane oczekiwanie)"
         marker.update(status="WAITING", integration=integration, waitingSeconds=elapsed,
                       transportState="UNKNOWN", diagnosticPhase=diagnostic["phase"],
+                      plannedWait=planned_wait, idleSeconds=diagnostic["idleSeconds"],
+                      idleLimitReached=diagnostic["idleLimitReached"], failureProven=False,
                       nextAction=diagnostic["nextAction"],
                       text=two_line_message("WAIT", detail, observed_at=observed_at,
                                             ascii_only=ascii_only))

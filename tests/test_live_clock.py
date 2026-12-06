@@ -100,7 +100,11 @@ class WaitHeartbeatTests(unittest.TestCase):
         base = dict(wait_started_at="2026-12-05T10:00:00Z", integration="GitHub",
                     last_emitted_at="2026-12-05T10:00:00Z",
                     last_observed_at="2026-12-05T10:00:00Z")
-        self.assertIsNone(wait_heartbeat(**base, observed_at="2026-12-05T10:00:59Z")["marker"])
+        self.assertIsNone(wait_heartbeat(**base, observed_at="2026-12-05T10:00:09Z")["marker"])
+        first = wait_heartbeat(**base, observed_at="2026-12-05T10:00:10Z")
+        self.assertEqual(first["marker"]["diagnosticPhase"], "SLOW")
+        self.assertIsNone(wait_heartbeat(**base, observed_at="2026-12-05T10:00:59Z",
+                                        interval_seconds=60)["marker"])
         result = wait_heartbeat(**base, observed_at="2026-12-05T10:04:00Z")
         self.assertEqual(result["marker"]["waitingSeconds"], 240)
         self.assertEqual(result["marker"]["transportState"], "UNKNOWN")
@@ -218,3 +222,45 @@ class LocalTimeAvailabilityTests(unittest.TestCase):
         from autopilot.verbose import two_line_message
         self.assertIn("[9999-12-31T23:59:59+00:00]",
                       two_line_message("PLAN","Initialize",observed_at="9999-12-31T23:59:59Z"))
+
+
+class WaitCadenceAndBudgetTests(unittest.TestCase):
+    def heartbeat(self, now, **kwargs):
+        from autopilot.live_clock import wait_heartbeat
+        return wait_heartbeat(**{"wait_started_at":"2026-12-05T10:00:00Z",
+            "integration":"GitHub", "last_emitted_at":None,
+            "last_observed_at":"2026-12-05T10:00:00Z", "observed_at":now, **kwargs})
+
+    def test_planned_pause_is_distinct_from_unknown_transport_stall(self):
+        now="2026-12-05T10:02:00Z"
+        pause=self.heartbeat(now,planned_wait=True,idle_limit_seconds=30)
+        stall=self.heartbeat(now,idle_limit_seconds=30)
+        self.assertTrue(pause["marker"]["plannedWait"])
+        self.assertIn("Jestem w stanie pauzy",pause["marker"]["text"])
+        self.assertEqual(pause["marker"]["diagnosticPhase"],"PLANNED_WAIT")
+        self.assertFalse(pause["marker"]["idleLimitReached"])
+        self.assertNotIn("Jestem w stanie pauzy",stall["marker"]["text"])
+        self.assertTrue(stall["marker"]["idleLimitReached"])
+        self.assertFalse(stall["marker"]["failureProven"])
+        self.assertEqual(stall["marker"]["idleSeconds"],120)
+
+    def test_explicit_shorter_idle_limit_and_reconciliation(self):
+        for elapsed,limit_reached in ((29,False),(30,True)):
+            row=self.heartbeat("2026-12-05T10:00:"+str(elapsed)+"Z",
+                               idle_limit_seconds=30,write_pending=True)
+            self.assertEqual(row["diagnostic"]["idleLimitReached"],limit_reached)
+            self.assertFalse(row["diagnostic"]["failureProven"])
+            if limit_reached:
+                self.assertEqual(row["marker"]["nextAction"],"RECONCILE_WRITE")
+        for invalid in (False,0,481,2.5):
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                self.heartbeat(None,idle_limit_seconds=invalid)
+
+    def test_late_observation_reports_one_marker_and_no_guessed_delivery(self):
+        row=self.heartbeat("2026-12-05T10:04:30Z")
+        self.assertEqual(row["marker"]["delivery"],"UNCONFIRMED")
+        self.assertEqual(row["marker"]["waitingSeconds"],270)
+        self.assertIn("idle=270s",row["marker"]["text"])
+        self.assertIsNone(self.heartbeat("2026-12-05T10:04:39Z",
+            last_emitted_at="2026-12-05T10:04:30Z",
+            last_observed_at="2026-12-05T10:04:30Z")["marker"])
