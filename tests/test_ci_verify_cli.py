@@ -114,3 +114,40 @@ class PublishedTests(unittest.TestCase):
             self.assertEqual(first["budget"]["lastObservedAt"],self.clock())
             with self.assertRaises(ValueError):
                 self.verify(d,resume=True,sleep=None,started_at=self.clock())
+
+
+    def test_ci_state_permission_loss_blocks_further_provider_reads(self):
+        from autopilot.ci_wait import CheckpointWriteError
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            checkpoint=folder/"ci-checkpoint.json"
+            def read_ref(*args):
+                folder.chmod(0o755)
+                return HEAD,TREE
+            self.reader.read_ref=read_ref
+            with patch.object(self.reader,"observe",return_value={}) as observe:
+                try:
+                    with self.assertRaises((ValueError,CheckpointWriteError)):
+                        self.verify(d,sleep=None)
+                    observe.assert_not_called()
+                    saved=json.loads(checkpoint.read_text())
+                    self.assertEqual(saved["wait"]["reason"],"OBSERVATION_PENDING")
+                finally:
+                    folder.chmod(0o700)
+
+    def test_ci_state_permission_loss_cannot_write_later_observation(self):
+        from autopilot.ci_wait import CheckpointWriteError
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            checkpoint=folder/"ci-checkpoint.json"
+            def observe(*args):
+                folder.chmod(0o755)
+                return {}
+            self.reader.observe=observe
+            try:
+                with self.assertRaises((ValueError,CheckpointWriteError)):
+                    self.verify(d,sleep=None)
+                saved=json.loads(checkpoint.read_text())
+                self.assertEqual(saved["wait"]["reason"],"OBSERVATION_PENDING")
+            finally:
+                folder.chmod(0o700)
