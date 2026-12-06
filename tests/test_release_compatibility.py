@@ -62,7 +62,12 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         self.assertLess(_version("0.43.3-6.2"), _version("0.43.3-6.10"))
         self.assertLess(_version("0.43.3-6.10"), _version("0.43.3-7"))
         self.assertLess(_version("0.43.3-7"), _version("0.43.3"))
+        # Pin the prior version independently of the checked-out package.
+        # Otherwise a real version bump turns this synthetic upgrade into a downgrade.
         for path in (MANIFEST, COMPAT):
+            base_manifest = json.loads(self.prior[path])
+            base_manifest["version"] = "0.43.3-6"
+            self.prior[path] = json.dumps(base_manifest)
             self.rewrite(path, lambda v: v.update(version="0.43.3-6.1"))
         self.assertEqual(self.audit(), [])
         self.prior = self.contents.copy()
