@@ -57,6 +57,22 @@ class CompactContextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_compact_context(view,cp,**args)
 
+    def test_rebuild_rejects_type_coercion_in_exact_receipt(self):
+        cp = checkpoint()
+        args = dict(scope_id="private", authorized=True, observed_head=SHA)
+        for key, value in (("checkpointRevision", 3.0),
+                           ("fullCheckpointRequiredForWrite", 1),
+                           ("omittedCount", 2.0)):
+            with self.subTest(key=key):
+                view = self.view(cp)
+                view[key] = value
+                with self.assertRaises(ValueError):
+                    verify_compact_context(view, cp, **args)
+        view = self.view(cp)
+        view["retained"][0]["attempts"] = False
+        with self.assertRaises(ValueError):
+            verify_compact_context(view, cp, **args)
+
     def test_scope_and_head_checks(self):
         cp = checkpoint()
         with self.assertRaises(PermissionError):

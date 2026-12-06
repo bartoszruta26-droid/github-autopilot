@@ -7,7 +7,7 @@ and fresh clock. Keep all pass decisions under the same checkpoint lock.
 import hashlib
 import heapq
 import json
-from autopilot.checkpoint import validate_checkpoint
+from autopilot.checkpoint import validate_checkpoint, MAX_OPERATION_ATTEMPTS
 from autopilot.continuity import decide_run
 from autopilot.time_budget import observe_budget, commit_admission
 
@@ -31,7 +31,7 @@ def _key(value):
     return value
 
 
-def _development_members(remaining, by_id, versions, works, tasks):
+def _development_members(remaining, by_id, versions, works, tasks, blocked_tasks):
     """Select a dependency-closed fresh window inside the ordered group caps.
 
     A prerequisite outside the allowed groups cannot expand the window.
@@ -73,6 +73,13 @@ def _development_members(remaining, by_id, versions, works, tasks):
     while ready:
         _,key=heapq.heappop(ready)
         group=groups[key]
+        row=by_id[key]
+        # Do not spend a fresh task slot on work that cannot be admitted.
+        # Unresolved prerequisites remain unresolved; the fallback preserves blockers.
+        if (key in blocked_tasks or row["state"]!="READY"
+                or row.get("externalDependsOn")
+                or row.get("attempts",0)>=MAX_OPERATION_ATTEMPTS):
+            continue
         if counts.get(group,0)>=tasks:
             continue
         selected.add(key)
@@ -156,7 +163,7 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
     if phase=="REPAIR":
         selected=repair_remaining
     else:
-        selected=_development_members(remaining,by_id,versions,works,tasks)
+        selected=_development_members(remaining,by_id,versions,works,tasks,set(blocked_tasks))
     # Bind the original membership to the command and roadmap; a completed
     # version must not silently open a fifth slot during the same pass.
     scope={"repository":checkpoint["repository"],"branch":checkpoint.get("branch"),

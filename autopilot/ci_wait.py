@@ -297,10 +297,16 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         except (OSError,TimeoutError):
             state["consecutiveObservationFailures"]+=1
             if state["consecutiveObservationFailures"]>=3:
-                return pending("OBSERVATION_RETRY_LIMIT")
+                # The last provider call can exhaust the deadline. Persist
+                # that observation without opening a fourth attempt.
+                available,why=remaining()
+                return pending(why if not available else "OBSERVATION_RETRY_LIMIT")
             delay=(5,15)[state["consecutiveObservationFailures"]-1]
         except ValueError:
-            return pending("INVALID_OBSERVATION")
+            # Invalid evidence can arrive after the original deadline too.
+            # Refresh the clock without retrying or accepting that evidence.
+            available,why=remaining()
+            return pending(why if not available else "INVALID_OBSERVATION")
         available,why=remaining()
         if not available:
             if why in UNTRUSTED_CLOCK and state["consecutiveObservationFailures"]:

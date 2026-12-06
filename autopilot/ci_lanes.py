@@ -5,7 +5,8 @@ dependencies and persists the actual CI checkpoint. No timer or transport.
 """
 from autopilot.bootstrap import immutable_read_key, validate_branch_name
 from autopilot.concurrency import validate_session_id
-from autopilot.time_budget import _instant, observe_budget, validate_budget
+from autopilot.time_budget import (_instant, observe_budget, validate_budget,
+                                   DEFAULT_COMMIT_SECONDS)
 
 
 def _identity(repository, branch, head):
@@ -26,7 +27,8 @@ def _resources(values):
 
 
 def select_ci_lane(pending, candidates, *, observed_at, observed_head,
-                   observed_tree, authorized, reserve_seconds=10):
+                   observed_tree, authorized, reserve_seconds=10,
+                   per_commit_seconds=DEFAULT_COMMIT_SECONDS):
     """Select one independent task during a real saved CI wait.
 
     This does not bypass a pending write or any shared provider embargo. A
@@ -37,6 +39,8 @@ def select_ci_lane(pending, candidates, *, observed_at, observed_head,
         raise ValueError("Explicit current authorization required")
     if not authorized:
         raise PermissionError("CI lane selection not authorized")
+    if type(per_commit_seconds) is not int or not 1<=per_commit_seconds<=DEFAULT_COMMIT_SECONDS:
+        raise ValueError("Invalid isolated commit duration limit")
     required={"repository","branch","sessionId","headSha","treeSha","taskId",
               "resources","state","budget","nextCheckAt","writeReconciled"}
     if (not isinstance(pending,dict) or set(pending)!=required
@@ -90,7 +94,7 @@ def select_ci_lane(pending, candidates, *, observed_at, observed_head,
                     "dependenciesSatisfied","providerEmbargo"))
                 or row["state"] not in {"READY","ACTIVE","VERIFY","DONE","BLOCKED"}
                 or type(row["estimatedSeconds"]) is not int
-                or not 1<=row["estimatedSeconds"]<=180):
+                or not 1<=row["estimatedSeconds"]<=DEFAULT_COMMIT_SECONDS):
             raise ValueError("Invalid candidate observations")
         # Isolation of a branch does not authorize replay of the same
         # logical task in the repository while its previous CI is pending.
@@ -99,6 +103,7 @@ def select_ci_lane(pending, candidates, *, observed_at, observed_head,
                 or locked & resources or row["state"]!="READY"
                 or not row["authorized"] or not row["isolationVerified"]
                 or not row["dependenciesSatisfied"] or row["providerEmbargo"]
+                or row["estimatedSeconds"]>per_commit_seconds
                 or row["estimatedSeconds"]+reserve_seconds>min(clock["remainingSeconds"],window_seconds)):
             continue
         ready.append(row)

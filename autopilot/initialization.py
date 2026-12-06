@@ -126,7 +126,14 @@ def fast_startup_plan(observed, *, required=(), attempted=(),
         if key not in keys:
             keys.add(key)
             requested.append(name)
-    plan = startup_plan(observed, suggested=requested, creator_requested=creator_requested)
+    if not isinstance(observed, dict):
+        raise ValueError("Expected observed integration mapping")
+    # Deferred status values are irrelevant to this exact operation. Keep
+    # name validation, but validate status and alias agreement only for
+    # required integrations. Full startup_plan still validates all entries.
+    relevant = {name: status for name, status in observed.items()
+                if _key(name) in keys}
+    plan = startup_plan(relevant, suggested=requested, creator_requested=creator_requested)
     rows = plan["core"] + plan["suggested"]
     selected = [row for row in rows if _key(row["name"]) in keys]
     if {_key(row["name"]) for row in selected} != keys:
