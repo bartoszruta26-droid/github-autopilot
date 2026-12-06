@@ -1,6 +1,6 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.3 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.4 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
@@ -244,3 +244,7 @@ LIVENESS-CONTINUITY-V3: lokalny CLI `python -m autopilot.profile_loop_cli --repo
 ## COMMAND-REENTRY-V1 — znaczniki czasu i ponawianie polecenia
 
 Lokalny `autopilot.profile_loop_cli --repeat-until-deadline` ponawia ograniczone partie tego samego polecenia wyłącznie po trwałym postępie, z jednym prywatnym checkpointem i pierwotnym terminem. Odczytuje zegar przed pierwszym wejściem i przy każdym kolejnym wejściu. Brak zegara, regresja czasu, nierozstrzygnięte VERIFY lub brak postępu zatrzymują reentry. Nie wymaga nowej wiadomości użytkownika i nie uruchamia kolejnej sesji ChatGPT. Lokalny wykonawca i niezależny weryfikator pozostają wymagani dla rzeczywistej pracy.
+
+## DURABLE-RECOVERY-V4
+
+Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.7 mają nadal własne bramki akceptacji.
