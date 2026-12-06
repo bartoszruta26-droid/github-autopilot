@@ -156,6 +156,8 @@ def plan_repair(diagnosis, *, authorized=False, reproduced=False,
         action = "CHANGE_STRATEGY"
     elif state == "INFRA_FAILURE":
         action = "RETRY_CI" if retries < 2 else "REVIEW_BLOCKER"
+    elif retries >= 3:
+        action = "REVIEW_BLOCKER"
     elif not scope_confirmed and reproduced:
         action = "REVIEW_SCOPE"
     elif not reproduced:
