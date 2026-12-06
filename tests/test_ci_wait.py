@@ -519,6 +519,28 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["consecutiveObservationFailures"],0)
         self.assertTrue(any(x.get("consecutiveObservationFailures")==2 for x in saved))
 
+    def test_third_transient_failure_at_deadline_preserves_end_observation(self):
+        clock, calls = Clock(), []
+        budget = start_budget(START, minutes=1)
+
+        def transient(timeout):
+            calls.append(timeout)
+            if len(calls) == 3:
+                clock.now += timedelta(seconds=40)
+            raise TimeoutError("fixture observation timeout")
+
+        result, _, saved = self.execute(
+            [], observe=transient, clock=clock.stamp,
+            sleep=clock.sleep, budget=budget,
+        )
+        self.assertEqual((result["state"], result["reason"]), ("PENDING_CI", "TIME_END"))
+        self.assertEqual(result["consecutiveObservationFailures"], 3)
+        self.assertEqual(result["checks"], 3)
+        self.assertEqual(result["budget"]["deadlineAt"], budget["deadlineAt"])
+        self.assertEqual(datetime.fromisoformat(result["budget"]["lastObservedAt"]), clock.now)
+        self.assertEqual(clock.delays, [5, 15])
+        self.assertEqual(saved[-1], result)
+
     def test_third_transient_failure_preserves_pending_evidence(self):
         attempts=[]
         def observe(timeout):
