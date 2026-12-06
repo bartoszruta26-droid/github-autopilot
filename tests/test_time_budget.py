@@ -140,3 +140,22 @@ class DefaultCommandBudgetTests(unittest.TestCase):
         for at in (None,"2026-12-03T17:32:00Z","2026-12-03T16:59:59Z"):
             self.assertFalse(commit_admission(b,at)["admit"])
         self.assertFalse(commit_admission(b,"2026-12-03T17:31:59.500000Z")["admit"])
+
+
+class CalendarBudgetBoundaryTests(unittest.TestCase):
+    def test_unrepresentable_deadline_is_a_validation_error(self):
+        from autopilot.time_budget import command_budget
+        start="9999-12-31T23:59:30Z"
+        for create in (lambda: start_budget(start,minutes=1),
+                       lambda: command_budget(start)):
+            with self.subTest(create=create),self.assertRaisesRegex(ValueError,"deadline"):
+                create()
+
+    def test_representable_deadline_is_not_shortened_or_reset(self):
+        from autopilot.time_budget import command_budget
+        start="9999-12-31T23:58:59.999999Z"
+        budget=start_budget(start,minutes=1)
+        self.assertEqual(budget["deadlineAt"],"9999-12-31T23:59:59.999999+00:00")
+        resumed=command_budget("9999-12-31T23:59:59.999999Z",saved_budget=budget)
+        self.assertEqual(resumed["state"],"TIME_END")
+        self.assertEqual(resumed["budget"]["deadlineAt"],budget["deadlineAt"])
