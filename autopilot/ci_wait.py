@@ -13,6 +13,7 @@ from autopilot.time_budget import observe_budget, validate_budget, _instant
 
 DEFAULT_MAX_CHECKS=40
 MAX_WAIT_SECONDS=35*60
+UNTRUSTED_CLOCK={"OBSERVE_CLOCK","CLOCK_REGRESSED","INVALID_CLOCK","CLOCK_READ_FAILED"}
 
 
 class CheckpointWriteError(RuntimeError):
@@ -60,7 +61,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     state={"schema":"CI-WAIT-1",**scope,"checks":0,"budget":dict(budget),
            "state":"WAIT_CI","reason":"INITIAL","nextAction":"RECHECK_CI",
            "nextCheckAt":None,"workflows":[], "consecutiveObservationFailures":0,
-           "waitStartedAt":budget["lastObservedAt"],"pendingRetryAfterSeconds":0}
+           "waitStartedAt":budget["lastObservedAt"],"pendingRetryAfterSeconds":0,
+           "pendingObservationDelaySeconds":0}
     if resume is not None:
         if (not isinstance(resume,dict) or resume.get("schema")!="CI-WAIT-1"
                 or any(resume.get(k)!=v for k,v in scope.items())
@@ -93,6 +95,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 or pending_delay and state["nextCheckAt"] is not None):
             raise ValueError("Invalid pending Retry-After observation")
         state["pendingRetryAfterSeconds"]=pending_delay
+        observation_delay=resume.get("pendingObservationDelaySeconds",0)
+        if (type(observation_delay) is not int or observation_delay not in (0,5,15)
+                or observation_delay and (pending_delay or state["nextCheckAt"] is not None
+                                          or failures not in (1,2)
+                                          or observation_delay!=(5,15)[failures-1])):
+            raise ValueError("Invalid pending observation delay")
+        state["pendingObservationDelaySeconds"]=observation_delay
 
     def save(status,reason,action,next_at=None):
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
@@ -103,27 +112,57 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         return deepcopy(state)
 
     def remaining():
-        result=observe_budget(state["budget"],clock(),reserve_seconds=reserve_seconds)
+        try:
+            observed_at=clock()
+        except OSError:
+            # A clock adapter failure is not a failed GitHub observation.
+            # Keep the existing budget and delays until a trustworthy reading.
+            return 0,"CLOCK_READ_FAILED"
+        try:
+            result=observe_budget(state["budget"],observed_at,reserve_seconds=reserve_seconds)
+        except ValueError:
+            # The saved budget and reserve were validated; never use a malformed
+            # clock reading to advance the budget or anchor a provider hold.
+            return 0,"INVALID_CLOCK"
         state["budget"]=result["budget"]
         if result["state"]!="RUNNING":
             return 0,result["state"]
-        wait_left=int((_instant(state["waitStartedAt"])+timedelta(seconds=MAX_WAIT_SECONDS)-_instant(state["budget"]["lastObservedAt"])).total_seconds())
+        wait_elapsed = (_instant(state["budget"]["lastObservedAt"])
+                        - _instant(state["waitStartedAt"])).total_seconds()
+        wait_left = int(MAX_WAIT_SECONDS - wait_elapsed)
         if wait_left<=reserve_seconds:
             return 0,"WAIT_WINDOW_END"
         return max(0,min(result["remainingSeconds"],wait_left)-reserve_seconds),result["state"]
+
+    def next_instant(delay):
+        now=_instant(state["budget"]["lastObservedAt"])
+        try:
+            return (now+timedelta(seconds=delay)).isoformat()
+        except OverflowError:
+            return None
 
     def pending(reason,next_at=None):
         return save("PENDING_CI",reason,"RECHECK_CI",next_at if next_at is not None else state["nextCheckAt"])
 
     while True:
         seconds,reason=remaining()
-        if state["pendingRetryAfterSeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
+        if state["pendingRetryAfterSeconds"] and reason not in UNTRUSTED_CLOCK:
             # The first valid observation after receipt is conservative: never
             # derive a deadline from a timestamp preceding the rate-limit response.
-            next_at=(_instant(state["budget"]["lastObservedAt"])+timedelta(
-                seconds=state["pendingRetryAfterSeconds"])).isoformat()
+            next_at=next_instant(state["pendingRetryAfterSeconds"])
+            if next_at is None:
+                # The embargo is real. Preserve its duration; no earlier
+                # absolute check can faithfully represent it.
+                return pending("RETRY_AFTER_OUTSIDE_CALENDAR")
             state["pendingRetryAfterSeconds"]=0
             save("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
+        if state["pendingObservationDelaySeconds"] and reason not in UNTRUSTED_CLOCK:
+            # Anchor to the first trustworthy time after the failed call.
+            next_at=next_instant(state["pendingObservationDelaySeconds"])
+            if next_at is None:
+                return pending("INSUFFICIENT_WAIT_BUDGET")
+            state["pendingObservationDelaySeconds"]=0
+            save("WAIT_CI","OBSERVATION_DELAY_RECORDED","RECHECK_CI",next_at)
         if not seconds:
             return pending(reason)
         if state["consecutiveObservationFailures"]>=3:
@@ -232,8 +271,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             return pending("INVALID_OBSERVATION")
         available,why=remaining()
         if not available:
+            if why in UNTRUSTED_CLOCK and state["consecutiveObservationFailures"]:
+                state["pendingObservationDelaySeconds"]=delay
             return pending(why)
-        next_at=(_instant(state["budget"]["lastObservedAt"])+timedelta(seconds=delay)).isoformat()
+        next_at=next_instant(delay)
+        if next_at is None:
+            return pending("INSUFFICIENT_WAIT_BUDGET")
         if state["checks"]>=max_checks:
             return pending("CHECK_LIMIT",next_at)
         if sleep is None:
