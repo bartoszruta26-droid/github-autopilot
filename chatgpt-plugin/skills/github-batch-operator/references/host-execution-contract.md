@@ -59,3 +59,7 @@ PAUSE-HEARTBEAT-10-V1: przed świadomą pauzą emituj [WAIT_INTENT] „Zamierzam
 
 
 DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyślnie 45 min (2700 s), do 480 s na commit, przebieg naprawczy, następnie 4 kolejne wersje × 12 prac × 12 zadań × do 8 commitów w pierwszym przebiegu rozwojowym i do 12 w kolejnych. Cztery przebiegi to cel planowania, nie powód zakończenia: kontynuuj w tym samym autoryzowanym wykonawcy po trwałej weryfikacji, dopóki istnieje gotowa praca i pozostaje czas; bez resetu deadline, bez nowej sesji ani wiadomości użytkownika. Zachowaj starsze zapisane budżety i okna oraz jawne limity. VERBOSE 4 / DEBUG 4, kolorowe nagłówki, świeże znaczniki czasu, zapis i odczyt każdego commitu.
+
+## Zgodność wsteczna profili
+
+Zgodność wsteczna: dawne wartości 32 minut i 180 sekund na commit mogą nadal obowiązywać w jawnie ustawionym lub zapisanym profilu starszej sesji; nie są domyślne dla nowych poleceń. Nigdy nie resetuj istniejącego deadline. Dawne limity 32 min / 180 s zachowuj wyłącznie w historycznych lub jawnie ustawionych profilach.

@@ -95,3 +95,11 @@ class ReleaseCompatibilityTests(unittest.TestCase):
             self.prior[CONTRACT]=self.prior[CONTRACT].replace(marker,"LEGACY")
             self.contents[CONTRACT]=self.contents[CONTRACT].replace(marker,"LEGACY")
         self.assertEqual(self.audit(),[])
+
+    def test_current_profile_cannot_regress_to_legacy_defaults(self):
+        for path in (MANIFEST, COMPAT):
+            def downgrade(m):
+                interface = m["extensions"]["com.openai"]["interface"] if "extensions" in m else m["interface"]
+                interface["defaultPrompt"][0] = interface["defaultPrompt"][0].replace("480 sekund", "180 sekund")
+            self.rewrite(path, downgrade)
+        self.assertIn("CURRENT_PROFILE_REGRESSION", self.audit())
