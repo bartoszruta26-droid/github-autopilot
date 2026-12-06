@@ -31,7 +31,8 @@ def _row(row):
         raise ValueError("Invalid run report fields")
     if not all(_label(row[k]) for k in ("runId", "evidenceRef", "terminationRef")):
         raise ValueError("Missing run evidence")
-    if row["termination"] not in TERMINATIONS or row["observation"] not in ("HOST", "SYNTHETIC"):
+    if (not isinstance(row["termination"], str) or row["termination"] not in TERMINATIONS
+            or row["observation"] not in ("HOST", "SYNTHETIC")):
         raise ValueError("Unknown observation or termination")
     before, after = row["baseline"], row["checkpoint"]
     for cp in (before, after):

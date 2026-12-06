@@ -97,3 +97,11 @@ class ReportingTests(unittest.TestCase):
     def test_run_identity_immutable(self):
         a=run();a["checkpoint"]["sessionId"]="changed"
         with self.assertRaises(ValueError):self.summary(a)
+
+    def test_bad_termination_reports_invalid_ledger_record(self):
+        for value in (["COMPLETE"], {"label": "COMPLETE"}, None, "UNKNOWN_STATUS"):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, "Unknown observation or termination"
+            ):
+                self.summary(run(termination=value))
+        self.assertEqual(self.summary(run(termination="UNKNOWN"))["terminations"], {"UNKNOWN": 1})
