@@ -54,3 +54,7 @@ Lokalne ścieżki runner oraz profile_runner stosują ten sam renderer zdarzeń 
 
 ## LOCAL-WATCHDOG-ADMISSION-V1
 Przekroczenie terminu podczas raportowania WAIT_INTENT przed wywołaniem Popen oznacza ADMISSION_EXPIRED / NOT_STARTED; raportuj rzeczywisty czas, nie uruchamiaj procesu. Jeżeli istnieje już ACTIVE po stronie wywołującej, uzgodnij jego trwały stan przed kolejną próbą. Wyjątek z samego Popen oznacza LAUNCH_FAILED / LAUNCH_UNCONFIRMED i wymaga uzgodnienia, nie dowodzi braku skutku. Błąd wtórnego raportowania nie maskuje pierwotnego wyjątku. Nie ujawniaj ścieżek, argumentów ani treści wyjątków w telemetrii.
+
+
+## LOCAL-GIT-TIMEOUT-V1
+W lokalnym runnerze każde wywołanie Git przez wspólny helper ma ograniczony timeout (domyślnie 60 s); commit jest dodatkowo ograniczony rzeczywistą pozostałością przyjętego monotonicznego budżetu jednostki, maksymalnie 480 s. Timeout Git oznacza nieznany skutek i wymaga uzgodnienia HEAD, indeksu, worktree i ACTIVE przed kolejną mutacją. Nie powtarzaj commitu, nie ujawniaj argumentów ani wyjścia dziecka. Limit subprocess nie gwarantuje zakończenia wszystkich potomków/hooków ani dokładnego limitu całej sesji; nadal wymagane są niezależne bramki budżetu i checkpointu.
