@@ -42,6 +42,18 @@ class PerformanceTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 amdahl_bounds(trace(),"local_compute",speed)
 
+    def test_amdahl_keeps_a_measured_unaccelerated_nanosecond(self):
+        from autopilot.performance_trace import amdahl_bounds
+        wall = 10**17
+        record = trace(wallNs=wall, spans=[
+            {"phase":"local_compute","startNs":0,"endNs":wall-1,"evidenceRef":"cpu"},
+            {"phase":"tool_read","startNs":wall-1,"endNs":wall,"evidenceRef":"read"},
+        ])
+        result = amdahl_bounds(record, "local_compute", wall)
+        self.assertEqual(result["status"], "HYPOTHETICAL")
+        self.assertEqual(result["lower"], wall / 2)
+        self.assertEqual(result["upper"], result["lower"])
+
     def test_trace_comparison_requires_distinct_receipts_and_comparable_context(self):
         from autopilot.performance_trace import compare_traces
         a=trace()

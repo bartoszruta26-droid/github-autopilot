@@ -77,10 +77,12 @@ def amdahl_bounds(record, phase, speedup):
     wall, measured = s["wallNs"], s["phaseNs"][phase]
     if not wall or measured is None:
         return {"status":"UNKNOWN","lower":None,"upper":None}
-    def gain(fraction):
-        return 1/(1-fraction+fraction/speedup)
-    return {"status":"HYPOTHETICAL","lower":gain(measured/wall),
-            "upper":gain((measured+s["unclassifiedNs"])/wall)}
+    def gain(accelerated_ns):
+        # Subtract exact counts first so rounding cannot erase measured time.
+        unchanged_ns = wall - accelerated_ns
+        return wall / (unchanged_ns + accelerated_ns / speedup)
+    return {"status":"HYPOTHETICAL","lower":gain(measured),
+            "upper":gain(measured+s["unclassifiedNs"])}
 
 def compare_traces(baseline, candidate):
     """Compare equal-workload traces; different source builds remain explicit."""
