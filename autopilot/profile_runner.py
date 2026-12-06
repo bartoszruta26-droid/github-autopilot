@@ -202,10 +202,12 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
         if files:
             _stage_reviewed_paths(worktree, files)
             git(worktree, "diff", "--cached", "--check")
-            if time.monotonic() >= deadline:
-                raise RuntimeError("Commit admission expired; reconcile ACTIVE task")
             subject, binding = _profile_commit_message(task, claimed["checkpointRevision"])
-            git(worktree, "commit", "-m", subject, "-m", binding)
+            commit_timeout = int(deadline - time.monotonic())
+            if commit_timeout < 1:
+                raise RuntimeError("Commit admission expired; reconcile ACTIVE task")
+            git(worktree, "commit", "-m", subject, "-m", binding,
+                timeout=commit_timeout)
             sha = git(worktree, "rev-parse", "HEAD")
             if git(worktree, "rev-parse", "HEAD^") != head:
                 raise RuntimeError("Unexpected local commit parent")

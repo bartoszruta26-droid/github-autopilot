@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from time import sleep as _ci_sleep
 import contextvars
 
 from autopilot.concurrency import exclusive_file_lock, session_state_key
@@ -82,8 +83,28 @@ def emit_executor_wait(event):
           file=sys.stderr, flush=True)
 
 
-def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True, capture_output=True).stdout.strip()
+DEFAULT_GIT_TIMEOUT_SECONDS = 60
+
+
+class GitOperationTimeout(TimeoutError):
+    """Unknown local Git outcome; reconcile before another mutation."""
+
+
+def _run_git_process(cwd, *args, timeout=DEFAULT_GIT_TIMEOUT_SECONDS, **options):
+    if type(timeout) is not int or not 1 <= timeout <= DEFAULT_COMMIT_SECONDS:
+        raise ValueError("Invalid local Git timeout")
+    try:
+        return subprocess.run(["git", *args], cwd=cwd, timeout=timeout,
+                              capture_output=True, **options)
+    except subprocess.TimeoutExpired:
+        # A timeout is not proof of no side effects; never replay a commit.
+        # Do not expose command arguments or captured child output.
+        raise GitOperationTimeout("Local Git operation timed out; reconcile effect") from None
+
+
+def git(cwd, *args, timeout=DEFAULT_GIT_TIMEOUT_SECONDS):
+    return _run_git_process(cwd, *args, check=True, text=True,
+                            timeout=timeout).stdout.strip()
 
 
 def write_json(path, data):
@@ -116,9 +137,8 @@ def verify_repo(repo):
 
 def changes(cwd):
     """Read literal paths, including both sides of renames/copies."""
-    raw = subprocess.run(
-        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
-        cwd=cwd, check=True, capture_output=True).stdout
+    raw = _run_git_process(cwd, "status", "--porcelain=v1", "-z",
+                           "--untracked-files=all", check=True).stdout
     if not raw:
         return []
     if not raw.endswith(b"\0"):
@@ -145,8 +165,7 @@ def _protected(path):
 
 
 def _nul_paths(cwd, *args):
-    raw = subprocess.run(["git", *args], cwd=cwd, check=True,
-                         capture_output=True).stdout
+    raw = _run_git_process(cwd, *args, check=True).stdout
     if not raw:
         return set()
     if not raw.endswith(b"\0"):
@@ -207,8 +226,7 @@ def _check_state_location(worktree, state, *, require_ignored=True, expected_ide
             raise ValueError("State entry cannot be tracked")
         if not require_ignored:
             continue
-        status = subprocess.run(["git", "check-ignore", "-q", "--", path],
-                                cwd=worktree, capture_output=True).returncode
+        status = _run_git_process(worktree, "check-ignore", "-q", "--", path).returncode
         if status != 0:
             raise ValueError("State files must be Git-ignored or outside the worktree")
     return identity
@@ -371,9 +389,11 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                             _stage_reviewed_paths(worktree, files)
                             git(worktree, "diff", "--cached", "--check")
                             summary = response["summary"].replace("\n", " ")[:65]
-                            if time.monotonic() >= unit_deadline:
+                            commit_timeout = int(unit_deadline - time.monotonic())
+                            if commit_timeout < 1:
                                 raise BudgetExhausted('Commit admission expired; retain staged changes')
-                            git(worktree, "commit", "-m", f"autopilot: {summary}")
+                            git(worktree, "commit", "-m", f"autopilot: {summary}",
+                                timeout=commit_timeout)
                             sha = git(worktree, "rev-parse", "HEAD")
                             report["committed"] += 1
                         entry = dict(pass_number=p, cycle=c, launch=l,
@@ -407,7 +427,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                         def pause(seconds):
                             if seconds >= deadline - time.monotonic() - 10:
                                 raise BudgetExhausted('CI wait exceeds monotonic budget')
-                            time.sleep(seconds)
+                            _ci_sleep(seconds)
                         result = wait_for_ci(expected_head=sha, expected_tree=tree,
                             requirements=ci_adapter.requirements, budget=ci_budget,
                             observe=lambda timeout: ci_adapter.observe(repo, ref, sha, bounded_timeout(timeout)),
