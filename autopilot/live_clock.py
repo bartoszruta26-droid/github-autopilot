@@ -190,3 +190,39 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
                       text=two_line_message("WAIT", detail, observed_at=observed_at,
                                             ascii_only=ascii_only))
     return result
+
+
+class ObservedReporter:
+    """Annotate actual gaps between report observations, without a timer.
+
+    The timestamps are event observations, not proof of delivery, model
+    reasoning, semantic progress or a stalled transport. Missing or older
+    observations do not erase the last trustworthy watermark.
+    """
+    def __init__(self, report, *, gap_seconds=30):
+        if not callable(report) or type(gap_seconds) is not int or gap_seconds < 1:
+            raise ValueError("Invalid observed reporting policy")
+        self._report = report
+        self._gap_seconds = gap_seconds
+        self._previous = None
+
+    def __call__(self, status, detail, observed_at):
+        if observed_at is not None:
+            current = _instant(observed_at)
+            if self._previous is not None and current < self._previous:
+                detail += "; reportObservationClock=REGRESSED_OR_OLDER"
+            else:
+                if self._previous is not None:
+                    gap = int((current-self._previous).total_seconds())
+                    if gap >= self._gap_seconds:
+                        detail += ("; reportObservationGap=" + str(gap)
+                                   + "s; cause=UNKNOWN; stallUnconfirmed")
+                self._previous = current
+        return self._report(status, detail, observed_at)
+
+
+def observed_reporter(report):
+    """Preserve one observation watermark across nested local batches."""
+    if report is None or isinstance(report, ObservedReporter):
+        return report
+    return ObservedReporter(report)

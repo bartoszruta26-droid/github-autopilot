@@ -414,3 +414,30 @@ class ProfileLoopTests(unittest.TestCase):
         self.assertEqual(result["completedPassCycles"],1)
         self.assertEqual(self.calls,5)
         self.assertEqual(load_checkpoint_file(self.path)["tasks"][5]["state"],"READY")
+
+
+    def test_command_reports_long_observation_gaps_without_claiming_stall(self):
+        from datetime import datetime, timedelta, timezone
+        from autopilot.profile_loop import run_profile_command
+        current=[datetime(2026,12,5,12,tzinfo=timezone.utc)]
+        events=[]
+        def verify(cp,task):
+            current[0]+=timedelta(seconds=65)
+            return self.receipt(cp,task)
+        with patch("autopilot.profile_runner.invoke",side_effect=self.executor):
+            result=run_profile_command(self.wt,"o/r",self.path,
+                roadmap=[("v1","w","a"),("v2","w","b")],repair_ids=["a"],
+                clock=lambda:current[0].isoformat(),execute=True,max_steps=1,
+                verify_effect=verify,verification_authorized=True,
+                report=lambda *args:events.append(args))
+        self.assertEqual(result["status"],"COMPLETE")
+        self.assertEqual(result["verifiedTaskIds"],["a","b"])
+        gaps=[row for row in events if "reportObservationGap=" in row[1]]
+        self.assertEqual(len(gaps),2)
+        for status,detail,when in gaps:
+            self.assertEqual(status,"OK")
+            self.assertIn("reportObservationGap=65s; cause=UNKNOWN; stallUnconfirmed",detail)
+            self.assertEqual(detail.count("reportObservationGap="),1)
+            self.assertIsNotNone(when)
+        self.assertEqual(load_checkpoint_file(self.path)["timeBudget"]["deadlineAt"],
+                         "2026-12-05T12:32:00+00:00")
