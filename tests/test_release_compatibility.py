@@ -77,3 +77,21 @@ class ReleaseCompatibilityTests(unittest.TestCase):
                     "0.43.3-6.rc", "0.43.3-6.1+build", "0.43.3-6.١"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _version(bad)
+
+
+    def test_reentry_contract_cannot_disappear_or_move_out_of_canonical_contract(self):
+        for marker in ("COMMAND-REENTRY-V1","--repeat-until-deadline"):
+            with self.subTest(marker=marker):
+                self.contents=self.prior.copy()
+                self.assertIn(marker,self.prior[CONTRACT])
+                self.contents[CONTRACT]=self.contents[CONTRACT].replace(marker,"REMOVED")
+                self.contents[SKILL]+="\\n"+marker
+                self.assertIn("COMMAND_REENTRY_REGRESSION",self.audit())
+
+    def test_pre_reentry_baseline_can_still_be_audited(self):
+        # The gate protects features present in the reviewed base, not an
+        # invented requirement retroactively imposed on older releases.
+        for marker in ("COMMAND-REENTRY-V1","--repeat-until-deadline"):
+            self.prior[CONTRACT]=self.prior[CONTRACT].replace(marker,"LEGACY")
+            self.contents[CONTRACT]=self.contents[CONTRACT].replace(marker,"LEGACY")
+        self.assertEqual(self.audit(),[])
