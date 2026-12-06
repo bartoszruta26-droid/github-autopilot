@@ -171,3 +171,80 @@ def partition_read_plan(plan, *, max_batch=20, authorized=False):
     reconcile_reads(plan,[],authorized=True)
     reads=plan["reads"]
     return [deepcopy(reads[i:i+max_batch]) for i in range(0,len(reads),max_batch)]
+
+
+def execute_read_plan(plan, *, fetch_batch, authorized=False, max_batch=20,
+                      cache=None, scope_id=None):
+    """Execute selected immutable partitions through an authorized callback.
+
+    The callback receives only a detached selected partition and returns a
+    list of observed read receipts. A missing receipt stops further dispatch;
+    no retry, mutable ref, host authorization or provider success is inferred.
+    Counts describe callback invocations, not network requests or host latency.
+    """
+    from copy import deepcopy
+    from autopilot.immutable_cache import ImmutableReadCache
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current authorization required")
+    if not authorized:
+        raise PermissionError("Read execution not authorized")
+    if not callable(fetch_batch):
+        raise ValueError("Explicit batch reader required")
+    if cache is not None and not isinstance(cache, ImmutableReadCache):
+        raise ValueError("Expected scoped immutable cache")
+    frozen = deepcopy(plan)
+    batches = partition_read_plan(frozen, max_batch=max_batch, authorized=True)
+    reconcile_reads(frozen, [], cache=cache, scope_id=scope_id, authorized=True)
+    # Check every selected and cached path against scope before any callback.
+    if cache is not None:
+        for item in frozen["reads"] + frozen["cacheHits"]:
+            cache.get_verified(item["repository"], item["head"], item["path"],
+                expected_blob_sha=item["blobSha"], expected_size=item["size"],
+                scope_id=scope_id, authorized=True)
+    def check_hits():
+        for item in frozen["cacheHits"]:
+            if cache is None or cache.get_verified(item["repository"], item["head"],
+                    item["path"], expected_blob_sha=item["blobSha"],
+                    expected_size=item["size"], scope_id=scope_id, authorized=True) is None:
+                raise ValueError("Planned cache hit unavailable; replan before dispatch")
+    check_hits()
+    observations = []
+    evidence_refs = set()
+    calls = 0
+    for batch in batches:
+        # A previous callback may have invalidated the cache.
+        if calls:
+            check_hits()
+        # A caller cannot mutate the admitted partition via its input argument.
+        returned = fetch_batch(deepcopy(batch))
+        calls += 1
+        if not isinstance(returned, (list, tuple)):
+            raise ValueError("Expected batch read observations")
+        returned = deepcopy(returned)
+        local = {"ready": True, "reads": batch, "cacheHits": [], "deferred": [],
+                 "plannedBytes": sum(item["size"] for item in batch)}
+        receipt = reconcile_reads(local, returned, authorized=True)
+        # Each partition is independently validated once. Track evidence
+        # identities across partitions without rescanning all previous blobs.
+        refs = {row["evidenceRef"] for row in returned}
+        if evidence_refs.intersection(refs):
+            raise ValueError("Duplicate evidence reference across partitions")
+        evidence_refs.update(refs)
+        observations.extend(returned)
+        if not receipt["complete"]:
+            break
+    result = reconcile_reads(frozen, observations, cache=cache, scope_id=scope_id,
+                             authorized=True)
+    # Only independently matched observations can seed the cache. Calculate the
+    # receipt before filling it, so LRU eviction cannot erase earlier evidence.
+    if cache is not None:
+        expected = {immutable_read_key(x["repository"], x["head"], x["path"]): x
+                    for x in frozen["reads"]}
+        for row in observations:
+            key = immutable_read_key(row["repository"], row["head"], row["path"])
+            item = expected[key]
+            cache.put(*key, data=row["data"], blob_sha=item["blobSha"],
+                observed_size=item["size"], complete=True, regular=True,
+                scope_id=scope_id, authorized=True)
+    return {**result, "batchCalls": calls, "observedReads": len(observations),
+            "plannedBatches": len(batches)}

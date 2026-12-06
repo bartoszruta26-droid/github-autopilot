@@ -167,3 +167,111 @@ class ReadBatchTests(unittest.TestCase):
                 self.plan([],cache=cache,scope_id=scope)
             with self.subTest(scope=scope),self.assertRaises(PermissionError):
                 reconcile_reads(plan,[],cache=cache,scope_id=scope,authorized=True)
+
+
+class ReadExecutionTests(unittest.TestCase):
+    def setUp(self):
+        from autopilot.immutable_cache import ImmutableReadCache, git_blob_sha
+        self.cache=ImmutableReadCache(scope_id="session", repository="owner/repo",
+                                      prefixes=["src"])
+        self.digest=git_blob_sha(b"1234")
+        self.rows=[request(str(i),path="src/"+str(i),blobSha=self.digest,
+                           required=True) for i in range(3)]
+        self.calls=[]
+    def plan(self, **kw):
+        return plan_reads(self.rows, **{"max_reads":3,"max_bytes":12,
+            "authorized":True,"cache":self.cache,"scope_id":"session",**kw})
+    def fetch(self,batch):
+        self.calls.append([item["path"] for item in batch])
+        return [dict(repository=x["repository"],head=x["head"],path=x["path"],
+            data=b"1234",complete=True,regular=True,evidenceRef="proof:"+x["path"])
+            for x in batch]
+    def run_plan(self,plan=None,**kw):
+        from autopilot.read_batch import execute_read_plan
+        return execute_read_plan(self.plan() if plan is None else plan,
+            **{"fetch_batch":self.fetch,"authorized":True,"max_batch":2,
+               "cache":self.cache,"scope_id":"session",**kw})
+    def test_execution_and_warm_cache_reduce_callback_calls(self):
+        cold=self.run_plan()
+        self.assertEqual((cold["batchCalls"],cold["observedReads"]),(2,3))
+        self.assertTrue(cold["allRequestedComplete"])
+        self.assertEqual(cold["verifiedRequestIds"],["0","1","2"])
+        warm=self.run_plan(self.plan(max_reads=0,max_bytes=0))
+        self.assertEqual((warm["batchCalls"],warm["observedReads"]),(0,0))
+        self.assertTrue(warm["allRequestedComplete"])
+        self.assertEqual(len(self.calls),2)
+    def test_missing_receipt_stops_next_partition(self):
+        def partial(batch):
+            return self.fetch(batch)[:1]
+        r=self.run_plan(fetch_batch=partial)
+        self.assertFalse(r["complete"])
+        self.assertEqual(r["batchCalls"],1)
+        self.assertEqual(r["verifiedRequestIds"],["0"])
+        self.assertEqual(r["missingPaths"],["src/1","src/2"])
+    def test_foreign_scope_and_evicted_hit_stop_before_dispatch(self):
+        with self.assertRaises(PermissionError):
+            self.run_plan(scope_id="other")
+        self.run_plan()
+        p=self.plan()
+        self.cache.clear(scope_id="session",authorized=True)
+        self.calls.clear()
+        with self.assertRaisesRegex(ValueError,"cache hit unavailable"):
+            self.run_plan(p)
+        self.assertEqual(self.calls,[])
+    def test_callback_cannot_rebind_original_plan(self):
+        p=self.plan()
+        def mutate(batch):
+            result=self.fetch(batch)
+            p["reads"].clear()
+            batch.clear()
+            return result
+        r=self.run_plan(p,fetch_batch=mutate)
+        self.assertTrue(r["allRequestedComplete"])
+        self.assertEqual(r["verifiedRequestIds"],["0","1","2"])
+    def test_corrupt_batch_cannot_seed_cache_or_continue(self):
+        def corrupt(batch):
+            result=self.fetch(batch)
+            result[0]["data"]=b"4321"
+            return result
+        with self.assertRaises(ValueError):
+            self.run_plan(fetch_batch=corrupt)
+        self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.cache.stats(scope_id="session",authorized=True)["entries"],0)
+
+
+    def test_duplicate_evidence_across_partitions_stops_without_cache_write(self):
+        def repeated(batch):
+            result=self.fetch(batch)
+            for row in result:
+                row["evidenceRef"]="shared"
+            return result
+        with self.assertRaisesRegex(ValueError,"across partitions"):
+            self.run_plan(fetch_batch=repeated,max_batch=1)
+        self.assertEqual(len(self.calls),2)
+        self.assertEqual(self.cache.stats(scope_id="session",authorized=True)["entries"],0)
+
+    def test_invalidated_cache_hit_stops_before_next_partition(self):
+        self.cache.put("owner/repo","a"*40,"src/0",data=b"1234",
+            blob_sha=self.digest,observed_size=4,complete=True,regular=True,
+            scope_id="session",authorized=True)
+        p=self.plan()
+        def invalidate(batch):
+            result=self.fetch(batch)
+            self.cache.clear(scope_id="session",authorized=True)
+            return result
+        with self.assertRaisesRegex(ValueError,"cache hit unavailable"):
+            self.run_plan(p,fetch_batch=invalidate,max_batch=1)
+        self.assertEqual(self.calls,[["src/1"]])
+
+    def test_receipt_reconciliation_does_not_rescan_all_prior_batches(self):
+        from unittest.mock import patch
+        from autopilot import read_batch
+        lengths=[]
+        original=read_batch.reconcile_reads
+        def count(plan,observations,**kwargs):
+            lengths.append(len(observations))
+            return original(plan,observations,**kwargs)
+        with patch.object(read_batch,"reconcile_reads",side_effect=count):
+            result=self.run_plan(max_batch=1)
+        self.assertTrue(result["complete"])
+        self.assertEqual(lengths,[0,0,1,1,1,3])
