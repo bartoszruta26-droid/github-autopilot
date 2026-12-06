@@ -78,6 +78,8 @@ def verify_compact_context(view, checkpoint, *, scope_id, authorized,
     expected = compact_checkpoint(checkpoint, scope_id=scope_id,
         authorized=authorized, observed_head=observed_head,
         confirmed_operations=confirmed_operations, observed_at=observed_at)
-    if view != expected:
+    # Python equality alone conflates bool, int and float. Require exact
+    # canonical JSON values as well as structural equality for private receipts.
+    if view != expected or _digest(view) != _digest(expected):
         raise ValueError("Stale or changed compact context; reload full checkpoint")
     return deepcopy(expected["decision"])
