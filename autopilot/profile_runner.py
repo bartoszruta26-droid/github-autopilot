@@ -20,7 +20,7 @@ from autopilot.concurrency import exclusive_file_lock
 from autopilot.profile_step import select_profile_step
 from autopilot.runner import (git, changes, invoke, stamp, verify_repo,
     _check_state_location, _protected, _stage_reviewed_paths, _EXECUTOR_TIMEOUT,
-    _EXECUTOR_REPORT, emit_executor_wait)
+    _EXECUTOR_REPORT, emit_executor_wait, executor_wait_detail)
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
 from autopilot.verbose import two_line_message
 
@@ -175,8 +175,8 @@ def run_profile_unit(worktree, repository, checkpoint, *, roadmap, repair_ids,
             if report is None:
                 emit_executor_wait(event)
             elif event["status"] != "WAIT_INTENT":
-                emit(event["status"], "Local executor elapsed=" + str(event["elapsedSeconds"])
-                     + "s; effect not yet verified")
+                # Preserve the event observation, not the later callback clock.
+                report(event["status"], executor_wait_detail(event), event.get("observedAt"))
         report_token = _EXECUTOR_REPORT.set(local_wait)
         try:
             response = invoke(prompt, worktree)

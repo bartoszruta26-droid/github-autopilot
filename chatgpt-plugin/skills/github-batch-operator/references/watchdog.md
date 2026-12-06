@@ -42,3 +42,7 @@ DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyś
 
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: w każdym nowym przebiegu rozwojowym wybieraj jedną najwcześniejszą niedokończoną wersję roadmapy. Nie przechodź do następnej, dopóki bieżąca zawiera niezweryfikowane zadania; wyczerpanie okna 12 prac lub 12 zadań na pracę oznacza następny przebieg tej samej wersji. Po potwierdzeniu wszystkich zadań DONE przejdź w kolejnym przebiegu do następnej wersji. Do 12 merytorycznych commitów na zadanie w każdym przebiegu, cel czterech przebiegów, dalsze do pierwotnego deadline. Pierwszy przebieg naprawczy i jego konieczne zależności pozostają nadrzędne. Zachowuj istniejące okna i jawne limity; blokada nie oznacza ukończenia.
+
+
+## LOCAL-WATCHDOG-TELEMETRY-V2
+Lokalne ścieżki runner oraz profile_runner stosują ten sam renderer zdarzeń wykonawcy. Zachowuj observedAt zdarzenia (nie późniejszą godzinę callbacku); brak obserwacji oznacz TIME_UNKNOWN. Przekazuj watchdogPhase, quietSeconds, remainingSeconds i nextAction również przy niestandardowym report. WAIT_INTENT oznacza zamiar oczekiwania na wykonawcę, WAIT obserwację procesu, nie dowód pauzy modelu ani postępu; WAIT_END nie potwierdza skutku w repozytorium. Faktyczna pauza CI pozostaje odrębnym zdarzeniem. Nie ujawniaj wyjścia dziecka ani nie interpretuj braku I/O jako ukrytego namysłu modelu.

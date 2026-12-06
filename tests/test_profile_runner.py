@@ -294,6 +294,28 @@ class ProfileRunnerTests(unittest.TestCase):
         self.assertEqual(load_checkpoint_file(backup/"checkpoint.json")["tasks"][0]["state"],"ACTIVE")
 
 
+    def test_profile_report_preserves_worker_watchdog_and_observed_timestamp(self):
+        from autopilot.runner import _EXECUTOR_REPORT
+        events=[]
+        observed="2026-12-05T12:01:00+00:00"
+        def executor(prompt,cwd):
+            callback=_EXECUTOR_REPORT.get()
+            callback({"status":"WAIT","elapsedSeconds":60,"observedAt":observed,
+                      "watchdogPhase":"RECOVERY","quietSeconds":60,
+                      "remainingSeconds":420,"nextAction":"REVIEW_FALLBACK",
+                      "semanticProgressVerified":False})
+            callback({"status":"WAIT_END","elapsedSeconds":61})
+            return {"summary":"nothing","changed":False}
+        with patch("autopilot.profile_runner.invoke",side_effect=executor):
+            self.call(execute=True,report=lambda *args:events.append(args))
+        wait=next(row for row in events if row[0]=="WAIT")
+        self.assertEqual(wait[2],observed)
+        for term in ("watchdog=RECOVERY","quiet=60s","remaining=420s","nextAction=REVIEW_FALLBACK"):
+            self.assertIn(term,wait[1])
+        self.assertIsNone(next(row for row in events if row[0]=="WAIT_END")[2])
+        self.assertEqual(load_checkpoint_file(self.path)["tasks"][0]["state"],"VERIFY")
+
+
 class ProfileUnitStartupTelemetryTests(unittest.TestCase):
     def test_initial_observed_time_precedes_roadmap_read_even_on_failure(self):
         import io
@@ -313,3 +335,12 @@ class ProfileUnitStartupTelemetryTests(unittest.TestCase):
                     patch("sys.stderr",stream),patch("sys.stdout",io.StringIO()):
                 self.assertEqual(main(args),2)
             self.assertIn("[2026-12-05T13:00:01+01:00] [DEBUG 4] [ERR]",stream.getvalue())
+
+
+    def test_shared_local_renderer_does_not_invent_missing_timestamp(self):
+        import io
+        from autopilot.runner import emit_executor_wait
+        with patch("sys.stderr",io.StringIO()) as stderr, patch("autopilot.runner.stamp") as clock:
+            emit_executor_wait({"status":"WAIT","elapsedSeconds":20})
+            self.assertIn("TIME_UNKNOWN",stderr.getvalue())
+            clock.assert_not_called()
