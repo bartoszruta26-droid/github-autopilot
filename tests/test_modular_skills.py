@@ -156,3 +156,16 @@ class ModularSkillTests(unittest.TestCase):
         self.assertIn("PORTABLE-REPO-BOOTSTRAP-V1", contract)
         self.assertIn("Brak katalogu .autopilot nie jest warunkiem stop", contract)
         self.assertIn("CYCLIC-PASS-5-V1", contract)
+
+    def test_bootstrap_entrypoints_follow_explicit_cycle_profile(self):
+        paths = [ROOT / "BOOTSTRAP.md"] + [
+            SKILLS / "github-batch-operator" / "references" / name
+            for name in ("bootstrap.md", "scheduled-bootstrap.md", "initialization.md")]
+        for path in paths:
+            with self.subTest(path=path.name):
+                content = path.read_text(encoding="utf-8")
+                self.assertIn("CYCLIC-PASS-5-V1", content)
+                self.assertIn("cykle po pięć przebiegów rozwojowych łącznie", content)
+                self.assertIn("bez zmiany pierwotnego deadline", content)
+                self.assertNotIn("Cztery przebiegi to cel planowania", content)
+                self.assertNotIn("cel czterech przebiegów, dalsze", content)
