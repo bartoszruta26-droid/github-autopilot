@@ -28,3 +28,6 @@ Lokalny kontrakt `autopilot.artifact_stream` akceptuje jawnie przypięty rozmiar
 
 ## GitHub Releases
 Stosuj github-releases.md dla jawnie autoryzowanej publikacji na GitHub. Oddziel release, tag, asset i Plugin Creator; weryfikuj pełne bajty przed i po publikacji, nie publikuj całego artefaktu CI, nie nadpisuj konfliktów. Brak bezpośredniego narzędzia oznacza wybór zatwierdzonego workflow lub BLOCKED.
+
+## AP-024 — zachowanie dokładnego strumienia przed transferem
+Zaufany lokalny wykonawca może użyć context manager retained_stream: jednokrotnie odczytuje źródło przez prepare_stream do prywatnego TemporaryFile, bez base64 i bez zmiany limitu 64 MiB. open_verified ponownie porównuje cały rozmiar, SHA-256 i Git blob SHA, następnie udostępnia wyłącznie ograniczone odczyty do 256 KiB w jednym synchronicznym zakresie. Nie współdziel równolegle czytnika ani nie używaj po wyjściu z zakresu. Intent jest kopią metadanych. Zamknięcie zwalnia plik tymczasowy również po błędzie, nie gwarantuje bezpiecznego wymazania ani zachowania danych po restarcie. To lokalny mechanizm, nie nowy transport do GitHub. Nadal wymagane są autoryzacja, świeży HEAD, CAS, zwrócony blob, pełny zdalny odczyt i dowody zakresu; bez rzeczywistego transportu zachowaj BLOCKED_SIZE_OR_TRANSPORT. Nie zapisuj sekretów i nie przesyłaj danych do nieautoryzowanego wykonawcy.
