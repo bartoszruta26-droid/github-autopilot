@@ -23,3 +23,6 @@ CONTEXT-REQUIRED-FIRST-V1: w lokalnym load_context_bundle sprawdź zakres wszyst
 
 
 COMPACT-PROFILE-GATE-V1: prywatny compact_checkpoint zachowuje pełne profilePass, Retry-After i pierwotny budżet. Dla zapisanego profilu wymagany jest świeży observed_at; brak/regres/koniec czasu blokuje wybór, lecz nie usuwa obowiązków ACTIVE/VERIFY. Ogólny plan_resume nie zna kolejności roadmapy, granic okna i limitów commitów; jego EXECUTE, VERIFY_EXISTING, BLOCKED lub COMPLETE dla profilu oznacza wyłącznie RESELECT_PROFILE z pełnym checkpointem i właściwym selektorem. Przy wznowieniu odtwórz widok z aktualnego pełnego źródła, nie traktuj skrótu ani jego zegara jako zgody na zapis. Zwykły historyczny widok bez profilu zachowuje dotychczasową semantykę; każdy rzeczywisty zapis nadal wymaga własnej świeżej bramki czasu.
+
+
+CONTEXT-CACHE-RECHECK-V1: w load_context_bundle potwierdź przy użyciu każdy wcześniej dopuszczony cache hit. Jeżeli poprzedni callback usunął wpis lub nastąpiło wyparcie LRU, odczytaj ponownie wyłącznie już dopuszczoną niezmienną ścieżkę, o ile nie jest odroczona przez bramkę wymaganego źródła. Nie licz nieistniejącego wpisu jako ponownego użycia. Sprzeczna tożsamość bloba blokuje wynik; nie naprawiaj jej przez cichy nadpis. Zachowuj autoryzację zakresu oraz rzeczywiste liczniki callbacków. Nie jest to dowód unieważnienia uprawnień hosta.

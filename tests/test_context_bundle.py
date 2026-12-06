@@ -164,3 +164,33 @@ class CachedContextTests(unittest.TestCase):
             p["budgetBytes"] = invalid
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 build_context_bundle(p, [], authorized=True)
+
+
+    def test_evicted_admitted_hit_is_refetched_not_counted_as_reuse(self):
+        self.cache.put("owner/repo", SHA, "b", data=DATA, blob_sha=git_blob_sha(DATA),
+                       observed_size=3, complete=True, regular=True, scope_id="session",
+                       authorized=True)
+        def fetch(repo, head, path):
+            self.calls.append(path)
+            if path == "a":
+                self.cache.clear(scope_id="session", authorized=True)
+            return observation(path)
+        result = self.load(fetch=fetch)
+        self.assertTrue(result["ready"])
+        self.assertEqual(self.calls, ["a", "b"])
+        self.assertEqual((result["cacheHits"], result["fetchCalls"]), (0, 2))
+
+    def test_conflicting_replacement_is_rejected_before_use(self):
+        self.cache.put("owner/repo", SHA, "b", data=DATA, blob_sha=git_blob_sha(DATA),
+                       observed_size=3, complete=True, regular=True, scope_id="session",
+                       authorized=True)
+        def fetch(repo, head, path):
+            self.calls.append(path)
+            self.cache.clear(scope_id="session", authorized=True)
+            self.cache.put(repo, head, "b", data=b"bad", blob_sha=git_blob_sha(b"bad"),
+                           observed_size=3, complete=True, regular=True, scope_id="session",
+                           authorized=True)
+            return observation(path)
+        with self.assertRaises(ValueError):
+            self.load(fetch=fetch)
+        self.assertEqual(self.calls, ["a"])
