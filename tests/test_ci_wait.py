@@ -50,6 +50,18 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["checks"],4)
         self.assertEqual(saved[-1],result)
 
+    def test_wait_horizon_keeps_a_representable_deadline_at_calendar_end(self):
+        clock = Clock()
+        clock.now = datetime(9999, 12, 31, 23, 57, tzinfo=timezone.utc)
+        budget = start_budget(clock.stamp(), until="9999-12-31T23:59:00Z")
+        result, _, saved = self.execute([observation()], clock=clock.stamp,
+                                        sleep=clock.sleep, budget=budget)
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(result["budget"]["deadlineAt"], budget["deadlineAt"])
+        self.assertEqual(result["checks"], 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], result)
+
     def test_no_timer_preserves_pending_state(self):
         result,clock,saved=self.execute([{}],sleep=None)
         self.assertEqual(result["state"],"PENDING_CI")

@@ -105,7 +105,9 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         state["budget"]=result["budget"]
         if result["state"]!="RUNNING":
             return 0,result["state"]
-        wait_left=int((_instant(state["waitStartedAt"])+timedelta(seconds=MAX_WAIT_SECONDS)-_instant(state["budget"]["lastObservedAt"])).total_seconds())
+        wait_elapsed = (_instant(state["budget"]["lastObservedAt"])
+                        - _instant(state["waitStartedAt"])).total_seconds()
+        wait_left = int(MAX_WAIT_SECONDS - wait_elapsed)
         if wait_left<=reserve_seconds:
             return 0,"WAIT_WINDOW_END"
         return max(0,min(result["remainingSeconds"],wait_left)-reserve_seconds),result["state"]
