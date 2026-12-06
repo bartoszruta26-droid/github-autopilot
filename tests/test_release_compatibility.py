@@ -62,7 +62,11 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         self.assertLess(_version("0.43.3-6.2"), _version("0.43.3-6.10"))
         self.assertLess(_version("0.43.3-6.10"), _version("0.43.3-7"))
         self.assertLess(_version("0.43.3-7"), _version("0.43.3"))
+        # Pin the synthetic baseline independently of the checked-out release.
         for path in (MANIFEST, COMPAT):
+            baseline = json.loads(self.prior[path])
+            baseline["version"] = "0.43.3-6"
+            self.prior[path] = json.dumps(baseline)
             self.rewrite(path, lambda v: v.update(version="0.43.3-6.1"))
         self.assertEqual(self.audit(), [])
         self.prior = self.contents.copy()

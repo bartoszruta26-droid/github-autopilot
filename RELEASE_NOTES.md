@@ -1,3 +1,9 @@
+# GitHub AutoPilot 0.43.3-6.2 — prywatny kandydat integracyjny
+
+- Synchronizacja z odczytanym prywatnym wydaniem 0.43.3-6.1: zachowano oryginalną umiejętność queue-liveness-repair, tożsamość wtyczki, interfejs i domyślne polecenia.
+- Odzyskane instrukcje APAPP/1, diagnostyka koordynatora, zachowanie strumienia pliku i trwałe Retry-After (#259/#260). Zachowano poprawki walidacji benchmarków i testów natywnych (#254–#258, #261).
+- Kandydat źródłowy, nie dowód publikacji ani pełnej akceptacji hosta. Historyczne PR #149, #124 i #86 nadal wymagają końcowego uzgodnienia.
+
 # GitHub AutoPilot 0.43.3-6 — prywatny kandydat naprawczy
 
 - LIVENESS-CONTINUITY-V3: FINAL-GATE, MICRO-BATCH, AUTO-RECOVERY, ADAPTIVE-REASONING. Jawny lokalny CLI pętli profilu z odrębnym weryfikatorem, dokładnym powiązaniem receipt i wspólnym terminem.
