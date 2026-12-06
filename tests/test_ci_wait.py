@@ -41,6 +41,38 @@ class WaitTests(unittest.TestCase):
         args.update(kw)
         return wait_for_ci(**args),clock,saved
 
+    def test_wait_reporting_failure_keeps_provider_checkpoint_pending(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        calls = []
+
+        def limited(timeout):
+            calls.append(timeout)
+            raise RetryAfter(95)
+
+        def unavailable(event):
+            self.assertEqual(event["status"], "WAIT_INTENT")
+            raise OSError("telemetry disconnected")
+
+        stopped, _, saved = self.execute([], observe=limited, clock=clock.stamp,
+                                         sleep=clock.sleep, on_wait=unavailable)
+        self.assertEqual((stopped["state"], stopped["reason"]),
+                         ("PENDING_CI", "WAIT_REPORT_FAILED"))
+        self.assertEqual(datetime.fromisoformat(stopped["nextCheckAt"]),
+                         datetime.fromisoformat(START) + timedelta(seconds=95))
+        self.assertEqual(stopped["checks"], 1)
+        self.assertEqual(stopped["consecutiveObservationFailures"], 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], stopped)
+
+        resumed, _, _ = self.execute([observation()], clock=clock.stamp,
+                                     sleep=clock.sleep, resume=stopped)
+        self.assertEqual(resumed["state"], "CI_PASS")
+        self.assertEqual(resumed["budget"]["deadlineAt"], stopped["budget"]["deadlineAt"])
+        self.assertEqual(clock.delays, [95])
+
     def test_wait_and_resume_after_verified_success(self):
         result,clock,saved=self.execute([{},observation("queued",None),
                                           observation("in_progress",None),observation()])
