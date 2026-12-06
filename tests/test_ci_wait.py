@@ -182,7 +182,8 @@ class WaitTests(unittest.TestCase):
 
     def test_transient_retry_survives_missing_or_regressing_clock(self):
         for clock_failure, reason in ((None, "OBSERVE_CLOCK"),
-                                      ("2026-12-05T05:00:00Z", "CLOCK_REGRESSED")):
+                                      ("2026-12-05T05:00:00Z", "CLOCK_REGRESSED"),
+                                      ("unparseable", "INVALID_CLOCK")):
             with self.subTest(reason=reason):
                 clock = Clock()
                 failed = False
@@ -217,6 +218,54 @@ class WaitTests(unittest.TestCase):
                 self.assertEqual((seen[1] - seen[0]).total_seconds(), 6)
                 self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
                 self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
+
+    def test_malformed_clock_checkpoints_without_reading_or_resetting_budget(self):
+        budget = start_budget(START, minutes=32)
+
+        def unexpected(_timeout):
+            self.fail("no remote observation with an invalid clock")
+
+        result, _, saved = self.execute([], budget=budget,
+                                        clock=lambda: "2026-12-05T07:40:00",
+                                        read_ref=unexpected, observe=unexpected)
+        self.assertEqual((result["state"], result["reason"]), ("PENDING_CI", "INVALID_CLOCK"))
+        self.assertEqual(result["checks"], 0)
+        self.assertEqual(result["budget"], budget)
+        self.assertEqual(saved, [result])
+
+    def test_malformed_clock_preserves_provider_hold_on_resume(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock_bad = False
+        seen = []
+
+        def stamp():
+            return "invalid time" if clock_bad else clock.stamp()
+
+        def rate_limited(_timeout):
+            nonlocal clock_bad
+            seen.append(clock.now)
+            clock_bad = True
+            raise RetryAfter(45)
+
+        paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep, observe=rate_limited)
+        self.assertEqual((paused["state"], paused["reason"]), ("PENDING_CI", "INVALID_CLOCK"))
+        self.assertEqual(paused["pendingRetryAfterSeconds"], 45)
+        self.assertIsNone(paused["nextCheckAt"])
+        self.assertEqual(saved[-1], paused)
+        clock_bad = False
+        clock.now += timedelta(seconds=1)
+
+        def verified(_timeout):
+            seen.append(clock.now)
+            return observation()
+
+        done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep, observe=verified, resume=paused)
+        self.assertEqual(clock.delays, [45])
+        self.assertEqual((seen[1]-seen[0]).total_seconds(), 46)
+        self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+        self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
 
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])

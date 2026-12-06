@@ -13,6 +13,7 @@ from autopilot.time_budget import observe_budget, validate_budget, _instant
 
 DEFAULT_MAX_CHECKS=40
 MAX_WAIT_SECONDS=35*60
+UNTRUSTED_CLOCK={"OBSERVE_CLOCK","CLOCK_REGRESSED","INVALID_CLOCK"}
 
 
 class CheckpointWriteError(RuntimeError):
@@ -111,7 +112,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         return deepcopy(state)
 
     def remaining():
-        result=observe_budget(state["budget"],clock(),reserve_seconds=reserve_seconds)
+        observed_at=clock()
+        try:
+            result=observe_budget(state["budget"],observed_at,reserve_seconds=reserve_seconds)
+        except ValueError:
+            # The saved budget and reserve were validated; never use a malformed
+            # clock reading to advance the budget or anchor a provider hold.
+            return 0,"INVALID_CLOCK"
         state["budget"]=result["budget"]
         if result["state"]!="RUNNING":
             return 0,result["state"]
@@ -134,7 +141,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
 
     while True:
         seconds,reason=remaining()
-        if state["pendingRetryAfterSeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
+        if state["pendingRetryAfterSeconds"] and reason not in UNTRUSTED_CLOCK:
             # The first valid observation after receipt is conservative: never
             # derive a deadline from a timestamp preceding the rate-limit response.
             next_at=next_instant(state["pendingRetryAfterSeconds"])
@@ -144,7 +151,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 return pending("RETRY_AFTER_OUTSIDE_CALENDAR")
             state["pendingRetryAfterSeconds"]=0
             save("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
-        if state["pendingObservationDelaySeconds"] and reason not in ("OBSERVE_CLOCK","CLOCK_REGRESSED"):
+        if state["pendingObservationDelaySeconds"] and reason not in UNTRUSTED_CLOCK:
             # Anchor to the first trustworthy time after the failed call.
             next_at=next_instant(state["pendingObservationDelaySeconds"])
             if next_at is None:
@@ -259,7 +266,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             return pending("INVALID_OBSERVATION")
         available,why=remaining()
         if not available:
-            if why in ("OBSERVE_CLOCK","CLOCK_REGRESSED") and state["consecutiveObservationFailures"]:
+            if why in UNTRUSTED_CLOCK and state["consecutiveObservationFailures"]:
                 state["pendingObservationDelaySeconds"]=delay
             return pending(why)
         next_at=next_instant(delay)
