@@ -188,6 +188,11 @@ class ModularSkillTests(unittest.TestCase):
         roadmap = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
         matrix = (ROOT / "docs/development/CROSS_CHAT_ACCEPTANCE_20261207.md").read_text(encoding="utf-8")
         self.assertIn("P0 CROSS-CHAT-ACCEPTANCE-V1", roadmap)
+        queue = json.loads((ROOT / "docs/development/UNIFIED_ROADMAP_039_040.json").read_text(encoding="utf-8"))
+        tasks = {t["id"]: t for g in queue["groups"] for t in g["tasks"]}
+        for task_id in ("AP-169", "AP-170", "AP-171", "AP-172", "AP-174", "AP-180", "AP-130", "AP-132"):
+            self.assertEqual(tasks[task_id]["priority"], "P0")
+            self.assertIn("CROSS-CHAT-ACCEPTANCE-V1", tasks[task_id]["acceptance"])
         for n in range(1, 11):
             self.assertIn(f"| CC{n:02} |", matrix)
         self.assertEqual(matrix.count("| NOT_RUN |"), 10)
