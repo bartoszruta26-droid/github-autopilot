@@ -271,3 +271,17 @@ class VerificationStreamTests(unittest.TestCase):
             emit_ci_wait({"status": "WAIT_FINISHED", "observedAt": instant,
                           "nextCheckAt": instant, "waitingSeconds": 15})
         self.assertEqual(stream.lookups, 1)
+
+
+    def test_wait_with_missing_observation_does_not_use_next_check_as_actual_time(self):
+        stream = io.StringIO()
+        scheduled = "2026-12-07T09:00:15+00:00"
+        with patch("sys.stderr", stream):
+            emit_ci_wait({"status": "WAIT_FINISHED", "nextCheckAt": scheduled,
+                          "waitingSeconds": 15})
+        header, detail = stream.getvalue().splitlines()
+        self.assertIn("[TIME_UNKNOWN]", header)
+        self.assertNotIn("2026-12-07", header)
+        self.assertIn("[WAIT_END]", header)
+        self.assertIn("nextCheckAt=" + scheduled, detail)
+        self.assertIn("CI result not yet verified", detail)

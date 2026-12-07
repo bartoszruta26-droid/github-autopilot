@@ -111,7 +111,8 @@ def emit_ci_wait(event):
         body += "; Jestem w stanie pauzy (odczyt CI)"
     elif marker == "WAIT_END":
         body += "; Pauza zakończona; CI result not yet verified"
-    _emit_local_diagnostic(marker, body, event["observedAt"])
+    # A scheduled check is not a real observation of this diagnostic.
+    _emit_local_diagnostic(marker, body, event.get("observedAt"))
 
 
 def executor_wait_detail(event):
