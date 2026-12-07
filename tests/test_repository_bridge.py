@@ -17,6 +17,56 @@ class RepositoryBridgeTests(unittest.TestCase):
             "entries": [], "github_available": True, "repo_access": True,
             **kwargs})
 
+    def test_new_chat_rejects_foreign_checkpoint_before_reusing_target(self):
+        from autopilot.repository_bridge import bind_chat_scope
+        base = dict(repository="owner/other", branch="main",
+                    session_id="chat-b", observed_head=HEAD, authorized=True)
+        for changes in ({"repository": "owner/previous"}, {"branch": "old"},
+                        {"sessionId": "chat-a"}):
+            cp = {"repository": "owner/other", "branch": "main",
+                  "sessionId": "chat-b", "head": HEAD, "tasks": [], **changes}
+            with self.subTest(changes=changes):
+                self.assertEqual(bind_chat_scope(**base, checkpoint=cp)["action"],
+                                 "REVIEW_SCOPE")
+        cp = {"repository": "Owner/Other", "branch": "main",
+              "sessionId": "chat-b", "head": SOURCE, "tasks": []}
+        self.assertEqual(bind_chat_scope(**base, checkpoint=cp)["action"],
+                         "RECONCILE_HEAD")
+        cp["head"] = HEAD
+        self.assertEqual(bind_chat_scope(**base, checkpoint=cp)["action"], "RESUME")
+        self.assertEqual(bind_chat_scope(**base, checkpoint=None)["action"], "INITIALIZE")
+        self.assertEqual(bind_chat_scope(**{**base, "observed_head": None},
+                                         checkpoint=cp)["action"], "OBSERVE_HEAD")
+        self.assertEqual(bind_chat_scope(**{**base, "authorized": False},
+                                         checkpoint=cp)["action"], "BLOCKED")
+
+    def test_short_name_resolution_never_selects_backup_or_source_repo(self):
+        from autopilot.repository_bridge import resolve_chat_target
+        candidates = ["Owner/biofeedback", "Owner/Biofeedback_backup",
+                      "Owner/Biofeedback_backup2", CENTRAL_SOURCE]
+        def resolve(name, rows=candidates, **kw):
+            return resolve_chat_target(name, rows, **{"complete": True, **kw})
+        exact = resolve("BIOFEEDBACK")
+        self.assertEqual((exact["action"], exact["repository"]),
+                         ("VERIFY_TARGET_ACCESS", "Owner/biofeedback"))
+        self.assertFalse(exact["accessVerified"])
+        self.assertEqual(resolve("bio", candidates)["action"], "TARGET_NOT_FOUND")
+        other = candidates + ["Other/biofeedback"]
+        self.assertEqual(resolve("biofeedback", other)["action"], "REVIEW_SCOPE")
+        self.assertEqual(resolve("biofeedback", other, owner="owner")["repository"],
+                         "Owner/biofeedback")
+        self.assertEqual(resolve("Other/biofeedback", other, complete=False)["repository"],
+                         "Other/biofeedback")
+        self.assertEqual(resolve("biofeedback", candidates, complete=False)["action"],
+                         "OBSERVE_TARGETS")
+        self.assertEqual(resolve("biofeedback", candidates, owner="Owner",
+                                 complete=False)["repository"], "Owner/biofeedback")
+        self.assertEqual(resolve("missing", candidates, complete=False)["action"],
+                         "OBSERVE_TARGETS")
+        for bad in ("..", "owner/..", "repo?query"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                resolve(bad)
+
     def test_native_without_adapter_continues(self):
         result = self.plan(native_version="0.43.3-6.8")
         self.assertEqual(result["mode"], "NATIVE")

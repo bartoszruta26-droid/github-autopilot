@@ -19,3 +19,7 @@ Pakiet i receipt nowego przebiegu zawierają ten sam prywatny sessionId. Przed u
 
 ## 0.39.5 — dowód zakresu
 Nowy receipt zawierający sessionId musi zawierać dokładnie ten sam scope co pakiet. Rozbieżny zakres, powtórzone identyczne dowody i niedozwolone znaki sterujące w identyfikatorach nie pozwalają na potwierdzenie operacji. Starszy nieizolowany receipt bez scope może służyć wyłącznie uzgadnianiu w dawnym kontekście po niezależnej kontroli. Nie traktuj zgodności pól jako samodzielnego dowodu wykonania.
+
+
+## CROSS-CHAT-SCOPE-V1 — bieżący zakres przekazania
+Przed użyciem współczesnego pakietu zawierającego sessionId odczytaj niezależnie dokładny bieżący autoryzowany scope, nie kopiuj go z pakietu ani receipt jako dowodu obserwacji. Pomocnik wymaga observed_scope zgodnego z packet.scope oraz obserwowanego sessionId, HEAD i rewizji. Brak lub różnica oznacza RECONCILE, także w WORK_PENDING przed oceną receipt. Starsze pakiety bez sessionId zachowują dawną ścieżkę; jawnie podany observed_scope również musi pasować. Nie utożsamiaj dopasowania identyfikatorów z dowodem uprawnień, uruchomienia Work ani weryfikacji operacji.

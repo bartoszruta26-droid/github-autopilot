@@ -11,6 +11,97 @@ CENTRAL_SOURCE = "bartoszruta26-droid/github-autopilot"
 ADAPTER_PATH = ".autopilot/config.json"
 
 
+def resolve_chat_target(requested, candidates, *, complete, owner=None):
+    """Select an exact observed GitHub identity, never a fuzzy or backup match.
+
+    A short name without a confirmed owner needs a complete inventory of
+    matching candidates. An explicit owner/name can be verified directly.
+    The returned action is an access probe, not proof of authorization.
+    """
+    import re
+    def part(value):
+        return (isinstance(value, str) and value not in (".", "..")
+                and re.fullmatch(r"[A-Za-z0-9_.-]+", value) is not None)
+
+    if type(complete) is not bool or not isinstance(candidates, (list, tuple)):
+        raise ValueError("Explicit candidate inventory and completeness required")
+    if not isinstance(requested, str):
+        raise ValueError("Expected repository name")
+    parts = requested.split("/")
+    if len(parts) not in (1, 2) or not all(part(x) for x in parts):
+        raise ValueError("Expected literal short name or owner/repository")
+    if owner is not None and not part(owner):
+        raise ValueError("Invalid confirmed owner")
+    if len(parts) == 2 and owner is not None and parts[0].lower() != owner.lower():
+        raise ValueError("Explicit owner conflicts with target")
+    matches = {}
+    exact = requested.lower() if len(parts) == 2 else (
+        owner.lower() + "/" + requested.lower() if owner is not None else None)
+    for candidate in candidates:
+        if not isinstance(candidate, str):
+            raise ValueError("Invalid candidate identity")
+        components = candidate.split("/")
+        if len(components) != 2 or not all(part(x) for x in components):
+            raise ValueError("Invalid candidate identity")
+        key = candidate.lower()
+        if (key == exact if exact is not None else components[1].lower() == requested.lower()):
+            matches.setdefault(key, candidate)
+    def result(action, repo=None):
+        return {"action": action, "repository": repo,
+                "matchingCount": len(matches), "accessVerified": False}
+
+    if len(matches) > 1:
+        return result("REVIEW_SCOPE")
+    if len(matches) == 1 and (exact is not None or complete):
+        return result("VERIFY_TARGET_ACCESS", next(iter(matches.values())))
+    if not complete:
+        return result("OBSERVE_TARGETS")
+    return result("TARGET_NOT_FOUND")
+
+
+def bind_chat_scope(*, repository, branch, session_id, observed_head,
+                    authorized, checkpoint=None):
+    """Classify a current chat's explicitly resolved logical target.
+
+    The caller observes access and HEAD for this repository and branch.
+    Session IDs are logical run identifiers, not inferred host IDs. A new
+    chat must not adopt a checkpoint simply because it has the same task
+    name or source plugin. No remote I/O or authorization is performed.
+    """
+    from autopilot.concurrency import session_state_key
+    from autopilot.checkpoint import validate_checkpoint
+
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current scope authorization required")
+    namespace = session_state_key(repository, branch, session_id)
+    if branch.startswith("refs/"):
+        raise ValueError("Use a canonical short branch name")
+    if observed_head is not None:
+        immutable_read_key(repository, observed_head, ADAPTER_PATH)
+
+    def result(action):
+        return {"action": action, "repository": repository.lower(),
+                "branch": branch, "stateKey": namespace,
+                "observedHead": observed_head, "executionVerified": False}
+
+    if not authorized:
+        return result("BLOCKED")
+    if checkpoint is not None:
+        validate_checkpoint(checkpoint)
+        if (checkpoint.get("repository", "").lower() != repository.lower()
+                or checkpoint.get("branch") != branch
+                or checkpoint.get("sessionId") != session_id
+                or "head" not in checkpoint):
+            return result("REVIEW_SCOPE")
+    if observed_head is None:
+        return result("OBSERVE_HEAD")
+    if checkpoint is None:
+        return result("INITIALIZE")
+    if checkpoint["head"] != observed_head:
+        return result("RECONCILE_HEAD")
+    return result("RESUME")
+
+
 def inspect_adapter(repository, head, entries, *, truncated=False):
     """Classify optional adapter from a pinned, observed Git tree."""
     repo, _, _ = immutable_read_key(repository, head, ADAPTER_PATH)

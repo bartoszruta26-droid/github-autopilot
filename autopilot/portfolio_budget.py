@@ -23,6 +23,17 @@ def _key(repository, task_id):
     return repository.lower() + "#" + task_id
 
 
+def _scope_entry(project):
+    """Pin explicit logical session identity, preserving legacy sessionless state."""
+    entry = {"branch": project["branch"], "priority": project["priority"]}
+    checkpoint = project["checkpoint"]
+    if "sessionId" in checkpoint:
+        # select_next validates checkpoint semantics, including sessionId.
+        # Never silently adopt a later chat's state under the same branch.
+        entry["sessionId"] = checkpoint["sessionId"]
+    return entry
+
+
 def start_portfolio(projects, observed_at, *, minutes, max_starts,
                     project_caps=None, reserve_seconds=60, aging_per_turn=0):
     """Pin explicit run scope and limits; max_starts includes retries."""
@@ -33,8 +44,7 @@ def start_portfolio(projects, observed_at, *, minutes, max_starts,
     scope = {}
     for p in projects:
         session_state_key(p["repository"], p["branch"], "portfolio")
-        scope[p["repository"].lower()] = {
-            "branch": p["branch"], "priority": p["priority"]}
+        scope[p["repository"].lower()] = _scope_entry(p)
     caps = {} if project_caps is None else project_caps
     if not isinstance(caps, dict) or not set(caps) <= set(scope):
         raise ValueError("Project caps outside scope or not canonical")
@@ -62,7 +72,7 @@ def _validate(state, projects):
         repo = p["repository"].lower()
         if repo in scope:
             raise ValueError("Duplicate repository")
-        scope[repo] = {"branch": p["branch"], "priority": p["priority"]}
+        scope[repo] = _scope_entry(p)
         for t in p["checkpoint"]["tasks"]:
             tasks[_key(repo, t["id"])] = t
     if scope != state["scope"]:
