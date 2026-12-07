@@ -203,3 +203,24 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("[WAIT_END]", head)
         self.assertNotIn(chr(27), head)
         self.assertIn("worktree effect not yet verified", detail)
+
+
+    def test_adapter_without_writable_channel_does_not_interrupt_verification(self):
+        class ReadOnly:
+            encoding = "utf-8"
+
+        class UnsupportedWriter(ReadOnly):
+            def __init__(self):
+                self.attempts = 0
+
+            def write(self, text):
+                self.attempts += 1
+                raise NotImplementedError("output unavailable")
+
+        unsupported = UnsupportedWriter()
+        instant = "2026-12-07T09:00:15+00:00"
+        for stream in (ReadOnly(), unsupported):
+            with self.subTest(stream=type(stream).__name__), patch("sys.stderr", stream):
+                emit_executor_wait({"status": "WAIT_END", "observedAt": instant,
+                                    "elapsedSeconds": 15})
+        self.assertEqual(unsupported.attempts, 1)

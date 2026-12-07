@@ -82,3 +82,5 @@ Gdy zegar nie zwróci obserwacji podczas przygotowania lokalnego komunikatu `VER
 Opcjonalne metody `isatty` i `flush` adaptera mogą jawnie zgłaszać brak implementacji. Lokalny runner wtedy wysyła zwykły tekst bez kolorów lub kończy po pojedynczym zapisie bez wymuszania odświeżenia. Nie zmienia to stanu weryfikacji ani nie potwierdza dostawy.
 
 Gdy domyślna strefa nie ma danych lub plik strefy jest nieczytelny albo nieprawidłowy, znacznik używa zaobserwowanego UTC. Nie podstawia czasu planowanego i nie zmienia terminu budżetu; błąd innej, jawnie podanej strefy pozostaje błędem.
+
+Gdy adapter nie udostępnia zapisu lub zwraca brak implementacji, runner nie ponawia wysyłki i nie przerywa weryfikacji. Nie uznaje komunikatu za dostarczony ani nie zmienia wyniku CI.

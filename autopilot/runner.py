@@ -70,7 +70,14 @@ def _emit_local_diagnostic(marker, body, observed_at):
     try:
         # Keep the header, body and newline in one write. Some host sinks
         # forward writes but do not expose a separate flush operation.
-        stream.write(message + "\n")
+        write = getattr(stream, "write", None)
+        if not callable(write):
+            return
+        try:
+            write(message + "\n")
+        except NotImplementedError:
+            # There is no usable diagnostic channel; do not retry an uncertain write.
+            return
         flush = getattr(stream, "flush", None)
         if callable(flush):
             try:
