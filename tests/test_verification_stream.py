@@ -48,3 +48,19 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("[WAIT]", stream.getvalue())
         self.assertIn("[WAIT_END]", stream.getvalue())
         self.assertIn("CI result not yet verified", stream.getvalue())
+
+    def test_strict_ascii_keeps_verification_and_wait_timestamps(self):
+        raw = io.BytesIO()
+        with io.TextIOWrapper(raw, encoding="ascii", errors="strict") as stream:
+            event = {"status": "WAIT_FINISHED", "observedAt": "2026-12-07T09:00:15+00:00",
+                     "nextCheckAt": "2026-12-07T09:00:15+00:00", "waitingSeconds": 15}
+            with patch("sys.stderr", stream), patch("autopilot.runner.stamp", return_value=event["observedAt"]):
+                emit_verification_start("local_scope")
+                emit_ci_wait(event)
+            lines = raw.getvalue().decode("ascii").splitlines()
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(lines[0].startswith("[AP] [2026-12-07T10:00:15+01:00]"))
+        self.assertIn("[ACTIVE]", lines[0])
+        self.assertIn("VERIFY:", lines[1])
+        self.assertIn("[WAIT_END]", lines[2])
+        self.assertIn("CI result not yet verified", lines[3])

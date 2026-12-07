@@ -40,8 +40,20 @@ def _emit_local_diagnostic(marker, body, observed_at):
     except (OSError, ValueError):
         return
     ansi = is_terminal and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
+    dark_background = os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"
     message = two_line_message(marker, body, observed_at=observed_at, ansi=ansi,
-                               dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1")
+                               dark_background=dark_background)
+    # Choose the representation before writing so an encoding failure cannot
+    # leave half a marker or trigger a duplicate write after a failed flush.
+    encoding = getattr(stream, "encoding", None)
+    if isinstance(encoding, str):
+        try:
+            message.encode(encoding)
+        except UnicodeEncodeError:
+            message = two_line_message(marker, body, observed_at=observed_at, ascii_only=True)
+            message = message.encode(encoding, "backslashreplace").decode(encoding)
+        except LookupError:
+            pass
     try:
         print(message, file=stream, flush=True)
     except (OSError, ValueError):
