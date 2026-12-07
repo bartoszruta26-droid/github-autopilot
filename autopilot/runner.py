@@ -86,7 +86,12 @@ def emit_verification_start(phase):
         "staged_diff": "VERIFY: sprawdzanie zmian przed commitem",
         "ci_evidence": "VERIFY: odczyt wymaganych testów CI; wynik jeszcze niepotwierdzony",
     }[phase]
-    _emit_local_diagnostic("ACTIVE", detail, stamp())
+    try:
+        observed_at = stamp()
+    except (OSError, OverflowError):
+        # A diagnostic observation must not substitute for the budget clock.
+        observed_at = None
+    _emit_local_diagnostic("ACTIVE", detail, observed_at)
 
 
 def emit_ci_wait(event):

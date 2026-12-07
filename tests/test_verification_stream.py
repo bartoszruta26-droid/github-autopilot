@@ -173,3 +173,13 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("[2026-12-07T10:00:15+01:00]", head)
         self.assertIn("[WAIT_END]", head)
         self.assertIn(r"pr\xf3by", detail)
+
+    def test_verification_start_marks_unavailable_diagnostic_clock(self):
+        stream = io.StringIO()
+        with patch("sys.stderr", stream), patch("autopilot.runner.stamp",
+                                                side_effect=OSError("clock unavailable")):
+            emit_verification_start("local_scope")
+        head, detail = stream.getvalue().splitlines()
+        self.assertIn("[TIME_UNKNOWN]", head)
+        self.assertIn("[ACTIVE]", head)
+        self.assertIn("VERIFY:", detail)
