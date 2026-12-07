@@ -86,3 +86,5 @@ Gdy domyślna strefa nie ma danych lub plik strefy jest nieczytelny albo niepraw
 Gdy adapter nie udostępnia zapisu albo odczyt lub wywołanie metody zapisu zgłasza brak implementacji, runner nie ponawia wysyłki i nie przerywa weryfikacji. Nie uznaje komunikatu za dostarczony ani nie zmienia wyniku CI.
 
 Gdy zdarzenie lokalnego oczekiwania CI nie ma zaobserwowanego czasu, runner zachowuje status i używa `TIME_UNKNOWN` w nagłówku. Zaplanowany `nextCheckAt` pozostaje odrębnym polem w treści; nie zastępuje obserwacji ani nie potwierdza wyniku CI.
+
+If a CI diagnostic has no next check scheduled, keep its observed timestamp and phase, and omit `nextCheckAt` instead of dropping the line or inventing a schedule.

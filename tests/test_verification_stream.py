@@ -285,3 +285,16 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("[WAIT_END]", header)
         self.assertIn("nextCheckAt=" + scheduled, detail)
         self.assertIn("CI result not yet verified", detail)
+
+    def test_wait_with_no_next_check_preserves_actual_observation(self):
+        instant = "2026-12-07T09:00:15+00:00"
+        for extra in ({}, {"nextCheckAt": None}):
+            with self.subTest(extra=extra), io.StringIO() as sink:
+                with patch("sys.stderr", sink):
+                    emit_ci_wait({"status": "WAIT_FINISHED", "observedAt": instant,
+                                  "waitingSeconds": 15, **extra})
+                header, detail = sink.getvalue().splitlines()
+                self.assertIn("2026-12-07T10:00:15+01:00", header)
+                self.assertIn("[WAIT_END]", header)
+                self.assertNotIn("nextCheckAt=", detail)
+                self.assertIn("CI result not yet verified", detail)

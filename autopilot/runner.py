@@ -104,7 +104,10 @@ def emit_ci_wait(event):
     marker = {"WAIT_INTENT":"WAIT_INTENT","WAITING":"WAIT","WAIT_FINISHED":"WAIT_END"}[status]
     detail = (" elapsed=" + str(event["waitingSeconds"]) + "s"
               if "waitingSeconds" in event else "")
-    body = f"GitHub CI{detail}; nextCheckAt={event['nextCheckAt']}"
+    next_check = event.get("nextCheckAt")
+    body = f"GitHub CI{detail}"
+    if next_check is not None:
+        body += f"; nextCheckAt={next_check}"
     if marker == "WAIT_INTENT":
         body += "; Zamierzam zrobić pauzę (odczyt CI)"
     elif marker == "WAIT":
