@@ -83,4 +83,4 @@ Opcjonalne metody `isatty` i `flush` adaptera mogą jawnie zgłaszać brak imple
 
 Gdy domyślna strefa nie ma danych lub plik strefy jest nieczytelny albo nieprawidłowy, znacznik używa zaobserwowanego UTC. Nie podstawia czasu planowanego i nie zmienia terminu budżetu; błąd innej, jawnie podanej strefy pozostaje błędem.
 
-Gdy adapter nie udostępnia zapisu lub zwraca brak implementacji, runner nie ponawia wysyłki i nie przerywa weryfikacji. Nie uznaje komunikatu za dostarczony ani nie zmienia wyniku CI.
+Gdy adapter nie udostępnia zapisu albo odczyt lub wywołanie metody zapisu zgłasza brak implementacji, runner nie ponawia wysyłki i nie przerywa weryfikacji. Nie uznaje komunikatu za dostarczony ani nie zmienia wyniku CI.

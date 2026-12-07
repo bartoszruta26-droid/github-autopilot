@@ -248,3 +248,26 @@ class VerificationStreamTests(unittest.TestCase):
                 emit_executor_wait({"status": "WAIT_END", "observedAt": instant,
                                     "elapsedSeconds": 15})
         self.assertEqual(unsupported.attempts, 1)
+
+
+    def test_adapter_with_unavailable_write_property_keeps_ci_result_separate(self):
+        class ReadOnly:
+            encoding = "utf-8"
+
+            def __init__(self):
+                self.lookups = 0
+
+            @property
+            def write(self):
+                self.lookups += 1
+                raise NotImplementedError("output method cannot be bound")
+
+            def flush(self):
+                raise AssertionError("there was no write to flush")
+
+        stream = ReadOnly()
+        instant = "2026-12-07T09:00:15+00:00"
+        with patch("sys.stderr", stream):
+            emit_ci_wait({"status": "WAIT_FINISHED", "observedAt": instant,
+                          "nextCheckAt": instant, "waitingSeconds": 15})
+        self.assertEqual(stream.lookups, 1)

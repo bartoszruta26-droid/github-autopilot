@@ -73,20 +73,13 @@ def _emit_local_diagnostic(marker, body, observed_at):
         write = getattr(stream, "write", None)
         if not callable(write):
             return
-        try:
-            write(message + "\n")
-        except NotImplementedError:
-            # There is no usable diagnostic channel; do not retry an uncertain write.
-            return
+        write(message + "\n")
         flush = getattr(stream, "flush", None)
         if callable(flush):
-            try:
-                flush()
-            except NotImplementedError:
-                # A partially implemented adapter can still accept writes.
-                pass
-    except (OSError, ValueError):
-        # An unavailable or closed diagnostic stream is not a worktree or CI outcome.
+            flush()
+    except (OSError, ValueError, NotImplementedError):
+        # Lookup or invocation may be unsupported. Do not retry an uncertain
+        # write or turn a diagnostic transport failure into a work/CI result.
         pass
 
 
