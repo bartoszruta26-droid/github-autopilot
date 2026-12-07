@@ -30,13 +30,8 @@ def stamp():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-def emit_verification_start(phase):
-    """Report a real verification boundary without claiming a result or pause."""
-    detail = {
-        "local_scope": "VERIFY: sprawdzanie lokalnego zakresu i stanu gałęzi",
-        "staged_diff": "VERIFY: sprawdzanie zmian przed commitem",
-        "ci_evidence": "VERIFY: odczyt wymaganych testów CI; wynik jeszcze niepotwierdzony",
-    }[phase]
+def _emit_local_diagnostic(marker, body, observed_at):
+    """Report transport failures separately from the work being observed."""
     stream = sys.stderr
     if stream is None:
         return
@@ -45,13 +40,23 @@ def emit_verification_start(phase):
     except (OSError, ValueError):
         return
     ansi = is_terminal and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
-    message = two_line_message("ACTIVE", detail, observed_at=stamp(), ansi=ansi,
+    message = two_line_message(marker, body, observed_at=observed_at, ansi=ansi,
                                dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1")
     try:
         print(message, file=stream, flush=True)
     except (OSError, ValueError):
         # An unavailable or closed diagnostic stream is not a worktree or CI outcome.
         pass
+
+
+def emit_verification_start(phase):
+    """Report a real verification boundary without claiming a result or pause."""
+    detail = {
+        "local_scope": "VERIFY: sprawdzanie lokalnego zakresu i stanu gałęzi",
+        "staged_diff": "VERIFY: sprawdzanie zmian przed commitem",
+        "ci_evidence": "VERIFY: odczyt wymaganych testów CI; wynik jeszcze niepotwierdzony",
+    }[phase]
+    _emit_local_diagnostic("ACTIVE", detail, stamp())
 
 
 def emit_ci_wait(event):
@@ -67,10 +72,7 @@ def emit_ci_wait(event):
         body += "; Jestem w stanie pauzy (odczyt CI)"
     elif marker == "WAIT_END":
         body += "; Pauza zakończona; CI result not yet verified"
-    ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
-    print(two_line_message(marker, body, observed_at=event["observedAt"], ansi=ansi,
-                           dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
-          file=sys.stderr, flush=True)
+    _emit_local_diagnostic(marker, body, event["observedAt"])
 
 
 def executor_wait_detail(event):
@@ -101,10 +103,7 @@ def emit_executor_wait(event):
     """Report a real child-process observation without echoing its output."""
     status = event["status"]
     body = executor_wait_detail(event)
-    ansi = sys.stderr.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
-    print(two_line_message(status, body, observed_at=event.get("observedAt"), ansi=ansi,
-                           dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"),
-          file=sys.stderr, flush=True)
+    _emit_local_diagnostic(status, body, event.get("observedAt"))
 
 
 DEFAULT_GIT_TIMEOUT_SECONDS = 60

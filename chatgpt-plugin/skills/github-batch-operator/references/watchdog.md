@@ -62,3 +62,5 @@ W lokalnym runnerze każde wywołanie Git przez wspólny helper ma ograniczony t
 ### Lokalne komunikaty przed weryfikacją runnera
 
 Lokalny runner zapisuje na stderr obserwowane przejścia `VERIFY`: po zakończeniu wykonawcy i przed odczytem stanu gałęzi, przed sprawdzeniem zmian do commitu oraz bezpośrednio przed pierwszym odczytem wymaganych kontroli CI. Znacznik `ACTIVE` oznacza rozpoczęcie etapu, nie pauzę i nie pozytywny wynik. Pauzy CI mają nadal oddzielne zdarzenia `WAIT_INTENT`, `WAIT`, `WAIT_END`; cisza wewnątrz synchronicznego wywołania nie jest dowodem działania niezależnego watchdog. Nie wpływa to na terminy, próby, uprawnienia ani warunek zakończenia. Stdout pozostaje przeznaczone dla raportu maszynowego. Jeżeli lokalny stderr jest zamknięty lub zapis nie działa, nie przerywamy weryfikacji ani nie zastępujemy wyniku komunikatem o sukcesie.
+
+Te same zasady transportu stderr obowiązują dla lokalnych zdarzeń oczekiwania na CI i wykonawcę. Zamknięty lub zerwany strumień nie przerywa odczytu ani nie zmienia stanu pauzy; przy dostępnym strumieniu znaczniki zachowują dotychczasową treść i czas. Nie potwierdza to dostawy w Chat/Work.
