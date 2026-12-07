@@ -80,3 +80,5 @@ Jawne `ascii_only` obejmuje również treść drugiego wiersza; znaki spoza ASCI
 Gdy zegar nie zwróci obserwacji podczas przygotowania lokalnego komunikatu `VERIFY`, runner podaje `TIME_UNKNOWN`. To dotyczy tylko tej próby odczytu do raportu; nie pozwala zastąpić zegara budżetu ani obliczyć czasu oczekiwania.
 
 Opcjonalne metody `isatty` i `flush` adaptera mogą jawnie zgłaszać brak implementacji. Lokalny runner wtedy wysyła zwykły tekst bez kolorów lub kończy po pojedynczym zapisie bez wymuszania odświeżenia. Nie zmienia to stanu weryfikacji ani nie potwierdza dostawy.
+
+Gdy domyślna strefa nie ma danych lub plik strefy jest nieczytelny albo nieprawidłowy, znacznik używa zaobserwowanego UTC. Nie podstawia czasu planowanego i nie zmienia terminu budżetu; błąd innej, jawnie podanej strefy pozostaje błędem.

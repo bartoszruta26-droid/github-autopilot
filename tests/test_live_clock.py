@@ -215,6 +215,26 @@ class LocalTimeAvailabilityTests(unittest.TestCase):
             with self.assertRaises(ZoneInfoNotFoundError):
                 timestamp(now,zone="Invalid/Zone")
 
+    def test_unreadable_default_timezone_does_not_drop_the_utc_marker(self):
+        from unittest.mock import patch
+        from autopilot.verbose import two_line_message
+
+        now = "2026-12-03T11:01:00Z"
+        budget = start_budget("2026-12-03T11:00:00Z", minutes=10)
+        for error in (OSError("timezone read failed"), ValueError("invalid timezone data")):
+            with self.subTest(error=type(error).__name__), patch(
+                    "autopilot.live_clock.ZoneInfo", side_effect=error):
+                stamp = timestamp(now)
+                self.assertEqual(stamp, {"observedAt": "2026-12-03T11:01:00+00:00",
+                                         "localTime": None})
+                marker = time_marker(budget, now)
+                self.assertIn("[2026-12-03T11:01:00+00:00]", marker["marker"]["text"])
+                self.assertEqual(marker["budget"]["deadlineAt"], budget["deadlineAt"])
+                self.assertIn("[2026-12-03T11:01:00+00:00]",
+                              two_line_message("ACTIVE", "Verify", observed_at=now))
+                with self.assertRaises(type(error)):
+                    timestamp(now, zone="America/Toronto")
+
     def test_local_calendar_overflow_preserves_observed_utc(self):
         observed="9999-12-31T23:59:59Z"
         self.assertEqual(timestamp(observed),

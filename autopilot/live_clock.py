@@ -24,14 +24,17 @@ def timestamp(observed_at, *, zone=DEFAULT_ZONE):
         return {"observedAt": None, "localTime": None}
     instant = _instant(observed_at)
     try:
-        local = instant.astimezone(ZoneInfo(zone))
-    except ZoneInfoNotFoundError:
+        tz = ZoneInfo(zone)
+    except (ZoneInfoNotFoundError, OSError, ValueError):
         if zone != DEFAULT_ZONE:
             raise
-        # The UTC observation remains trustworthy even if default tzdata is absent.
+        # Local timezone data is optional; the real UTC observation is not.
         local = None
-    except OverflowError:
-        local = None
+    else:
+        try:
+            local = instant.astimezone(tz)
+        except OverflowError:
+            local = None
     return {"observedAt": instant.isoformat(),
             "localTime": local.isoformat() if local is not None else None}
 
