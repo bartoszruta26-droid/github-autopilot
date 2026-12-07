@@ -11,6 +11,34 @@ START="2026-12-05T12:00:00Z"
 
 
 class ProfileLoopCLITests(unittest.TestCase):
+    def test_bad_arguments_have_timestamped_diagnostic_without_argument_value(self):
+        import io
+        args = ["--repo", "o/r", "--worktree", "/tmp/work",
+                "--checkpoint", "/tmp/checkpoint.json", "--roadmap", "/tmp/roadmap.json"]
+        for tail in (["--commit-seconds", "private-argument"], ["--private-argument"]):
+            with self.subTest(tail=tail), \
+                    patch("autopilot.profile_loop_cli.stamp", return_value=START), \
+                    patch("autopilot.profile_loop_cli.run_profile_loop") as run, \
+                    patch("sys.stderr", io.StringIO()) as err, \
+                    patch("sys.stdout", io.StringIO()) as out, \
+                    self.assertRaises(SystemExit) as exc:
+                main(args + tail)
+            self.assertEqual(exc.exception.code, 2)
+            self.assertIn("[2026-12-05T13:00:00+01:00] [DEBUG 4] [ERR]", err.getvalue())
+            self.assertIn("--help", err.getvalue())
+            self.assertNotIn("private-argument", err.getvalue())
+            self.assertEqual(out.getvalue(), "")
+            run.assert_not_called()
+
+    def test_missing_arguments_report_unknown_when_clock_missing(self):
+        import io
+        with patch("autopilot.profile_loop_cli.stamp", return_value=None), \
+                patch("sys.stderr", io.StringIO()) as err, \
+                self.assertRaises(SystemExit) as exc:
+            main([])
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("[TIME_UNKNOWN] [DEBUG 4] [ERR]", err.getvalue())
+
     def test_plan_and_explicit_later_commit_limit(self):
         with tempfile.TemporaryDirectory() as cwd:
             path=Path(cwd)
