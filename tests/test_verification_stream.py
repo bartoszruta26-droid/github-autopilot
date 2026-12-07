@@ -161,3 +161,15 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertTrue(header.startswith("[AP] [2026-12-07T10:00:15+01:00]"))
         self.assertIn("[WAIT_END]", header)
         self.assertIn("CI result not yet verified", detail)
+
+    def test_explicit_ascii_telemetry_renders_detail_as_ascii(self):
+        from autopilot.verbose import two_line_message
+
+        instant = "2026-12-07T09:00:15+00:00"
+        out = two_line_message("WAIT_END", "Koniec próby: ścieżka Łódź.",
+                               observed_at=instant, ascii_only=True)
+        self.assertTrue(out.isascii())
+        head, detail = out.splitlines()
+        self.assertIn("[2026-12-07T10:00:15+01:00]", head)
+        self.assertIn("[WAIT_END]", head)
+        self.assertIn(r"pr\xf3by", detail)

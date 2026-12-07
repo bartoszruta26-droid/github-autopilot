@@ -280,6 +280,7 @@ def two_line_message(status, detail, *, observed_at=None, level=4,
     local = display_timestamp(timestamp(observed_at))
     if ascii_only:
         title = unicodedata.normalize("NFKD", title.replace("Ł", "L")).encode("ascii", "ignore").decode("ascii")
+        detail = detail.encode("ascii", "backslashreplace").decode("ascii")
     prefix = "[AP]" if ascii_only else "🤖 [AP]"
     header = f"{prefix} [{local}] [{channel} {level}] [{status}] "
     header += title if ascii_only else f"{icon} {title}"

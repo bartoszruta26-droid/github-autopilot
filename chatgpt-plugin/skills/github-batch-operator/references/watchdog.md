@@ -74,3 +74,5 @@ Jeżeli adapter zgłosi błąd przy odczycie metadanych kodowania albo poda nier
 ### Lokalny adapter tylko do zapisu
 
 Lokalna diagnostyka przekazuje nagłówek ze znacznikiem czasu, szczegóły i końcowy LF w jednym wywołaniu `write`. Jeśli adapter udostępnia `flush`, runner go wywołuje jednokrotnie. Brak `flush` nie przerywa weryfikacji. Jeśli adapter nie ujawnia kodowania, nagłówek i treść są przekazywane w zapisie ASCII, przed pierwszą próbą zapisu. Jedno wywołanie nie gwarantuje dostawy, atomowości transportu ani odświeżenia interfejsu Chat; nie ponawiaj częściowo zapisanego komunikatu i nie wyciągaj z niego wniosków o wyniku CI.
+
+Jawne `ascii_only` obejmuje również treść drugiego wiersza; znaki spoza ASCII są zapisywane jako sekwencje zastępcze, a znacznik czasu i status pozostają bez zmian. Nie oznacza to potwierdzenia dostawy.
