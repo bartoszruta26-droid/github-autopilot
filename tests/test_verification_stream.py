@@ -64,3 +64,32 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("VERIFY:", lines[1])
         self.assertIn("[WAIT_END]", lines[2])
         self.assertIn("CI result not yet verified", lines[3])
+
+    def test_write_only_host_adapter_does_not_need_a_tty_probe(self):
+        class Sink:
+            def __init__(self):
+                self.parts = []
+                self.flushes = 0
+
+            def write(self, text):
+                self.parts.append(text)
+                return len(text)
+
+            def flush(self):
+                self.flushes += 1
+
+        class UnavailableProbe(Sink):
+            def isatty(self):
+                raise OSError("no terminal device")
+
+        instant = "2026-12-07T09:00:15+00:00"
+        for stream in (Sink(), UnavailableProbe()):
+            with self.subTest(stream=type(stream).__name__), patch("sys.stderr", stream):
+                emit_executor_wait({"status": "WAIT_END", "observedAt": instant, "elapsedSeconds": 15})
+            lines = "".join(stream.parts).splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertIn("[2026-12-07T10:00:15+01:00]", lines[0])
+            self.assertIn("[WAIT_END]", lines[0])
+            self.assertIn("worktree effect not yet verified", lines[1])
+            self.assertNotIn(chr(27), "".join(lines))
+            self.assertEqual(stream.flushes, 1)

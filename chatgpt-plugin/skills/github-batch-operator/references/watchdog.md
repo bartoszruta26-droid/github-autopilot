@@ -66,3 +66,5 @@ Lokalny runner zapisuje na stderr obserwowane przejścia `VERIFY`: po zakończen
 Te same zasady transportu stderr obowiązują dla lokalnych zdarzeń oczekiwania na CI i wykonawcę. Zamknięty lub zerwany strumień nie przerywa odczytu ani nie zmienia stanu pauzy; przy dostępnym strumieniu znaczniki zachowują dotychczasową treść i czas. Nie potwierdza to dostawy w Chat/Work.
 
 Jeżeli lokalny stderr ma kodowanie bez obsługi wszystkich znaków, runner wybiera przed zapisem nagłówek bez emoji i zapisuje nieobsługiwane znaki treści w postaci sekwencji zastępczych. Zachowuje ten sam znacznik czasu i status. Nie powtarza wysyłki po błędzie strumienia.
+
+Jeżeli lokalny adapter przyjmuje zapis, ale nie obsługuje sprawdzenia terminala, runner zapisuje dwuwierszowy komunikat bez kolorów. Brak terminala nie zmienia statusu ani czasu zdarzenia.

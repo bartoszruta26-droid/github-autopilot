@@ -35,10 +35,13 @@ def _emit_local_diagnostic(marker, body, observed_at):
     stream = sys.stderr
     if stream is None:
         return
+    # TTY probing is optional for host adapters that only support writing.
+    # An unavailable probe selects plain output, not a dropped diagnostic.
     try:
-        is_terminal = stream.isatty()
+        probe = getattr(stream, "isatty", None)
+        is_terminal = callable(probe) and probe() is True
     except (OSError, ValueError):
-        return
+        is_terminal = False
     ansi = is_terminal and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
     dark_background = os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"
     message = two_line_message(marker, body, observed_at=observed_at, ansi=ansi,
