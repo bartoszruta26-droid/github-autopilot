@@ -58,3 +58,7 @@ Przekroczenie terminu podczas raportowania WAIT_INTENT przed wywołaniem Popen o
 
 ## LOCAL-GIT-TIMEOUT-V1
 W lokalnym runnerze każde wywołanie Git przez wspólny helper ma ograniczony timeout (domyślnie 60 s); commit jest dodatkowo ograniczony rzeczywistą pozostałością przyjętego monotonicznego budżetu jednostki, maksymalnie 480 s. Timeout Git oznacza nieznany skutek i wymaga uzgodnienia HEAD, indeksu, worktree i ACTIVE przed kolejną mutacją. Nie powtarzaj commitu, nie ujawniaj argumentów ani wyjścia dziecka. Limit subprocess nie gwarantuje zakończenia wszystkich potomków/hooków ani dokładnego limitu całej sesji; nadal wymagane są niezależne bramki budżetu i checkpointu.
+
+### Lokalne komunikaty przed weryfikacją runnera
+
+Lokalny runner zapisuje na stderr obserwowane przejścia `VERIFY`: po zakończeniu wykonawcy i przed odczytem stanu gałęzi, przed sprawdzeniem zmian do commitu oraz bezpośrednio przed pierwszym odczytem wymaganych kontroli CI. Znacznik `ACTIVE` oznacza rozpoczęcie etapu, nie pauzę i nie pozytywny wynik. Pauzy CI mają nadal oddzielne zdarzenia `WAIT_INTENT`, `WAIT`, `WAIT_END`; cisza wewnątrz synchronicznego wywołania nie jest dowodem działania niezależnego watchdog. Nie wpływa to na terminy, próby, uprawnienia ani warunek zakończenia. Stdout pozostaje przeznaczone dla raportu maszynowego.
