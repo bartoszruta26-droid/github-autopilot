@@ -208,6 +208,36 @@ class ProfileLoopCLITests(unittest.TestCase):
 
 
 class ReconciliationStartupTelemetryTests(unittest.TestCase):
+    def test_profile_entrypoints_use_same_diagnostic_for_invalid_arguments(self):
+        import io
+        from autopilot import profile_runner, profile_recovery
+        for module, observed, expected in ((profile_runner, START, "2026-12-05T13:00:00+01:00"),
+                                           (profile_recovery, None, "TIME_UNKNOWN")):
+            with self.subTest(entrypoint=module.__name__):
+                with patch.object(module, "stamp", return_value=observed), \
+                        patch("sys.stderr", io.StringIO()) as err, \
+                        patch("sys.stdout", io.StringIO()) as out, \
+                        self.assertRaises(SystemExit) as exc:
+                    module.main(["--synthetic-unrecognized"])
+                self.assertEqual(exc.exception.code, 2)
+                self.assertIn(f"[{expected}] [DEBUG 4] [ERR]", err.getvalue())
+                self.assertIn("--help", err.getvalue())
+                self.assertNotIn("--synthetic-unrecognized", err.getvalue())
+                self.assertEqual(out.getvalue(), "")
+
+    def test_profile_help_remains_on_stdout_and_exits_successfully(self):
+        import io
+        from autopilot import profile_runner, profile_recovery, profile_loop_cli
+        for module in (profile_runner, profile_recovery, profile_loop_cli):
+            with self.subTest(entrypoint=module.__name__):
+                with patch("sys.stderr", io.StringIO()) as err, \
+                        patch("sys.stdout", io.StringIO()) as out, \
+                        self.assertRaises(SystemExit) as exc:
+                    module.main(["--help"])
+                self.assertEqual(exc.exception.code, 0)
+                self.assertIn("--repo", out.getvalue())
+                self.assertEqual(err.getvalue(), "")
+
     def test_recovery_failure_has_real_clock_gap_and_does_not_expose_arguments(self):
         import io
         from autopilot.profile_recovery import main

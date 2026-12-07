@@ -1,5 +1,4 @@
 """Explicit local multi-unit CLI; no remote CI or host service is activated."""
-import argparse
 import json
 import os
 from pathlib import Path
@@ -10,7 +9,7 @@ from autopilot.operation_profiler import OperationProfiler
 from autopilot.live_clock import observed_reporter
 from autopilot.profile_loop import run_profile_loop, run_profile_command
 from autopilot.profile_pass import DEFAULT_BATCH_STEPS
-from autopilot.profile_runner import _read_roadmap, emit_profile_status
+from autopilot.profile_runner import _read_roadmap, emit_profile_status, _ProfileArgumentParser
 from autopilot.runner import stamp, emit_executor_wait
 from autopilot.time_budget import commit_admission, DEFAULT_COMMIT_SECONDS
 
@@ -55,15 +54,8 @@ def make_local_verifier(executable, *, worktree, clock=stamp,
     return verify
 
 
-class _ProfileArgumentParser(argparse.ArgumentParser):
-    def error(self, _message):
-        # argparse's message can include raw argument values. Keep them out of telemetry.
-        emit_profile_status("ERR", "Invalid or incomplete arguments; see --help", stamp())
-        self.exit(2)
-
-
 def main(argv=None):
-    parser=_ProfileArgumentParser(description=__doc__)
+    parser=_ProfileArgumentParser(description=__doc__, clock=stamp, report=emit_profile_status)
     parser.add_argument("--repo",required=True)
     parser.add_argument("--worktree",type=Path,required=True)
     parser.add_argument("--checkpoint",type=Path,required=True)

@@ -260,8 +260,20 @@ def emit_profile_status(status, detail, observed_at):
     return True
 
 
+class _ProfileArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *, clock, report, **kwargs):
+        super().__init__(**kwargs)
+        self._clock = clock
+        self._report = report
+
+    def error(self, _message):
+        # Do not echo arbitrary arguments in the diagnostic.
+        self._report("ERR", "Invalid or incomplete arguments; see --help", self._clock())
+        self.exit(2)
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = _ProfileArgumentParser(description=__doc__, clock=stamp, report=emit_profile_status)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--worktree", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)

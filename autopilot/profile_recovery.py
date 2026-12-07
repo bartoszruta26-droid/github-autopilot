@@ -4,7 +4,6 @@ The operator independently establishes provenance and authorizes reconciliation.
 A matching Git message is correlation, not authentication. No executor, new
 commit, push, automatic acceptance or reset of an uncertain effect occurs here.
 """
-import argparse
 import json
 from pathlib import Path
 import re
@@ -12,7 +11,8 @@ import sys
 
 from autopilot.checkpoint import advance_revision, load_checkpoint_file, save_checkpoint_file, _identity
 from autopilot.concurrency import exclusive_file_lock
-from autopilot.profile_runner import _private_scope, _profile_commit_message, emit_profile_status
+from autopilot.profile_runner import (_private_scope, _profile_commit_message,
+    emit_profile_status, _ProfileArgumentParser)
 from autopilot.live_clock import observed_reporter
 from autopilot.runner import git, changes, stamp, verify_repo, _check_state_location, _nul_paths, _protected
 from autopilot.time_budget import observe_budget
@@ -80,7 +80,7 @@ def recover_profile_commit(worktree, repository, checkpoint, *, expected_commit,
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=_ProfileArgumentParser(description=__doc__, clock=stamp, report=emit_profile_status)
     parser.add_argument("--repo",required=True)
     parser.add_argument("--worktree",type=Path,required=True)
     parser.add_argument("--checkpoint",type=Path,required=True)
