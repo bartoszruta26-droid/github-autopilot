@@ -11,7 +11,8 @@ def choose(**kw):
     return handoff_decision(**{"packet":request(),"observed_head":SHA,
         "observed_revision":4,"scope_authorized":True,"direct_sufficient":False,
         "work_necessary":True,"work_available":True,"host":"WORK",
-        "platform_confirmation_required":False,"receipt":None,**kw})
+        "platform_confirmation_required":False,"receipt":None,
+        "observed_scope":"test authorized UI",**kw})
 def receipt(**kw):
     return {"taskId":"T1","operationKey":"repo:dev:T1","revision":4,
             "head":SHA,"verified":True,"evidence":["artifact: observed test result"],**kw}
@@ -124,3 +125,6 @@ class HandoffEvidenceTests(unittest.TestCase):
     def test_control_character_in_handoff_identity_rejected(self):
         with self.assertRaises(ValueError):
             choose(packet=request(operationKey="bad\x7fkey"))
+
+    def test_legacy_sessionless_packet_without_observed_scope_remains_compatible(self):
+        self.assertEqual(choose(observed_scope=None)["action"], "USE_EXISTING_WORK")
