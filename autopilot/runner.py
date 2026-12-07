@@ -30,6 +30,30 @@ def stamp():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
+def emit_verification_start(phase):
+    """Report a real verification boundary without claiming a result or pause."""
+    detail = {
+        "local_scope": "VERIFY: sprawdzanie lokalnego zakresu i stanu gałęzi",
+        "staged_diff": "VERIFY: sprawdzanie zmian przed commitem",
+        "ci_evidence": "VERIFY: odczyt wymaganych testów CI; wynik jeszcze niepotwierdzony",
+    }[phase]
+    stream = sys.stderr
+    if stream is None:
+        return
+    try:
+        is_terminal = stream.isatty()
+    except (OSError, ValueError):
+        return
+    ansi = is_terminal and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
+    message = two_line_message("ACTIVE", detail, observed_at=stamp(), ansi=ansi,
+                               dark_background=os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1")
+    try:
+        print(message, file=stream, flush=True)
+    except (OSError, ValueError):
+        # An unavailable or closed diagnostic stream is not a worktree or CI outcome.
+        pass
+
+
 def emit_ci_wait(event):
     """Flush two-line local telemetry; keep stdout machine-readable."""
     status = event["status"]
@@ -375,6 +399,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                             _EXECUTOR_TIMEOUT.reset(token)
                         if time.monotonic() >= unit_deadline:
                             raise BudgetExhausted('Executor exhausted unit budget; retain changes for review')
+                        emit_verification_start("local_scope")
                         if (git(worktree, "rev-parse", "HEAD") != head
                                 or git(worktree, "rev-parse", "--symbolic-full-name", "HEAD") != ref):
                             raise RuntimeError("Executor changed HEAD or branch outside runner")
@@ -386,6 +411,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                             raise RuntimeError("Executor modified protected configuration")
                         sha = None
                         if files:
+                            emit_verification_start("staged_diff")
                             _stage_reviewed_paths(worktree, files)
                             git(worktree, "diff", "--cached", "--check")
                             summary = response["summary"].replace("\n", " ")[:65]
@@ -428,6 +454,7 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                             if seconds >= deadline - time.monotonic() - 10:
                                 raise BudgetExhausted('CI wait exceeds monotonic budget')
                             _ci_sleep(seconds)
+                        emit_verification_start("ci_evidence")
                         result = wait_for_ci(expected_head=sha, expected_tree=tree,
                             requirements=ci_adapter.requirements, budget=ci_budget,
                             observe=lambda timeout: ci_adapter.observe(repo, ref, sha, bounded_timeout(timeout)),

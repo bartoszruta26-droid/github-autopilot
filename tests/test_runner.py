@@ -411,6 +411,8 @@ class RunnerTests(unittest.TestCase):
     def test_explicit_ci_adapter_resumes_next_launch_only_after_pass(self):
         from autopilot.runner import LocalCIAdapter
         import datetime as dt
+        import io
+        log=io.StringIO()
         now=dt.datetime(2026,12,5,tzinfo=dt.timezone.utc)
         seen=[]
         reads=[]
@@ -423,6 +425,11 @@ class RunnerTests(unittest.TestCase):
             return tuple(subprocess.check_output(["git","rev-parse",key],
                 cwd=self.root,text=True).strip() for key in ("HEAD","HEAD^{tree}"))
         def observe(repo,branch,sha,timeout):
+            if sha not in reads:
+                telemetry=log.getvalue()
+                self.assertEqual(telemetry.count("VERIFY: odczyt wymaganych testów CI"), len(seen))
+                self.assertEqual(telemetry.count("VERIFY: sprawdzanie lokalnego zakresu"), len(seen))
+                self.assertEqual(telemetry.count("VERIFY: sprawdzanie zmian przed commitem"), len(seen))
             reads.append(sha)
             pending=reads.count(sha)==1
             r=dict(id=101+len(seen),workflow_id=11,head_sha=sha,run_attempt=1,
@@ -439,7 +446,7 @@ class RunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as state, patch.dict(os.environ,{"AUTOPILOT_STATE_DIR":state}), \
                 patch("autopilot.runner.invoke",side_effect=executor), \
                 patch("autopilot.runner.stamp",side_effect=lambda:now.isoformat()), \
-                patch("autopilot.runner._ci_sleep",side_effect=sleep):
+                patch("autopilot.runner._ci_sleep",side_effect=sleep), patch("sys.stderr",log):
             result=run(self.root,"a/b","task",1,1,2,dry_run=False,ci_adapter=adapter)
         self.assertEqual(result["status"],"completed")
         self.assertEqual(result["committed"],2)
