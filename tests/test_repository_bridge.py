@@ -17,6 +17,29 @@ class RepositoryBridgeTests(unittest.TestCase):
             "entries": [], "github_available": True, "repo_access": True,
             **kwargs})
 
+    def test_new_chat_rejects_foreign_checkpoint_before_reusing_target(self):
+        from autopilot.repository_bridge import bind_chat_scope
+        base = dict(repository="owner/other", branch="main",
+                    session_id="chat-b", observed_head=HEAD, authorized=True)
+        for changes in ({"repository": "owner/previous"}, {"branch": "old"},
+                        {"sessionId": "chat-a"}):
+            cp = {"repository": "owner/other", "branch": "main",
+                  "sessionId": "chat-b", "head": HEAD, "tasks": [], **changes}
+            with self.subTest(changes=changes):
+                self.assertEqual(bind_chat_scope(**base, checkpoint=cp)["action"],
+                                 "REVIEW_SCOPE")
+        cp = {"repository": "Owner/Other", "branch": "main",
+              "sessionId": "chat-b", "head": SOURCE, "tasks": []}
+        self.assertEqual(bind_chat_scope(**base, checkpoint=cp)["action"],
+                         "RECONCILE_HEAD")
+        cp["head"] = HEAD
+        self.assertEqual(bind_chat_scope(**base, checkpoint=cp)["action"], "RESUME")
+        self.assertEqual(bind_chat_scope(**base, checkpoint=None)["action"], "INITIALIZE")
+        self.assertEqual(bind_chat_scope(**{**base, "observed_head": None},
+                                         checkpoint=cp)["action"], "OBSERVE_HEAD")
+        self.assertEqual(bind_chat_scope(**{**base, "authorized": False},
+                                         checkpoint=cp)["action"], "BLOCKED")
+
     def test_native_without_adapter_continues(self):
         result = self.plan(native_version="0.43.3-6.8")
         self.assertEqual(result["mode"], "NATIVE")
