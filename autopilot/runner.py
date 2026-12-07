@@ -48,15 +48,21 @@ def _emit_local_diagnostic(marker, body, observed_at):
                                dark_background=dark_background)
     # Choose the representation before writing so an encoding failure cannot
     # leave half a marker or trigger a duplicate write after a failed flush.
-    encoding = getattr(stream, "encoding", None)
-    if isinstance(encoding, str):
-        try:
-            message.encode(encoding)
-        except UnicodeEncodeError:
-            message = two_line_message(marker, body, observed_at=observed_at, ascii_only=True)
-            message = message.encode(encoding, "backslashreplace").decode(encoding)
-        except LookupError:
-            pass
+    fallback_encoding = None
+    try:
+        encoding = getattr(stream, "encoding", None)
+        if isinstance(encoding, str):
+            try:
+                message.encode(encoding)
+            except UnicodeEncodeError:
+                fallback_encoding = encoding
+    except (LookupError, OSError, ValueError):
+        # A wrapper may support writing even though its codec metadata is stale
+        # or unavailable. Use ASCII rather than risking a second write.
+        fallback_encoding = "ascii"
+    if fallback_encoding is not None:
+        message = two_line_message(marker, body, observed_at=observed_at, ascii_only=True)
+        message = message.encode(fallback_encoding, "backslashreplace").decode(fallback_encoding)
     try:
         print(message, file=stream, flush=True)
     except (OSError, ValueError):

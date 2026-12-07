@@ -93,3 +93,28 @@ class VerificationStreamTests(unittest.TestCase):
             self.assertIn("worktree effect not yet verified", lines[1])
             self.assertNotIn(chr(27), "".join(lines))
             self.assertEqual(stream.flushes, 1)
+
+    def test_unavailable_encoding_metadata_preserves_wait_end_once(self):
+        class AsciiSink(io.StringIO):
+            def write(self, text):
+                text.encode("ascii", "strict")
+                return super().write(text)
+
+        class BrokenEncodingProbe(AsciiSink):
+            @property
+            def encoding(self):
+                raise OSError("encoding metadata unavailable")
+
+        class UnknownEncodingProbe(AsciiSink):
+            encoding = "nonexistent-adapter-encoding"
+
+        instant = "2026-12-07T09:00:15+00:00"
+        for stream in (BrokenEncodingProbe(), UnknownEncodingProbe()):
+            with self.subTest(stream=type(stream).__name__), patch("sys.stderr", stream):
+                emit_ci_wait({"status": "WAIT_FINISHED", "observedAt": instant,
+                              "nextCheckAt": instant, "waitingSeconds": 15})
+            lines = stream.getvalue().splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertEqual(lines[0].count("[WAIT_END]"), 1)
+            self.assertIn("[2026-12-07T10:00:15+01:00]", lines[0])
+            self.assertIn("CI result not yet verified", lines[1])

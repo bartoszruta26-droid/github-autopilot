@@ -68,3 +68,5 @@ Te same zasady transportu stderr obowiązują dla lokalnych zdarzeń oczekiwania
 Jeżeli lokalny stderr ma kodowanie bez obsługi wszystkich znaków, runner wybiera przed zapisem nagłówek bez emoji i zapisuje nieobsługiwane znaki treści w postaci sekwencji zastępczych. Zachowuje ten sam znacznik czasu i status. Nie powtarza wysyłki po błędzie strumienia.
 
 Jeżeli lokalny adapter przyjmuje zapis, ale nie obsługuje sprawdzenia terminala, runner zapisuje dwuwierszowy komunikat bez kolorów. Brak terminala nie zmienia statusu ani czasu zdarzenia.
+
+Jeżeli adapter zgłosi błąd przy odczycie metadanych kodowania albo poda nierozpoznane kodowanie, runner zachowuje status i czas w formacie ASCII i podejmuje jedną próbę zapisu. Nie zmienia to stanu CI ani statusu dostawy do hosta.
