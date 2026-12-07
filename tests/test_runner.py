@@ -266,10 +266,34 @@ class RunnerTests(unittest.TestCase):
                     result = run(self.root, "a/b", task, 1, 1, 1)
                     self.assertEqual(result["status"], "completed")
             for session, task in (("session-a", "Task A"), ("session-b", "Task B")):
-                folder = Path(state) / session_state_key("a/b", "refs/heads/main", session)
+                folder = Path(state) / session_state_key("a/b", "main", session)
                 report = json.loads((folder / "report.json").read_text())
                 self.assertEqual(report["task"], task)
             self.assertFalse((Path(state) / "report.json").exists())
+
+    def test_legacy_full_ref_session_state_blocks_new_execution(self):
+        import hashlib
+        import json
+        from autopilot.concurrency import session_state_key
+        session = "legacy-session"
+        payload = json.dumps(["a/b", "refs/heads/main", session],
+                             ensure_ascii=True, separators=(",", ":")).encode("ascii")
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {
+                "AUTOPILOT_STATE_DIR": state, "AUTOPILOT_SESSION_ID": session}):
+            root = Path(state)
+            legacy = root / hashlib.sha256(payload).hexdigest()
+            legacy.mkdir(mode=0o700)
+            original = b'{"status":"running"}'
+            receipt = legacy / "report.json"
+            receipt.write_bytes(original)
+            receipt.chmod(0o600)
+            with patch("autopilot.runner.invoke") as invoked:
+                result = run(self.root, "a/b", "Resume safely", 1, 1, 1)
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(result["reason"], "LEGACY_SESSION_STATE_RECONCILIATION_REQUIRED")
+            self.assertEqual(receipt.read_bytes(), original)
+            self.assertFalse((root / session_state_key("a/b", "main", session)).exists())
+            invoked.assert_not_called()
 
     def test_existing_real_report_and_checkpoint_never_overwritten(self):
         import json
