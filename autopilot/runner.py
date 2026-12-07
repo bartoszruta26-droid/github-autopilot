@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import io
 import json
 import os
 from pathlib import Path
@@ -56,6 +57,9 @@ def _emit_local_diagnostic(marker, body, observed_at):
                 message.encode(encoding)
             except UnicodeEncodeError:
                 fallback_encoding = encoding
+        elif type(stream) is not io.StringIO:
+            # An opaque sink may be strict ASCII, unlike a native in-memory buffer.
+            fallback_encoding = "ascii"
     except (LookupError, OSError, ValueError):
         # A wrapper may support writing even though its codec metadata is stale
         # or unavailable. Use ASCII rather than risking a second write.

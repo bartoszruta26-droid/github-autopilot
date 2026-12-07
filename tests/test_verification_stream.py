@@ -140,3 +140,24 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("[2026-12-07T10:00:15+01:00]", header)
         self.assertIn("[WAIT_END]", header)
         self.assertIn("worktree effect not yet verified", detail)
+
+    def test_sink_without_codec_metadata_gets_one_ascii_marker(self):
+        class AsciiSinkWithoutEncoding:
+            def __init__(self):
+                self.parts = []
+
+            def write(self, text):
+                text.encode("ascii", "strict")
+                self.parts.append(text)
+                return len(text)
+
+        instant = "2026-12-07T09:00:15+00:00"
+        stream = AsciiSinkWithoutEncoding()
+        with patch("sys.stderr", stream):
+            emit_ci_wait({"status": "WAIT_FINISHED", "observedAt": instant,
+                          "nextCheckAt": instant, "waitingSeconds": 15})
+        self.assertEqual(len(stream.parts), 1)
+        header, detail = stream.parts[0].splitlines()
+        self.assertTrue(header.startswith("[AP] [2026-12-07T10:00:15+01:00]"))
+        self.assertIn("[WAIT_END]", header)
+        self.assertIn("CI result not yet verified", detail)
