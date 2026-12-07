@@ -183,3 +183,16 @@ class ModularSkillTests(unittest.TestCase):
                 self.assertIn("bez zmiany pierwotnego deadline", content)
                 self.assertNotIn("Cztery przebiegi to cel planowania", content)
                 self.assertNotIn("cel czterech przebiegów, dalsze", content)
+
+    def test_cross_chat_acceptance_is_priority_not_inferred_from_ci(self):
+        roadmap = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+        matrix = (ROOT / "docs/development/CROSS_CHAT_ACCEPTANCE_20261207.md").read_text(encoding="utf-8")
+        self.assertIn("P0 CROSS-CHAT-ACCEPTANCE-V1", roadmap)
+        for n in range(1, 11):
+            self.assertIn(f"| CC{n:02} |", matrix)
+        self.assertEqual(matrix.count("| NOT_RUN |"), 10)
+        for name in ("host-execution-contract.md", "initialization.md", "scheduled-bootstrap.md"):
+            with self.subTest(name=name):
+                content = (SKILLS / "github-batch-operator" / "references" / name).read_text(encoding="utf-8")
+                self.assertIn("CROSS-CHAT-ACCEPTANCE-V1", content)
+                self.assertIn("repo/branch/sessionId", content)
