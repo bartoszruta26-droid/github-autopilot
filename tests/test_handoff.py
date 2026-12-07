@@ -58,6 +58,21 @@ class HandoffTests(unittest.TestCase):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 choose(**kw)
 
+    def test_scoped_handoff_requires_independent_current_scope(self):
+        packet = request(sessionId="session-a")
+        for observed_scope in (None, "other repository"):
+            with self.subTest(observed_scope=observed_scope):
+                self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope=observed_scope)["action"], "RECONCILE")
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope=packet["scope"])["action"], "USE_EXISTING_WORK")
+        packet.update(phase="WORK_PENDING", escalations=1)
+        proof = receipt(sessionId="session-a", scope=packet["scope"])
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope="other repository", receipt=proof)["action"], "RECONCILE")
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope=packet["scope"], receipt=proof)["action"], "RETURN_AUTOPILOT")
+
     def test_scoped_packet_requires_observed_matching_session(self):
         packet = request(sessionId="session-a")
         for session in (None, "session-b"):
