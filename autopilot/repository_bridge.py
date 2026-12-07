@@ -11,6 +11,54 @@ CENTRAL_SOURCE = "bartoszruta26-droid/github-autopilot"
 ADAPTER_PATH = ".autopilot/config.json"
 
 
+def resolve_chat_target(requested, candidates, *, complete, owner=None):
+    """Select an exact observed GitHub identity, never a fuzzy or backup match.
+
+    A short name without a confirmed owner needs a complete inventory of
+    matching candidates. An explicit owner/name can be verified directly.
+    The returned action is an access probe, not proof of authorization.
+    """
+    import re
+    def part(value):
+        return (isinstance(value, str) and value not in (".", "..")
+                and re.fullmatch(r"[A-Za-z0-9_.-]+", value) is not None)
+
+    if type(complete) is not bool or not isinstance(candidates, (list, tuple)):
+        raise ValueError("Explicit candidate inventory and completeness required")
+    if not isinstance(requested, str):
+        raise ValueError("Expected repository name")
+    parts = requested.split("/")
+    if len(parts) not in (1, 2) or not all(part(x) for x in parts):
+        raise ValueError("Expected literal short name or owner/repository")
+    if owner is not None and not part(owner):
+        raise ValueError("Invalid confirmed owner")
+    if len(parts) == 2 and owner is not None and parts[0].lower() != owner.lower():
+        raise ValueError("Explicit owner conflicts with target")
+    matches = {}
+    exact = requested.lower() if len(parts) == 2 else (
+        owner.lower() + "/" + requested.lower() if owner is not None else None)
+    for candidate in candidates:
+        if not isinstance(candidate, str):
+            raise ValueError("Invalid candidate identity")
+        components = candidate.split("/")
+        if len(components) != 2 or not all(part(x) for x in components):
+            raise ValueError("Invalid candidate identity")
+        key = candidate.lower()
+        if (key == exact if exact is not None else components[1].lower() == requested.lower()):
+            matches.setdefault(key, candidate)
+    def result(action, repo=None):
+        return {"action": action, "repository": repo,
+                "matchingCount": len(matches), "accessVerified": False}
+
+    if len(matches) > 1:
+        return result("REVIEW_SCOPE")
+    if len(matches) == 1 and (exact is not None or complete):
+        return result("VERIFY_TARGET_ACCESS", next(iter(matches.values())))
+    if not complete:
+        return result("OBSERVE_TARGETS")
+    return result("TARGET_NOT_FOUND")
+
+
 def bind_chat_scope(*, repository, branch, session_id, observed_head,
                     authorized, checkpoint=None):
     """Classify a current chat's explicitly resolved logical target.
