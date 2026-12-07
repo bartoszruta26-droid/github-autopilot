@@ -118,3 +118,25 @@ class VerificationStreamTests(unittest.TestCase):
             self.assertEqual(lines[0].count("[WAIT_END]"), 1)
             self.assertIn("[2026-12-07T10:00:15+01:00]", lines[0])
             self.assertIn("CI result not yet verified", lines[1])
+
+    def test_write_only_host_receives_one_complete_diagnostic(self):
+        class WriteOnly:
+            encoding = "utf-8"
+
+            def __init__(self):
+                self.parts = []
+
+            def write(self, text):
+                self.parts.append(text)
+                return len(text)
+
+        stream = WriteOnly()
+        instant = "2026-12-07T09:00:15+00:00"
+        with patch("sys.stderr", stream):
+            emit_executor_wait({"status": "WAIT_END", "observedAt": instant, "elapsedSeconds": 15})
+        self.assertEqual(len(stream.parts), 1)
+        self.assertTrue(stream.parts[0].endswith("\n"))
+        header, detail = stream.parts[0].splitlines()
+        self.assertIn("[2026-12-07T10:00:15+01:00]", header)
+        self.assertIn("[WAIT_END]", header)
+        self.assertIn("worktree effect not yet verified", detail)

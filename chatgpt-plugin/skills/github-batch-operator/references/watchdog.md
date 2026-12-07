@@ -70,3 +70,7 @@ Jeżeli lokalny stderr ma kodowanie bez obsługi wszystkich znaków, runner wybi
 Jeżeli lokalny adapter przyjmuje zapis, ale nie obsługuje sprawdzenia terminala, runner zapisuje dwuwierszowy komunikat bez kolorów. Brak terminala nie zmienia statusu ani czasu zdarzenia.
 
 Jeżeli adapter zgłosi błąd przy odczycie metadanych kodowania albo poda nierozpoznane kodowanie, runner zachowuje status i czas w formacie ASCII i podejmuje jedną próbę zapisu. Nie zmienia to stanu CI ani statusu dostawy do hosta.
+
+### Lokalny adapter tylko do zapisu
+
+Lokalna diagnostyka przekazuje nagłówek ze znacznikiem czasu, szczegóły i końcowy LF w jednym wywołaniu `write`. Jeśli adapter udostępnia `flush`, runner go wywołuje jednokrotnie. Brak `flush` nie przerywa weryfikacji. Jedno wywołanie nie gwarantuje dostawy, atomowości transportu ani odświeżenia interfejsu Chat; nie ponawiaj częściowo zapisanego komunikatu i nie wyciągaj z niego wniosków o wyniku CI.

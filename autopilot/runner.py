@@ -64,7 +64,12 @@ def _emit_local_diagnostic(marker, body, observed_at):
         message = two_line_message(marker, body, observed_at=observed_at, ascii_only=True)
         message = message.encode(fallback_encoding, "backslashreplace").decode(fallback_encoding)
     try:
-        print(message, file=stream, flush=True)
+        # Keep the header, body and newline in one write. Some host sinks
+        # forward writes but do not expose a separate flush operation.
+        stream.write(message + "\n")
+        flush = getattr(stream, "flush", None)
+        if callable(flush):
+            flush()
     except (OSError, ValueError):
         # An unavailable or closed diagnostic stream is not a worktree or CI outcome.
         pass
