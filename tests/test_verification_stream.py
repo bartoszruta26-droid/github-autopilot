@@ -119,6 +119,30 @@ class VerificationStreamTests(unittest.TestCase):
             self.assertIn("[2026-12-07T10:00:15+01:00]", lines[0])
             self.assertIn("CI result not yet verified", lines[1])
 
+    def test_optional_encoding_property_can_be_unimplemented(self):
+        class AsciiOnlyAdapter:
+            def __init__(self):
+                self.parts = []
+
+            @property
+            def encoding(self):
+                raise NotImplementedError("codec metadata not supported")
+
+            def write(self, text):
+                text.encode("ascii", "strict")
+                self.parts.append(text)
+
+        stream = AsciiOnlyAdapter()
+        instant = "2026-12-07T09:00:15+00:00"
+        with patch("sys.stderr", stream):
+            emit_ci_wait({"status": "WAIT_FINISHED", "observedAt": instant,
+                          "nextCheckAt": instant, "waitingSeconds": 15})
+        self.assertEqual(len(stream.parts), 1)
+        header, detail = stream.parts[0].splitlines()
+        self.assertIn("[2026-12-07T10:00:15+01:00]", header)
+        self.assertIn("[WAIT_END]", header)
+        self.assertIn("CI result not yet verified", detail)
+
     def test_write_only_host_receives_one_complete_diagnostic(self):
         class WriteOnly:
             encoding = "utf-8"

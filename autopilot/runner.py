@@ -60,7 +60,7 @@ def _emit_local_diagnostic(marker, body, observed_at):
         elif type(stream) is not io.StringIO:
             # An opaque sink may be strict ASCII, unlike a native in-memory buffer.
             fallback_encoding = "ascii"
-    except (LookupError, OSError, ValueError):
+    except (LookupError, OSError, ValueError, NotImplementedError):
         # A wrapper may support writing even though its codec metadata is stale
         # or unavailable. Use ASCII rather than risking a second write.
         fallback_encoding = "ascii"

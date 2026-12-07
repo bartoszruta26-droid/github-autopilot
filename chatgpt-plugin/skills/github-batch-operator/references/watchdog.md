@@ -69,7 +69,7 @@ Jeżeli lokalny stderr ma kodowanie bez obsługi wszystkich znaków, runner wybi
 
 Jeżeli lokalny adapter przyjmuje zapis, ale nie obsługuje sprawdzenia terminala, runner zapisuje dwuwierszowy komunikat bez kolorów. Brak terminala nie zmienia statusu ani czasu zdarzenia.
 
-Jeżeli adapter zgłosi błąd przy odczycie metadanych kodowania albo poda nierozpoznane kodowanie, runner zachowuje status i czas w formacie ASCII i podejmuje jedną próbę zapisu. Nie zmienia to stanu CI ani statusu dostawy do hosta.
+Jeżeli odczyt metadanych kodowania zgłosi błąd lub brak implementacji albo adapter poda nierozpoznane kodowanie, runner zachowuje status i czas w formacie ASCII i podejmuje jedną próbę zapisu. Nie zmienia to stanu CI ani statusu dostawy do hosta.
 
 ### Lokalny adapter tylko do zapisu
 
