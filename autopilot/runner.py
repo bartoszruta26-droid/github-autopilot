@@ -41,7 +41,7 @@ def _emit_local_diagnostic(marker, body, observed_at):
     try:
         probe = getattr(stream, "isatty", None)
         is_terminal = callable(probe) and probe() is True
-    except (OSError, ValueError):
+    except (OSError, ValueError, NotImplementedError):
         is_terminal = False
     ansi = is_terminal and "NO_COLOR" not in os.environ and os.environ.get("TERM") not in (None, "", "dumb")
     dark_background = os.environ.get("AUTOPILOT_DARK_BACKGROUND") == "1"
@@ -73,7 +73,11 @@ def _emit_local_diagnostic(marker, body, observed_at):
         stream.write(message + "\n")
         flush = getattr(stream, "flush", None)
         if callable(flush):
-            flush()
+            try:
+                flush()
+            except NotImplementedError:
+                # A partially implemented adapter can still accept writes.
+                pass
     except (OSError, ValueError):
         # An unavailable or closed diagnostic stream is not a worktree or CI outcome.
         pass

@@ -183,3 +183,23 @@ class VerificationStreamTests(unittest.TestCase):
         self.assertIn("[TIME_UNKNOWN]", head)
         self.assertIn("[ACTIVE]", head)
         self.assertIn("VERIFY:", detail)
+
+
+    def test_optional_tty_and_flush_hooks_can_be_unimplemented(self):
+        class PartialAdapter(io.StringIO):
+            def isatty(self):
+                raise NotImplementedError("not a terminal")
+
+            def flush(self):
+                raise NotImplementedError("no flush support")
+
+        stream = PartialAdapter()
+        instant = "2026-12-07T09:00:15+00:00"
+        with patch("sys.stderr", stream):
+            emit_executor_wait({"status": "WAIT_END", "observedAt": instant,
+                                "elapsedSeconds": 15})
+        head, detail = stream.getvalue().splitlines()
+        self.assertIn("[2026-12-07T10:00:15+01:00]", head)
+        self.assertIn("[WAIT_END]", head)
+        self.assertNotIn(chr(27), head)
+        self.assertIn("worktree effect not yet verified", detail)

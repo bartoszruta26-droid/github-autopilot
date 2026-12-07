@@ -78,3 +78,5 @@ Lokalna diagnostyka przekazuje nagłówek ze znacznikiem czasu, szczegóły i ko
 Jawne `ascii_only` obejmuje również treść drugiego wiersza; znaki spoza ASCII są zapisywane jako sekwencje zastępcze, a znacznik czasu i status pozostają bez zmian. Nie oznacza to potwierdzenia dostawy.
 
 Gdy zegar nie zwróci obserwacji podczas przygotowania lokalnego komunikatu `VERIFY`, runner podaje `TIME_UNKNOWN`. To dotyczy tylko tej próby odczytu do raportu; nie pozwala zastąpić zegara budżetu ani obliczyć czasu oczekiwania.
+
+Opcjonalne metody `isatty` i `flush` adaptera mogą jawnie zgłaszać brak implementacji. Lokalny runner wtedy wysyła zwykły tekst bez kolorów lub kończy po pojedynczym zapisie bez wymuszania odświeżenia. Nie zmienia to stanu weryfikacji ani nie potwierdza dostawy.
