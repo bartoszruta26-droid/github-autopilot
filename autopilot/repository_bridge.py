@@ -11,6 +11,49 @@ CENTRAL_SOURCE = "bartoszruta26-droid/github-autopilot"
 ADAPTER_PATH = ".autopilot/config.json"
 
 
+def bind_chat_scope(*, repository, branch, session_id, observed_head,
+                    authorized, checkpoint=None):
+    """Classify a current chat's explicitly resolved logical target.
+
+    The caller observes access and HEAD for this repository and branch.
+    Session IDs are logical run identifiers, not inferred host IDs. A new
+    chat must not adopt a checkpoint simply because it has the same task
+    name or source plugin. No remote I/O or authorization is performed.
+    """
+    from autopilot.concurrency import session_state_key
+    from autopilot.checkpoint import validate_checkpoint
+
+    if type(authorized) is not bool:
+        raise ValueError("Explicit current scope authorization required")
+    namespace = session_state_key(repository, branch, session_id)
+    if branch.startswith("refs/"):
+        raise ValueError("Use a canonical short branch name")
+    if observed_head is not None:
+        immutable_read_key(repository, observed_head, ADAPTER_PATH)
+
+    def result(action):
+        return {"action": action, "repository": repository.lower(),
+                "branch": branch, "stateKey": namespace,
+                "observedHead": observed_head, "executionVerified": False}
+
+    if not authorized:
+        return result("BLOCKED")
+    if checkpoint is not None:
+        validate_checkpoint(checkpoint)
+        if (checkpoint.get("repository", "").lower() != repository.lower()
+                or checkpoint.get("branch") != branch
+                or checkpoint.get("sessionId") != session_id
+                or "head" not in checkpoint):
+            return result("REVIEW_SCOPE")
+    if observed_head is None:
+        return result("OBSERVE_HEAD")
+    if checkpoint is None:
+        return result("INITIALIZE")
+    if checkpoint["head"] != observed_head:
+        return result("RECONCILE_HEAD")
+    return result("RESUME")
+
+
 def inspect_adapter(repository, head, entries, *, truncated=False):
     """Classify optional adapter from a pinned, observed Git tree."""
     repo, _, _ = immutable_read_key(repository, head, ADAPTER_PATH)
