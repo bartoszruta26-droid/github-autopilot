@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -301,13 +302,27 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadlin
     start = git(worktree, "rev-parse", "HEAD")
     state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state"))).resolve()
     session = os.environ.get("AUTOPILOT_SESSION_ID")
+    legacy_state = None
     if session is not None:
         ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
-        state = state / session_state_key(repo, ref, session)
+        prefix = "refs/heads/"
+        if not ref.startswith(prefix):
+            raise ValueError("An observed local branch is required for session state")
+        key = session_state_key(repo, ref[len(prefix):], session)
+        # Prior releases hashed the full ref. Never start a new operation
+        # over an unresolved legacy namespace; preserve it for reconciliation.
+        old_payload = json.dumps([repo.lower(), ref, session], ensure_ascii=True,
+                                 separators=(",", ":")).encode("ascii")
+        legacy_state = state / hashlib.sha256(old_payload).hexdigest()
+        state = state / key
     report_path, checkpoint_path = state / "report.json", state / "checkpoint.json"
     total = passes * cycles * launches
     report = dict(repository=repo, task=task, started_at=stamp(), run_id=os.getenv("GITHUB_RUN_ID", "local"),
                   base_sha=start, planned=total, committed=0, dry_run=dry_run, status="running", results=[])
+    if legacy_state is not None and os.path.lexists(legacy_state):
+        report.update(status="blocked", reason="LEGACY_SESSION_STATE_RECONCILIATION_REQUIRED",
+                      finished_at=stamp(), head_sha=start)
+        return report
     try:
         initial_identity = _check_state_location(worktree, state, require_ignored=not dry_run)
         state.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -329,6 +344,10 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadlin
             return report
         # Never destroy the only evidence of a prior (possibly interrupted)
         # operation. A new execution needs a new, explicitly chosen namespace.
+        if legacy_state is not None and os.path.lexists(legacy_state):
+            report.update(status="blocked", reason="LEGACY_SESSION_STATE_RECONCILIATION_REQUIRED",
+                          finished_at=stamp(), head_sha=start)
+            return report
         if report_path.exists() or checkpoint_path.exists():
             report.update(status="blocked", reason="STATE_RECONCILIATION_REQUIRED",
                           finished_at=stamp(), head_sha=start)
