@@ -102,6 +102,23 @@ class PortfolioBudgetTests(unittest.TestCase):
         self.assertEqual(r["action"],"VERIFY_EXISTING")
     def test_missing_head_prevents_mutation(self):
         self.assertEqual(self.plan(self.start(),observed_heads={})["action"],"OBSERVE_HEAD")
+    def test_saved_portfolio_cannot_adopt_another_chat_session(self):
+        for original, replacement in (("chat-a", "chat-b"), ("chat-a", None),
+                                      (None, "chat-b")):
+            with self.subTest(original=original, replacement=replacement):
+                cp = self.projects[0]["checkpoint"]
+                cp.pop("sessionId", None)
+                if original is not None:
+                    cp["sessionId"] = original
+                state = self.start()
+                self.assertEqual(self.plan(state)["repository"], "o/a")
+                if replacement is None:
+                    cp.pop("sessionId", None)
+                else:
+                    cp["sessionId"] = replacement
+                with self.assertRaises(ValueError):
+                    self.plan(state)
+
     def test_scope_and_priority_pinned(self):
         s=self.start(); self.projects[0]["priority"]=99
         with self.assertRaises(ValueError): self.plan(s)
