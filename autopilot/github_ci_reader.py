@@ -133,8 +133,8 @@ class GitHubCIReader:
         _sha(sha)
         get=self._request(timeout)
         observations={}
-        fields=("id","workflow_id","head_sha","head_branch","event",
-                "run_number","run_attempt","status","conclusion")
+        identity_fields=("id","workflow_id","head_sha","head_branch","event","run_number")
+        state_fields=("run_attempt","status","conclusion")
         for workflow in sorted(self.requirements):
             selected=self._latest(get,workflow,sha)
             if selected is None:
@@ -143,10 +143,10 @@ class GitHubCIReader:
             attempt=_positive(selected.get("run_attempt"))
             path="/actions/runs/"+str(rid)
             first=get(path)
-            def same(a,b):
+            def same_identity(a,b):
                 if b is None or any(
                     type(a.get(k)) is not type(b.get(k)) or a.get(k) != b.get(k)
-                    for k in fields
+                    for k in identity_fields
                 ):
                     return False
                 # List and detail responses may contain different optional
@@ -156,6 +156,14 @@ class GitHubCIReader:
                         identity = snapshot.get(key)
                         if not isinstance(identity, dict) or identity.get("full_name") != self.repo:
                             return False
+                return True
+
+            def same(a,b):
+                if not same_identity(a,b) or any(
+                    type(a.get(k)) is not type(b.get(k)) or a.get(k) != b.get(k)
+                    for k in state_fields
+                ):
+                    return False
                 before, after = a.get("updated_at"), b.get("updated_at")
                 if before == after:
                     # An unchanged invalid value is still assessed by the
@@ -173,7 +181,9 @@ class GitHubCIReader:
                 pages,_=self._pages(get,path+"/attempts/"+str(attempt)+"/jobs","jobs",{})
             after=get(path)
             latest=self._latest(get,workflow,sha)
-            if not same(first,after) or not same(after,latest):
+            if not same_identity(first,after) or not same(after,latest):
                 continue
+            # Keep paired evidence if this exact run changed. The diagnosis
+            # reports an interrupted observation without accepting stale jobs.
             observations[workflow]={"run":first,"runAfter":after,"jobPages":pages,"pageSize":PAGE_SIZE}
         return observations

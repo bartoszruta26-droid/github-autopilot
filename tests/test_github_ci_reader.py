@@ -206,3 +206,39 @@ class ReaderTests(unittest.TestCase):
         result = diagnose_required_workflows(
             SHA, requirements={11: ["unit"]}, observations=obs)
         self.assertTrue(result["allRequiredPassed"])
+
+    def test_confirmed_change_during_jobs_read_is_not_reported_as_missing(self):
+        original = self.reader.get_json
+
+        def changed(url, timeout):
+            result = original(url, timeout)
+            if "/attempts/2/jobs" in url:
+                self.run.update(run_attempt=3, status="queued", conclusion=None,
+                                updated_at="2026-12-05T07:01:00Z")
+            return result
+
+        self.reader.get_json = changed
+        observed = self.reader.observe(REPO, REF, SHA, 10)
+        result = diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+                                             observations=observed)
+        self.assertFalse(result["allRequiredPassed"])
+        row = result["workflows"][0]
+        self.assertEqual(row["reason"], "RUN_CHANGED_DURING_OBSERVATION")
+        self.assertEqual(row["requiredJobIds"], [])
+
+    def test_incomplete_reread_is_not_reported_as_a_confirmed_change(self):
+        original = self.reader.get_json
+        detail_reads = 0
+
+        def incomplete(url, timeout):
+            nonlocal detail_reads
+            result = original(url, timeout)
+            if urlsplit(url).path.endswith("/runs/123"):
+                detail_reads += 1
+                if detail_reads == 2:
+                    result.pop("event")
+                    result["run_attempt"] = 3
+            return result
+
+        self.reader.get_json = incomplete
+        self.assertEqual(self.reader.observe(REPO, REF, SHA, 10), {})
