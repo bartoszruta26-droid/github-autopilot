@@ -98,3 +98,5 @@ If the supplied clock callback reports that it is not implemented, checkpoint `P
 If the executor explicitly does not implement its checkpoint writer, treat that as a checkpoint write failure, not a GitHub observation failure. Do not start a read whose checkpoint was not saved, or continue to wait or poll after an unrecorded rate-limit response. The previous checkpoint is not evidence that the new state was recorded.
 
 If an injected ref or CI reader explicitly reports that it is not implemented, record `PENDING_CI` with `REF_READER_UNAVAILABLE` or `CI_OBSERVER_UNAVAILABLE` while budget remains. Preserve the observed time and original deadline; do not retry an absent capability or accept CI evidence without the final ref read. If the read exhausts the original budget, persist that outcome instead.
+
+Keep newly observed workflow rows provisional until the closing ref check confirms the same source identity within the original time budget. If that check cannot complete, the ref moved, or the budget expired, retain the previous verified rows, if any; do not write new PASS rows into the checkpoint.

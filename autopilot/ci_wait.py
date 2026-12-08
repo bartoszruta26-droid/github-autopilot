@@ -292,7 +292,6 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             if set(observations)-set(requirements):
                 raise ValueError("Observation outside workflow scope")
             result=diagnose_required_workflows(expected_head,requirements=requirements,observations=stable)
-            state["workflows"]=result["workflows"]
             available,why=remaining()
             if not available:
                 return pending(why)
@@ -302,6 +301,9 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 return pending(why)
             if snapshot!=(expected_head,expected_tree):
                 return save("STALE","REF_CHANGED","RECONCILE_REF")
+            # Keep candidate evidence local until the closing ref check
+            # confirms the same source identity within the original budget.
+            state["workflows"]=result["workflows"]
             state["consecutiveObservationFailures"]=0
             if result["allRequiredPassed"]:
                 return save("CI_PASS","ALL_REQUIRED_PASSED","VERIFY_ACCEPTANCE")

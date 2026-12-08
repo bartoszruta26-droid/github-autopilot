@@ -652,6 +652,43 @@ class WaitTests(unittest.TestCase):
                 self.assertEqual(saved[-1], result)
                 self.assertEqual(clock.delays, [])
 
+    def test_unreconciled_workflow_pass_does_not_replace_prior_evidence(self):
+        for fault in ("unavailable", "moved", "expired"):
+            with self.subTest(fault=fault):
+                clock, calls = Clock(), []
+                budget = start_budget(START, minutes=1)
+                prior, _, _ = self.execute(
+                    [observation("in_progress", None)], clock=clock.stamp,
+                    sleep=None, budget=budget,
+                )
+                self.assertEqual(prior["state"], "PENDING_CI")
+                self.assertTrue(prior["workflows"])
+                clock.now = datetime.fromisoformat(prior["nextCheckAt"])
+
+                def ref(timeout):
+                    calls.append(timeout)
+                    if len(calls) == 1:
+                        return SHA, TREE
+                    if fault == "unavailable":
+                        raise NotImplementedError("ref reader unavailable")
+                    if fault == "moved":
+                        return "c" * 40, TREE
+                    clock.now = datetime.fromisoformat(budget["deadlineAt"])
+                    return SHA, TREE
+
+                result, _, saved = self.execute(
+                    [observation()], read_ref=ref, clock=clock.stamp,
+                    sleep=None, budget=budget, resume=prior,
+                )
+                self.assertEqual(result["reason"], {
+                    "unavailable": "REF_READER_UNAVAILABLE",
+                    "moved": "REF_CHANGED",
+                    "expired": "TIME_END",
+                }[fault])
+                self.assertEqual(len(calls), 2)
+                self.assertEqual(result["workflows"], prior["workflows"])
+                self.assertEqual(saved[-1], result)
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")
