@@ -338,6 +338,38 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(resumed["budget"]["deadlineAt"], stopped["budget"]["deadlineAt"])
         self.assertEqual(clock.delays, [2, 93])
 
+    def test_host_timer_rejection_preserves_confirmed_hold_and_resume(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        observations, events = [], []
+
+        def limited(timeout):
+            observations.append(timeout)
+            raise RetryAfter(95)
+
+        def rejected(seconds):
+            clock.sleep(2)
+            raise ValueError("host timer rejected the delay")
+
+        stopped, _, saved = self.execute([], observe=limited, clock=clock.stamp,
+                                         sleep=rejected, on_wait=events.append)
+        self.assertEqual((stopped["state"], stopped["reason"]),
+                         ("PENDING_CI", "TIMER_FAILED"))
+        self.assertEqual(datetime.fromisoformat(stopped["nextCheckAt"]),
+                         datetime.fromisoformat(START) + timedelta(seconds=95))
+        self.assertEqual(datetime.fromisoformat(stopped["budget"]["lastObservedAt"]), clock.now)
+        self.assertEqual(stopped["consecutiveObservationFailures"], 0)
+        self.assertEqual(len(observations), 1)
+        self.assertEqual([x["status"] for x in events], ["WAIT_INTENT"])
+        self.assertEqual(saved[-1], stopped)
+
+        resumed, _, _ = self.execute([observation()], clock=clock.stamp,
+                                     sleep=clock.sleep, resume=stopped)
+        self.assertEqual(resumed["state"], "CI_PASS")
+        self.assertEqual(resumed["budget"]["deadlineAt"], stopped["budget"]["deadlineAt"])
+        self.assertEqual(clock.delays, [2, 93])
+
     def test_wait_and_resume_after_verified_success(self):
         result,clock,saved=self.execute([{},observation("queued",None),
                                           observation("in_progress",None),observation()])

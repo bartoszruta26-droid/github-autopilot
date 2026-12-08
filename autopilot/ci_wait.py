@@ -257,8 +257,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     except NotImplementedError:
                         # Callable host stubs need not provide a usable timer.
                         return pending_after_wait_failure("TIMER_UNAVAILABLE")
-                    except OSError:
-                        # Keep the existing hold; a broken timer is not a CI read.
+                    except (OSError, ValueError):
+                        # A timer rejection also preserves the existing hold; it is not a CI read.
                         return pending_after_wait_failure("TIMER_FAILED")
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
