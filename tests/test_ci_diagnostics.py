@@ -346,6 +346,18 @@ class StableRunObservationTests(unittest.TestCase):
                 self.assertEqual(result["workflows"][0]["reason"],
                                  "RUN_CHANGED_DURING_OBSERVATION")
 
+    def test_equivalent_timestamp_renderings_keep_stable_run(self):
+        for same_time in ("2026-12-04T11:00:00+01:00",
+                          "2026-12-04T10:00:00.000000+00:00"):
+            with self.subTest(same_time=same_time):
+                obs = self.observation()
+                obs["runAfter"]["updated_at"] = same_time
+                self.assertTrue(self.aggregate(obs)["allRequiredPassed"])
+        obs = self.observation()
+        obs["runAfter"]["updated_at"] = "2026-12-04T10:00:00.000001Z"
+        self.assertEqual(self.aggregate(obs)["workflows"][0]["reason"],
+                         "RUN_CHANGED_DURING_OBSERVATION")
+
     def test_bad_second_snapshot_rejected(self):
         for after in (None, {}, {"id": True}):
             with self.subTest(after=after), self.assertRaises(ValueError):

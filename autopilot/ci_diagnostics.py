@@ -230,8 +230,16 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                     _sha(snapshot.get("head_sha"))
                     _status(snapshot)
                 fields = ("id", "workflow_id", "head_sha", "run_attempt",
-                          "status", "conclusion", "updated_at")
-                if any(run.get(key) != after.get(key) for key in fields):
+                          "status", "conclusion")
+                fields_changed = any(run.get(key) != after.get(key) for key in fields)
+                # Compare the actual offset-aware instants, not their spelling.
+                # If either timestamp is invalid, report uncertainty unless a
+                # change to another observed run field already proves a race.
+                timestamps = (run.get("updated_at"), after.get("updated_at"))
+                timestamps_valid = all(map(_valid_timestamp, timestamps))
+                time_changed = (timestamps_valid
+                                and _instant(timestamps[0]) != _instant(timestamps[1]))
+                if fields_changed or time_changed:
                     results.append({"workflowId": identity, "headSha": expected_head,
                         "state": "INCOMPLETE", "reason": "RUN_CHANGED_DURING_OBSERVATION",
                         "runId": run["id"], "runAttempt": run["run_attempt"],
@@ -240,8 +248,7 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                 # Equality of two missing or malformed timestamps cannot
                 # establish a stable snapshot. Preserve the legacy contract
                 # only when runAfter was not supplied at all.
-                if not all(_valid_timestamp(snapshot.get("updated_at"))
-                           for snapshot in (run, after)):
+                if not timestamps_valid:
                     results.append({"workflowId": identity, "headSha": expected_head,
                         "state": "INCOMPLETE", "reason": "RUN_SNAPSHOT_TIMESTAMP_UNCONFIRMED",
                         "runId": run["id"], "runAttempt": run["run_attempt"],
