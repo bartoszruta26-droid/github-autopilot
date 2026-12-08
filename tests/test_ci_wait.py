@@ -610,6 +610,48 @@ class WaitTests(unittest.TestCase):
                 self.assertEqual(clock.delays, [])
                 self.assertEqual(events, [])
 
+    def test_unimplemented_observation_adapter_preserves_checkpoint_without_retry(self):
+        for unavailable, calls, advance in (
+            ("first_ref", ["ref"], 2),
+            ("observe", ["ref", "observe"], 2),
+            ("second_ref", ["ref", "observe", "ref"], 2),
+            ("second_ref", ["ref", "observe", "ref"], 60),
+        ):
+            with self.subTest(unavailable=unavailable, advance=advance):
+                clock, actual = Clock(), []
+                budget = start_budget(START, minutes=1)
+
+                def ref(timeout):
+                    actual.append("ref")
+                    if (unavailable == "first_ref"
+                            or unavailable == "second_ref" and actual.count("ref") == 2):
+                        clock.now += timedelta(seconds=advance)
+                        raise NotImplementedError("adapter unavailable")
+                    return SHA, TREE
+
+                def observe(timeout):
+                    actual.append("observe")
+                    if unavailable == "observe":
+                        clock.now += timedelta(seconds=advance)
+                        raise NotImplementedError("adapter unavailable")
+                    return observation()
+
+                result, _, saved = self.execute(
+                    [], read_ref=ref, observe=observe, clock=clock.stamp,
+                    sleep=clock.sleep, budget=budget,
+                )
+                reason = ("TIME_END" if advance == 60 else
+                          "CI_OBSERVER_UNAVAILABLE" if unavailable == "observe" else
+                          "REF_READER_UNAVAILABLE")
+                self.assertEqual((result["state"], result["reason"]), ("PENDING_CI", reason))
+                self.assertEqual(result["consecutiveObservationFailures"], 0)
+                self.assertIsNone(result["nextCheckAt"])
+                self.assertEqual(result["budget"]["deadlineAt"], budget["deadlineAt"])
+                self.assertEqual(datetime.fromisoformat(result["budget"]["lastObservedAt"]), clock.now)
+                self.assertEqual(actual, calls)
+                self.assertEqual(saved[-1], result)
+                self.assertEqual(clock.delays, [])
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")

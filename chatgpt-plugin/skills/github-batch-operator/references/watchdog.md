@@ -96,3 +96,5 @@ If the host wait reporter explicitly reports it is not implemented, checkpoint `
 If the supplied clock callback reports that it is not implemented, checkpoint `PENDING_CI` with `CLOCK_READ_FAILED`. Do not calculate an observation time from stale data or retry CI. Anchor any pending `Retry-After` delay to the first trustworthy clock observation after resumption.
 
 If the executor explicitly does not implement its checkpoint writer, treat that as a checkpoint write failure, not a GitHub observation failure. Do not start a read whose checkpoint was not saved, or continue to wait or poll after an unrecorded rate-limit response. The previous checkpoint is not evidence that the new state was recorded.
+
+If an injected ref or CI reader explicitly reports that it is not implemented, record `PENDING_CI` with `REF_READER_UNAVAILABLE` or `CI_OBSERVER_UNAVAILABLE` while budget remains. Preserve the observed time and original deadline; do not retry an absent capability or accept CI evidence without the final ref read. If the read exhausts the original budget, persist that outcome instead.

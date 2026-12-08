@@ -21,6 +21,17 @@ class CheckpointWriteError(RuntimeError):
     """Persistence failure must never be treated as a provider retry."""
 
 
+class _ObservationAdapterUnavailable(RuntimeError):
+    """An injected ref or CI reader explicitly lacks this capability."""
+
+
+def _read_observation_adapter(callback, timeout, reason):
+    try:
+        return callback(timeout)
+    except NotImplementedError as exc:
+        raise _ObservationAdapterUnavailable(reason) from exc
+
+
 class RetryAfter(Exception):
     """Observed provider rate limit, in whole seconds (not a guessed delay)."""
     def __init__(self, seconds):
@@ -264,13 +275,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             available,why=remaining()
             if not available:
                 return pending(why)
-            snapshot=read_ref(min(30,available))
+            snapshot=_read_observation_adapter(read_ref,min(30,available),"REF_READER_UNAVAILABLE")
             available,why=remaining()
             if not available:
                 return pending(why)
             if snapshot!=(expected_head,expected_tree):
                 return save("STALE","REF_CHANGED","RECONCILE_REF")
-            observations=observe(min(30,available))
+            observations=_read_observation_adapter(observe,min(30,available),"CI_OBSERVER_UNAVAILABLE")
             if not isinstance(observations,dict):
                 raise ValueError("Invalid CI observations")
             # This execution path requires paired snapshots, unlike legacy
@@ -285,7 +296,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             available,why=remaining()
             if not available:
                 return pending(why)
-            snapshot=read_ref(min(30,available))
+            snapshot=_read_observation_adapter(read_ref,min(30,available),"REF_READER_UNAVAILABLE")
             available,why=remaining()
             if not available:
                 return pending(why)
@@ -297,6 +308,11 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             if any(row["state"] in ("UNKNOWN_FAILURE","CODE_FAILURE","INFRA_FAILURE","INTERRUPTED")
                    for row in result["workflows"]):
                 return save("CI_FAIL","REQUIRED_CI_FAILED_OR_INTERRUPTED","INSPECT_LOGS")
+        except _ObservationAdapterUnavailable as exc:
+            # Capability absence is not a transient provider failure. Preserve
+            # the fixed budget and never accept evidence without the final ref.
+            available,why=remaining()
+            return pending(why if not available else str(exc))
         except RetryAfter as exc:
             # Persist the observed delay before obtaining another clock reading.
             # A missing/regressed clock must not erase the provider embargo.
