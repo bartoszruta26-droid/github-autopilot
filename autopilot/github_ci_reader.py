@@ -71,14 +71,18 @@ class GitHubCIReader:
         path="/git/ref/heads/"+quote(self.branch,safe="")
         def head():
             record=get(path)
-            if record.get("ref")!=ref or record.get("object",{}).get("type")!="commit":
+            obj=record.get("object")
+            if record.get("ref")!=ref or not isinstance(obj,dict) or obj.get("type")!="commit":
                 raise ValueError("Unconfirmed branch reference")
-            return _sha(record["object"]["sha"])
+            return _sha(obj.get("sha"))
         first=head()
         commit=get("/git/commits/"+first)
         if commit.get("sha")!=first:
             raise ValueError("Unconfirmed commit object")
-        tree=_sha(commit.get("tree",{}).get("sha"))
+        tree_object=commit.get("tree")
+        if not isinstance(tree_object,dict):
+            raise ValueError("Unconfirmed commit tree")
+        tree=_sha(tree_object.get("sha"))
         if head()!=first:
             raise ValueError("Branch changed during observation")
         return first,tree
@@ -110,10 +114,12 @@ class GitHubCIReader:
             return None
         numbers=set()
         for row in runs:
+            origin=row.get("repository")
+            head_origin=row.get("head_repository")
             if (row.get("workflow_id")!=workflow or row.get("head_sha")!=sha
                     or row.get("head_branch")!=self.branch or row.get("event")!=self.event
-                    or row.get("head_repository",{}).get("full_name")!=self.repo
-                    or row.get("repository",{}).get("full_name")!=self.repo):
+                    or not isinstance(head_origin,dict) or head_origin.get("full_name")!=self.repo
+                    or not isinstance(origin,dict) or origin.get("full_name")!=self.repo):
                 raise ValueError("Workflow outside exact source scope")
             number=_positive(row.get("run_number"))
             _positive(row.get("run_attempt"))

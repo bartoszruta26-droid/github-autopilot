@@ -100,3 +100,38 @@ class ReaderTests(unittest.TestCase):
             return result
         self.reader.get_json = changed
         self.assertEqual(self.reader.observe(REPO, REF, SHA, 10), {})
+
+    def test_ref_without_a_commit_object_uses_controlled_read_error(self):
+        original = self.reader.get_json
+        def incomplete(url, timeout):
+            result = original(url, timeout)
+            if "/git/ref/heads/" in url:
+                result["object"] = None
+            return result
+        self.reader.get_json = incomplete
+        with self.assertRaisesRegex(ValueError, "Unconfirmed branch reference"):
+            self.reader.read_ref(REPO, REF, 10)
+        self.assertFalse(any("/git/commits/" in url for url in self.calls))
+
+    def test_commit_without_tree_uses_controlled_read_error(self):
+        original = self.reader.get_json
+        def incomplete(url, timeout):
+            result = original(url, timeout)
+            if "/git/commits/" in url:
+                result["tree"] = None
+            return result
+        self.reader.get_json = incomplete
+        with self.assertRaisesRegex(ValueError, "Unconfirmed commit tree"):
+            self.reader.read_ref(REPO, REF, 10)
+
+    def test_run_without_repository_metadata_uses_controlled_read_error(self):
+        for key in ("repository", "head_repository"):
+            with self.subTest(key=key):
+                original = self.run[key]
+                self.run[key] = None
+                try:
+                    with self.assertRaisesRegex(ValueError, "Workflow outside exact source scope"):
+                        self.reader.observe(REPO, REF, SHA, 10)
+                    self.assertFalse(any("/attempts/" in url for url in self.calls))
+                finally:
+                    self.run[key] = original
