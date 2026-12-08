@@ -347,6 +347,27 @@ class ObservedReporterTests(unittest.TestCase):
         self.assertIn("reportObservationGap=40s; cause=UNKNOWN; stallUnconfirmed", calls[-1][1])
         self.assertEqual(len(calls), 6)
 
+
+    def test_clock_annotation_cannot_hide_a_valid_maximum_length_report(self):
+        from autopilot.live_clock import ObservedReporter
+        from autopilot.verbose import two_line_message
+
+        def report(status, detail, observed_at):
+            return two_line_message(status, detail, observed_at=observed_at)
+
+        wrapped = ObservedReporter(report)
+        detail = "ż" * 4096
+        wrapped("PLAN", "start", "2026-12-05T10:00:00Z")
+        for now, expected in (("bad clock", "TIME_UNKNOWN"),
+                              ("2026-12-05T09:59:59Z", "2026-12-05T10:59:59+01:00"),
+                              ("2026-12-05T10:01:05Z", "2026-12-05T11:01:05+01:00")):
+            with self.subTest(now=now):
+                header, body = wrapped("WAIT", detail, now).splitlines()
+                self.assertIn(expected, header)
+                self.assertEqual(body, detail)
+        self.assertIn("reportObservationGap=60s", wrapped(
+            "OK", "resumed", "2026-12-05T10:02:05Z"))
+
     def test_explicit_gap_threshold_and_callback_failure_preserved(self):
         from autopilot.live_clock import ObservedReporter
         calls=[]

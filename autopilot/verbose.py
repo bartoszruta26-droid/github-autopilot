@@ -1,7 +1,7 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
 import unicodedata
-from autopilot.live_clock import timestamp, autopilot_marker, display_timestamp
+from autopilot.live_clock import MAX_TELEMETRY_DETAIL, timestamp, autopilot_marker, display_timestamp
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -273,7 +273,7 @@ def two_line_message(status, detail, *, observed_at=None, level=4,
     if (not isinstance(status, str) or status not in _TWO_LINE_STYLES
             or type(level) is not int or not 0 <= level <= 4
             or type(ansi) is not bool or type(ascii_only) is not bool or type(dark_background) is not bool
-            or not isinstance(detail, str) or not detail.strip() or len(detail) > 4096
+            or not isinstance(detail, str) or not detail.strip() or len(detail) > MAX_TELEMETRY_DETAIL
             or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
         raise ValueError("Invalid safe telemetry message")
     channel, color, icon, title = _TWO_LINE_STYLES[status]

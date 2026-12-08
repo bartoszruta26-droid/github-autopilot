@@ -9,6 +9,7 @@ from autopilot.time_budget import _instant, observe_budget, DEFAULT_COMMIT_SECON
 DEFAULT_INTERVAL_MINUTES = 1
 DEFAULT_WAIT_INTERVAL_SECONDS = 10
 DEFAULT_ZONE = "Europe/Warsaw"
+MAX_TELEMETRY_DETAIL = 4096
 
 
 def autopilot_marker(*, ascii_only=False):
@@ -235,23 +236,28 @@ class ObservedReporter:
         self._previous = None
 
     def __call__(self, status, detail, observed_at):
+        annotation = ""
         if observed_at is not None:
             try:
                 current = _instant(observed_at)
             except ValueError:
                 # A malformed report-only observation is not a trusted time.
-                detail += "; reportObservationClock=INVALID"
+                annotation = "; reportObservationClock=INVALID"
                 observed_at = None
             else:
                 if self._previous is not None and current < self._previous:
-                    detail += "; reportObservationClock=REGRESSED_OR_OLDER"
+                    annotation = "; reportObservationClock=REGRESSED_OR_OLDER"
                 else:
                     if self._previous is not None:
                         gap = int((current-self._previous).total_seconds())
                         if gap >= self._gap_seconds:
-                            detail += ("; reportObservationGap=" + str(gap)
+                            annotation = ("; reportObservationGap=" + str(gap)
                                        + "s; cause=UNKNOWN; stallUnconfirmed")
                     self._previous = current
+        # Optional clock context must not invalidate an otherwise valid report.
+        if (annotation and isinstance(detail, str)
+                and len(detail) + len(annotation) <= MAX_TELEMETRY_DETAIL):
+            detail += annotation
         return self._report(status, detail, observed_at)
 
 
