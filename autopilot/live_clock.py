@@ -150,7 +150,12 @@ def wait_diagnostic(*, started_at, last_progress_at, last_observed_at, observed_
               "lastObservedAt": previous.isoformat(), "failureProven": False}
     if observed_at is None:
         return result
-    current = _instant(observed_at)
+    try:
+        current = _instant(observed_at)
+    except ValueError:
+        # Keep the already validated checkpoint; a fresh clock sample
+        # cannot establish a stall or authorize another operation.
+        return {**result, "freshClock": "INVALID"}
     if current < previous:
         return {**result, "phase": "CLOCK_REGRESSED"}
     idle = int((current - progress).total_seconds())
@@ -187,8 +192,6 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
     result = heartbeat_due(started_at=wait_started_at, last_emitted_at=last_emitted_at,
                            last_observed_at=last_observed_at, observed_at=observed_at,
                            interval_seconds=interval_seconds, ascii_only=ascii_only)
-    if result.get("freshClock") == "INVALID":
-        observed_at = None
     diagnostic = wait_diagnostic(started_at=wait_started_at,
                                  last_progress_at=wait_started_at if last_progress_at is None else last_progress_at,
                                  last_observed_at=last_observed_at, observed_at=observed_at,

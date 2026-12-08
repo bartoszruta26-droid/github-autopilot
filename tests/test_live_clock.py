@@ -410,3 +410,30 @@ class HeartbeatFreshObservationTests(unittest.TestCase):
         self.assertEqual(heartbeat_due(**args, observed_at="2026-12-08T10:01:00Z")["state"], "DUE")
         with self.assertRaises(ValueError):
             heartbeat_due(**dict(args, last_observed_at="bad"), observed_at="bad")
+
+
+class DirectWaitDiagnosticFreshObservationTests(unittest.TestCase):
+    def test_bad_fresh_diagnostic_clock_preserves_pending_write_and_watermark(self):
+        from autopilot.live_clock import wait_diagnostic
+        args = {
+            "started_at": "2026-12-08T10:00:00Z",
+            "last_progress_at": "2026-12-08T10:00:10Z",
+            "last_observed_at": "2026-12-08T10:00:20Z",
+            "write_pending": True,
+        }
+        for bad in ("not-a-clock", "2026-12-08T10:01:00", False,
+                    "0001-01-01T00:00:00+01:00"):
+            with self.subTest(bad=bad):
+                row = wait_diagnostic(**args, observed_at=bad)
+                self.assertEqual(row["phase"], "TIME_UNKNOWN")
+                self.assertEqual(row["freshClock"], "INVALID")
+                self.assertEqual(row["nextAction"], "OBSERVE_CLOCK")
+                self.assertIsNone(row["idleSeconds"])
+                self.assertEqual(row["lastObservedAt"], "2026-12-08T10:00:20+00:00")
+                self.assertFalse(row["failureProven"])
+        self.assertNotIn("freshClock", wait_diagnostic(**args, observed_at=None))
+        with self.assertRaises(ValueError):
+            wait_diagnostic(**dict(args, last_progress_at="bad"), observed_at="bad")
+        recovered = wait_diagnostic(**args, observed_at="2026-12-08T10:00:40Z")
+        self.assertEqual(recovered["nextAction"], "RECONCILE_WRITE")
+        self.assertEqual(recovered["idleSeconds"], 30)
