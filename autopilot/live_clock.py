@@ -169,6 +169,15 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
     if (not isinstance(integration, str) or not integration or len(integration) > 64
             or not integration.isascii() or not all(c.isalnum() or c in " _.-" for c in integration)):
         raise ValueError("Invalid safe integration label")
+    # Treat a malformed fresh telemetry sample like a missing clock, without
+    # relaxing validation of saved timestamps, limits or command budgets.
+    invalid_fresh_clock = False
+    if observed_at is not None:
+        try:
+            _instant(observed_at)
+        except ValueError:
+            invalid_fresh_clock = True
+            observed_at = None
     result = heartbeat_due(started_at=wait_started_at, last_emitted_at=last_emitted_at,
                            last_observed_at=last_observed_at, observed_at=observed_at,
                            interval_seconds=interval_seconds, ascii_only=ascii_only)
@@ -178,6 +187,8 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
                                  planned_wait=planned_wait, write_pending=write_pending,
                                  idle_limit_seconds=idle_limit_seconds)
     result["diagnostic"] = diagnostic
+    if invalid_fresh_clock:
+        result["freshClock"] = "INVALID"
     if result["marker"] is not None:
         elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
         marker = result["marker"]

@@ -341,3 +341,29 @@ class ObservedReporterTests(unittest.TestCase):
         for invalid in (False,0,None,1.5):
             with self.assertRaises(ValueError):
                 ObservedReporter(report,gap_seconds=invalid)
+
+
+class WaitFreshObservationTests(unittest.TestCase):
+    def test_bad_fresh_wait_clock_is_unknown_without_erasing_watermark(self):
+        from autopilot.live_clock import wait_heartbeat
+        args = {
+            "wait_started_at": "2026-12-08T09:00:00Z",
+            "last_emitted_at": "2026-12-08T09:00:10Z",
+            "last_observed_at": "2026-12-08T09:00:12Z",
+            "integration": "GitHub",
+        }
+        for bad in ("not-a-clock", "2026-12-08T09:01:00",
+                    True, "0001-01-01T00:00:00+01:00"):
+            with self.subTest(bad=bad):
+                row = wait_heartbeat(**args, observed_at=bad)
+                self.assertEqual(row["state"], "TIME_UNKNOWN")
+                self.assertEqual(row["freshClock"], "INVALID")
+                self.assertIsNone(row["marker"])
+                self.assertEqual(row["lastObservedAt"], "2026-12-08T09:00:12+00:00")
+                self.assertEqual(row["diagnostic"]["nextAction"], "OBSERVE_CLOCK")
+                self.assertFalse(row["diagnostic"]["failureProven"])
+        with self.assertRaises(ValueError):
+            wait_heartbeat(**dict(args, last_observed_at="bad"), observed_at="bad")
+        recovered = wait_heartbeat(**args, observed_at="2026-12-08T09:00:20Z")
+        self.assertEqual(recovered["state"], "DUE")
+        self.assertEqual(recovered["marker"]["observedAt"], "2026-12-08T09:00:20+00:00")
