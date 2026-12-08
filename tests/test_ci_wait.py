@@ -192,6 +192,45 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(resumed["budget"]["deadlineAt"], stopped["budget"]["deadlineAt"])
         self.assertEqual(clock.delays, [95])
 
+    def test_unserializable_wait_event_leaves_the_same_provider_hold(self):
+        from autopilot.ci_wait import RetryAfter
+
+        for phase, elapsed, delays in (
+            ("WAIT_INTENT", 3, []),
+            ("WAITING", 13, [10]),
+            ("WAIT_FINISHED", 28, [10, 10, 5]),
+        ):
+            with self.subTest(phase=phase):
+                clock, observations, events = Clock(), [], []
+
+                def observe(timeout):
+                    observations.append(timeout)
+                    raise RetryAfter(25)
+
+                def reject_event(event):
+                    events.append(event["status"])
+                    if event["status"] == phase:
+                        clock.now += timedelta(seconds=3)
+                        raise ValueError("the report payload could not be serialized")
+
+                stopped, _, saved = self.execute(
+                    [], observe=observe, clock=clock.stamp,
+                    sleep=clock.sleep, on_wait=reject_event,
+                )
+                self.assertEqual((stopped["state"], stopped["reason"]),
+                                 ("PENDING_CI", "WAIT_REPORT_FAILED"))
+                baseline = datetime.fromisoformat(START)
+                self.assertEqual(datetime.fromisoformat(stopped["nextCheckAt"]),
+                                 baseline + timedelta(seconds=25))
+                self.assertEqual(datetime.fromisoformat(stopped["budget"]["lastObservedAt"]),
+                                 baseline + timedelta(seconds=elapsed))
+                self.assertEqual(stopped["checks"], len(observations))
+                self.assertEqual(len(observations), 1)
+                self.assertEqual(stopped["consecutiveObservationFailures"], 0)
+                self.assertEqual(clock.delays, delays)
+                self.assertEqual(events[-1], phase)
+                self.assertEqual(saved[-1], stopped)
+
     def test_unimplemented_wait_reporter_preserves_hold_and_observed_time(self):
         from autopilot.ci_wait import RetryAfter
 

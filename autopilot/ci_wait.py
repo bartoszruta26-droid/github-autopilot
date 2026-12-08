@@ -165,7 +165,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     def report_wait(event):
         try:
             on_wait(event)
-        except (OSError, NotImplementedError):
+        except (OSError, ValueError, NotImplementedError):
+            # A local schema/serialization rejection is not a provider failure.
             return False
         return True
 

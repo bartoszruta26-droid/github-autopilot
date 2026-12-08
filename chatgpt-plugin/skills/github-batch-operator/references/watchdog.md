@@ -91,7 +91,7 @@ If a CI diagnostic has no next check scheduled, keep its observed timestamp and 
 
 If a host supplies a timer callback that declares it is not implemented, checkpoint `PENDING_CI` with `TIMER_UNAVAILABLE` while budget remains. Preserve the observed time and original hold; do not emit a wait-end marker or read CI again early.
 
-If the host wait reporter explicitly reports it is not implemented, checkpoint `PENDING_CI` with `WAIT_REPORT_FAILED` while budget remains. Keep the original hold and a fresh observation of the clock. Do not retry the telemetry callback, simulate a pause, or read CI before the hold expires.
+If the host wait reporter is unavailable or rejects an event as invalid, checkpoint `PENDING_CI` with `WAIT_REPORT_FAILED` while budget remains. Keep the original hold and a fresh observation of the clock. Do not retry the telemetry callback, simulate a pause, or read CI before the hold expires.
 
 If the supplied clock callback reports that it is not implemented, checkpoint `PENDING_CI` with `CLOCK_READ_FAILED`. Do not calculate an observation time from stale data or retry CI. Anchor any pending `Retry-After` delay to the first trustworthy clock observation after resumption.
 
