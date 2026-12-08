@@ -178,6 +178,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             return False
         return True
 
+    # A validated checkpoint can already prove the original window is over.
+    # Do not ask a new clock to confirm it or anchor a delay to stale time.
+    saved_budget=state["budget"]
+    if _instant(saved_budget["lastObservedAt"])>=_instant(saved_budget["deadlineAt"]):
+        return pending("TIME_END")
+
     while True:
         seconds,reason=remaining()
         if state["pendingRetryAfterSeconds"] and reason not in UNTRUSTED_CLOCK:

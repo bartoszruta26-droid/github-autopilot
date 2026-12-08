@@ -102,3 +102,5 @@ If an injected ref or CI reader explicitly reports that it is not implemented, r
 Keep newly observed workflow rows provisional until the closing ref check confirms the same source identity within the original time budget. If that check cannot complete, the ref moved, or the budget expired, retain the previous verified rows, if any; do not write new PASS rows into the checkpoint.
 
 An incomplete head/tree response is invalid evidence, not proof that the ref moved. Preserve `PENDING_CI` and `INVALID_OBSERVATION` within the original budget; record `REF_CHANGED` only for an observed, distinct full identity.
+
+If a validated CI checkpoint already records an observation at or beyond the original deadline, preserve `PENDING_CI / TIME_END` on re-entry. Do not query the clock or provider again, emit a new wait observation, or anchor a saved delay to an old timestamp. Keep the existing observation and checkpoint evidence.

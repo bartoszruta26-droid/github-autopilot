@@ -71,6 +71,45 @@ class WaitTests(unittest.TestCase):
                 self.assertEqual(saved[-1], result)
                 self.assertEqual(clock.delays, [])
 
+    def test_resume_keeps_observed_deadline_when_clock_is_missing_or_regresses(self):
+        clock = Clock()
+        budget = start_budget(START, minutes=1)
+
+        def finish_after_deadline(_timeout):
+            clock.now += timedelta(seconds=62)
+            return observation()
+
+        expired, _, _ = self.execute(
+            [], budget=budget, clock=clock.stamp, observe=finish_after_deadline,
+        )
+        self.assertEqual(expired["reason"], "TIME_END")
+        self.assertEqual(datetime.fromisoformat(expired["budget"]["lastObservedAt"]), clock.now)
+
+        for next_read in (None, START, "unparseable"):
+            with self.subTest(next_read=next_read):
+                clock_calls = []
+                side_effects = []
+
+                def stamp():
+                    clock_calls.append(True)
+                    return next_read
+
+                def operation(*args):
+                    side_effects.append(args)
+                    self.fail("Expired checkpoint cannot start another observation")
+
+                result, _, saved = self.execute(
+                    [], budget=budget, resume=expired, clock=stamp,
+                    observe=operation, read_ref=operation, sleep=operation, on_wait=operation,
+                )
+                self.assertEqual((result["state"], result["reason"]),
+                                 ("PENDING_CI", "TIME_END"))
+                self.assertEqual(result["budget"], expired["budget"])
+                self.assertEqual(result["checks"], expired["checks"])
+                self.assertEqual(result["workflows"], expired["workflows"])
+                self.assertEqual(saved, [result])
+                self.assertFalse(clock_calls or side_effects)
+
     def test_wait_intent_uses_clock_after_persisting_pause(self):
         for write_seconds, expected_delay in ((4, 11), (20, 0)):
             with self.subTest(write_seconds=write_seconds):
