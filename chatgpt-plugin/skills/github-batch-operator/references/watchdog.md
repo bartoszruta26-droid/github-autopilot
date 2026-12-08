@@ -88,3 +88,5 @@ Gdy adapter nie udostępnia zapisu albo odczyt lub wywołanie metody zapisu zgł
 Gdy zdarzenie lokalnego oczekiwania CI nie ma zaobserwowanego czasu, runner zachowuje status i używa `TIME_UNKNOWN` w nagłówku. Zaplanowany `nextCheckAt` pozostaje odrębnym polem w treści; nie zastępuje obserwacji ani nie potwierdza wyniku CI.
 
 If a CI diagnostic has no next check scheduled, keep its observed timestamp and phase, and omit `nextCheckAt` instead of dropping the line or inventing a schedule.
+
+If a host supplies a timer callback that declares it is not implemented, checkpoint `PENDING_CI` with `TIMER_UNAVAILABLE` while budget remains. Preserve the observed time and original hold; do not emit a wait-end marker or read CI again early.

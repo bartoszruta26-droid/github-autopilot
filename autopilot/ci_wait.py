@@ -228,6 +228,9 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     chunk=min(WAIT_HEARTBEAT_SECONDS,delay) if on_wait is not None else delay
                     try:
                         sleep(chunk)
+                    except NotImplementedError:
+                        # Callable host stubs need not provide a usable timer.
+                        return pending_after_wait_failure("TIMER_UNAVAILABLE")
                     except OSError:
                         # Keep the existing hold; a broken timer is not a CI read.
                         return pending_after_wait_failure("TIMER_FAILED")

@@ -700,3 +700,28 @@ class WaitTests(unittest.TestCase):
             observe=observe,max_checks=1)
         self.assertEqual(result["state"],"PENDING_CI")
         self.assertEqual(result["requirements"],[[11,["unit","integration"]]])
+
+    def test_callable_timer_stub_keeps_wait_pending_without_a_second_ci_read(self):
+        clock, observations, events = Clock(), [], []
+
+        def observe(timeout):
+            observations.append(timeout)
+            return {}
+
+        def unavailable(seconds):
+            clock.now += timedelta(seconds=2)
+            raise NotImplementedError("This host has no timer")
+
+        result, _, saved = self.execute(
+            [], observe=observe, clock=clock.stamp, sleep=unavailable,
+            on_wait=events.append,
+        )
+        self.assertEqual((result["state"], result["reason"]),
+                         ("PENDING_CI", "TIMER_UNAVAILABLE"))
+        self.assertEqual(len(observations), 1)
+        self.assertEqual(result["checks"], 1)
+        self.assertEqual([it["status"] for it in events], ["WAIT_INTENT"])
+        self.assertEqual(datetime.fromisoformat(result["nextCheckAt"]),
+                         datetime.fromisoformat(START) + timedelta(seconds=15))
+        self.assertEqual(datetime.fromisoformat(result["budget"]["lastObservedAt"]), clock.now)
+        self.assertEqual(saved[-1], result)
