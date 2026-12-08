@@ -7,6 +7,7 @@ import re
 import time
 from urllib.parse import quote, urlencode
 from autopilot.ci_diagnostics import assemble_job_pages, diagnose_required_workflows
+from autopilot.time_budget import _instant
 
 MAX_PAGES=10
 PAGE_SIZE=100
@@ -126,7 +127,7 @@ class GitHubCIReader:
         _sha(sha)
         get=self._request(timeout)
         observations={}
-        fields=("id","workflow_id","head_sha","run_attempt","status","conclusion","updated_at")
+        fields=("id","workflow_id","head_sha","run_attempt","status","conclusion")
         for workflow in sorted(self.requirements):
             selected=self._latest(get,workflow,sha)
             if selected is None:
@@ -136,7 +137,17 @@ class GitHubCIReader:
             path="/actions/runs/"+str(rid)
             first=get(path)
             def same(a,b):
-                return b is not None and all(a.get(k)==b.get(k) for k in fields)
+                if b is None or any(a.get(k) != b.get(k) for k in fields):
+                    return False
+                before, after = a.get("updated_at"), b.get("updated_at")
+                if before == after:
+                    # An unchanged invalid value is still assessed by the
+                    # downstream diagnostic and never proves CI success.
+                    return True
+                try:
+                    return _instant(before) == _instant(after)
+                except ValueError:
+                    return False
             if not same(selected,first):
                 continue
             # Pending runs need no jobs yet; a stable run pair is still required.

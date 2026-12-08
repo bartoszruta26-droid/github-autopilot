@@ -77,3 +77,26 @@ class ReaderTests(unittest.TestCase):
         self.reader.get_json=excessive
         with self.assertRaises(ValueError):
             self.reader.observe(REPO,REF,SHA,10)
+
+    def test_equivalent_update_timestamp_formats_keep_read_only_evidence(self):
+        original = self.reader.get_json
+        def reformatted(url, timeout):
+            result = original(url, timeout)
+            if urlsplit(url).path.endswith("/runs/123"):
+                result["updated_at"] = "2026-12-05T08:00:00.000000+01:00"
+            return result
+        self.reader.get_json = reformatted
+        obs = self.reader.observe(REPO, REF, SHA, 10)
+        result = diagnose_required_workflows(SHA, requirements={11: ["unit"]}, observations=obs)
+        self.assertTrue(result["allRequiredPassed"])
+        self.assertTrue(any("/attempts/2/jobs?" in x for x in self.calls))
+
+    def test_changed_update_timestamp_does_not_confirm_evidence(self):
+        original = self.reader.get_json
+        def changed(url, timeout):
+            result = original(url, timeout)
+            if urlsplit(url).path.endswith("/runs/123"):
+                result["updated_at"] = "2026-12-05T08:00:00.000001+01:00"
+            return result
+        self.reader.get_json = changed
+        self.assertEqual(self.reader.observe(REPO, REF, SHA, 10), {})
