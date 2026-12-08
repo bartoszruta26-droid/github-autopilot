@@ -172,9 +172,13 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+                except OSError:
+                    # Do not replace the first failure with a cleanup error
+                    # or claim the whole process group was stopped.
+                    termination = "TERMINATION_UNCONFIRMED"
                 try:
                     process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
+                except (OSError, subprocess.TimeoutExpired):
                     termination = "TERMINATION_UNCONFIRMED"
             # Failure telemetry is advisory. Never let a failing observer mask
             # the original error or claim that the worktree effect is absent.

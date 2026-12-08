@@ -168,3 +168,26 @@ class LocalWorkerTests(unittest.TestCase):
                 self.run_child("print('not started')",on_event=observer)
             self.assertIs(exc.exception,original)
         self.assertEqual([e["status"] for e in events],["WAIT_INTENT","ERR"])
+
+    def test_cleanup_io_error_preserves_first_failure_and_reports_uncertainty(self):
+        from unittest.mock import MagicMock, patch
+        for location in ("signal", "wait"):
+            with self.subTest(location=location):
+                process = MagicMock(pid=1234, returncode=None)
+                first = RuntimeError("pipe drain failed")
+                cleanup = OSError("private cleanup detail")
+                if location == "wait":
+                    process.wait.side_effect = cleanup
+                with patch("autopilot.local_worker.subprocess.Popen", return_value=process), \
+                     patch("autopilot.local_worker.os.set_blocking", side_effect=first), \
+                     patch("autopilot.local_worker.os.killpg",
+                           side_effect=cleanup if location == "signal" else None):
+                    with self.assertRaisesRegex(RuntimeError, "termination unconfirmed") as error:
+                        self.run_child("print('synthetic')")
+                self.assertIs(error.exception.__cause__, first)
+                process.wait.assert_called_once_with(timeout=2)
+                self.assertEqual([row["status"] for row in self.events], ["WAIT_INTENT", "ERR"])
+                row = self.events[-1]
+                self.assertEqual(row["processState"], "TERMINATION_UNCONFIRMED")
+                self.assertTrue(row["recoveryRequired"])
+                self.assertNotIn("private cleanup detail", repr(row))
