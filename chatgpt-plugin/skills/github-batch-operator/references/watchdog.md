@@ -104,3 +104,5 @@ Keep newly observed workflow rows provisional until the closing ref check confir
 An incomplete head/tree response is invalid evidence, not proof that the ref moved. Preserve `PENDING_CI` and `INVALID_OBSERVATION` within the original budget; record `REF_CHANGED` only for an observed, distinct full identity.
 
 If a validated CI checkpoint already records an observation at or beyond the original deadline, preserve `PENDING_CI / TIME_END` on re-entry. Do not query the clock or provider again, emit a new wait observation, or anchor a saved delay to an old timestamp. Keep the existing observation and checkpoint evidence.
+
+Jeżeli `ObservedReporter` otrzyma niepoprawny znacznik czasu wyłącznie do prezentacji, przekazuje zdarzenie z `TIME_UNKNOWN` i oznaczeniem `reportObservationClock=INVALID`, bez ujawniania surowej wartości. Nie przesuwa poprzedniej wiarygodnej obserwacji. Nie dotyczy to walidacji zegara budżetu, a błąd samego odbiorcy raportu nadal jest przekazywany wyżej.

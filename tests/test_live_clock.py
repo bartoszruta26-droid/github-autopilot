@@ -309,6 +309,24 @@ class ObservedReporterTests(unittest.TestCase):
         self.assertNotIn("reportObservationGap",events[4][1])
         self.assertEqual(events[3][2],"2026-12-05T10:01:05Z")
 
+    def test_bad_report_clock_emits_unknown_without_erasing_watermark(self):
+        from autopilot.live_clock import ObservedReporter, display_timestamp, timestamp
+        calls = []
+        def report(status, detail, observed_at):
+            calls.append((status, detail, display_timestamp(timestamp(observed_at))))
+            return "forwarded"
+        wrapped = ObservedReporter(report)
+        wrapped("PLAN", "start", "2026-12-05T10:00:00Z")
+        for value in ("not-a-time", "2026-12-05T10:00:15", False,
+                      "0001-01-01T00:00:01+23:00"):
+            with self.subTest(value=value):
+                self.assertEqual(wrapped("WAIT", "poll still pending", value), "forwarded")
+                self.assertEqual(calls[-1], (
+                    "WAIT", "poll still pending; reportObservationClock=INVALID", "TIME_UNKNOWN"))
+        wrapped("OK", "resumed", "2026-12-05T10:00:40Z")
+        self.assertIn("reportObservationGap=40s; cause=UNKNOWN; stallUnconfirmed", calls[-1][1])
+        self.assertEqual(len(calls), 6)
+
     def test_explicit_gap_threshold_and_callback_failure_preserved(self):
         from autopilot.live_clock import ObservedReporter
         calls=[]

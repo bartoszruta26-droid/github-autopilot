@@ -204,8 +204,8 @@ class ObservedReporter:
     """Annotate actual gaps between report observations, without a timer.
 
     The timestamps are event observations, not proof of delivery, model
-    reasoning, semantic progress or a stalled transport. Missing or older
-    observations do not erase the last trustworthy watermark.
+    reasoning, semantic progress or a stalled transport. Missing, invalid or
+    older observations do not erase the last trustworthy watermark.
     """
     def __init__(self, report, *, gap_seconds=30):
         if not callable(report) or type(gap_seconds) is not int or gap_seconds < 1:
@@ -216,16 +216,22 @@ class ObservedReporter:
 
     def __call__(self, status, detail, observed_at):
         if observed_at is not None:
-            current = _instant(observed_at)
-            if self._previous is not None and current < self._previous:
-                detail += "; reportObservationClock=REGRESSED_OR_OLDER"
+            try:
+                current = _instant(observed_at)
+            except ValueError:
+                # A malformed report-only observation is not a trusted time.
+                detail += "; reportObservationClock=INVALID"
+                observed_at = None
             else:
-                if self._previous is not None:
-                    gap = int((current-self._previous).total_seconds())
-                    if gap >= self._gap_seconds:
-                        detail += ("; reportObservationGap=" + str(gap)
-                                   + "s; cause=UNKNOWN; stallUnconfirmed")
-                self._previous = current
+                if self._previous is not None and current < self._previous:
+                    detail += "; reportObservationClock=REGRESSED_OR_OLDER"
+                else:
+                    if self._previous is not None:
+                        gap = int((current-self._previous).total_seconds())
+                        if gap >= self._gap_seconds:
+                            detail += ("; reportObservationGap=" + str(gap)
+                                       + "s; cause=UNKNOWN; stallUnconfirmed")
+                    self._previous = current
         return self._report(status, detail, observed_at)
 
 
