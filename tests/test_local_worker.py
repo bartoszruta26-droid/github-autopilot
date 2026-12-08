@@ -23,6 +23,32 @@ class LocalWorkerTests(unittest.TestCase):
         self.assertTrue(any(e["status"]=="WAIT" for e in self.events))
         self.assertTrue(all("input" not in repr(e) for e in self.events))
 
+    def test_input_snapshot_is_encoded_once_at_the_exact_byte_limit(self):
+        class CountedPrompt(str):
+            encodings = 0
+
+            def encode(self, *args, **kwargs):
+                self.encodings += 1
+                return super().encode(*args, **kwargs)
+
+        prompt = CountedPrompt("ą" * 524288)
+        result = self.run_child(
+            "import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())",
+            prompt=prompt,
+        )
+        import hashlib
+        self.assertEqual(result.strip(), hashlib.sha256(str(prompt).encode("utf-8")).hexdigest())
+        self.assertEqual(prompt.encodings, 1)
+        self.assertEqual(self.events[-1]["status"], "WAIT_END")
+
+    def test_input_byte_limit_rejects_one_extra_byte_before_launch(self):
+        from unittest.mock import patch
+        with patch("autopilot.local_worker.subprocess.Popen") as launch:
+            with self.assertRaisesRegex(ValueError, "Invalid bounded executor input"):
+                self.run_child("print('synthetic')", prompt="ą" * 524288 + "a")
+            launch.assert_not_called()
+        self.assertEqual(self.events, [])
+
     def test_deadline_and_failure_never_claim_wait_end(self):
         with self.assertRaises(TimeoutError):
             self.run_child("import time; time.sleep(5)",timeout_seconds=1)

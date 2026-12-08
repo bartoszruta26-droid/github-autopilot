@@ -61,7 +61,10 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
             or any(not isinstance(x, str) or "\x00" in x for x in command)
             or not Path(command[0]).is_absolute()):
         raise ValueError("Expected explicit absolute executor command")
-    if not isinstance(prompt, str) or len(prompt.encode("utf-8")) > _MAX_OUTPUT:
+    if not isinstance(prompt, str):
+        raise ValueError("Invalid bounded executor input")
+    prompt_bytes = prompt.encode("utf-8")
+    if len(prompt_bytes) > _MAX_OUTPUT:
         raise ValueError("Invalid bounded executor input")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= DEFAULT_COMMIT_SECONDS:
         raise ValueError("Invalid local worker timeout")
@@ -86,7 +89,9 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
             raise
 
     with tempfile.TemporaryFile() as stdin:
-        stdin.write(prompt.encode("utf-8"))
+        # Pass the same validated UTF-8 bytes to the child without re-encoding.
+        stdin.write(prompt_bytes)
+        del prompt_bytes
         stdin.seek(0)
         emit("WAIT_INTENT",time.monotonic())
         # Admission can expire during the observer call, before any launch.
