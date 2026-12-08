@@ -544,6 +544,47 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
         self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
 
+    def test_unimplemented_clock_preserves_provider_hold_without_early_retry(self):
+        from autopilot.ci_wait import RetryAfter
+
+        clock = Clock()
+        clock_available = True
+        reads = []
+
+        def stamp():
+            if not clock_available:
+                raise NotImplementedError("host does not supply a clock")
+            return clock.stamp()
+
+        def limited(_timeout):
+            nonlocal clock_available
+            clock_available = False
+            reads.append(clock.now)
+            raise RetryAfter(35)
+
+        paused, _, saved = self.execute([], clock=stamp, sleep=clock.sleep, observe=limited)
+        self.assertEqual((paused["state"], paused["reason"]),
+                         ("PENDING_CI", "CLOCK_READ_FAILED"))
+        self.assertEqual(paused["pendingRetryAfterSeconds"], 35)
+        self.assertIsNone(paused["nextCheckAt"])
+        self.assertEqual(paused["checks"], len(reads))
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], paused)
+
+        clock_available = True
+        clock.now += timedelta(seconds=2)
+
+        def final(_timeout):
+            reads.append(clock.now)
+            return observation()
+
+        done, _, _ = self.execute([], clock=stamp, sleep=clock.sleep, observe=final, resume=paused)
+        self.assertEqual((done["state"], done["checks"]), ("CI_PASS", 2))
+        self.assertEqual(done["budget"]["deadlineAt"], paused["budget"]["deadlineAt"])
+        self.assertEqual(clock.delays, [35])
+        self.assertEqual(reads[1] - reads[0], timedelta(seconds=37))
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")

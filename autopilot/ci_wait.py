@@ -115,7 +115,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     def remaining():
         try:
             observed_at=clock()
-        except OSError:
+        except (OSError, NotImplementedError):
             # A clock adapter failure is not a failed GitHub observation.
             # Keep the existing budget and delays until a trustworthy reading.
             return 0,"CLOCK_READ_FAILED"
