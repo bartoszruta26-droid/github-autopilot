@@ -59,6 +59,16 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         raise ValueError("Expected explicit ASCII preference")
     if type(interval_minutes) is not int or not 1 <= interval_minutes <= 5:
         raise ValueError("Expected marker interval of 1–5 whole minutes")
+    invalid_clock = False
+    current = None
+    if observed_at is not None:
+        try:
+            current = _instant(observed_at)
+        except ValueError:
+            # Treat only the fresh observation as unavailable; saved state
+            # and marker order must still pass their strict validation.
+            invalid_clock = True
+            observed_at = None
     observation = observe_budget(budget, observed_at)
     state = observation["state"]
     start = _instant(budget["startedAt"])
@@ -68,9 +78,10 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
     result = {"state": state, "budget": observation["budget"],
               "lastMarkerAt": None if last_marker_at is None else last.isoformat(),
               "marker": None}
+    if invalid_clock:
+        result["freshClock"] = "INVALID"
     if state not in ("RUNNING", "DRAIN"):
         return result
-    current = _instant(observed_at)
     if (current-last).total_seconds() < interval_minutes*60:
         return result
     stamp = timestamp(observed_at, zone=zone)

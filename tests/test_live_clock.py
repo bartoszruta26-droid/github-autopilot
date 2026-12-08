@@ -31,6 +31,26 @@ class LiveClockTests(unittest.TestCase):
             r=time_marker(first["budget"],now,last_marker_at=first["lastMarkerAt"])
             self.assertEqual(r["state"],state)
             self.assertIsNone(r["marker"])
+    def test_invalid_fresh_marker_clock_preserves_budget_and_marker_watermarks(self):
+        first = time_marker(self.budget, "2026-12-03T11:01:00Z")
+        args = {"last_marker_at": first["lastMarkerAt"]}
+        for bad in ("not-a-clock", "2026-12-03T11:03:00", False,
+                    "0001-01-01T00:00:00+01:00"):
+            with self.subTest(bad=bad):
+                row = time_marker(first["budget"], bad, **args)
+                self.assertEqual(row["state"], "OBSERVE_CLOCK")
+                self.assertEqual(row["freshClock"], "INVALID")
+                self.assertIsNone(row["marker"])
+                self.assertEqual(row["budget"], first["budget"])
+                self.assertEqual(row["lastMarkerAt"], first["lastMarkerAt"])
+        with self.assertRaises(ValueError):
+            time_marker({**first["budget"], "lastObservedAt": "bad"}, "bad", **args)
+        with self.assertRaises(ValueError):
+            time_marker(first["budget"], "bad", last_marker_at="2026-12-03T11:02:00Z")
+        recovered = time_marker(first["budget"], "2026-12-03T11:03:00Z", **args)
+        self.assertEqual(recovered["marker"]["observedAt"], "2026-12-03T11:03:00+00:00")
+        self.assertEqual(recovered["budget"]["deadlineAt"], first["budget"]["deadlineAt"])
+
     def test_valid_intervals_and_marker_bounds(self):
         for interval in (True,0,6,2.5):
             with self.assertRaises(ValueError): time_marker(self.budget,None,interval_minutes=interval)
