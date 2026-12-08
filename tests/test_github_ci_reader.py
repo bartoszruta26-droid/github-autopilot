@@ -135,3 +135,39 @@ class ReaderTests(unittest.TestCase):
                     self.assertFalse(any("/attempts/" in url for url in self.calls))
                 finally:
                     self.run[key] = original
+
+    def _multipage_job_inventory(self, *, changed_total=False):
+        original = self.reader.get_json
+
+        def paginated(url, timeout):
+            request = urlsplit(url)
+            if not request.path.endswith("/runs/123/attempts/2/jobs"):
+                return original(url, timeout)
+            self.calls.append(url)
+            query = parse_qs(request.query)
+            self.assertEqual(query["per_page"], ["100"])
+            if query["page"] == ["1"]:
+                jobs = [dict(self.job, id=1000 + i, name=f"matrix-{i}")
+                        for i in range(100)]
+                return {"total_count": 101, "jobs": jobs}
+            self.assertEqual(query["page"], ["2"])
+            if changed_total:
+                return {"total_count": 102, "jobs": [
+                    dict(self.job), dict(self.job, id=2000, name="matrix-extra")]}
+            return {"total_count": 101, "jobs": [dict(self.job)]}
+
+        self.reader.get_json = paginated
+
+    def test_required_job_on_second_page_is_verified(self):
+        self._multipage_job_inventory()
+        observations = self.reader.observe(REPO, REF, SHA, 10)
+        result = diagnose_required_workflows(
+            SHA, requirements={11: ["unit"]}, observations=observations)
+        self.assertTrue(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["requiredJobIds"], [222])
+        self.assertEqual([x["page"] for x in observations[11]["jobPages"]], [1, 2])
+
+    def test_changed_job_count_between_pages_is_not_verified(self):
+        self._multipage_job_inventory(changed_total=True)
+        with self.assertRaisesRegex(ValueError, "CI inventory changed"):
+            self.reader.observe(REPO, REF, SHA, 10)
