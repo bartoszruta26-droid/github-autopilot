@@ -94,3 +94,5 @@ If a host supplies a timer callback that declares it is not implemented, checkpo
 If the host wait reporter explicitly reports it is not implemented, checkpoint `PENDING_CI` with `WAIT_REPORT_FAILED` while budget remains. Keep the original hold and a fresh observation of the clock. Do not retry the telemetry callback, simulate a pause, or read CI before the hold expires.
 
 If the supplied clock callback reports that it is not implemented, checkpoint `PENDING_CI` with `CLOCK_READ_FAILED`. Do not calculate an observation time from stale data or retry CI. Anchor any pending `Retry-After` delay to the first trustworthy clock observation after resumption.
+
+If the executor explicitly does not implement its checkpoint writer, treat that as a checkpoint write failure, not a GitHub observation failure. Do not start a read whose checkpoint was not saved, or continue to wait or poll after an unrecorded rate-limit response. The previous checkpoint is not evidence that the new state was recorded.

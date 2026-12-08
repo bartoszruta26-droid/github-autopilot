@@ -108,7 +108,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
         try:
             persist(deepcopy(state))
-        except (OSError,ValueError) as exc:
+        except (OSError, ValueError, NotImplementedError) as exc:
             raise CheckpointWriteError('Unable to persist CI observation') from exc
         return deepcopy(state)
 

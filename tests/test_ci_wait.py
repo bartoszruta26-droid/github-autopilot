@@ -585,6 +585,31 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(clock.delays, [35])
         self.assertEqual(reads[1] - reads[0], timedelta(seconds=37))
 
+    def test_unimplemented_checkpoint_writer_stops_before_an_unrecorded_read_or_pause(self):
+        from autopilot.ci_wait import CheckpointWriteError, RetryAfter
+
+        for fail_at in ("OBSERVATION_PENDING", "RETRY_AFTER_CLOCK_PENDING"):
+            with self.subTest(fail_at=fail_at):
+                clock, events, calls, saves = Clock(), [], [], []
+
+                def persist(state):
+                    if state["reason"] == fail_at:
+                        raise NotImplementedError("executor has no durable writer")
+                    saves.append(state)
+
+                def limited(_timeout):
+                    calls.append(clock.now)
+                    raise RetryAfter(35)
+
+                with self.assertRaises(CheckpointWriteError) as failure:
+                    self.execute([], clock=clock.stamp, observe=limited,
+                                 sleep=clock.sleep, persist=persist, on_wait=events.append)
+                self.assertIsInstance(failure.exception.__cause__, NotImplementedError)
+                self.assertEqual(len(calls), int(fail_at == "RETRY_AFTER_CLOCK_PENDING"))
+                self.assertEqual(len(saves), len(calls))
+                self.assertEqual(clock.delays, [])
+                self.assertEqual(events, [])
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")
