@@ -154,7 +154,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     def report_wait(event):
         try:
             on_wait(event)
-        except OSError:
+        except (OSError, NotImplementedError):
             return False
         return True
 

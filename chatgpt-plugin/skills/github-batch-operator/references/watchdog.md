@@ -90,3 +90,5 @@ Gdy zdarzenie lokalnego oczekiwania CI nie ma zaobserwowanego czasu, runner zach
 If a CI diagnostic has no next check scheduled, keep its observed timestamp and phase, and omit `nextCheckAt` instead of dropping the line or inventing a schedule.
 
 If a host supplies a timer callback that declares it is not implemented, checkpoint `PENDING_CI` with `TIMER_UNAVAILABLE` while budget remains. Preserve the observed time and original hold; do not emit a wait-end marker or read CI again early.
+
+If the host wait reporter explicitly reports it is not implemented, checkpoint `PENDING_CI` with `WAIT_REPORT_FAILED` while budget remains. Keep the original hold and a fresh observation of the clock. Do not retry the telemetry callback, simulate a pause, or read CI before the hold expires.

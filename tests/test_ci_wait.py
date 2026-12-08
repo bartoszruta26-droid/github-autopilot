@@ -192,6 +192,40 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(resumed["budget"]["deadlineAt"], stopped["budget"]["deadlineAt"])
         self.assertEqual(clock.delays, [95])
 
+    def test_unimplemented_wait_reporter_preserves_hold_and_observed_time(self):
+        from autopilot.ci_wait import RetryAfter
+
+        for elapsed, reason in ((3, "WAIT_REPORT_FAILED"), (60, "TIME_END")):
+            with self.subTest(elapsed=elapsed):
+                clock, observations, events = Clock(), [], []
+                budget = start_budget(START, minutes=1)
+
+                def limited(timeout):
+                    observations.append(timeout)
+                    raise RetryAfter(35)
+
+                def unavailable(event):
+                    events.append(event)
+                    clock.now += timedelta(seconds=elapsed)
+                    raise NotImplementedError("host does not expose wait telemetry")
+
+                stopped, _, saved = self.execute(
+                    [], observe=limited, clock=clock.stamp, sleep=clock.sleep,
+                    on_wait=unavailable, budget=budget,
+                )
+                self.assertEqual((stopped["state"], stopped["reason"]),
+                                 ("PENDING_CI", reason))
+                self.assertEqual(stopped["budget"]["deadlineAt"], budget["deadlineAt"])
+                self.assertEqual(datetime.fromisoformat(stopped["budget"]["lastObservedAt"]), clock.now)
+                self.assertEqual(datetime.fromisoformat(stopped["nextCheckAt"]),
+                                 datetime.fromisoformat(START) + timedelta(seconds=35))
+                self.assertEqual([event["status"] for event in events], ["WAIT_INTENT"])
+                self.assertEqual(stopped["checks"], len(observations))
+                self.assertEqual(len(observations), 1)
+                self.assertEqual(stopped["consecutiveObservationFailures"], 0)
+                self.assertEqual(clock.delays, [])
+                self.assertEqual(saved[-1], stopped)
+
     def test_timer_transport_failure_preserves_next_check_and_provider_hold(self):
         from autopilot.ci_wait import RetryAfter
 
