@@ -98,7 +98,11 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
         return {**result,"state":"DISABLED"}
     if observed_at is None:
         return {**result,"state":"TIME_UNKNOWN"}
-    now = _instant(observed_at)
+    try:
+        now = _instant(observed_at)
+    except ValueError:
+        # A bad fresh sample is not a warrant to erase saved time evidence.
+        return {**result, "state": "TIME_UNKNOWN", "freshClock": "INVALID"}
     if now < previous:
         return {**result,"state":"CLOCK_REGRESSED"}
     gap = (now-last).total_seconds()
@@ -169,26 +173,17 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
     if (not isinstance(integration, str) or not integration or len(integration) > 64
             or not integration.isascii() or not all(c.isalnum() or c in " _.-" for c in integration)):
         raise ValueError("Invalid safe integration label")
-    # Treat a malformed fresh telemetry sample like a missing clock, without
-    # relaxing validation of saved timestamps, limits or command budgets.
-    invalid_fresh_clock = False
-    if observed_at is not None:
-        try:
-            _instant(observed_at)
-        except ValueError:
-            invalid_fresh_clock = True
-            observed_at = None
     result = heartbeat_due(started_at=wait_started_at, last_emitted_at=last_emitted_at,
                            last_observed_at=last_observed_at, observed_at=observed_at,
                            interval_seconds=interval_seconds, ascii_only=ascii_only)
+    if result.get("freshClock") == "INVALID":
+        observed_at = None
     diagnostic = wait_diagnostic(started_at=wait_started_at,
                                  last_progress_at=wait_started_at if last_progress_at is None else last_progress_at,
                                  last_observed_at=last_observed_at, observed_at=observed_at,
                                  planned_wait=planned_wait, write_pending=write_pending,
                                  idle_limit_seconds=idle_limit_seconds)
     result["diagnostic"] = diagnostic
-    if invalid_fresh_clock:
-        result["freshClock"] = "INVALID"
     if result["marker"] is not None:
         elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
         marker = result["marker"]

@@ -107,7 +107,7 @@ If a validated CI checkpoint already records an observation at or beyond the ori
 
 Jeżeli `ObservedReporter` otrzyma niepoprawny znacznik czasu wyłącznie do prezentacji, przekazuje zdarzenie z `TIME_UNKNOWN` i oznaczeniem `reportObservationClock=INVALID`, bez ujawniania surowej wartości. Nie przesuwa poprzedniej wiarygodnej obserwacji. Nie dotyczy to walidacji zegara budżetu, a błąd samego odbiorcy raportu nadal jest przekazywany wyżej.
 
-A malformed fresh clock sample supplied to the cooperative wait heartbeat yields
+A malformed fresh clock sample supplied to the cooperative run or wait heartbeat yields
 `TIME_UNKNOWN` and `freshClock=INVALID`, with no heartbeat marker or confirmed
 failure. The previous trusted observation is retained; saved timestamps and the
 command budget remain subject to their own strict validation.

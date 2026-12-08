@@ -367,3 +367,26 @@ class WaitFreshObservationTests(unittest.TestCase):
         recovered = wait_heartbeat(**args, observed_at="2026-12-08T09:00:20Z")
         self.assertEqual(recovered["state"], "DUE")
         self.assertEqual(recovered["marker"]["observedAt"], "2026-12-08T09:00:20+00:00")
+
+
+class HeartbeatFreshObservationTests(unittest.TestCase):
+    def test_bad_fresh_heartbeat_clock_retains_last_observed_time(self):
+        from autopilot.live_clock import heartbeat_due
+        args = {
+            "started_at": "2026-12-08T10:00:00Z",
+            "last_emitted_at": None,
+            "last_observed_at": "2026-12-08T10:00:29Z",
+        }
+        for bad in ("not-a-clock", "2026-12-08T10:01:00", False,
+                    "0001-01-01T00:00:00+01:00"):
+            with self.subTest(bad=bad):
+                row = heartbeat_due(**args, observed_at=bad)
+                self.assertEqual(row["state"], "TIME_UNKNOWN")
+                self.assertEqual(row["freshClock"], "INVALID")
+                self.assertIsNone(row["marker"])
+                self.assertIsNone(row["gapSeconds"])
+                self.assertEqual(row["lastObservedAt"], "2026-12-08T10:00:29+00:00")
+        self.assertNotIn("freshClock", heartbeat_due(**args, observed_at=None))
+        self.assertEqual(heartbeat_due(**args, observed_at="2026-12-08T10:01:00Z")["state"], "DUE")
+        with self.assertRaises(ValueError):
+            heartbeat_due(**dict(args, last_observed_at="bad"), observed_at="bad")
