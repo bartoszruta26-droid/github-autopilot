@@ -100,3 +100,5 @@ If the executor explicitly does not implement its checkpoint writer, treat that 
 If an injected ref or CI reader explicitly reports that it is not implemented, record `PENDING_CI` with `REF_READER_UNAVAILABLE` or `CI_OBSERVER_UNAVAILABLE` while budget remains. Preserve the observed time and original deadline; do not retry an absent capability or accept CI evidence without the final ref read. If the read exhausts the original budget, persist that outcome instead.
 
 Keep newly observed workflow rows provisional until the closing ref check confirms the same source identity within the original time budget. If that check cannot complete, the ref moved, or the budget expired, retain the previous verified rows, if any; do not write new PASS rows into the checkpoint.
+
+An incomplete head/tree response is invalid evidence, not proof that the ref moved. Preserve `PENDING_CI` and `INVALID_OBSERVATION` within the original budget; record `REF_CHANGED` only for an observed, distinct full identity.

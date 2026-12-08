@@ -728,6 +728,39 @@ class WaitTests(unittest.TestCase):
                 self.assertEqual(result["workflows"], prior["workflows"])
                 self.assertEqual(saved[-1], result)
 
+    def test_incomplete_ref_snapshot_is_not_evidence_of_a_moved_branch(self):
+        for invalid in (None, (SHA, None), ("a" * 7, TREE)):
+            for final_read in (False, True):
+                with self.subTest(invalid=invalid, final_read=final_read):
+                    clock, ref_calls, observation_calls = Clock(), [], []
+
+                    def read_ref(timeout):
+                        ref_calls.append(timeout)
+                        if final_read and len(ref_calls) == 1:
+                            return SHA, TREE
+                        clock.now += timedelta(seconds=2)
+                        return invalid
+
+                    def observe(timeout):
+                        observation_calls.append(timeout)
+                        return observation()
+
+                    stopped, _, saved = self.execute(
+                        [], observe=observe, read_ref=read_ref,
+                        clock=clock.stamp, sleep=clock.sleep,
+                    )
+                    self.assertEqual((stopped["state"], stopped["reason"]),
+                                     ("PENDING_CI", "INVALID_OBSERVATION"))
+                    self.assertEqual(stopped["nextAction"], "RECHECK_CI")
+                    self.assertEqual(stopped["workflows"], [])
+                    self.assertEqual(len(ref_calls), 2 if final_read else 1)
+                    self.assertEqual(len(observation_calls), int(final_read))
+                    self.assertEqual(stopped["checks"], 1)
+                    self.assertEqual(clock.delays, [])
+                    self.assertEqual(datetime.fromisoformat(stopped["budget"]["lastObservedAt"]),
+                                     datetime.fromisoformat(START) + timedelta(seconds=2))
+                    self.assertEqual(saved[-1], stopped)
+
     def test_invalid_remote_evidence_retains_checkpoint(self):
         result,_,saved=self.execute([{"unknown":{}}])
         self.assertEqual(result["state"],"PENDING_CI")

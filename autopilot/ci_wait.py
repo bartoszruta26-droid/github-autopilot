@@ -162,6 +162,14 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         available, why = remaining()
         return pending(failure if available else why)
 
+    def read_snapshot(timeout):
+        snapshot = _read_observation_adapter(read_ref, timeout, "REF_READER_UNAVAILABLE")
+        if (not isinstance(snapshot, tuple) or len(snapshot) != 2
+                or any(not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{40}", sha)
+                       for sha in snapshot)):
+            raise ValueError("Incomplete or invalid source identity observation")
+        return snapshot
+
     def report_wait(event):
         try:
             on_wait(event)
@@ -276,7 +284,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             available,why=remaining()
             if not available:
                 return pending(why)
-            snapshot=_read_observation_adapter(read_ref,min(30,available),"REF_READER_UNAVAILABLE")
+            snapshot=read_snapshot(min(30,available))
             available,why=remaining()
             if not available:
                 return pending(why)
@@ -296,7 +304,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             available,why=remaining()
             if not available:
                 return pending(why)
-            snapshot=_read_observation_adapter(read_ref,min(30,available),"REF_READER_UNAVAILABLE")
+            snapshot=read_snapshot(min(30,available))
             available,why=remaining()
             if not available:
                 return pending(why)
