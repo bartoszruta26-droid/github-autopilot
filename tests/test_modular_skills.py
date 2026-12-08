@@ -151,6 +151,24 @@ class ModularSkillTests(unittest.TestCase):
                                "do 12 merytorycznych commitów na zadanie"):
                     self.assertIn(marker, content)
 
+    def test_lean_discovery_and_canonical_duplicate_budget(self):
+        primary = (SKILLS / "github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        refs = SKILLS / "github-batch-operator/references"
+        contract = (refs / "host-execution-contract.md").read_text(encoding="utf-8")
+        for content in (primary, contract, *((refs / name).read_text(encoding="utf-8")
+                for name in ("dynamic-discovery.md", "integrations.md", "initialization.md"))):
+            self.assertIn("LEAN-HOST-DISCOVERY-V1", content)
+        self.assertNotIn("Przy każdym starcie wykonaj references/dynamic-discovery.md: pełny odczyt", primary)
+        self.assertIn("pełny katalog tylko przy jawnym audycie", contract)
+        self.assertIn("Świeże HEAD, uprawnienia, CI, checkpoint", contract)
+        self.assertIn("po każdym commicie", primary.casefold())
+        self.assertIn("PAUSE-HEARTBEAT-10-V1", primary)
+        self.assertIn("TWO-LINE-TELEMETRY-V1", primary)
+        duplicates = set(primary.splitlines()) & set(contract.splitlines())
+        self.assertFalse(any(len(line) > 500 and line.startswith((
+            "DEFAULT-PROFILE-V2:", "TWO-LINE-TELEMETRY-V1:", "PAUSE-HEARTBEAT-10-V1:"))
+            for line in duplicates))
+
     def test_host_contract_does_not_require_engine_copy_in_target(self):
         contract = (SKILLS / "github-batch-operator/references/host-execution-contract.md").read_text(encoding="utf-8")
         self.assertIn("PORTABLE-REPO-BOOTSTRAP-V1", contract)
