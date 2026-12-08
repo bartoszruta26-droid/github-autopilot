@@ -171,3 +171,38 @@ class ReaderTests(unittest.TestCase):
         self._multipage_job_inventory(changed_total=True)
         with self.assertRaisesRegex(ValueError, "CI inventory changed"):
             self.reader.observe(REPO, REF, SHA, 10)
+
+    def test_incomplete_run_details_do_not_confirm_ci(self):
+        original = self.reader.get_json
+        for field in ("run_number", "head_branch", "event", "repository", "head_repository"):
+            for detail_to_change in (1, 2):
+                with self.subTest(field=field, detail=detail_to_change):
+                    details = 0
+
+                    def incomplete(url, timeout):
+                        nonlocal details
+                        result = original(url, timeout)
+                        if urlsplit(url).path.endswith("/runs/123"):
+                            details += 1
+                            if details == detail_to_change:
+                                del result[field]
+                        return result
+
+                    self.reader.get_json = incomplete
+                    self.assertEqual(self.reader.observe(REPO, REF, SHA, 10), {})
+
+    def test_details_may_include_additional_repo_metadata(self):
+        original = self.reader.get_json
+
+        def enriched(url, timeout):
+            result = original(url, timeout)
+            if urlsplit(url).path.endswith("/runs/123"):
+                result["repository"] = dict(result["repository"], id=101)
+                result["head_repository"] = dict(result["head_repository"], private=True)
+            return result
+
+        self.reader.get_json = enriched
+        obs = self.reader.observe(REPO, REF, SHA, 10)
+        result = diagnose_required_workflows(
+            SHA, requirements={11: ["unit"]}, observations=obs)
+        self.assertTrue(result["allRequiredPassed"])
