@@ -31,3 +31,24 @@ class BudgetParseCostTests(unittest.TestCase):
         ):
             with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
                 clock.observe_budget(budget, None, reserve_seconds=reserve)
+
+    def test_resume_parses_saved_budget_once_and_preserves_receipt_gate(self):
+        for observed, receipt, state, parsed in (
+            (None, None, "OBSERVE_CLOCK", 3),
+            ("2026-12-08T22:00:10Z", None, "RUNNING", 4),
+            ("2026-12-08T23:00:59+01:00", "2026-12-08T23:00:00+01:00", "RUNNING", 5),
+            ("2026-12-08T22:01:00Z", "2026-12-08T22:00:00Z", "TIME_END", 5),
+        ):
+            with self.subTest(state=state, receipt=receipt), patch.object(clock, "_instant", wraps=clock._instant) as read:
+                result = clock.command_budget(observed, saved_budget=self.budget, command_started_at=receipt)
+                self.assertEqual(result["state"], state)
+                self.assertEqual(result["startSource"], "SAVED")
+                self.assertEqual(result["budget"]["deadlineAt"], self.budget["deadlineAt"])
+                self.assertEqual(read.call_count, parsed)
+        with self.assertRaisesRegex(ValueError, "identity disagrees"):
+            clock.command_budget(None, saved_budget=self.budget, command_started_at="2026-12-08T21:59:59Z")
+
+    def test_resume_validates_saved_budget_before_competing_override(self):
+        invalid = {**self.budget, "startedAt": "TIME_UNKNOWN"}
+        with self.assertRaisesRegex(ValueError, "offset-aware"):
+            clock.command_budget(None, saved_budget=invalid, minutes=1)
