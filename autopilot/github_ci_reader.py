@@ -110,9 +110,9 @@ class GitHubCIReader:
         path="/actions/workflows/"+str(workflow)+"/runs"
         _,runs=self._pages(get,path,"workflow_runs",
             {"head_sha":sha,"branch":self.branch,"event":self.event})
-        if not runs:
-            return None
         numbers=set()
+        latest=None
+        latest_number=0
         for row in runs:
             origin=row.get("repository")
             head_origin=row.get("head_repository")
@@ -127,7 +127,9 @@ class GitHubCIReader:
             if number in numbers:
                 raise ValueError("Ambiguous workflow run number")
             numbers.add(number)
-        return max(runs,key=lambda r:r["run_number"])
+            if number>latest_number:
+                latest,latest_number=row,number
+        return latest
 
     def observe(self,repo,ref,sha,timeout):
         self._scope(repo,ref)

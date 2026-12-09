@@ -57,6 +57,37 @@ class ReaderTests(unittest.TestCase):
                     reader.observe(REPO, REF, SHA, 10)
                 self.assertEqual(len(paths), 1)
 
+    def test_unsorted_inventory_checks_all_rows_before_reading_latest_run(self):
+        older={**self.run, "id":122, "run_number":6}
+        newest={**self.run, "id":124, "run_number":8, "run_attempt":1}
+        rows=[newest, self.run, older]
+
+        def get(url, timeout):
+            self.calls.append(url)
+            path=urlsplit(url).path
+            if path.endswith("/workflows/11/runs"):
+                return {"total_count":len(rows), "workflow_runs":[dict(row) for row in rows]}
+            if path.endswith("/runs/124/attempts/1/jobs"):
+                return {"total_count":1, "jobs":[{**self.job, "run_id":124, "run_attempt":1}]}
+            if path.endswith("/runs/124"):
+                return dict(newest)
+            raise AssertionError(path)
+
+        self.reader.get_json=get
+        obs=self.reader.observe(REPO,REF,SHA,10)
+        self.assertEqual(obs[11]["run"]["id"],124)
+        self.assertTrue(diagnose_required_workflows(
+            SHA,requirements={11:["unit"]},observations=obs
+        )["allRequiredPassed"])
+        for last, message in (({**older,"run_number":8}, "Ambiguous workflow run number"),
+                              ({**older,"workflow_id":12}, "exact source scope")):
+            with self.subTest(message=message):
+                rows[-1]=last
+                self.calls.clear()
+                with self.assertRaisesRegex(ValueError,message):
+                    self.reader.observe(REPO,REF,SHA,10)
+                self.assertEqual(len(self.calls),1)
+
     def test_exact_ref_and_attempt(self):
         self.assertEqual(self.reader.read_ref(REPO,REF,10),(SHA,TREE))
         obs=self.reader.observe(REPO,REF,SHA,10)
