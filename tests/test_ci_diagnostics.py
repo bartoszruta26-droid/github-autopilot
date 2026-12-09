@@ -479,3 +479,22 @@ class CodeRepairBudgetTests(unittest.TestCase):
         self.assertEqual(plan_repair({"state":"PASS"},retries=3)["action"],"VERIFY_ACCEPTANCE")
         self.assertEqual(plan_repair({"state":"UNKNOWN_FAILURE"},retries=3)["action"],"INSPECT")
         self.assertEqual(plan_repair(failed(),authorized=False,retries=3)["action"],"BLOCKED")
+
+
+class OptionalJobEvidenceTests(unittest.TestCase):
+    def test_completed_optional_jobs_leave_only_required_identities_in_requested_order(self):
+        rows = [job("lint", id=401), job("unit", id=402)]
+        rows += [job("matrix-" + str(i), id=500 + i) for i in range(250)]
+        result = diagnose_ci(SHA, run(), rows, required_jobs=["unit", "lint"])
+        self.assertEqual(result["state"], "PASS")
+        self.assertEqual(result["requiredJobIds"], [402, 401])
+
+    def test_optional_job_provenance_and_terminal_evidence_remain_required(self):
+        cases = [
+            (job("extra", id=202, status="queued", conclusion=None), "INCONSISTENT_JOB_OBSERVATIONS"),
+            (job("extra", id=202, run_id=99), "JOB_PROVENANCE_UNCONFIRMED"),
+        ]
+        for row, reason in cases:
+            with self.subTest(reason=reason):
+                result = diagnose_ci(SHA, run(), [job(), row], required_jobs=["unit"])
+                self.assertEqual((result["state"], result["reason"]), ("INCOMPLETE", reason))
