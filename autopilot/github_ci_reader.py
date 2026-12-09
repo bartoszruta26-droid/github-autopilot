@@ -25,6 +25,17 @@ def _positive(value):
     return value
 
 
+def _snapshot_run(run):
+    # A transport may reuse a response object; do not let a later read
+    # change the earlier identity or timestamp used to confirm evidence.
+    record=dict(run)
+    for key in ("repository", "head_repository"):
+        identity=record.get(key)
+        if isinstance(identity,dict):
+            record[key]=dict(identity)
+    return record
+
+
 class GitHubCIReader:
     def __init__(self, *, repo, ref, requirements, event, get_json, max_pages=MAX_PAGES):
         if (not isinstance(repo,str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo)
@@ -129,7 +140,7 @@ class GitHubCIReader:
             numbers.add(number)
             if number>latest_number:
                 latest,latest_number=row,number
-        return latest
+        return None if latest is None else _snapshot_run(latest)
 
     def observe(self,repo,ref,sha,timeout):
         self._scope(repo,ref)
@@ -145,7 +156,7 @@ class GitHubCIReader:
             rid=_positive(selected.get("id"))
             attempt=_positive(selected.get("run_attempt"))
             path="/actions/runs/"+str(rid)
-            first=get(path)
+            first=_snapshot_run(get(path))
             def same_identity(a,b):
                 if b is None or any(
                     type(a.get(k)) is not type(b.get(k)) or a.get(k) != b.get(k)
@@ -182,7 +193,7 @@ class GitHubCIReader:
             pages=[]
             if first.get("status")=="completed":
                 pages,_=self._pages(get,path+"/attempts/"+str(attempt)+"/jobs","jobs",{})
-            after=get(path)
+            after=_snapshot_run(get(path))
             latest=self._latest(get,workflow,sha)
             if not same_identity(first,after) or not same(after,latest):
                 continue

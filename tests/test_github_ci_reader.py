@@ -153,6 +153,32 @@ class ReaderTests(unittest.TestCase):
         self.reader.get_json = changed
         self.assertEqual(self.reader.observe(REPO, REF, SHA, 10), {})
 
+    def test_reused_transport_run_object_cannot_rewrite_prior_evidence(self):
+        original = self.reader.get_json
+        detail_reads = 0
+
+        def reused(url, timeout):
+            nonlocal detail_reads
+            path = urlsplit(url).path
+            if path.endswith("/workflows/11/runs"):
+                return {"total_count": 1, "workflow_runs": [self.run]}
+            if path.endswith("/runs/123"):
+                detail_reads += 1
+                if detail_reads == 2:
+                    self.run["updated_at"] = "2026-12-05T07:01:00Z"
+                return self.run
+            return original(url, timeout)
+
+        self.reader.get_json = reused
+        obs = self.reader.observe(REPO, REF, SHA, 10)
+        self.assertEqual(detail_reads, 2)
+        self.assertEqual(obs[11]["run"]["updated_at"], "2026-12-05T07:00:00Z")
+        self.assertEqual(obs[11]["runAfter"]["updated_at"], "2026-12-05T07:01:00Z")
+        result = diagnose_required_workflows(SHA, requirements={11: ["unit"]}, observations=obs)
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["state"], "INCOMPLETE")
+        self.assertEqual(result["workflows"][0]["reason"], "RUN_CHANGED_DURING_OBSERVATION")
+
     def test_ref_without_a_commit_object_uses_controlled_read_error(self):
         original = self.reader.get_json
         def incomplete(url, timeout):
