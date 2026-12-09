@@ -30,6 +30,17 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(self.diagnose(run(),[job(conclusion="skipped")])["state"],"INCOMPLETE")
     def test_duplicate_job_name_is_ambiguous(self):
         self.assertEqual(self.diagnose(run(),[job(),job(id=202)])["state"],"INCOMPLETE")
+    def test_required_name_repeated_three_times_stays_ambiguous(self):
+        observations = [job(id=201), job(id=202), job(id=203)]
+        verdict = self.diagnose(run(), observations)
+        self.assertEqual(verdict["reason"], "REQUIRED_JOB_MISSING_OR_AMBIGUOUS")
+        self.assertEqual(verdict["requiredJobIds"], [])
+
+    def test_ambiguity_does_not_skip_later_provenance(self):
+        observations = [job(), job(id=202), job("other", id=203, head_sha=OLD)]
+        self.assertEqual(self.diagnose(run(), observations)["reason"],
+                         "JOB_PROVENANCE_UNCONFIRMED")
+
     def test_incomplete_listing_not_pass(self):
         self.assertEqual(self.diagnose(run(),[job()],jobs_complete=False)["state"],"INCOMPLETE")
     def test_failure_not_assumed_regression(self):

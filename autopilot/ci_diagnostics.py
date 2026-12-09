@@ -99,7 +99,11 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
         # Provenance and terminal state still apply to every observation.
         # Only required identities and conclusions need to be retained.
         if name in required_names:
-            required_by_name.setdefault(name, []).append((jid, jc))
+            # A second occurrence makes the name ambiguous permanently.
+            # Do not keep accumulating job details for that name.
+            required_by_name[name] = (
+                None if name in required_by_name else (jid, jc)
+            )
     if outcome in {"cancelled", "timed_out", "stale"}:
         return finish("INTERRUPTED", "RUN_INTERRUPTED")
     if not jobs_complete:
@@ -115,9 +119,9 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
         if failure_cause == "INFRASTRUCTURE":
             return finish("INFRA_FAILURE", "OBSERVED_STARTUP_INFRASTRUCTURE_FAILURE")
         return finish("UNKNOWN_FAILURE", "STARTUP_FAILED_BEFORE_JOBS")
-    if any(len(required_by_name.get(name, ())) != 1 for name in required_jobs):
+    required = [required_by_name.get(name) for name in required_jobs]
+    if any(row is None for row in required):
         return finish("INCOMPLETE", "REQUIRED_JOB_MISSING_OR_AMBIGUOUS")
-    required = [required_by_name[name][0] for name in required_jobs]
     result["requiredJobIds"] = [row[0] for row in required]
     if outcome == "success":
         if all(jc == "success" for _, jc in required):
