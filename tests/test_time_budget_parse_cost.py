@@ -52,3 +52,31 @@ class BudgetParseCostTests(unittest.TestCase):
         invalid = {**self.budget, "startedAt": "TIME_UNKNOWN"}
         with self.assertRaisesRegex(ValueError, "offset-aware"):
             clock.command_budget(None, saved_budget=invalid, minutes=1)
+
+    def test_fresh_budget_parses_only_distinct_observations(self):
+        for observed, receipt, until, source, state, parsed in (
+            ("2026-12-08T22:00:00Z", None, None, "FIRST_OBSERVATION", "RUNNING", 1),
+            ("2026-12-08T23:00:00+01:00", None, "2026-12-08T22:01:00Z",
+             "FIRST_OBSERVATION", "RUNNING", 2),
+            (None, "2026-12-08T22:00:00Z", None, "COMMAND_RECEIPT", "OBSERVE_CLOCK", 1),
+            ("2026-12-08T22:00:59Z", "2026-12-08T22:00:00Z", "2026-12-08T22:01:00Z",
+             "COMMAND_RECEIPT", "RUNNING", 3),
+            ("2026-12-08T22:01:00Z", "2026-12-08T22:00:00Z", "2026-12-08T22:01:00Z",
+             "COMMAND_RECEIPT", "TIME_END", 3),
+            ("2026-12-08T21:59:59Z", "2026-12-08T22:00:00Z", None,
+             "COMMAND_RECEIPT", "CLOCK_REGRESSED", 2),
+        ):
+            with self.subTest(state=state, source=source, until=until), patch.object(
+                clock, "_instant", wraps=clock._instant
+            ) as read:
+                result = clock.command_budget(observed, command_started_at=receipt, until=until)
+                self.assertEqual(result["state"], state)
+                self.assertEqual(result["startSource"], source)
+                self.assertEqual(result["budget"]["startedAt"], "2026-12-08T22:00:00+00:00")
+                self.assertEqual(read.call_count, parsed)
+            self.assertTrue(clock.validate_budget(result["budget"]))
+
+    def test_fresh_budget_still_rejects_nonpositive_or_overlong_intervals(self):
+        for deadline in ("2026-12-08T22:00:00Z", "2026-12-09T22:00:00.000001Z"):
+            with self.subTest(deadline=deadline), self.assertRaisesRegex(ValueError, "Invalid budget interval"):
+                clock.command_budget("2026-12-08T22:00:00Z", until=deadline)

@@ -23,6 +23,10 @@ def _validated_budget_instants(budget):
         raise ValueError("Invalid saved time budget")
     start, deadline, last = (_instant(budget[k]) for k in
                              ("startedAt", "deadlineAt", "lastObservedAt"))
+    return _validate_interval(start, deadline, last)
+
+
+def _validate_interval(start, deadline, last):
     if not 0 < (deadline - start).total_seconds() <= MAX_SECONDS or last < start:
         raise ValueError("Invalid budget interval or last observation")
     return start, deadline, last
@@ -40,7 +44,11 @@ def _validate_minutes(minutes):
 
 def start_budget(observed_at, *, minutes=None, until=None):
     """Start only on a fresh observed clock; duration and deadline are exclusive."""
-    start = _instant(observed_at)
+    budget, _ = _start_budget_from_instant(_instant(observed_at), minutes=minutes, until=until)
+    return budget
+
+
+def _start_budget_from_instant(start, *, minutes, until):
     if (minutes is None) == (until is None):
         raise ValueError("Specify exactly one time bound")
     if minutes is not None:
@@ -53,8 +61,7 @@ def start_budget(observed_at, *, minutes=None, until=None):
         deadline = _instant(until)
     budget = {"startedAt": start.isoformat(), "deadlineAt": deadline.isoformat(),
               "lastObservedAt": start.isoformat()}
-    validate_budget(budget)
-    return budget
+    return budget, _validate_interval(start, deadline, start)
 
 
 def observe_budget(budget, observed_at, *, reserve_seconds=0):
@@ -129,9 +136,16 @@ def command_budget(observed_at, *, command_started_at=None, saved_budget=None,
         return {"state": "OBSERVE_CLOCK", "budget": None, "startSource": None,
                 "elapsedSeconds": None, "remainingSeconds": None, "overrunSeconds": None}
     source = "COMMAND_RECEIPT" if command_started_at is not None else "FIRST_OBSERVATION"
-    budget = start_budget(start, minutes=(DEFAULT_COMMAND_MINUTES if minutes is None and until is None else minutes),
-                          until=until)
-    return {**observe_budget(budget, observed_at), "startSource": source}
+    instant = _instant(start)
+    budget, instants = _start_budget_from_instant(
+        instant, minutes=(DEFAULT_COMMAND_MINUTES if minutes is None and until is None else minutes),
+        until=until,
+    )
+    if command_started_at is None:
+        current = instant  # The first available observation is already parsed.
+    else:
+        current = None if observed_at is None else _instant(observed_at)
+    return {**_budget_observation_from_instants(budget, instants, current), "startSource": source}
 
 
 def commit_admission(budget, observed_at, *, estimated_seconds=None,
