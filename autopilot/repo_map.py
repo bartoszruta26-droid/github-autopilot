@@ -12,6 +12,15 @@ SECRET_NAMES = frozenset({"credentials.json", "secrets.json", "id_rsa", "id_ed25
 SECRET_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"})
 
 
+def _in_scope(path, prefixes):
+    """Match the whole path or one of its directory ancestors."""
+    while path:
+        if path in prefixes:
+            return True
+        path = path.rpartition("/")[0]
+    return False
+
+
 def _excluded(path):
     parts = path.casefold().split("/")
     return any(
@@ -42,6 +51,7 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         raise ValueError("Invalid path scope")
     for prefix in scope:
         immutable_read_key(repo, head, prefix)
+    prefixes = frozenset(scope)
     terms = set(term.strip().casefold() for term in focus)
     seen, candidates, non_tree_paths = set(), [], set()
     excluded = non_regular = outside = 0
@@ -58,7 +68,7 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
             non_regular += 1
             continue
-        if scope and not any(path == prefix or path.startswith(prefix + "/") for prefix in scope):
+        if prefixes and not _in_scope(path, prefixes):
             outside += 1
             continue
         if _excluded(path):
