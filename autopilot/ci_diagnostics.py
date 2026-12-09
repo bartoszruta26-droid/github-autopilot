@@ -24,14 +24,6 @@ def _identity(value):
             and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
 
 
-def _valid_timestamp(value):
-    try:
-        _instant(value)
-    except ValueError:
-        return False
-    return True
-
-
 def _positive(value):
     if type(value) is not int or value < 1:
         raise ValueError("Expected positive identity")
@@ -235,10 +227,17 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                 # Compare the actual offset-aware instants, not their spelling.
                 # If either timestamp is invalid, report uncertainty unless a
                 # change to another observed run field already proves a race.
-                timestamps = (run.get("updated_at"), after.get("updated_at"))
-                timestamps_valid = all(map(_valid_timestamp, timestamps))
-                time_changed = (timestamps_valid
-                                and _instant(timestamps[0]) != _instant(timestamps[1]))
+                timestamps_valid = False
+                time_changed = False
+                if not fields_changed:
+                    try:
+                        before = _instant(run.get("updated_at"))
+                        after_time = _instant(after.get("updated_at"))
+                    except ValueError:
+                        pass
+                    else:
+                        timestamps_valid = True
+                        time_changed = before != after_time
                 if fields_changed or time_changed:
                     results.append({"workflowId": identity, "headSha": expected_head,
                         "state": "INCOMPLETE", "reason": "RUN_CHANGED_DURING_OBSERVATION",

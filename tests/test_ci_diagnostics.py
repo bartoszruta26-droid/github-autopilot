@@ -358,6 +358,25 @@ class StableRunObservationTests(unittest.TestCase):
         self.assertEqual(self.aggregate(obs)["workflows"][0]["reason"],
                          "RUN_CHANGED_DURING_OBSERVATION")
 
+    def test_stable_pair_parses_each_timestamp_once(self):
+        from unittest.mock import patch
+        from autopilot.time_budget import _instant
+        obs = self.observation()
+        obs["runAfter"]["updated_at"] = "2026-12-04T11:00:00+01:00"
+        with patch("autopilot.ci_diagnostics._instant", wraps=_instant) as parse:
+            self.assertTrue(self.aggregate(obs)["allRequiredPassed"])
+        self.assertEqual(parse.call_count, 2)
+
+    def test_confirmed_run_change_needs_no_timestamp_parsing(self):
+        from unittest.mock import patch
+        obs = self.observation()
+        obs["runAfter"]["run_attempt"] = 2
+        with patch("autopilot.ci_diagnostics._instant") as parse:
+            result = self.aggregate(obs)
+        parse.assert_not_called()
+        self.assertEqual(result["workflows"][0]["reason"],
+                         "RUN_CHANGED_DURING_OBSERVATION")
+
     def test_bad_second_snapshot_rejected(self):
         for after in (None, {}, {"id": True}):
             with self.subTest(after=after), self.assertRaises(ValueError):
