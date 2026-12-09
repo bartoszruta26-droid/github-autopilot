@@ -177,6 +177,18 @@ class GitHubCIReader:
                             return False
                 return True
 
+            # A workflow can expose the same instant with different offsets in
+            # list and detail reads. Reuse only validated values from this pair
+            # of inventory/detail comparisons, never across observations.
+            parsed_updates = {}
+
+            def update_instant(value):
+                if not isinstance(value, str):
+                    raise ValueError("Invalid GitHub update timestamp")
+                if value not in parsed_updates:
+                    parsed_updates[value] = _instant(value)
+                return parsed_updates[value]
+
             def same(a,b):
                 if not same_identity(a,b) or any(
                     type(a.get(k)) is not type(b.get(k)) or a.get(k) != b.get(k)
@@ -189,7 +201,7 @@ class GitHubCIReader:
                     # downstream diagnostic and never proves CI success.
                     return True
                 try:
-                    return _instant(before) == _instant(after)
+                    return update_instant(before) == update_instant(after)
                 except ValueError:
                     return False
             if not same(selected,first):

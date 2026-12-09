@@ -189,7 +189,11 @@ class ReaderTests(unittest.TestCase):
                 result["updated_at"] = "2026-12-05T08:00:00.000000+01:00"
             return result
         self.reader.get_json = reformatted
-        obs = self.reader.observe(REPO, REF, SHA, 10)
+        with patch.object(reader_module, "_instant", wraps=reader_module._instant) as parse:
+            obs = self.reader.observe(REPO, REF, SHA, 10)
+        self.assertEqual(parse.call_count, 2)
+        self.assertCountEqual([call.args[0] for call in parse.call_args_list],
+                              ["2026-12-05T07:00:00Z", "2026-12-05T08:00:00.000000+01:00"])
         result = diagnose_required_workflows(SHA, requirements={11: ["unit"]}, observations=obs)
         self.assertTrue(result["allRequiredPassed"])
         self.assertTrue(any("/attempts/2/jobs?" in x for x in self.calls))
