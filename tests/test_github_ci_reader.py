@@ -179,6 +179,30 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(result["workflows"][0]["state"], "INCOMPLETE")
         self.assertEqual(result["workflows"][0]["reason"], "RUN_CHANGED_DURING_OBSERVATION")
 
+    def test_job_status_remains_the_value_observed_in_its_page(self):
+        original = self.reader.get_json
+        detail_reads = 0
+        self.job["conclusion"] = "failure"
+
+        def reused_job(url, timeout):
+            nonlocal detail_reads
+            path = urlsplit(url).path
+            if path.endswith("/runs/123/attempts/2/jobs"):
+                return {"total_count": 1, "jobs": [self.job]}
+            if path.endswith("/runs/123"):
+                detail_reads += 1
+                if detail_reads == 2:
+                    self.job["conclusion"] = "success"
+            return original(url, timeout)
+
+        self.reader.get_json = reused_job
+        obs = self.reader.observe(REPO, REF, SHA, 10)
+        self.assertEqual(detail_reads, 2)
+        self.assertEqual(obs[11]["jobPages"][0]["jobs"][0]["conclusion"], "failure")
+        result = diagnose_required_workflows(SHA, requirements={11: ["unit"]}, observations=obs)
+        self.assertFalse(result["allRequiredPassed"])
+        self.assertEqual(result["workflows"][0]["reason"], "REQUIRED_JOB_NOT_SUCCESSFUL")
+
     def test_ref_without_a_commit_object_uses_controlled_read_error(self):
         original = self.reader.get_json
         def incomplete(url, timeout):

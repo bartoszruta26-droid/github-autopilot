@@ -109,6 +109,9 @@ class GitHubCIReader:
                 raise ValueError("Incomplete CI inventory page")
             if pages and total!=pages[0]["total_count"]:
                 raise ValueError("CI inventory changed")
+            if key=="jobs":
+                # Keep the observed job state separate from later transport reads.
+                rows=[dict(row) if isinstance(row,dict) else row for row in rows]
             pages.append({"page":page,"total_count":total,"jobs":rows})
             if page*PAGE_SIZE>=total:
                 break
