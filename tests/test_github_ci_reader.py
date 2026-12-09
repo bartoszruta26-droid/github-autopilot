@@ -88,6 +88,42 @@ class ReaderTests(unittest.TestCase):
                     self.reader.observe(REPO,REF,SHA,10)
                 self.assertEqual(len(self.calls),1)
 
+    def test_workflow_inventory_snapshots_reused_rows_between_pages(self):
+        shared = dict(self.run)
+        shared["repository"] = dict(self.run["repository"])
+        shared["head_repository"] = dict(self.run["head_repository"])
+        shared_list = []
+        shared_page = {"total_count": 101, "workflow_runs": shared_list}
+        newest = {**self.run, "run_number": 101}
+        pages_read = []
+
+        def get(url, timeout):
+            req = urlsplit(url)
+            if req.path.endswith("/workflows/11/runs"):
+                page = parse_qs(req.query)["page"][0]
+                pages_read.append(page)
+                shared_list.clear()
+                if page == "1":
+                    shared.update(id=123, run_number=101)
+                    shared_list.extend({**self.run, "id": 1000 + n, "run_number": n}
+                                       for n in range(1, 100))
+                    shared_list.append(shared)
+                else:
+                    shared.update(id=2000, run_number=100)
+                    shared_list.append(shared)
+                return shared_page
+            if req.path.endswith("/runs/123"):
+                return dict(newest)
+            return self.get(url, timeout)
+
+        self.reader.get_json = get
+        observations = self.reader.observe(REPO, REF, SHA, 10)
+        self.assertEqual(pages_read, ["1", "2", "1", "2"])
+        self.assertEqual(observations[11]["run"]["id"], 123)
+        self.assertTrue(diagnose_required_workflows(
+            SHA, requirements={11: ["unit"]}, observations=observations
+        )["allRequiredPassed"])
+
     def test_exact_ref_and_attempt(self):
         self.assertEqual(self.reader.read_ref(REPO,REF,10),(SHA,TREE))
         obs=self.reader.observe(REPO,REF,SHA,10)
