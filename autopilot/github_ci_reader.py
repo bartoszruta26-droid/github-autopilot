@@ -116,7 +116,8 @@ class GitHubCIReader:
         for row in runs:
             origin=row.get("repository")
             head_origin=row.get("head_repository")
-            if (row.get("workflow_id")!=workflow or row.get("head_sha")!=sha
+            if (type(row.get("workflow_id")) is not int or row["workflow_id"]!=workflow
+                    or row.get("head_sha")!=sha
                     or row.get("head_branch")!=self.branch or row.get("event")!=self.event
                     or not isinstance(head_origin,dict) or head_origin.get("full_name")!=self.repo
                     or not isinstance(origin,dict) or origin.get("full_name")!=self.repo):

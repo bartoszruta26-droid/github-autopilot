@@ -36,6 +36,27 @@ class ReaderTests(unittest.TestCase):
         if path.endswith("/runs/123"):
             return dict(self.run)
         raise AssertionError(url)
+
+    def test_inventory_workflow_identifier_must_be_an_integer(self):
+        for workflow, wrong in ((11, 11.0), (1, True), (11, "11")):
+            with self.subTest(workflow=workflow, wrong=wrong):
+                paths = []
+
+                def source(url, timeout):
+                    path = urlsplit(url).path
+                    paths.append(path)
+                    if path.endswith(f"/workflows/{workflow}/runs"):
+                        return {"total_count": 1, "workflow_runs": [
+                            {**self.run, "workflow_id": wrong}
+                        ]}
+                    raise AssertionError(f"Unexpected follow-up read: {path}")
+
+                reader = GitHubCIReader(repo=REPO, ref=REF, requirements={workflow: ["unit"]},
+                                        event="push", get_json=source)
+                with self.assertRaisesRegex(ValueError, "exact source scope"):
+                    reader.observe(REPO, REF, SHA, 10)
+                self.assertEqual(len(paths), 1)
+
     def test_exact_ref_and_attempt(self):
         self.assertEqual(self.reader.read_ref(REPO,REF,10),(SHA,TREE))
         obs=self.reader.observe(REPO,REF,SHA,10)
