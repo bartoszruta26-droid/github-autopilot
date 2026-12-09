@@ -80,3 +80,14 @@ class BudgetParseCostTests(unittest.TestCase):
         for deadline in ("2026-12-08T22:00:00Z", "2026-12-09T22:00:00.000001Z"):
             with self.subTest(deadline=deadline), self.assertRaisesRegex(ValueError, "Invalid budget interval"):
                 clock.command_budget("2026-12-08T22:00:00Z", until=deadline)
+
+    def test_new_provider_hold_does_not_reparse_its_own_serialization(self):
+        for delay, expected in ((0, "22:00:00"), (60, "22:01:00")):
+            with self.subTest(delay=delay), patch.object(clock, "_instant", wraps=clock._instant) as read:
+                hold = clock.make_retry_after("2026-12-08T23:00:00+01:00", delay, "synthetic-hold")
+                self.assertEqual(hold["notBefore"], f"2026-12-08T{expected}+00:00")
+                self.assertEqual(read.call_count, 1)
+            self.assertTrue(clock.validate_retry_after(hold))
+        for evidence in ("", "line\nbreak", "_" * 257, None):
+            with self.subTest(evidence=evidence), self.assertRaisesRegex(ValueError, "evidence identity"):
+                clock.make_retry_after("2026-12-08T22:00:00Z", 5, evidence)

@@ -171,7 +171,10 @@ def _validated_retry_instants(hold):
     if not isinstance(hold, dict) or set(hold) != {"observedAt", "notBefore", "evidenceId"}:
         raise ValueError("Invalid persisted Retry-After observation")
     start, end = (_instant(hold[k]) for k in ("observedAt", "notBefore"))
-    evidence = hold["evidenceId"]
+    return _validate_retry_interval(start, end, hold["evidenceId"])
+
+
+def _validate_retry_interval(start, end, evidence):
     if (end < start or not isinstance(evidence, str) or not evidence.strip()
             or len(evidence) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in evidence)):
         raise ValueError("Invalid Retry-After interval or evidence identity")
@@ -223,7 +226,6 @@ def make_retry_after(observed_at, delay_seconds, evidence_id):
         end = start + timedelta(seconds=delay_seconds)
     except OverflowError as exc:
         raise ValueError("Unrepresentable Retry-After deadline; do not retry") from exc
-    hold = {"observedAt": start.isoformat(), "notBefore": end.isoformat(),
+    _validate_retry_interval(start, end, evidence_id)
+    return {"observedAt": start.isoformat(), "notBefore": end.isoformat(),
             "evidenceId": evidence_id}
-    validate_retry_after(hold)
-    return hold
