@@ -236,8 +236,14 @@ def diagnose_required_workflows(expected_head, *, requirements, observations):
                 time_changed = False
                 if not fields_changed:
                     try:
-                        before = _instant(run.get("updated_at"))
-                        after_time = _instant(after.get("updated_at"))
+                        before_value = run.get("updated_at")
+                        after_value = after.get("updated_at")
+                        before = _instant(before_value)
+                        # Identical plain API strings need only one parse,
+                        # but equality does not bypass validation of either value.
+                        after_time = (before if type(before_value) is str
+                                      and type(after_value) is str and before_value == after_value
+                                      else _instant(after_value))
                     except ValueError:
                         pass
                     else:

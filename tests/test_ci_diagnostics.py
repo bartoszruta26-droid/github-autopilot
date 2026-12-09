@@ -367,6 +367,14 @@ class StableRunObservationTests(unittest.TestCase):
             self.assertTrue(self.aggregate(obs)["allRequiredPassed"])
         self.assertEqual(parse.call_count, 2)
 
+    def test_equal_valid_timestamp_strings_are_parsed_once(self):
+        from unittest.mock import patch
+        from autopilot.time_budget import _instant
+        obs = self.observation()
+        with patch("autopilot.ci_diagnostics._instant", wraps=_instant) as parse:
+            self.assertTrue(self.aggregate(obs)["allRequiredPassed"])
+        parse.assert_called_once_with(obs["run"]["updated_at"])
+
     def test_confirmed_run_change_needs_no_timestamp_parsing(self):
         from unittest.mock import patch
         obs = self.observation()
