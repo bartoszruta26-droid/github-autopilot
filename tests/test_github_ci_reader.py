@@ -39,6 +39,25 @@ class ReaderTests(unittest.TestCase):
             return dict(self.run)
         raise AssertionError(url)
 
+    def test_inventory_page_diagnostics_distinguish_duplicates_and_changed_count(self):
+        for key, duplicate in (
+            ("jobs", "DUPLICATE_JOB_ACROSS_PAGES"),
+            ("workflow_runs", "DUPLICATE_RUN_ACROSS_PAGES"),
+        ):
+            for changed in (False, True):
+                with self.subTest(key=key, changed=changed):
+                    def get(path, params):
+                        if params["page"] == 1:
+                            return {"total_count": 101, key: [{"id": i} for i in range(1, 101)]}
+                        # A shortened page can accompany a changed reported total.
+                        if changed:
+                            return {"total_count": 102, key: [{"id": 101}]}
+                        return {"total_count": 101, key: [{"id": 100}]}
+
+                    reason = "CI inventory changed" if changed else duplicate
+                    with self.assertRaisesRegex(ValueError, reason):
+                        self.reader._pages(get, "/fixture", key, {})
+
     def test_inventory_workflow_identifier_must_be_an_integer(self):
         for workflow, wrong in ((11, 11.0), (1, True), (11, "11")):
             with self.subTest(workflow=workflow, wrong=wrong):

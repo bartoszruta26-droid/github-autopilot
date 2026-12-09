@@ -109,12 +109,12 @@ class GitHubCIReader:
             total,rows=response.get("total_count"),response.get(key)
             if type(total) is not int or not 0<=total<=self.max_pages*PAGE_SIZE:
                 raise ValueError("Unbounded or invalid CI inventory")
-            if not isinstance(rows,list) or len(rows)!=min(PAGE_SIZE,max(0,total-(page-1)*PAGE_SIZE)):
-                raise ValueError("Incomplete CI inventory page")
             if page==1:
                 observed_total=total
             elif total!=observed_total:
                 raise ValueError("CI inventory changed")
+            if not isinstance(rows,list) or len(rows)!=min(PAGE_SIZE,max(0,total-(page-1)*PAGE_SIZE)):
+                raise ValueError("Incomplete CI inventory page")
             # Freeze rows while checking their identities. Page keys and
             # lengths already match the controlled requests above, so no
             # flattening pass is needed before returning job page evidence.
@@ -124,7 +124,8 @@ class GitHubCIReader:
                     raise ValueError("Expected CI inventory observation")
                 identity=_positive(row.get("id"))
                 if identity in ids:
-                    raise ValueError("Incomplete CI inventory: DUPLICATE_JOB_ACROSS_PAGES")
+                    duplicate = "DUPLICATE_JOB_ACROSS_PAGES" if jobs_only else "DUPLICATE_RUN_ACROSS_PAGES"
+                    raise ValueError(f"Incomplete CI inventory: {duplicate}")
                 ids.add(identity)
                 detached.append(snapshot(row))
             if jobs_only:
