@@ -166,7 +166,10 @@ def run_local_worker(command, *, prompt, cwd, timeout_seconds, on_event,
                 if process.returncode:
                     raise RuntimeError("Local executor returned nonzero status")
                 result = output.decode("utf-8",errors="strict")
-                emit("WAIT_END",time.monotonic(),processState="EXITED")
+                completed_at = time.monotonic()
+                if completed_at >= deadline:
+                    raise TimeoutError("Local worker deadline expired during decoding; reconcile effect")
+                emit("WAIT_END",completed_at,processState="EXITED")
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Local worker reporting exceeded deadline; reconcile effect")
                 return result

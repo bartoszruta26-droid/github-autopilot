@@ -134,6 +134,35 @@ class LocalWorkerTests(unittest.TestCase):
             self.assertGreaterEqual(event["quietSeconds"],0)
         self.assertTrue(any(event["status"]=="WAIT" for event in self.events))
 
+    def test_deadline_after_decoding_does_not_emit_wait_end(self):
+        import time
+        from unittest.mock import patch
+
+        real_monotonic = time.monotonic
+        decoded = False
+
+        def clock():
+            return real_monotonic() + (4 if decoded else 0)
+
+        class ClockAdvancingOutput(bytearray):
+            def decode(self, *args, **kwargs):
+                nonlocal decoded
+                value = super().decode(*args, **kwargs)
+                decoded = True
+                return value
+
+        with patch("autopilot.local_worker.time.monotonic", side_effect=clock), \
+                patch("autopilot.local_worker.bytearray", ClockAdvancingOutput, create=True):
+            with self.assertRaises(TimeoutError):
+                self.run_child("print('synthetic output')")
+
+        self.assertTrue(decoded)
+        self.assertNotIn("WAIT_END", [row["status"] for row in self.events])
+        self.assertEqual(self.events[-1]["errorCode"], "DEADLINE")
+        self.assertEqual(self.events[-1]["processState"], "LEADER_REAPED")
+        self.assertTrue(self.events[-1]["recoveryRequired"])
+        self.assertFalse(self.events[-1]["semanticProgressVerified"])
+
     def test_slow_completion_report_cannot_admit_result_past_deadline(self):
         import time
         events=[]
