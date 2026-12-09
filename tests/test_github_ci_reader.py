@@ -1,5 +1,7 @@
 """GitHub Actions reader: controlled transport, exact scope and attempt."""
 import unittest
+from unittest.mock import patch
+import autopilot.github_ci_reader as reader_module
 from urllib.parse import urlsplit, parse_qs
 from autopilot.github_ci_reader import GitHubCIReader
 from autopilot.ci_diagnostics import diagnose_required_workflows
@@ -123,6 +125,19 @@ class ReaderTests(unittest.TestCase):
         self.assertTrue(diagnose_required_workflows(
             SHA, requirements={11: ["unit"]}, observations=observations
         )["allRequiredPassed"])
+
+    def test_selected_inventory_rows_are_not_copied_twice(self):
+        with patch.object(reader_module, "_snapshot_run",
+                          wraps=reader_module._snapshot_run) as snapshot:
+            observations=self.reader.observe(REPO,REF,SHA,10)
+        # One row in each inventory read and two separate detail responses.
+        self.assertEqual(snapshot.call_count,4)
+        self.assertTrue(diagnose_required_workflows(
+            SHA,requirements={11:["unit"]},observations=observations
+        )["allRequiredPassed"])
+        observations[11]["run"]["repository"]["full_name"]="other/project"
+        self.assertEqual(observations[11]["runAfter"]["repository"]["full_name"],REPO)
+        self.assertEqual(self.run["repository"]["full_name"],REPO)
 
     def test_exact_ref_and_attempt(self):
         self.assertEqual(self.reader.read_ref(REPO,REF,10),(SHA,TREE))

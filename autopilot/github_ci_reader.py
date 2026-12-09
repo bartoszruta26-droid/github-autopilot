@@ -144,7 +144,8 @@ class GitHubCIReader:
             numbers.add(number)
             if number>latest_number:
                 latest,latest_number=row,number
-        return None if latest is None else _snapshot_run(latest)
+        # _pages already detached every row, including its repository identities.
+        return latest
 
     def observe(self,repo,ref,sha,timeout):
         self._scope(repo,ref)
