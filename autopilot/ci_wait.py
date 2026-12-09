@@ -115,12 +115,15 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             raise ValueError("Invalid pending observation delay")
         state["pendingObservationDelaySeconds"]=observation_delay
 
-    def save(status,reason,action,next_at=None):
+    def record(status,reason,action,next_at=None):
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
         try:
             persist(deepcopy(state))
         except (OSError, ValueError, NotImplementedError) as exc:
             raise CheckpointWriteError('Unable to persist CI observation') from exc
+
+    def save(status,reason,action,next_at=None):
+        record(status,reason,action,next_at)
         return deepcopy(state)
 
     def remaining():
@@ -195,14 +198,14 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                 # absolute check can faithfully represent it.
                 return pending("RETRY_AFTER_OUTSIDE_CALENDAR")
             state["pendingRetryAfterSeconds"]=0
-            save("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
+            record("WAIT_CI","RETRY_AFTER_RECORDED","RECHECK_CI",next_at)
         if state["pendingObservationDelaySeconds"] and reason not in UNTRUSTED_CLOCK:
             # Anchor to the first trustworthy time after the failed call.
             next_at=next_instant(state["pendingObservationDelaySeconds"])
             if next_at is None:
                 return pending("INSUFFICIENT_WAIT_BUDGET")
             state["pendingObservationDelaySeconds"]=0
-            save("WAIT_CI","OBSERVATION_DELAY_RECORDED","RECHECK_CI",next_at)
+            record("WAIT_CI","OBSERVATION_DELAY_RECORDED","RECHECK_CI",next_at)
         if not seconds:
             return pending(reason)
         if state["consecutiveObservationFailures"]>=3:
@@ -220,7 +223,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     return pending("TIMER_UNAVAILABLE",state["nextCheckAt"])
                 if delay>=seconds:
                     return pending("INSUFFICIENT_WAIT_BUDGET",state["nextCheckAt"])
-                save("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
+                record("WAIT_CI","PAUSE","RECHECK_CI",state["nextCheckAt"])
                 intent_reported=False
                 if on_wait is not None:
                     # Persistence may take time. Emit the current observation,
@@ -285,7 +288,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             state["nextCheckAt"]=None
 
         state["checks"]+=1
-        save("WAIT_CI","OBSERVATION_PENDING","RECHECK_CI")
+        record("WAIT_CI","OBSERVATION_PENDING","RECHECK_CI")
         delay=min(60,15*2**min(state["checks"]-1,2))
         try:
             available,why=remaining()
@@ -335,7 +338,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             # Persist the observed delay before obtaining another clock reading.
             # A missing/regressed clock must not erase the provider embargo.
             state["pendingRetryAfterSeconds"]=max(delay,exc.seconds)
-            save("WAIT_CI","RETRY_AFTER_CLOCK_PENDING","RECHECK_CI")
+            record("WAIT_CI","RETRY_AFTER_CLOCK_PENDING","RECHECK_CI")
             continue
         except (OSError,TimeoutError):
             state["consecutiveObservationFailures"]+=1
@@ -364,4 +367,4 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
             return pending("TIMER_UNAVAILABLE",next_at)
         if delay>=available:
             return pending("INSUFFICIENT_WAIT_BUDGET",next_at)
-        save("WAIT_CI","RUN_PENDING","RECHECK_CI",next_at)
+        record("WAIT_CI","RUN_PENDING","RECHECK_CI",next_at)

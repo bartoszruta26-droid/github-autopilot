@@ -41,6 +41,29 @@ class WaitTests(unittest.TestCase):
         args.update(kw)
         return wait_for_ci(**args),clock,saved
 
+
+    def test_intermediate_persistence_copies_only_once_and_result_is_isolated(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        copies = []
+
+        def observed_copy(value):
+            if isinstance(value, dict) and value.get("schema") == "CI-WAIT-1":
+                copies.append(value["reason"])
+            return deepcopy(value)
+
+        with patch("autopilot.ci_wait.deepcopy", side_effect=observed_copy):
+            result, _, saved = self.execute([{}, observation()])
+
+        causes = ["OBSERVATION_PENDING", "RUN_PENDING", "PAUSE",
+                  "OBSERVATION_PENDING", "ALL_REQUIRED_PASSED"]
+        self.assertEqual([x["reason"] for x in saved], causes)
+        self.assertEqual(copies, causes + ["ALL_REQUIRED_PASSED"])
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(saved[-1], result)
+        saved[-1]["workflows"].clear()
+        self.assertEqual(len(result["workflows"]), 1)
+
     def test_mismatch_from_ref_read_after_deadline_is_not_a_fresh_result(self):
         for slow_step, expected_observations in ((1, 0), (2, 1)):
             with self.subTest(slow_step=slow_step):
