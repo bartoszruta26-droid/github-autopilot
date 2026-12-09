@@ -458,3 +458,34 @@ class DirectWaitDiagnosticFreshObservationTests(unittest.TestCase):
         recovered = wait_diagnostic(**args, observed_at="2026-12-08T10:00:40Z")
         self.assertEqual(recovered["nextAction"], "RECONCILE_WRITE")
         self.assertEqual(recovered["idleSeconds"], 30)
+
+
+class TimestampReuseTests(unittest.TestCase):
+    def test_due_heartbeat_formats_the_already_validated_fresh_instant(self):
+        from unittest.mock import patch
+        from autopilot import live_clock
+
+        observed = "2026-07-01T10:01:00.123456+01:00"
+        kwargs = dict(started_at="2026-07-01T09:00:00Z", last_emitted_at=None,
+                      last_observed_at="2026-07-01T09:00:00Z", observed_at=observed)
+        with patch.object(live_clock, "_instant", wraps=live_clock._instant) as parse:
+            result = live_clock.heartbeat_due(**kwargs)
+        self.assertEqual(sum(call.args == (observed,) for call in parse.call_args_list), 1)
+        self.assertEqual(result["state"], "DUE")
+        self.assertEqual(result["marker"]["observedAt"], "2026-07-01T09:01:00.123456+00:00")
+        self.assertEqual(result["marker"]["localTime"], "2026-07-01T11:01:00.123456+02:00")
+
+    def test_wait_marker_reuses_elapsed_diagnostic_with_fractional_instants(self):
+        from unittest.mock import patch
+        from autopilot import live_clock
+
+        start = "2026-07-01T09:00:00.123456Z"
+        observed = "2026-07-01T10:01:00.623456+01:00"
+        with patch.object(live_clock, "_instant", wraps=live_clock._instant) as parse:
+            row = live_clock.wait_heartbeat(wait_started_at=start, integration="GitHub",
+                                            last_emitted_at=None, last_observed_at=start,
+                                            observed_at=observed)
+        # One parse each for heartbeat and diagnostic, and a third for rendering.
+        self.assertEqual(sum(call.args == (observed,) for call in parse.call_args_list), 3)
+        self.assertEqual(row["marker"]["waitingSeconds"], row["diagnostic"]["elapsedSeconds"])
+        self.assertEqual(row["marker"]["waitingSeconds"], 60)

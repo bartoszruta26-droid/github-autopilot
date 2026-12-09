@@ -23,7 +23,11 @@ def timestamp(observed_at, *, zone=DEFAULT_ZONE):
     """Normalize observed instants; an unavailable clock is explicit."""
     if observed_at is None:
         return {"observedAt": None, "localTime": None}
-    instant = _instant(observed_at)
+    return _timestamp_from_instant(_instant(observed_at), zone=zone)
+
+
+def _timestamp_from_instant(instant, *, zone=DEFAULT_ZONE):
+    """Format an already validated UTC instant without parsing it again."""
     try:
         tz = ZoneInfo(zone)
     except (ZoneInfoNotFoundError, OSError, ValueError):
@@ -85,7 +89,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     if (current-last).total_seconds() < interval_minutes*60:
         return result
-    stamp = timestamp(observed_at, zone=zone)
+    stamp = _timestamp_from_instant(current, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
     result["marker"] = {**stamp, "text": _time_message(stamp, ascii_only=ascii_only),
                         "elapsedSeconds": observation["elapsedSeconds"],
@@ -121,7 +125,7 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     result.update(gapSeconds=gap,lastObservedAt=now.isoformat())
     if gap < interval_seconds:
         return result
-    stamp = timestamp(observed_at)
+    stamp = _timestamp_from_instant(now)
     return {**result,"state":"DUE","marker":{**stamp,
             "text":_time_message(stamp, ascii_only=ascii_only),
             "delivery":"UNCONFIRMED"}}
@@ -200,7 +204,7 @@ def wait_heartbeat(*, wait_started_at, integration, observed_at, last_emitted_at
                                  idle_limit_seconds=idle_limit_seconds)
     result["diagnostic"] = diagnostic
     if result["marker"] is not None:
-        elapsed = int((_instant(observed_at) - _instant(wait_started_at)).total_seconds())
+        elapsed = diagnostic["elapsedSeconds"]
         marker = result["marker"]
         # Use the canonical renderer without introducing a module import cycle.
         from autopilot.verbose import two_line_message
