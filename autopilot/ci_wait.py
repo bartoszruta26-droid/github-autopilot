@@ -265,7 +265,8 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                     if not available:
                         return pending(why,state["nextCheckAt"])
                     actual=_instant(state["budget"]["lastObservedAt"])
-                    if actual<chunk_start+timedelta(seconds=chunk):
+                    # Whole-second sleep requests may round past the exact target.
+                    if actual<min(target, chunk_start+timedelta(seconds=chunk)):
                         return pending("TIMER_INCOMPLETE",state["nextCheckAt"])
                     if on_wait is not None and chunk==WAIT_HEARTBEAT_SECONDS and actual<target:
                         if not report_wait({"status":"WAITING","observedAt":actual.isoformat(),

@@ -865,6 +865,38 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
         self.assertEqual(result["checks"],1)
 
+    def test_fractional_timer_completion_uses_exact_observation_target(self):
+        for report in (False, True):
+            for early_us in (0, 1):
+                with self.subTest(report=report, early_us=early_us):
+                    clock, events = Clock(), []
+                    target = clock.now + timedelta(seconds=15)
+
+                    def persist(state):
+                        if state["reason"] == "PAUSE":
+                            clock.now += timedelta(microseconds=250000)
+
+                    def sleep(seconds):
+                        requested = clock.now + timedelta(seconds=seconds)
+                        clock.delays.append(seconds)
+                        if requested >= target:
+                            clock.now = target - timedelta(microseconds=early_us)
+                        else:
+                            clock.now = requested
+
+                    result, _, _ = self.execute(
+                        [{}, observation()], clock=clock.stamp, sleep=sleep,
+                        persist=persist, on_wait=events.append if report else None,
+                    )
+                    expected = ("PENDING_CI", "TIMER_INCOMPLETE", 1) if early_us else (
+                        "CI_PASS", "ALL_REQUIRED_PASSED", 2)
+                    self.assertEqual((result["state"], result["reason"], result["checks"]),
+                                     expected)
+                    self.assertEqual(clock.now, target - timedelta(microseconds=early_us))
+                    if report:
+                        self.assertEqual(any(e["status"] == "WAIT_FINISHED" for e in events),
+                                         not early_us)
+
     def test_resume_cannot_change_deadline(self):
         initial,_,_=self.execute([{}],sleep=None)
         with self.assertRaises(ValueError):
