@@ -58,6 +58,24 @@ class ReaderTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, reason):
                         self.reader._pages(get, "/fixture", key, {})
 
+    def test_duplicate_inventory_identity_reports_whether_page_is_repeated(self):
+        for key, kind in (("jobs", "JOB"), ("workflow_runs", "RUN")):
+            for within_page in (True, False):
+                with self.subTest(key=key, within_page=within_page):
+                    def get(path, params):
+                        if within_page:
+                            return {"total_count": 2, key: [{"id": 13}, {"id": 13}]}
+                        if params["page"] == 1:
+                            return {"total_count": 101, key: [{"id": i} for i in range(1, 101)]}
+                        return {"total_count": 101, key: [{"id": 13}]}
+
+                    part = "ON_PAGE" if within_page else "ACROSS_PAGES"
+                    last = 1 if within_page else 2
+                    with self.assertRaisesRegex(
+                        ValueError, rf"DUPLICATE_{kind}_{part} \(first page 1, observed page {last}\)"
+                    ):
+                        self.reader._pages(get, "/fixture", key, {})
+
     def test_inventory_workflow_identifier_must_be_an_integer(self):
         for workflow, wrong in ((11, 11.0), (1, True), (11, "11")):
             with self.subTest(workflow=workflow, wrong=wrong):

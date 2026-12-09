@@ -101,7 +101,7 @@ class GitHubCIReader:
     def _pages(self,get,path,key,params):
         pages=[]
         runs=[]
-        ids=set()
+        first_page_by_id={}
         jobs_only=key=="jobs"
         snapshot=dict if jobs_only else _snapshot_run
         for page in range(1,self.max_pages+1):
@@ -123,10 +123,15 @@ class GitHubCIReader:
                 if not isinstance(row,dict):
                     raise ValueError("Expected CI inventory observation")
                 identity=_positive(row.get("id"))
-                if identity in ids:
-                    duplicate = "DUPLICATE_JOB_ACROSS_PAGES" if jobs_only else "DUPLICATE_RUN_ACROSS_PAGES"
-                    raise ValueError(f"Incomplete CI inventory: {duplicate}")
-                ids.add(identity)
+                first_page = first_page_by_id.get(identity)
+                if first_page is not None:
+                    kind = "JOB" if jobs_only else "RUN"
+                    scope = "ON_PAGE" if first_page == page else "ACROSS_PAGES"
+                    raise ValueError(
+                        f"Incomplete CI inventory: DUPLICATE_{kind}_{scope} "
+                        f"(first page {first_page}, observed page {page})"
+                    )
+                first_page_by_id[identity] = page
                 detached.append(snapshot(row))
             if jobs_only:
                 pages.append({"page":page,"total_count":total,"jobs":detached})
