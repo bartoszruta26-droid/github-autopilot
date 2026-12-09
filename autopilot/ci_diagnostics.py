@@ -20,9 +20,12 @@ def _sha(value):
         raise ValueError("Expected full commit SHA")
 
 
+_IDENTITY_CONTROL_CHAR = re.compile(r"[\x00-\x1f\x7f]")
+
+
 def _identity(value):
     return (isinstance(value, str) and bool(value.strip())
-            and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value))
+            and _IDENTITY_CONTROL_CHAR.search(value) is None)
 
 
 def _positive(value):

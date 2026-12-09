@@ -50,6 +50,18 @@ class DiagnosticsTests(unittest.TestCase):
         d=self.diagnose(run(),[job()])
         self.assertEqual((d["headSha"],d["runId"],d["runAttempt"],d["requiredJobIds"]),(SHA,101,1,[201]))
 
+    def test_job_names_keep_unicode_and_reject_all_ascii_controls(self):
+        for suffix in [chr(n) for n in range(32)] + ["\x7f"]:
+            with self.subTest(suffix=repr(suffix)), self.assertRaisesRegex(ValueError, "Invalid job identity"):
+                self.diagnose(run(), [job("optional" + suffix + "lane"), job(id=202)])
+        for label in ("unit / Łódź – α", "  build (arm64)  "):
+            with self.subTest(label=label):
+                result = diagnose_ci(SHA, run(), [job(label)], required_jobs=[label])
+                self.assertEqual(result["state"], "PASS")
+        for label in ("", " \u00a0 "):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, "unique required job names"):
+                diagnose_ci(SHA, run(), [], required_jobs=[label])
+
     def test_job_from_different_run_rejected(self):
         self.assertEqual(self.diagnose(run(),[job(run_id=999)])["state"],"INCOMPLETE")
 
