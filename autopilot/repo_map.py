@@ -11,16 +11,32 @@ SECRET_NAMES = frozenset({"credentials.json", "secrets.json", "id_rsa", "id_ed25
                           ".netrc", ".npmrc", ".pypirc", "local.properties", "keystore.properties"})
 SECRET_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"})
 
+EXCLUDED_COMPONENTS = GENERATED | SECRET_NAMES | {".ssh", ".aws", ".gnupg", ".env"}
+SECRET_PREFIXES = tuple(name + "." for name in SECRET_NAMES | {".env"})
+SECRET_ENDINGS = tuple(SECRET_SUFFIXES)
+SECRET_BACKUP_MARKERS = tuple(suffix + "." for suffix in SECRET_SUFFIXES)
+
+
+def _in_scope(path, prefixes):
+    """Match the whole path or one of its directory ancestors."""
+    while path:
+        if path in prefixes:
+            return True
+        path = path.rpartition("/")[0]
+    return False
+
 
 def _excluded(path):
-    parts = path.casefold().split("/")
-    return any(
-        p in GENERATED or p in {".ssh", ".aws", ".gnupg"} or
-        p == ".env" or p.startswith(".env.") or
-        any(p == name or p.startswith(name + ".") for name in SECRET_NAMES) or
-        any(p.endswith(suffix) or suffix + "." in p for suffix in SECRET_SUFFIXES)
-        for p in parts
-    )
+    for part in path.casefold().split("/"):
+        if part in EXCLUDED_COMPONENTS:
+            return True
+        if "." in part and (
+            part.startswith(SECRET_PREFIXES)
+            or part.endswith(SECRET_ENDINGS)
+            or any(marker in part for marker in SECRET_BACKUP_MARKERS)
+        ):
+            return True
+    return False
 
 
 def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
@@ -42,6 +58,7 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         raise ValueError("Invalid path scope")
     for prefix in scope:
         immutable_read_key(repo, head, prefix)
+    prefixes = frozenset(scope)
     terms = set(term.strip().casefold() for term in focus)
     seen, candidates, non_tree_paths = set(), [], set()
     excluded = non_regular = outside = 0
@@ -58,7 +75,7 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
             non_regular += 1
             continue
-        if scope and not any(path == prefix or path.startswith(prefix + "/") for prefix in scope):
+        if prefixes and not _in_scope(path, prefixes):
             outside += 1
             continue
         if _excluded(path):

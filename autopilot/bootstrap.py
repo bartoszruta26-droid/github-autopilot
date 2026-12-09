@@ -10,6 +10,9 @@ _VERSION = re.compile(
 )
 _SHA = re.compile(r"[a-f0-9]{40}")
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+# Reject ASCII control characters and Windows separators in Git paths.
+_INVALID_PATH_CHAR = re.compile(r"[\x00-\x1f\x7f\\]")
+
 
 
 def bootstrap_mode(*, native_version=None, fallback_version=None, fallback_sha=None,
@@ -49,8 +52,7 @@ def immutable_read_key(repository, commit_sha, path):
         raise ValueError("Invalid repository")
     if not isinstance(commit_sha, str) or not _SHA.fullmatch(commit_sha):
         raise ValueError("A full immutable commit SHA is required")
-    if (not isinstance(path, str) or not path or "\\" in path or
-            any(ord(c) < 32 or ord(c) == 127 for c in path) or
+    if (not isinstance(path, str) or not path or _INVALID_PATH_CHAR.search(path) or
             any(part in ("", ".", "..") for part in path.split("/"))):
         raise ValueError("Expected normalized relative file path")
     return (repository.lower(), commit_sha, path)
