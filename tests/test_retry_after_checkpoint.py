@@ -82,3 +82,33 @@ class DurableRetryAfterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             record_retry_after(cp,observed_at=later,delay_seconds=180,
                                evidence_id=cp["retryAfter"]["evidenceId"],expected_revision=0)
+
+
+    def test_hold_reuses_validated_instants_when_observing_clock(self):
+        from unittest.mock import patch
+        from autopilot import time_budget as budget
+
+        hold = fixture()["retryAfter"]
+        with patch.object(budget, "_instant", wraps=budget._instant) as parse:
+            self.assertEqual(budget.observe_retry_after(hold, "2026-12-04T19:01:00Z"),
+                             "WAIT_RETRY_AFTER")
+            self.assertEqual(parse.call_count, 3)
+        self.assertIsNone(budget.observe_retry_after(hold, "2026-12-04T19:02:00Z"))
+        self.assertEqual(budget.observe_retry_after(hold, None), "OBSERVE_CLOCK")
+        with self.assertRaises(ValueError):
+            budget.observe_retry_after({**hold, "notBefore": "bad"}, None)
+
+    def test_watermark_reuses_validated_instants_and_compares_offsets(self):
+        from unittest.mock import patch
+        from autopilot import time_budget as budget
+
+        previous = fixture()["retryAfter"]
+        equivalent = {**previous, "observedAt": "2026-12-04T19:00:00Z",
+                      "notBefore": "2026-12-04T19:02:00Z"}
+        with patch.object(budget, "_instant", wraps=budget._instant) as parse:
+            budget.validate_retry_history(previous, equivalent)
+            self.assertEqual(parse.call_count, 4)
+        with self.assertRaisesRegex(ValueError, "evidence cannot change"):
+            budget.validate_retry_history(previous, {**equivalent, "notBefore": "2026-12-04T19:03:00Z"})
+        with self.assertRaisesRegex(ValueError, "cannot regress or shorten"):
+            budget.validate_retry_history(previous, {**equivalent, "notBefore": "2026-12-04T19:01:00Z"})
