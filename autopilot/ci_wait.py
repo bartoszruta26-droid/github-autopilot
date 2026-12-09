@@ -119,7 +119,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         state.update(state=status,reason=reason,nextAction=action,nextCheckAt=next_at)
         try:
             persist(deepcopy(state))
-        except (OSError, ValueError, NotImplementedError) as exc:
+        except (OSError, TypeError, ValueError, NotImplementedError) as exc:
             raise CheckpointWriteError('Unable to persist CI observation') from exc
 
     def save(status,reason,action,next_at=None):
@@ -176,7 +176,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
     def report_wait(event):
         try:
             on_wait(event)
-        except (OSError, ValueError, NotImplementedError):
+        except (OSError, TypeError, ValueError, NotImplementedError):
             # A local schema/serialization rejection is not a provider failure.
             return False
         return True

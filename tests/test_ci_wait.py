@@ -1008,6 +1008,41 @@ class WaitTests(unittest.TestCase):
             self.execute([observation()],persist=persist)
         self.assertEqual(written[-1],"CI_PASS")
 
+    def test_checkpoint_serialization_type_error_stops_before_provider_read(self):
+        from autopilot.ci_wait import CheckpointWriteError
+
+        calls = []
+
+        def persist(_snapshot):
+            raise TypeError("fixture cannot serialize checkpoint")
+
+        with self.assertRaises(CheckpointWriteError) as failure:
+            self.execute([], persist=persist, observe=lambda timeout: calls.append(timeout))
+        self.assertIsInstance(failure.exception.__cause__, TypeError)
+        self.assertEqual(calls, [])
+
+    def test_wait_report_serialization_type_error_preserves_hold(self):
+        clock = Clock()
+        calls, events = [], []
+
+        def observe(timeout):
+            calls.append(timeout)
+            return {}
+
+        def report(event):
+            events.append(event["status"])
+            raise TypeError("fixture cannot encode event")
+
+        result, _, saved = self.execute([], observe=observe, clock=clock.stamp,
+                                        sleep=clock.sleep, on_wait=report)
+        self.assertEqual((result["state"], result["reason"]), ("PENDING_CI", "WAIT_REPORT_FAILED"))
+        self.assertEqual(result["consecutiveObservationFailures"], 0)
+        self.assertIsNotNone(result["nextCheckAt"])
+        self.assertEqual(saved[-1], result)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(events, ["WAIT_INTENT"])
+
     def test_long_embargo_wait_reports_without_early_provider_read(self):
         from autopilot.ci_wait import RetryAfter
         calls, events = [], []
