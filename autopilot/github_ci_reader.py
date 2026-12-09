@@ -112,9 +112,18 @@ class GitHubCIReader:
             if page==1:
                 observed_total=total
             elif total!=observed_total:
-                raise ValueError("CI inventory changed")
-            if not isinstance(rows,list) or len(rows)!=min(PAGE_SIZE,max(0,total-(page-1)*PAGE_SIZE)):
-                raise ValueError("Incomplete CI inventory page")
+                raise ValueError(
+                    f"CI inventory changed (page {page}, first count {observed_total}, "
+                    f"observed count {total})"
+                )
+            expected_rows=min(PAGE_SIZE,max(0,total-(page-1)*PAGE_SIZE))
+            if not isinstance(rows,list):
+                raise ValueError(f"Incomplete CI inventory page {page}: rows are not a list")
+            if len(rows)!=expected_rows:
+                raise ValueError(
+                    f"Incomplete CI inventory page {page}: expected {expected_rows} rows, "
+                    f"observed {len(rows)}"
+                )
             # Freeze rows while checking their identities. Page keys and
             # lengths already match the controlled requests above, so no
             # flattening pass is needed before returning job page evidence.

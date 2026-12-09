@@ -76,6 +76,26 @@ class ReaderTests(unittest.TestCase):
                     ):
                         self.reader._pages(get, "/fixture", key, {})
 
+    def test_inventory_read_errors_report_page_and_counts_without_payload(self):
+        for key in ("jobs", "workflow_runs"):
+            for bad, message in (
+                ({"total_count": 102, key: []},
+                 "CI inventory changed (page 2, first count 101, observed count 102)"),
+                ({"total_count": 101, key: []},
+                 "Incomplete CI inventory page 2: expected 1 rows, observed 0"),
+                ({"total_count": 101, key: {"ignored": "private marker"}},
+                 "Incomplete CI inventory page 2: rows are not a list"),
+            ):
+                with self.subTest(key=key, message=message):
+                    def get(path, params):
+                        if params["page"] == 1:
+                            return {"total_count": 101, key: [{"id": i} for i in range(1, 101)]}
+                        return bad
+
+                    with self.assertRaises(ValueError) as raised:
+                        self.reader._pages(get, "/fixture", key, {})
+                    self.assertEqual(str(raised.exception), message)
+
     def test_inventory_workflow_identifier_must_be_an_integer(self):
         for workflow, wrong in ((11, 11.0), (1, True), (11, "11")):
             with self.subTest(workflow=workflow, wrong=wrong):
