@@ -6,7 +6,7 @@ honors its timeout. No push, permission change, token discovery or execution.
 import re
 import time
 from urllib.parse import quote, urlencode
-from autopilot.ci_diagnostics import assemble_job_pages, diagnose_required_workflows
+from autopilot.ci_diagnostics import diagnose_required_workflows
 from autopilot.time_budget import _instant
 
 MAX_PAGES=10
@@ -100,6 +100,10 @@ class GitHubCIReader:
 
     def _pages(self,get,path,key,params):
         pages=[]
+        runs=[]
+        ids=set()
+        jobs_only=key=="jobs"
+        snapshot=dict if jobs_only else _snapshot_run
         for page in range(1,self.max_pages+1):
             response=get(path,{**params,"per_page":PAGE_SIZE,"page":page})
             total,rows=response.get("total_count"),response.get(key)
@@ -107,19 +111,29 @@ class GitHubCIReader:
                 raise ValueError("Unbounded or invalid CI inventory")
             if not isinstance(rows,list) or len(rows)!=min(PAGE_SIZE,max(0,total-(page-1)*PAGE_SIZE)):
                 raise ValueError("Incomplete CI inventory page")
-            if pages and total!=pages[0]["total_count"]:
+            if page==1:
+                observed_total=total
+            elif total!=observed_total:
                 raise ValueError("CI inventory changed")
-            # The next request may reuse response containers or nested
-            # repository identities. Preserve each observation on receipt.
-            snapshot = dict if key == "jobs" else _snapshot_run
-            rows = [snapshot(row) if isinstance(row, dict) else row for row in rows]
-            pages.append({"page":page,"total_count":total,"jobs":rows})
+            # Freeze rows while checking their identities. Page keys and
+            # lengths already match the controlled requests above, so no
+            # flattening pass is needed before returning job page evidence.
+            detached=[]
+            for row in rows:
+                if not isinstance(row,dict):
+                    raise ValueError("Expected CI inventory observation")
+                identity=_positive(row.get("id"))
+                if identity in ids:
+                    raise ValueError("Incomplete CI inventory: DUPLICATE_JOB_ACROSS_PAGES")
+                ids.add(identity)
+                detached.append(snapshot(row))
+            if jobs_only:
+                pages.append({"page":page,"total_count":total,"jobs":detached})
+            else:
+                runs.extend(detached)
             if page*PAGE_SIZE>=total:
                 break
-        result=assemble_job_pages(pages,page_size=PAGE_SIZE)
-        if not result["jobsComplete"]:
-            raise ValueError("Incomplete CI inventory: "+result["reason"])
-        return pages,result["jobs"]
+        return pages,runs
 
     def _latest(self,get,workflow,sha):
         path="/actions/workflows/"+str(workflow)+"/runs"

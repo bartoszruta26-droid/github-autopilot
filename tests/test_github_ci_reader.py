@@ -4,7 +4,7 @@ from unittest.mock import patch
 import autopilot.github_ci_reader as reader_module
 from urllib.parse import urlsplit, parse_qs
 from autopilot.github_ci_reader import GitHubCIReader
-from autopilot.ci_diagnostics import diagnose_required_workflows
+from autopilot.ci_diagnostics import assemble_job_pages, diagnose_required_workflows
 
 REPO="owner/project"
 REF="refs/heads/feature/ci"
@@ -138,6 +138,20 @@ class ReaderTests(unittest.TestCase):
         observations[11]["run"]["repository"]["full_name"]="other/project"
         self.assertEqual(observations[11]["runAfter"]["repository"]["full_name"],REPO)
         self.assertEqual(self.run["repository"]["full_name"],REPO)
+
+    def test_reader_keeps_job_pages_for_independent_diagnosis_without_flattening(self):
+        with patch.object(reader_module, "assemble_job_pages", create=True,
+                          wraps=assemble_job_pages) as reader_assemble:
+            obs=self.reader.observe(REPO,REF,SHA,10)
+            reader_assemble.assert_not_called()
+        self.assertEqual(obs[11]["jobPages"],[
+            {"page":1,"total_count":1,"jobs":[self.job]}])
+        with patch("autopilot.ci_diagnostics.assemble_job_pages",
+                   wraps=assemble_job_pages) as diagnose_assemble:
+            result=diagnose_required_workflows(
+                SHA,requirements={11:["unit"]},observations=obs)
+            diagnose_assemble.assert_called_once()
+        self.assertTrue(result["allRequiredPassed"])
 
     def test_exact_ref_and_attempt(self):
         self.assertEqual(self.reader.read_ref(REPO,REF,10),(SHA,TREE))
