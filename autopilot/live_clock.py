@@ -4,7 +4,10 @@ No timer, sleep, background task or delivery mechanism. The caller supplies
 fresh real clock observations and persists the last emitted marker.
 """
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-from autopilot.time_budget import _instant, observe_budget, DEFAULT_COMMIT_SECONDS
+from autopilot.time_budget import (
+    DEFAULT_COMMIT_SECONDS, _budget_observation_from_instants, _instant,
+    _validated_budget_instants,
+)
 
 DEFAULT_INTERVAL_MINUTES = 1
 DEFAULT_WAIT_INTERVAL_SECONDS = 10
@@ -73,12 +76,12 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
             # Treat only the fresh observation as unavailable; saved state
             # and marker order must still pass their strict validation.
             invalid_clock = True
-            observed_at = None
-    observation = observe_budget(budget, observed_at)
+    instants = _validated_budget_instants(budget)
+    observation = _budget_observation_from_instants(budget, instants, current)
     state = observation["state"]
-    start = _instant(budget["startedAt"])
+    start, _, previous = instants
     last = start if last_marker_at is None else _instant(last_marker_at)
-    if not start <= last <= _instant(budget["lastObservedAt"]):
+    if not start <= last <= previous:
         raise ValueError("Marker outside saved observation interval")
     result = {"state": state, "budget": observation["budget"],
               "lastMarkerAt": None if last_marker_at is None else last.isoformat(),

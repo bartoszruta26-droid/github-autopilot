@@ -489,3 +489,29 @@ class TimestampReuseTests(unittest.TestCase):
         self.assertEqual(sum(call.args == (observed,) for call in parse.call_args_list), 3)
         self.assertEqual(row["marker"]["waitingSeconds"], row["diagnostic"]["elapsedSeconds"])
         self.assertEqual(row["marker"]["waitingSeconds"], 60)
+
+
+class TimeMarkerParseCostTests(unittest.TestCase):
+    def test_time_marker_reuses_fresh_and_saved_instants(self):
+        from unittest.mock import patch
+        from autopilot import live_clock, time_budget
+        start = "2026-12-03T11:00:00Z"
+        initial = time_budget.start_budget(start, minutes=10)
+        saved = time_budget.observe_budget(initial, "2026-12-03T11:01:00Z")["budget"]
+        for current, last, expected, state, marker in (
+            ("2026-12-03T11:01:00Z", None, 4, "RUNNING", True),
+            ("2026-12-03T12:02:00+01:00", "2026-12-03T11:01:00Z", 5, "RUNNING", True),
+            (None, "2026-12-03T11:01:00Z", 4, "OBSERVE_CLOCK", False),
+            ("invalid-clock", "2026-12-03T11:01:00Z", 5, "OBSERVE_CLOCK", False),
+            ("2026-12-03T11:00:59Z", "2026-12-03T11:01:00Z", 5, "CLOCK_REGRESSED", False),
+        ):
+            with self.subTest(current=current, last=last), patch.object(
+                    time_budget, "_instant", wraps=time_budget._instant) as parse, patch.object(
+                    live_clock, "_instant", parse):
+                result = live_clock.time_marker(saved, current, last_marker_at=last)
+                self.assertEqual(result["state"], state)
+                self.assertEqual(result["marker"] is not None, marker)
+                self.assertEqual(result["budget"]["deadlineAt"], saved["deadlineAt"])
+                if current == "invalid-clock":
+                    self.assertEqual(result["freshClock"], "INVALID")
+                self.assertEqual(parse.call_count, expected)

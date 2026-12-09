@@ -68,10 +68,15 @@ def observe_budget(budget, observed_at, *, reserve_seconds=0):
 
 
 def _observe_validated_budget(budget, instants, observed_at, *, reserve_seconds=0):
-    start, deadline, last = instants
     if type(reserve_seconds) is not int or not 0 <= reserve_seconds <= MAX_SECONDS:
         raise ValueError("Invalid reserve")
     current = None if observed_at is None else _instant(observed_at)
+    return _budget_observation_from_instants(budget, instants, current, reserve_seconds=reserve_seconds)
+
+
+def _budget_observation_from_instants(budget, instants, current, *, reserve_seconds=0):
+    """Use already validated UTC evidence and reserve; no timestamp reparsing."""
+    start, deadline, last = instants
     updated = dict(budget)
     if current is None or current < last:
         state = "OBSERVE_CLOCK" if current is None else "CLOCK_REGRESSED"
