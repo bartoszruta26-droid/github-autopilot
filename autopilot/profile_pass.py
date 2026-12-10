@@ -176,7 +176,12 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
                separators=(",",":")).encode("utf-8")).hexdigest()}
     if pass_window is not None:
         if (not isinstance(pass_window,dict) or set(pass_window)!={"schema","scope","taskIds"}
-                or pass_window["schema"]!="PROFILE-PASS-WINDOW-1" or pass_window["scope"]!=scope):
+                or pass_window["schema"]!="PROFILE-PASS-WINDOW-1"
+                or not isinstance(pass_window["scope"],dict)
+                or type(pass_window["scope"].get("passNumber")) is not int
+                or not isinstance(pass_window["scope"].get("bounds"),list)
+                or any(type(n) is not int for n in pass_window["scope"]["bounds"])
+                or pass_window["scope"]!=scope):
             raise ValueError("Pass window identity mismatch")
         members=pass_window["taskIds"]
         if (not isinstance(members,list) or any(not isinstance(k,str) or k not in by_id for k in members)
