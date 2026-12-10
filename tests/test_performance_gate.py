@@ -42,6 +42,20 @@ class PerformanceGateTests(unittest.TestCase):
         self.assertIn("REGRESSION_OBSERVED",result["reasons"])
         self.assertIn("VERIFIED_WORK_REDUCED",result["reasons"])
 
+    def test_out_of_range_integer_threshold_rejected(self):
+        for key in ("minThroughputGain", "maxP95Slowdown"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                policy_digest(policy(**{key: 10**400}))
+
+    def test_unrepresentable_relative_statistics_rejected(self):
+        for durations in ((1e155, 1e-155), (1e-155, 1e155)):
+            with self.subTest(durations=durations):
+                rows = observations()
+                for row in rows:
+                    row["seconds"] = durations[row["group"] == "B"]
+                with self.assertRaisesRegex(ValueError, "relative"):
+                    self.evaluate(rows)
+
     def test_policy_must_be_frozen_and_valid(self):
         with self.assertRaisesRegex(ValueError,"changed"):
             self.evaluate(observations(),expected_policy_digest="0"*64)
