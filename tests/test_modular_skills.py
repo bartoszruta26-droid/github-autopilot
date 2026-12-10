@@ -151,6 +151,20 @@ class ModularSkillTests(unittest.TestCase):
                                "do 12 merytorycznych commitów na zadanie"):
                     self.assertIn(marker, content)
 
+    def test_visible_verify_watchdog_contract_reaches_entrypoint(self):
+        primary = (SKILLS / "github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        contract = (SKILLS / "github-batch-operator/references/host-execution-contract.md").read_text(encoding="utf-8")
+        self.assertIn("VERIFY-WATCHDOG-V1", primary[:5000])
+        self.assertIn("VERIFY-WATCHDOG-V1", contract)
+        for marker in ("[VERIFY_START]", "[VERIFY_RESULT]", "[WATCHDOG]",
+                       "[WAIT_INTENT]", "[TIMER_UNAVAILABLE]", "[WAIT_END]",
+                       "nextCheckAt", "stallUnconfirmed", "30 s", "60 s", "120 s",
+                       "jedno wywołanie", "bez fikcyjnej pauzy"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, contract)
+        for profile in ("automatic-test-engine", "live-telemetry-engine"):
+            self.assertIn("VERIFY-WATCHDOG-V1", (SKILLS / profile / "SKILL.md").read_text(encoding="utf-8"))
+
     def test_lean_discovery_and_canonical_duplicate_budget(self):
         primary = (SKILLS / "github-batch-operator/SKILL.md").read_text(encoding="utf-8")
         refs = SKILLS / "github-batch-operator/references"

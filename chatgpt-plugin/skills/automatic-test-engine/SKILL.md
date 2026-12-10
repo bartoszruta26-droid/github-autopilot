@@ -15,6 +15,8 @@ The github-batch-operator owns scope, task and release gates. This profile plans
 
 Use 🤖 or [AP], VERBOSE/DEBUG 0–4, default 4/4.
 
+Use VERIFY-WATCHDOG-V1 in `../github-batch-operator/references/host-execution-contract.md` for verification and wait reporting.
+
 Acceptance scenarios: wrong SHA, stale attempt, missing required job, skipped test, actual regression, infrastructure failure, and absent executor. Full acceptance requires appropriate host evidence.
 
 ## CI-WAIT-RESUME-V1
