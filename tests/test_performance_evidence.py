@@ -108,6 +108,25 @@ class PerformanceEvidenceTests(unittest.TestCase):
             validate_sample(sample(receipt="   "))
 
 
+    def test_tail_latency_preserves_integer_precision(self):
+        from autopilot.performance_evidence import compare_cohorts
+        a = [sample(run=str(i), receipt="a"+str(i), wallNs=2**63-2) for i in range(3)]
+        b = [sample(run="b"+str(i), receipt="b"+str(i), wallNs=2**63-1) for i in range(3)]
+        gates = dict(authorization=True, verification=True, fullCI=True)
+        for ratio in (1, 1.0):
+            with self.subTest(ratio=ratio):
+                result = compare_cohorts(a, b, authorized=True, required_gates=gates,
+                                         max_p95_ratio=ratio)
+                self.assertEqual(result["reason"], "TAIL_LATENCY_REGRESSION")
+
+    def test_oversized_numeric_comparison_parameters(self):
+        from autopilot.performance_evidence import compare_cohorts
+        gates = dict(authorization=True, verification=True, fullCI=True)
+        for field in ("min_speedup", "max_p95_ratio"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                compare_cohorts([], [], authorized=True, required_gates=gates,
+                                **{field: 10**400})
+
     def test_local_sample_records_only_synthetic_observation(self):
         from autopilot.performance_evidence import record_local_sample
         args=dict(run="a",receipt="a",source_sha="a"*40,workload="b"*64,
