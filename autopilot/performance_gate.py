@@ -17,7 +17,7 @@ def policy_digest(policy):
         raise ValueError("Invalid minimum verified work")
     for key in ("minThroughputGain","maxP95Slowdown"):
         value=policy[key]
-        if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=100:
+        if type(value) not in (int,float) or not 0<=value<=100:
             raise ValueError("Invalid relative threshold")
     return hashlib.sha256(json.dumps(policy,sort_keys=True,separators=(",",":"),
                                      allow_nan=False).encode("ascii")).hexdigest()
@@ -59,6 +59,8 @@ def evaluate_gate(records, policy, *, expected_policy_digest, evidence_verified,
     pa,pb=metrics["seconds"]["p95A"],metrics["seconds"]["p95B"]
     gain=b/a-1 if a else None
     slowdown=pb/pa-1 if pa else None
+    if any(v is not None and not math.isfinite(v) for v in (gain,slowdown)):
+        raise ValueError("Nonfinite relative performance statistic")
     if gain is None or gain<policy["minThroughputGain"]:
         reasons.append("THROUGHPUT_TARGET_UNMET")
     if slowdown is None or slowdown>policy["maxP95Slowdown"]:
