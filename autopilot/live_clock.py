@@ -41,6 +41,13 @@ def display_timestamp(stamp):
     return stamp["localTime"] or stamp["observedAt"] or "TIME_UNKNOWN"
 
 
+def timestamp_prefix(stamp, *, ascii_only):
+    """Render the observed timestamp consistently across reporting channels."""
+    identity = autopilot_marker(ascii_only=ascii_only)
+    prefix = identity if ascii_only else identity + " [AP]"
+    return f"{prefix} [{display_timestamp(stamp)}]"
+
+
 def time_marker(budget, observed_at, *, last_marker_at=None,
                 interval_minutes=DEFAULT_INTERVAL_MINUTES, zone=DEFAULT_ZONE,
                 ascii_only=False):
@@ -65,8 +72,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
-    prefix = autopilot_marker(ascii_only=ascii_only) + (" [TIME] " if ascii_only else " 🕒 ")
-    result["marker"] = {**stamp, "text": prefix + display_timestamp(stamp),
+    result["marker"] = {**stamp, "text": timestamp_prefix(stamp, ascii_only=ascii_only) + " [TIME]",
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
@@ -97,9 +103,8 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     if gap < interval_seconds:
         return result
     stamp = timestamp(observed_at)
-    prefix = "[AP]" if ascii_only else "🤖 [AP]"
     return {**result,"state":"DUE","marker":{**stamp,
-            "text":prefix+" [TIME] "+display_timestamp(stamp),
+            "text":timestamp_prefix(stamp, ascii_only=ascii_only) + " [TIME]",
             "delivery":"UNCONFIRMED"}}
 
 

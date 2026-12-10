@@ -121,6 +121,45 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(events, [])
         self.assertEqual(clock.delays, [])
 
+
+    def test_wait_report_or_timer_failure_after_deadline_records_fresh_budget(self):
+        for fail_at in ("WAIT_INTENT", "WAITING", "WAIT_FINISHED", "timer"):
+            with self.subTest(fail_at=fail_at):
+                clock, observations, events = Clock(), [], []
+                budget = start_budget(START, minutes=1)
+
+                def pending_run(timeout):
+                    observations.append(timeout)
+                    return {}
+
+                def fail_callback():
+                    clock.now += timedelta(seconds=60)
+                    raise OSError("local wait callback failed")
+
+                def report(event):
+                    events.append(event["status"])
+                    if event["status"] == fail_at:
+                        fail_callback()
+
+                def sleep(seconds):
+                    if fail_at == "timer":
+                        fail_callback()
+                    clock.sleep(seconds)
+
+                done, _, saved = self.execute(
+                    [], observe=pending_run, on_wait=report, sleep=sleep,
+                    clock=clock.stamp, budget=budget,
+                )
+                self.assertEqual((done["state"], done["reason"]),
+                                 ("PENDING_CI", "TIME_END"))
+                self.assertEqual(done["budget"]["deadlineAt"], budget["deadlineAt"])
+                self.assertEqual(datetime.fromisoformat(done["budget"]["lastObservedAt"]), clock.now)
+                self.assertEqual(datetime.fromisoformat(done["nextCheckAt"]),
+                                 datetime.fromisoformat(START) + timedelta(seconds=15))
+                self.assertEqual(done["checks"], len(observations))
+                self.assertEqual(len(observations), 1)
+                self.assertEqual(saved[-1], done)
+
     def test_wait_reporting_failure_keeps_provider_checkpoint_pending(self):
         from autopilot.ci_wait import RetryAfter
 

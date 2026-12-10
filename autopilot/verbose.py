@@ -1,7 +1,7 @@
 """Structured operation records from observed evidence, not a host event hook."""
 import re
 import unicodedata
-from autopilot.live_clock import timestamp, autopilot_marker, display_timestamp
+from autopilot.live_clock import timestamp, autopilot_marker, timestamp_prefix
 
 STATUSES = frozenset({"STARTED", "SUCCESS", "FAILURE", "WAITING", "SKIPPED",
                       "BLOCKED", "RETRY", "CACHE_HIT", "UNKNOWN"})
@@ -170,10 +170,8 @@ def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False, dark_
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    identity = autopilot_marker(ascii_only=ascii_only)
-    prefix = identity if ascii_only else identity + " [AP]"
-    stamp = display_timestamp(row)
-    parts = [f"{prefix} [{stamp}] {status_marker(row['status'], ascii_only=True)}",
+    prefix = timestamp_prefix(row, ascii_only=ascii_only)
+    parts = [f"{prefix} {status_marker(row['status'], ascii_only=True)}",
              row["status"], row["code"]]
     if level >= 1:
         parts.append(row["stage"])
@@ -277,11 +275,10 @@ def two_line_message(status, detail, *, observed_at=None, level=4,
             or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
         raise ValueError("Invalid safe telemetry message")
     channel, color, icon, title = _TWO_LINE_STYLES[status]
-    local = display_timestamp(timestamp(observed_at))
+    prefix = timestamp_prefix(timestamp(observed_at), ascii_only=ascii_only)
     if ascii_only:
         title = unicodedata.normalize("NFKD", title.replace("Ł", "L")).encode("ascii", "ignore").decode("ascii")
-    prefix = "[AP]" if ascii_only else "🤖 [AP]"
-    header = f"{prefix} [{local}] [{channel} {level}] [{status}] "
+    header = f"{prefix} [{channel} {level}] [{status}] "
     header += title if ascii_only else f"{icon} {title}"
     if ansi:
         foreground = "\x1b[97m" if dark_background else "\x1b[39m"
