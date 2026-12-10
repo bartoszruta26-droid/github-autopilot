@@ -41,11 +41,11 @@ def display_timestamp(stamp):
     return stamp["localTime"] or stamp["observedAt"] or "TIME_UNKNOWN"
 
 
-def _time_message(stamp, *, ascii_only):
-    """Match the clock-first prefix used by operation and wait reports."""
+def timestamp_prefix(stamp, *, ascii_only):
+    """Render the observed timestamp consistently across reporting channels."""
     identity = autopilot_marker(ascii_only=ascii_only)
     prefix = identity if ascii_only else identity + " [AP]"
-    return f"{prefix} [{display_timestamp(stamp)}] [TIME]"
+    return f"{prefix} [{display_timestamp(stamp)}]"
 
 
 def time_marker(budget, observed_at, *, last_marker_at=None,
@@ -72,7 +72,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
-    result["marker"] = {**stamp, "text": _time_message(stamp, ascii_only=ascii_only),
+    result["marker"] = {**stamp, "text": timestamp_prefix(stamp, ascii_only=ascii_only) + " [TIME]",
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
@@ -104,7 +104,7 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
         return result
     stamp = timestamp(observed_at)
     return {**result,"state":"DUE","marker":{**stamp,
-            "text":_time_message(stamp, ascii_only=ascii_only),
+            "text":timestamp_prefix(stamp, ascii_only=ascii_only) + " [TIME]",
             "delivery":"UNCONFIRMED"}}
 
 
