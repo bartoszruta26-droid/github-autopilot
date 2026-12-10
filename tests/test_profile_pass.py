@@ -72,6 +72,23 @@ class ProfilePassTests(unittest.TestCase):
         self.assertEqual(p["action"],"TIME_END")
         self.assertEqual(p["commitTimeoutSeconds"],0)
 
+    def test_frozen_development_window_does_not_recompute_membership(self):
+        from unittest.mock import patch
+        from autopilot import profile_pass
+        rows = [task("a"), task("b", deps=("a",)), task("c")]
+        roadmap = [("1", "w", key) for key in ("a", "b", "c")]
+        with patch.object(profile_pass, "_development_members",
+                          wraps=profile_pass._development_members) as select:
+            first = self.pick(rows, roadmap, tasks=2)
+            self.assertEqual(select.call_count, 1)
+            rows[0] = task("a", "DONE")
+            resumed = self.pick(rows, roadmap, tasks=2,
+                                pass_window=first["passWindow"])
+            self.assertEqual(resumed["passWindow"], first["passWindow"])
+            self.assertEqual(resumed["selectedTaskIds"], ["b"])
+            self.assertEqual(resumed["taskId"], "b")
+            self.assertEqual(select.call_count, 1)
+
     def test_persisted_window_does_not_slide_when_version_completed(self):
         rows=[task("a"),task("b"),task("c"),task("d"),task("e")]
         roadmap=[(str(i),"w",row["id"]) for i,row in enumerate(rows)]
