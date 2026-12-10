@@ -352,11 +352,16 @@ def assemble_job_pages(pages, *, page_size):
         if len(jobs) != expected:
             return result(False, "JOB_PAGE_LENGTH_MISMATCH")
     ids = set()
-    for job in rows:
-        if not isinstance(job, dict):
-            raise ValueError("Expected job observation")
-        identity = _positive(job.get("id"))
-        if identity in ids:
-            return result(False, "DUPLICATE_JOB_ACROSS_PAGES")
-        ids.add(identity)
+    for number in sorted(by_page):
+        for row, job in enumerate(by_page[number], start=1):
+            location = f"page {number}, row {row}"
+            if not isinstance(job, dict):
+                raise ValueError(f"Expected job observation ({location})")
+            try:
+                identity = _positive(job.get("id"))
+            except ValueError:
+                raise ValueError(f"Invalid job id ({location})") from None
+            if identity in ids:
+                return result(False, "DUPLICATE_JOB_ACROSS_PAGES")
+            ids.add(identity)
     return result(True, "JOB_PAGES_COMPLETE")

@@ -544,3 +544,25 @@ class OptionalJobEvidenceTests(unittest.TestCase):
             with self.subTest(reason=reason):
                 result = diagnose_ci(SHA, run(), [job(), row], required_jobs=["unit"])
                 self.assertEqual((result["state"], result["reason"]), ("INCOMPLETE", reason))
+
+
+class JobRowLocationTests(unittest.TestCase):
+    def test_bad_job_shape_or_id_identifies_requested_page_and_row(self):
+        from autopilot.ci_diagnostics import assemble_job_pages
+        for value, kind in (
+            ("redacted-marker", "Expected job observation"),
+            ({}, "Invalid job id"),
+            ({"id": True}, "Invalid job id"),
+            ({"id": "redacted-marker"}, "Invalid job id"),
+        ):
+            with self.subTest(kind=kind, value=value):
+                observations = [
+                    {"page": 2, "total_count": 4, "jobs": [{"id": 3}, value]},
+                    {"page": 1, "total_count": 4, "jobs": [{"id": 1}, {"id": 2}]},
+                ]
+                with self.assertRaisesRegex(ValueError, rf"^{kind} \(page 2, row 2\)$"):
+                    assemble_job_pages(observations, page_size=2)
+                observations[0]["jobs"][1] = {"id": 4}
+                result = assemble_job_pages(observations, page_size=2)
+                self.assertEqual(result["reason"], "JOB_PAGES_COMPLETE")
+                self.assertEqual([j["id"] for j in result["jobs"]], [1, 2, 3, 4])
