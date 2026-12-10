@@ -165,7 +165,7 @@ class GitHubCIReader:
         numbers=set()
         latest=None
         latest_number=0
-        for row in runs:
+        for index, row in enumerate(runs, start=1):
             origin=row.get("repository")
             head_origin=row.get("head_repository")
             if (type(row.get("workflow_id")) is not int or row["workflow_id"]!=workflow
@@ -174,8 +174,14 @@ class GitHubCIReader:
                     or not isinstance(head_origin,dict) or head_origin.get("full_name")!=self.repo
                     or not isinstance(origin,dict) or origin.get("full_name")!=self.repo):
                 raise ValueError("Workflow outside exact source scope")
-            number=_positive(row.get("run_number"))
-            _positive(row.get("run_attempt"))
+            try:
+                number=_positive(row.get("run_number"))
+            except ValueError:
+                raise ValueError(f"Invalid workflow run number (inventory row {index})") from None
+            try:
+                _positive(row.get("run_attempt"))
+            except ValueError:
+                raise ValueError(f"Invalid workflow run attempt (inventory row {index})") from None
             if number in numbers:
                 raise ValueError("Ambiguous workflow run number")
             numbers.add(number)

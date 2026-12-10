@@ -509,3 +509,18 @@ class ReaderTests(unittest.TestCase):
 
         self.reader.get_json = incomplete
         self.assertEqual(self.reader.observe(REPO, REF, SHA, 10), {})
+
+    def test_bad_run_number_and_attempt_have_distinct_safe_diagnostics(self):
+        for field, label in (("run_number", "number"), ("run_attempt", "attempt")):
+            for bad in (None, 0, True, "private marker"):
+                with self.subTest(field=field, bad=bad):
+                    rows = [dict(self.run), dict(self.run, id=124, run_number=2)]
+                    rows[1][field] = bad
+                    def inventory(url, timeout):
+                        self.assertIn("/workflows/", url)
+                        return {"total_count": 2, "workflow_runs": rows}
+                    self.reader.get_json = inventory
+                    with self.assertRaises(ValueError) as error:
+                        self.reader.observe(REPO, REF, SHA, 10)
+                    self.assertEqual(str(error.exception),
+                                     f"Invalid workflow run {label} (inventory row 2)")
