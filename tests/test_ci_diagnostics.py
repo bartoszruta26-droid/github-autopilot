@@ -234,6 +234,21 @@ class JobPageCompletenessTests(unittest.TestCase):
             with self.subTest(size=size, pages=pages), self.assertRaises(ValueError):
                 self.assemble(pages, size)
 
+    def test_malformed_job_page_reports_which_observation_without_echoing_data(self):
+        first = self.page(1, 2, [201])
+        for bad, expected in (
+            ({"not_a_page": "fixture string not for logs"}, "Invalid page observation (observation 2)"),
+            ({**self.page(2, 2, [202]), "page": True}, "Invalid page number (page observation 2)"),
+            (self.page(2, -1, []), "Invalid job total (page observation 2)"),
+            ({**self.page(2, 2, []), "jobs": "fixture string not for logs"}, "Expected job list (page observation 2)"),
+            (self.page(1, 2, [202]), "Duplicate page (observations 1 and 2)"),
+            (self.page(2, 2, [202, 203]), "Job page exceeds requested size (page observation 2)"),
+        ):
+            with self.subTest(expected=expected):
+                with self.assertRaises(ValueError) as caught:
+                    self.assemble([first, bad], 1)
+                self.assertEqual(str(caught.exception), expected)
+
     def test_paged_workflow_evidence_cannot_hide_missing_pages(self):
         from autopilot.ci_diagnostics import diagnose_required_workflows
         def aggregate(pages):

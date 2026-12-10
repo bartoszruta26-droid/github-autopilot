@@ -315,21 +315,27 @@ def assemble_job_pages(pages, *, page_size):
     if not pages:
         return {"jobs": [], "jobsComplete": False, "reason": "NO_JOB_PAGES"}
     by_page = {}
+    page_positions = {}
     totals = set()
-    for page in pages:
+    for position, page in enumerate(pages, start=1):
+        field = f"page observation {position}"
         if not isinstance(page, dict) or set(page) != {"page", "total_count", "jobs"}:
-            raise ValueError("Invalid page observation")
-        number = _positive(page["page"])
+            raise ValueError(f"Invalid page observation (observation {position})")
+        try:
+            number = _positive(page["page"])
+        except ValueError:
+            raise ValueError(f"Invalid page number ({field})") from None
         total = page["total_count"]
         if type(total) is not int or total < 0:
-            raise ValueError("Invalid job total")
+            raise ValueError(f"Invalid job total ({field})")
         if not isinstance(page["jobs"], list):
-            raise ValueError("Expected job list")
+            raise ValueError(f"Expected job list ({field})")
         if number in by_page:
-            raise ValueError("Duplicate page")
+            raise ValueError(f"Duplicate page (observations {page_positions[number]} and {position})")
         if len(page["jobs"]) > page_size:
-            raise ValueError("Job page exceeds requested size")
+            raise ValueError(f"Job page exceeds requested size ({field})")
         by_page[number] = page["jobs"]
+        page_positions[number] = position
         totals.add(total)
     rows = [job for number in sorted(by_page) for job in by_page[number]]
     def result(complete, reason):
