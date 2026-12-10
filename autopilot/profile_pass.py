@@ -159,11 +159,6 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
     phase="REPAIR" if pass_number==1 else "DEVELOPMENT"
     remaining=[row for row in ordered if by_id[row[2]]["state"]!="DONE"]
     repair_remaining=[row[2] for row in remaining if row[2] in repair_ids]
-    selected=[]
-    if phase=="REPAIR":
-        selected=repair_remaining
-    else:
-        selected=_development_members(remaining,by_id,versions,works,tasks,set(blocked_tasks))
     # Bind the original membership to the command and roadmap; a completed
     # version must not silently open a fifth slot during the same pass.
     scope={"repository":checkpoint["repository"],"branch":checkpoint.get("branch"),
@@ -176,7 +171,12 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
                separators=(",",":")).encode("utf-8")).hexdigest()}
     if pass_window is not None:
         if (not isinstance(pass_window,dict) or set(pass_window)!={"schema","scope","taskIds"}
-                or pass_window["schema"]!="PROFILE-PASS-WINDOW-1" or pass_window["scope"]!=scope):
+                or pass_window["schema"]!="PROFILE-PASS-WINDOW-1"
+                or not isinstance(pass_window["scope"],dict)
+                or type(pass_window["scope"].get("passNumber")) is not int
+                or not isinstance(pass_window["scope"].get("bounds"),list)
+                or any(type(n) is not int for n in pass_window["scope"]["bounds"])
+                or pass_window["scope"]!=scope):
             raise ValueError("Pass window identity mismatch")
         members=pass_window["taskIds"]
         if (not isinstance(members,list) or any(not isinstance(k,str) or k not in by_id for k in members)
@@ -198,7 +198,8 @@ def plan_profile_pass(checkpoint, *, roadmap, repair_ids, pass_number,
                                            for group in groups.values()):
                 raise ValueError("Pass window exceeds profile bounds")
     else:
-        members=list(selected)
+        members=list(repair_remaining) if phase=="REPAIR" else _development_members(
+            remaining,by_id,versions,works,tasks,set(blocked_tasks))
     window={"schema":"PROFILE-PASS-WINDOW-1","scope":scope,"taskIds":list(members)}
     selected=[key for key in members if by_id[key]["state"]!="DONE"]
     selected_set=set(selected)
