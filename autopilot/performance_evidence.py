@@ -89,10 +89,17 @@ def summarize_samples(samples, *, authorized):
 
 def amdahl(local_fraction, local_speedup):
     """Hypothetical bound only, not a measured AutoPilot speedup."""
-    if (type(local_fraction) not in (int,float) or not math.isfinite(local_fraction)
-            or not 0 <= local_fraction <= 1 or type(local_speedup) not in (int,float)
-            or not math.isfinite(local_speedup) or local_speedup < 1):
+    if (type(local_fraction) not in (int,float) or not 0 <= local_fraction <= 1
+            or type(local_speedup) not in (int,float) or local_speedup < 1):
         raise ValueError("Invalid Amdahl inputs")
+    try:
+        finite = math.isfinite(local_speedup)
+    except OverflowError as exc:
+        raise ValueError("Invalid Amdahl inputs") from exc
+    if not finite:
+        raise ValueError("Invalid Amdahl inputs")
+    if local_fraction == 1:
+        return float(local_speedup)
     return 1/(1-local_fraction+local_fraction/local_speedup)
 
 
