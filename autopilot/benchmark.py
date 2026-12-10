@@ -100,14 +100,21 @@ def analyze_benchmark(records):
     def summary(getter):
         values = [(getter(a), getter(b)) for a, b in matched]
         values = [(a, b) for a, b in values if a is not None and b is not None]
-        def p95(items):
-            ordered = sorted(items)
+        ordered_a = sorted(a for a, b in values)
+        ordered_b = sorted(b for a, b in values)
+        def p95(ordered):
             return ordered[math.ceil(0.95*len(ordered))-1] if ordered else None
+        def middle(ordered):
+            n = len(ordered)
+            if not n:
+                return None
+            i = n // 2
+            return ordered[i] if n % 2 else (ordered[i-1] + ordered[i]) / 2
         return {"pairs": len(values),
-                "p95A": p95(a for a, b in values),
-                "p95B": p95(b for a, b in values),
-                "medianA": median(a for a, b in values) if values else None,
-                "medianB": median(b for a, b in values) if values else None,
+                "p95A": p95(ordered_a),
+                "p95B": p95(ordered_b),
+                "medianA": middle(ordered_a),
+                "medianB": middle(ordered_b),
                 "medianDelta": median(b-a for a, b in values) if values else None}
 
     metrics = {k: summary(lambda row, key=k: row[key]) for k in METRICS}
