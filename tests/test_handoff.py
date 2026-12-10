@@ -74,6 +74,13 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(choose(packet=packet, observed_session_id="session-a",
                     observed_scope=packet["scope"], receipt=proof)["action"], "RETURN_AUTOPILOT")
 
+    def test_multiline_scope_is_invalid_even_when_both_sources_agree(self):
+        for separator in ("\x85", "\u2028", "\u2029"):
+            scope = "repo-a" + separator + "repo-b"
+            with self.subTest(separator=separator), self.assertRaises(ValueError):
+                choose(packet=request(scope=scope, sessionId="a"),
+                       observed_scope=scope, observed_session_id="a")
+
     def test_scoped_packet_requires_observed_matching_session(self):
         packet = request(sessionId="session-a")
         for session in (None, "session-b"):
