@@ -87,6 +87,38 @@ class ProfilePassTests(unittest.TestCase):
         self.assertEqual(end["nextPassNumber"],3)
         self.assertEqual(end["selectedTaskIds"],[])
 
+    def test_window_requires_integer_scope_values(self):
+        from copy import deepcopy
+        rows = [task("a")]
+        roadmap = [("1", "w", "a")]
+        window = self.pick(rows, roadmap)["passWindow"]
+        for field, value in (("passNumber", 2.0),
+                             ("bounds", [True, 12, 12, 12]),
+                             ("bounds", [1, 12.0, 12, 12])):
+            with self.subTest(field=field, value=value):
+                invalid = deepcopy(window)
+                invalid["scope"][field] = value
+                with self.assertRaisesRegex(ValueError, "Pass window identity"):
+                    self.pick(rows, roadmap, pass_window=invalid)
+
+    def test_checkpoint_window_requires_integer_pass_number(self):
+        from copy import deepcopy
+        from autopilot.checkpoint import validate_checkpoint
+        cp = dict(repository="o/r", branch="work", head=SHA,
+                  tasks=[task("a")], timeBudget=start_budget(START, minutes=32))
+        for number, invalid_number in ((1, True), (2, 2.0)):
+            with self.subTest(number=number, invalid=invalid_number):
+                window = plan_profile_pass(cp, roadmap=[("1", "w", "a")],
+                    repair_ids=["a"], pass_number=number, observed_head=SHA,
+                    observed_at=START)["passWindow"]
+                saved = deepcopy(cp)
+                saved["profilePass"] = dict(passNumber=number, passWindow=window,
+                                            commitCounts={})
+                self.assertTrue(validate_checkpoint(saved))
+                saved["profilePass"]["passWindow"]["scope"]["passNumber"] = invalid_number
+                with self.assertRaisesRegex(ValueError, "profile scope"):
+                    validate_checkpoint(saved)
+
     def test_window_rejects_changed_bounds_and_unknown_members(self):
         import copy
         rows=[task("a"),task("b")]
