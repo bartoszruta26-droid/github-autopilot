@@ -1,3 +1,7 @@
+# GitHub AutoPilot 0.43.3-6.12
+
+Przy starcie sprawdź integracje potrzebne do bieżącego zadania. Pełny katalog odczytaj na żądanie audytu lub gdy nie uda się odnaleźć wymaganej operacji. Po przebiegu naprawczym kontynuuj najwcześniejszą niedokończoną wersję roadmapy.
+
 # GitHub AutoPilot 0.43.3-6.11 — zintegrowany kandydat prywatny
 
 - PR #315–325, integracja #326: pięcioprzebiegowy profil, 45 min, 12 × 12 × 12 i zachowanie pierwotnego terminu.
