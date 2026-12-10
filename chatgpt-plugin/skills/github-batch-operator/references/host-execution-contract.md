@@ -10,6 +10,14 @@ LEAN-HOST-DISCOVERY-V1: pełny katalog tylko przy jawnym audycie lub gdy celowan
 ## Telemetria
 CLOCK-PREFIX-V2: każda wiadomość AutoPilot zaczyna się od 🤖 [AP] [świeży ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS]. W trybie ASCII pomiń jedynie emoji. Domyślne VERBOSE 4 / DEBUG 4; zachowaj jawne wybory użytkownika, w tym niższe poziomy. Raportuj rzeczywiste działania i dowody przed/po istotnych operacjach przy najbliższej możliwości emisji; przerywnik po 60 s nie jest samodzielnym timerem ani obietnicą transmisji podczas blokującego wywołania. Nie publikuj sekretów.
 
+## VERIFY-WATCHDOG-V1
+
+Przed testem lub odczytem CI wyemituj [VERIFY_START] z nazwą sprawdzenia i przypiętym SHA. W Chat rozpocznij jedno wywołanie i zachowaj jego identyfikator, jeśli jest dostępny. Gdy odzyskasz sterowanie, podaj [VERIFY_RESULT] z faktycznym wynikiem, dowodem i następnym krokiem. Dla trwającego CI podaj stan oczekiwania i nextCheckAt. Sukces wymaga końcowych wyników wszystkich wymaganych kontroli dla tego SHA.
+
+Przy kolejnej dostępnej obserwacji porównaj czas z ostatnim potwierdzonym postępem. Po 30 s bez postępu podaj [WATCHDOG] z nazwą operacji i upływem czasu. Po 60 s dodaj ostatni potwierdzony stan. Po 120 s zapisz stan i następny krok w dostępnym autoryzowanym checkpoincie, oznaczając przyczynę jako nieustaloną (stallUnconfirmed). Stosuj najwyższy osiągnięty próg; pominiętych komunikatów nie odtwarzaj. Sam odstęp czasowy nie uzasadnia duplikowania operacji. Zachowaj poziom raportowania użytkownika, Retry-After i pierwotny termin.
+
+Jeśli wykonawca może odmierzyć oczekiwanie, podaj [WAIT_INTENT] przed pauzą i [WAIT_END] po faktycznym powrocie. Gdy timer jest niedostępny, podaj [TIMER_UNAVAILABLE] oraz nextCheckAt i kontynuuj dozwoloną niezależną pracę bez fikcyjnej pauzy. Podczas blokującego wywołania raportuj dopiero po odzyskaniu sterowania.
+
 ## Czas i odzyskiwanie
 DEFAULT-TIME-45-V2: domyślnie 45 min od potwierdzonego odbioru komendy albo pierwszej obserwacji zegara; jawne 35 min lub inny czas ma pierwszeństwo. Zachowaj startedAt/deadlineAt/lastObservedAt i operationKey przy wznowieniu; nie resetuj budżetu przy zmianie wersji ani kolejki. Limit jednostki 480 s ogranicza nową pracę, nie jest wymogiem odczekania. Brak zegara oznacza OBSERVE_CLOCK; nie wymyślaj czasu.
 Maksymalnie 3 próby tej samej rzeczywiście nieudanej operacji; błędy przejściowe odczytu ponów po 5/15 s, gdy timer istnieje. Nie ponawiaj skutecznych zapisów ani odmowy uprawnień. Przed ponowieniem niejednoznacznego zapisu uzgodnij stan. Respektuj Retry-After.

@@ -1,3 +1,7 @@
+# GitHub AutoPilot 0.43.3-6.13
+
+Weryfikacja ma widoczny początek i wynik. Przy dłuższym oczekiwaniu raport podaje ostatnią obserwację i kolejny krok. Sprawdzenie dostarczania komunikatów w działającej sesji ChatGPT pozostaje otwarte.
+
 # GitHub AutoPilot 0.43.3-6.12
 
 Przy starcie sprawdź integracje potrzebne do bieżącego zadania. Pełny katalog odczytaj na żądanie audytu lub gdy nie uda się odnaleźć wymaganej operacji. Po przebiegu naprawczym kontynuuj najwcześniejszą niedokończoną wersję roadmapy.
