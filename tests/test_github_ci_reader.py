@@ -96,6 +96,22 @@ class ReaderTests(unittest.TestCase):
                         self.reader._pages(get, "/fixture", key, {})
                     self.assertEqual(str(raised.exception), message)
 
+    def test_bad_inventory_row_reports_location_without_echoing_payload(self):
+        for key, kind in (("jobs", "JOB"), ("workflow_runs", "RUN")):
+            for row, defect in (("private marker", "not an object"),
+                               ({"id": "private marker"}, "invalid id"),
+                               ({"id": True}, "invalid id")):
+                with self.subTest(key=key, defect=defect):
+                    def get(path, params):
+                        if params["page"] == 1:
+                            return {"total_count": 102, key: [{"id": i} for i in range(1, 101)]}
+                        return {"total_count": 102, key: [{"id": 101}, row]}
+
+                    with self.assertRaises(ValueError) as error:
+                        self.reader._pages(get, "/fixture", key, {})
+                    self.assertEqual(str(error.exception),
+                                     f"Invalid CI inventory {kind} (page 2, row 2): {defect}")
+
     def test_inventory_workflow_identifier_must_be_an_integer(self):
         for workflow, wrong in ((11, 11.0), (1, True), (11, "11")):
             with self.subTest(workflow=workflow, wrong=wrong):

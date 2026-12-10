@@ -103,6 +103,7 @@ class GitHubCIReader:
         runs=[]
         first_page_by_id={}
         jobs_only=key=="jobs"
+        kind = "JOB" if jobs_only else "RUN"
         snapshot=dict if jobs_only else _snapshot_run
         for page in range(1,self.max_pages+1):
             response=get(path,{**params,"per_page":PAGE_SIZE,"page":page})
@@ -128,13 +129,15 @@ class GitHubCIReader:
             # lengths already match the controlled requests above, so no
             # flattening pass is needed before returning job page evidence.
             detached=[]
-            for row in rows:
+            for index, row in enumerate(rows, start=1):
                 if not isinstance(row,dict):
-                    raise ValueError("Expected CI inventory observation")
-                identity=_positive(row.get("id"))
+                    raise ValueError(f"Invalid CI inventory {kind} (page {page}, row {index}): not an object")
+                try:
+                    identity=_positive(row.get("id"))
+                except ValueError:
+                    raise ValueError(f"Invalid CI inventory {kind} (page {page}, row {index}): invalid id") from None
                 first_page = first_page_by_id.get(identity)
                 if first_page is not None:
-                    kind = "JOB" if jobs_only else "RUN"
                     scope = "ON_PAGE" if first_page == page else "ACROSS_PAGES"
                     raise ValueError(
                         f"Incomplete CI inventory: DUPLICATE_{kind}_{scope} "
