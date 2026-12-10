@@ -75,7 +75,10 @@ def _validate(state, projects):
         scope[repo] = _scope_entry(p)
         for t in p["checkpoint"]["tasks"]:
             tasks[_key(repo, t["id"])] = t
-    if scope != state["scope"]:
+    saved_scope = state["scope"]
+    if (not isinstance(saved_scope, dict) or
+            any(not isinstance(entry, dict) or type(entry.get("priority")) is not int
+                for entry in saved_scope.values()) or scope != saved_scope):
         raise ValueError("Portfolio scope or priority changed; reconcile policy")
     caps = state["projectCaps"]
     if not isinstance(caps, dict) or not set(caps) <= set(scope):
