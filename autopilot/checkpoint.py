@@ -146,6 +146,7 @@ def validate_profile_state(checkpoint):
     budget = checkpoint["timeBudget"]
     if (set(scope) != {"repository", "branch", "sessionId", "passNumber", "startedAt",
                        "deadlineAt", "bounds", "repairIds", "roadmapSha256"}
+            or type(scope["passNumber"]) is not int
             or not isinstance(scope["bounds"], list) or len(scope["bounds"]) != 4
             or any(type(n) is not int or not 1 <= n <= 10000 for n in scope["bounds"])
             or not isinstance(scope["repairIds"], list)
