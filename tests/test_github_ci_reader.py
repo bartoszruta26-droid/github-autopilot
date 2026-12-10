@@ -258,6 +258,29 @@ class ReaderTests(unittest.TestCase):
         obs=self.reader.observe(REPO,REF,SHA,10)
         self.assertFalse(diagnose_required_workflows(SHA,requirements={11:["unit"]},
                          observations=obs)["allRequiredPassed"])
+    def test_bad_inventory_totals_identify_scope_without_payload(self):
+        for kind, key in (("RUN", "workflow_runs"), ("JOB", "jobs")):
+            for total, reason in (
+                (None, "invalid total_count"),
+                (True, "invalid total_count"),
+                (-1, "invalid total_count"),
+                ("private marker", "invalid total_count"),
+                (1001, "total_count exceeds limit 1000"),
+            ):
+                with self.subTest(kind=kind, total=total):
+                    def get(path, params):
+                        if params["page"] == 1:
+                            return {"total_count": 101, key: [
+                                {"id": i} for i in range(1, 101)]}
+                        return {"total_count": total, key: []}
+
+                    with self.assertRaises(ValueError) as error:
+                        self.reader._pages(get, "/synthetic", key, {})
+                    self.assertEqual(str(error.exception),
+                                     f"{'Unbounded' if total == 1001 else 'Invalid'} "
+                                     f"CI inventory {kind} (page 2): {reason}")
+                    self.assertNotIn("private marker", str(error.exception))
+
     def test_unbounded_inventory_refused(self):
         original=self.reader.get_json
         def excessive(url,timeout):

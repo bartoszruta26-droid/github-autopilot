@@ -108,8 +108,13 @@ class GitHubCIReader:
         for page in range(1,self.max_pages+1):
             response=get(path,{**params,"per_page":PAGE_SIZE,"page":page})
             total,rows=response.get("total_count"),response.get(key)
-            if type(total) is not int or not 0<=total<=self.max_pages*PAGE_SIZE:
-                raise ValueError("Unbounded or invalid CI inventory")
+            limit = self.max_pages * PAGE_SIZE
+            if type(total) is not int or total < 0:
+                raise ValueError(f"Invalid CI inventory {kind} (page {page}): invalid total_count")
+            if total > limit:
+                raise ValueError(
+                    f"Unbounded CI inventory {kind} (page {page}): total_count exceeds limit {limit}"
+                )
             if page==1:
                 observed_total=total
             elif total!=observed_total:
