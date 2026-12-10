@@ -47,6 +47,17 @@ class ConcurrencyTests(unittest.TestCase):
         self.assertRegex(a,r"^autopilot/session-[a-f0-9]{64}$")
         self.assertNotEqual(a,c.session_branch("o/r","main","session-b"))
 
+    def test_session_namespace_requires_canonical_short_branch(self):
+        c = self.coordinator()
+        for branch in ("refs/heads/main", "refs/heads/feature/a", "refs/tags/v1"):
+            with self.subTest(branch=branch):
+                with self.assertRaises(ValueError):
+                    c.session_state_key("o/r", branch, "session-a")
+                with self.assertRaises(ValueError):
+                    c.session_branch("o/r", branch, "session-a")
+        self.assertRegex(c.session_state_key("o/r", "feature/a", "session-a"),
+                         r"^[a-f0-9]{64}$")
+
     def test_checkpoint_session_identity_cannot_change(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/"checkpoint.json"

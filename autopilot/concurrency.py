@@ -35,6 +35,8 @@ def session_state_key(repository, branch, session_id):
     if any(part in (".", "..") for part in repository.split("/")):
         raise ValueError("Invalid repository")
     validate_branch_name(branch)
+    if branch.startswith("refs/"):
+        raise ValueError("Use a canonical short branch name")
     validate_session_id(session_id)
     payload = json.dumps([repository.lower(), branch, session_id], ensure_ascii=True,
                          separators=(",", ":")).encode("ascii")
