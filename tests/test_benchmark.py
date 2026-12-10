@@ -59,6 +59,23 @@ class BenchmarkTests(unittest.TestCase):
                             ("reads",True),("verifiedUnits",-1)):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 analyze_benchmark([{**rows()[0],field:value}])
+    def test_unrepresentable_duration_rejected_as_invalid_input(self):
+        with self.assertRaises(ValueError):
+            analyze_benchmark([{**rows()[0], "seconds": 10**400}])
+
+    def test_nonfinite_derived_throughput_rejected(self):
+        data = rows()
+        data[1]["seconds"] = 1e-310
+        with self.assertRaisesRegex(ValueError, "benchmark"):
+            analyze_benchmark(data)
+
+    def test_nonfinite_derived_median_rejected(self):
+        data = rows()[:4]
+        for row in data:
+            row["seconds"] = 1e308
+        with self.assertRaisesRegex(ValueError, "benchmark"):
+            analyze_benchmark(data)
+
     def test_zero_units_not_used_as_rate_denominator(self):
         data=rows()
         data[1]["verifiedUnits"]=0
