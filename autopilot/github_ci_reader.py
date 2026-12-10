@@ -168,12 +168,19 @@ class GitHubCIReader:
         for index, row in enumerate(runs, start=1):
             origin=row.get("repository")
             head_origin=row.get("head_repository")
-            if (type(row.get("workflow_id")) is not int or row["workflow_id"]!=workflow
-                    or row.get("head_sha")!=sha
-                    or row.get("head_branch")!=self.branch or row.get("event")!=self.event
-                    or not isinstance(head_origin,dict) or head_origin.get("full_name")!=self.repo
-                    or not isinstance(origin,dict) or origin.get("full_name")!=self.repo):
-                raise ValueError("Workflow outside exact source scope")
+            scope_fields = (
+                ("workflow_id", type(row.get("workflow_id")) is int and row["workflow_id"] == workflow),
+                ("head_sha", row.get("head_sha") == sha),
+                ("head_branch", row.get("head_branch") == self.branch),
+                ("event", row.get("event") == self.event),
+                ("head_repository", isinstance(head_origin, dict) and head_origin.get("full_name") == self.repo),
+                ("repository", isinstance(origin, dict) and origin.get("full_name") == self.repo),
+            )
+            for field, matches in scope_fields:
+                if not matches:
+                    raise ValueError(
+                        f"Workflow outside exact source scope (inventory row {index}, field {field})"
+                    )
             try:
                 number=_positive(row.get("run_number"))
             except ValueError:

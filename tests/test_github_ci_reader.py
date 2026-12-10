@@ -524,3 +524,21 @@ class ReaderTests(unittest.TestCase):
                         self.reader.observe(REPO, REF, SHA, 10)
                     self.assertEqual(str(error.exception),
                                      f"Invalid workflow run {label} (inventory row 2)")
+
+    def test_inventory_scope_mismatch_identifies_only_the_field_and_row(self):
+        for field in ("workflow_id", "head_sha", "head_branch", "event",
+                      "head_repository", "repository"):
+            with self.subTest(field=field):
+                rows = [dict(self.run), dict(self.run, id=124, run_number=8)]
+                value = "synthetic-unreported-value"
+                rows[1][field] = {"full_name": value} if field.endswith("repository") else value
+
+                def inventory(url, timeout):
+                    self.assertIn("/workflows/", urlsplit(url).path)
+                    return {"total_count": 2, "workflow_runs": rows}
+
+                self.reader.get_json = inventory
+                with self.assertRaises(ValueError) as error:
+                    self.reader.observe(REPO, REF, SHA, 10)
+                self.assertEqual(str(error.exception),
+                                 f"Workflow outside exact source scope (inventory row 2, field {field})")
