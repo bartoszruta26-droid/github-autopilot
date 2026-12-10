@@ -303,15 +303,16 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadlin
     state = Path(os.environ.get("AUTOPILOT_STATE_DIR", str(worktree / ".autopilot-state"))).resolve()
     session = os.environ.get("AUTOPILOT_SESSION_ID")
     legacy_state = None
+    session_ref = None
     if session is not None:
-        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
+        session_ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
         prefix = "refs/heads/"
-        if not ref.startswith(prefix):
+        if not session_ref.startswith(prefix):
             raise ValueError("An observed local branch is required for session state")
-        key = session_state_key(repo, ref[len(prefix):], session)
+        key = session_state_key(repo, session_ref[len(prefix):], session)
         # Prior releases hashed the full ref. Never start a new operation
         # over an unresolved legacy namespace; preserve it for reconciliation.
-        old_payload = json.dumps([repo.lower(), ref, session], ensure_ascii=True,
+        old_payload = json.dumps([repo.lower(), session_ref, session], ensure_ascii=True,
                                  separators=(",", ":")).encode("ascii")
         legacy_state = state / hashlib.sha256(old_payload).hexdigest()
         state = state / key
@@ -353,11 +354,11 @@ def _run_locked(worktree, repo, task, passes, cycles, launches, dry_run, deadlin
                           finished_at=stamp(), head_sha=start)
             return report
         return _execute_locked(worktree, repo, task, passes, cycles, launches,
-                               dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds, ci_adapter, ci_budget, identity)
+                               dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds, ci_adapter, ci_budget, identity, session_ref)
 
 
 def _execute_locked(worktree, repo, task, passes, cycles, launches,
-                    dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds, ci_adapter, ci_budget, identity):
+                    dry_run, state, report_path, checkpoint_path, report, deadline, commit_seconds, ci_adapter, ci_budget, identity, session_ref):
     start, total = report["base_sha"], report["planned"]
     write_json(report_path, report)
     try:
@@ -372,10 +373,13 @@ def _execute_locked(worktree, repo, task, passes, cycles, launches,
                               "Make one small useful change. Never modify .github, credentials, permissions, "
                               "billing or deployments. Never push, create a PR or invent test results. "
                               "Return JSON with summary:string, changed:boolean and tests:string.")
+                    if session_ref is not None or not dry_run:
+                        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
+                        if session_ref is not None and ref != session_ref:
+                            raise RuntimeError("Session branch changed before launch")
                     if dry_run:
                         entry = dict(pass_number=p, cycle=c, launch=l, status="dry-run", files=[], sha=None, tests="not-run")
                     else:
-                        ref = git(worktree, "rev-parse", "--symbolic-full-name", "HEAD")
                         # Persist intention before the external effect; an
                         # interrupted executor is not automatically replayable.
                         write_json(checkpoint_path, dict(run_id=report["run_id"], base_sha=start,

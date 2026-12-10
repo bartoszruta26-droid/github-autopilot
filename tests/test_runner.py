@@ -271,6 +271,23 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(report["task"], task)
             self.assertFalse((Path(state) / "report.json").exists())
 
+    def test_branch_change_after_session_selection_stops_launch(self):
+        from autopilot.runner import write_json
+
+        def switch_after_report(path, data):
+            write_json(path, data)
+            if path.name == "report.json" and data["status"] == "running":
+                self.git("switch", "-c", "other")
+
+        with tempfile.TemporaryDirectory() as state, patch.dict(os.environ, {
+                "AUTOPILOT_STATE_DIR": state, "AUTOPILOT_SESSION_ID": "scoped"}), \
+                patch("autopilot.runner.write_json", side_effect=switch_after_report), \
+                patch("autopilot.runner.invoke") as invoked:
+            result = run(self.root, "a/b", "Stay on selected branch", 1, 1, 1, dry_run=False)
+            invoked.assert_not_called()
+            self.assertEqual(result["status"], "failed")
+            self.assertIn("Session branch changed", result["error"])
+
     def test_legacy_full_ref_session_state_blocks_new_execution(self):
         import hashlib
         import json
