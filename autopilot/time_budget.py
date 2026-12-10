@@ -28,14 +28,18 @@ def validate_budget(budget):
     return True
 
 
+def _validate_minutes(minutes):
+    if type(minutes) is not int or not 1 <= minutes <= 1440:
+        raise ValueError("Expected 1–1440 whole minutes")
+
+
 def start_budget(observed_at, *, minutes=None, until=None):
     """Start only on a fresh observed clock; duration and deadline are exclusive."""
     start = _instant(observed_at)
     if (minutes is None) == (until is None):
         raise ValueError("Specify exactly one time bound")
     if minutes is not None:
-        if type(minutes) is not int or not 1 <= minutes <= 1440:
-            raise ValueError("Expected 1–1440 whole minutes")
+        _validate_minutes(minutes)
         try:
             deadline = start + timedelta(minutes=minutes)
         except OverflowError as exc:
@@ -104,6 +108,11 @@ def command_budget(observed_at, *, command_started_at=None, saved_budget=None,
         raise ValueError("Specify only one explicit time bound")
     start = command_started_at if command_started_at is not None else observed_at
     if start is None:
+        # Missing clock data must not hide an invalid requested time option.
+        if minutes is not None:
+            _validate_minutes(minutes)
+        elif until is not None:
+            _instant(until)
         return {"state": "OBSERVE_CLOCK", "budget": None, "startSource": None,
                 "elapsedSeconds": None, "remainingSeconds": None, "overrunSeconds": None}
     source = "COMMAND_RECEIPT" if command_started_at is not None else "FIRST_OBSERVATION"
