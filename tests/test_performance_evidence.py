@@ -63,6 +63,19 @@ class PerformanceEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             amdahl(True,100)
 
+    def test_amdahl_finite_endpoint(self):
+        import sys
+        from autopilot.performance_evidence import amdahl
+        self.assertEqual(amdahl(1, sys.float_info.max), sys.float_info.max)
+        self.assertEqual(amdahl(0, sys.float_info.max), 1.0)
+
+    def test_amdahl_invalid_oversized_integer(self):
+        from autopilot.performance_evidence import amdahl
+        for fraction, speed in ((10**400, 2), (0.5, 10**400)):
+            with self.subTest(fraction=fraction, speed=speed):
+                with self.assertRaises(ValueError):
+                    amdahl(fraction, speed)
+
     def test_comparison_preserves_gates_and_requires_samples(self):
         from autopilot.performance_evidence import compare_cohorts
         a=[sample(run=str(i),receipt="a"+str(i)) for i in range(3)]
