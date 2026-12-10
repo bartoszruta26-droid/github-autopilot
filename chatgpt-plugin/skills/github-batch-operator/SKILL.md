@@ -2,7 +2,7 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
-# AutoPilot 0.43.3-6.11
+# AutoPilot 0.43.3-6.12
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
@@ -22,7 +22,7 @@ ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnyc
 
 
 ## DEFAULT-PROFILE-V2
-DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, potem jedna aktywna wersja × 12 prac × 12 zadań × do 12 merytorycznych commitów na zadanie (144 zadania, do 1728 commitów w przebiegu jako plan). Jeden deadline, 45 min, do 480 s na commit; po każdym commicie raportuj SHA, readback i CI. Szczegóły i jawne wyjątki: references/host-execution-contract.md.
+DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, potem jedna najwcześniejsza niedokończona wersja roadmapy × 12 prac × 12 zadań × do 12 merytorycznych commitów na zadanie (144 zadania, do 1728 commitów w przebiegu jako plan). Jeden deadline, 45 min, do 480 s na commit; po każdym commicie raportuj SHA, readback i CI. Szczegóły i jawne wyjątki: references/host-execution-contract.md.
 
 ## Obowiązkowy zegar i budżet — 0.42.0-2
 CLOCK-PREFIX-V2: przed KAŻDYM widocznym komunikatem (także inicjalizacją, wynikiem operacji, błędem, heartbeat i odpowiedzią końcową; VERBOSE/DEBUG 0–4) pobierz rzeczywistą obserwację zegara hosta, jeśli dostępny. Format: 🤖 [AP] [ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS] treść. W ASCII: [AP] [ISO 8601 lub TIME_UNKNOWN] [STATUS] treść. Nie pomijaj pola czasu i nie wstawiaj przykładowej godziny, czasu Git commitu ani czasu starej obserwacji jako aktualnej. Nie przechodź na niższy poziom, aby ukryć brak czasu. Nie obiecuj emisji w trakcie blokującego wywołania. Gdy host nie daje zegara, podaj TIME_UNKNOWN, nie generuj fałszywego czasu. Zegar nie jest dowodem postępu. Ta reguła ma pierwszeństwo przed historycznymi przykładami samych ikon.
