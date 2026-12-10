@@ -125,7 +125,9 @@ class PortfolioBudgetTests(unittest.TestCase):
     def test_aging_rotates_after_bounded_wait(self):
         s=self.reserve(self.start(aging_per_turn=100))
         self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
+        before = deepcopy(self.projects)
         self.assertEqual(self.plan(s,confirmed_absences=[("o/a#a",1)])["repository"],"o/b")
+        self.assertEqual(self.projects, before)
     def test_invalid_budget_values(self):
         for kw in (dict(max_starts=True),dict(project_caps={"o/x":1}),dict(aging_per_turn=-1),dict(reserve_seconds=-1)):
             with self.subTest(kw=kw),self.assertRaises(ValueError): self.start(**kw)

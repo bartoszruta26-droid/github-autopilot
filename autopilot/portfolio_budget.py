@@ -190,11 +190,14 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
         else:
             result["excluded"][key] = reason
     # Aging is an opt-in bounded score; original priorities remain immutable.
-    ranked = deepcopy(projects)
-    for p in ranked:
-        repo = p["repository"].lower()
-        turns = total - 1 - last.get(repo, -1)
-        p["priority"] = min(100, p["priority"] + turns * state["agingPerTurn"])
+    ranked = projects
+    if state["agingPerTurn"] and total:
+        ranked = []
+        for project in projects:
+            repo = project["repository"].lower()
+            turns = total - 1 - last.get(repo, -1)
+            priority = min(100, project["priority"] + turns * state["agingPerTurn"])
+            ranked.append(dict(project, priority=priority))
     cursor = state["reservations"][-1]["taskKey"].split("#", 1)[0] if total else None
     choice = select_next(ranked, last_repository=cursor, observed_heads=observed_heads,
                          confirmed_dependencies=confirmed_dependencies,
