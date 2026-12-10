@@ -5,6 +5,8 @@ FAST-BOOT-V1 / LAZY-LOADING-V1: emituj krótki VERBOSE [PLAN] przed potencjalnie
 
 Każdy autoryzowany przebieg stosuje ten sam kontrakt, niezależnie od historii rozmowy. Odczytaj rzeczywiście dostępne instrukcje, wersję, tryb NATIVE, FALLBACK lub DIRECT_GITHUB; dla FALLBACK przypnij pełny SHA. Brak dowodu użycia wtyczki nie jest jej aktywacją. Rozpoznaj rzeczywiste narzędzia, uprawnienia, zegar, timer i trwały punkt kontrolny. Po inicjalizacji wykonaj pierwszą konkretną operację docelową.
 
+LEAN-HOST-DISCOVERY-V1: pełny katalog tylko przy jawnym audycie lub gdy celowane rozpoznanie nie wystarcza do niezbędnej operacji. W zwykłej pracy użyj już ujawnionych metadanych wymaganych akcji, odrocz specjalistyczne instrukcje i zachowaj opcjonalne UNKNOWN. Nie powtarzaj inicjalizacji, pełnej inwentaryzacji ani odczytu niezmiennych instrukcji w tej samej autoryzowanej sesji bez zmiany potrzeb lub źródła. Świeże HEAD, uprawnienia, CI, checkpoint i kontrola skutku zapisu pozostają obowiązkowe. Zachowaj wymagane komunikaty Watchdoga, pauz oraz pierwotny deadline; nie wprowadzaj sztucznego oczekiwania dla samego raportowania.
+
 ## Telemetria
 CLOCK-PREFIX-V2: każda wiadomość AutoPilot zaczyna się od 🤖 [AP] [świeży ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS]. W trybie ASCII pomiń jedynie emoji. Domyślne VERBOSE 4 / DEBUG 4; zachowaj jawne wybory użytkownika, w tym niższe poziomy. Raportuj rzeczywiste działania i dowody przed/po istotnych operacjach przy najbliższej możliwości emisji; przerywnik po 60 s nie jest samodzielnym timerem ani obietnicą transmisji podczas blokującego wywołania. Nie publikuj sekretów.
 

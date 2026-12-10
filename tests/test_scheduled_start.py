@@ -12,6 +12,23 @@ class ScheduledStartTests(unittest.TestCase):
         plan=self.plan(native_version="0.38.0")
         self.assertEqual((plan["mode"],plan["nextAction"]),("NATIVE","READ_TARGET"))
 
+    def test_verified_native_does_not_depend_on_deferred_fallback(self):
+        for fallback in (
+                {"fallback_version": "0.39.4"},
+                {"fallback_sha": "main", "fallback_version": "unknown",
+                 "fallback_attempted": True},
+                {"fallback_sha": SHA}):
+            with self.subTest(fallback=fallback):
+                plan = self.plan(native_version="0.43.3-6.11", **fallback)
+                self.assertEqual((plan["mode"], plan["nextAction"]),
+                                 ("NATIVE", "READ_TARGET"))
+                self.assertIsNone(plan["sourceSha"])
+                self.assertEqual(self.plan(native_version="0.43.3-6.11",
+                    repo_access=False, **fallback)["nextAction"], "STOP_DEPENDENT_WORK")
+                pending = self.plan(native_version="0.43.3-6.11",
+                    repo_access=None, target_read_authorized=True, **fallback)
+                self.assertEqual(pending["nextAction"], "CHECK_TARGET_ACCESS")
+
     def test_empty_registry_immediately_selects_source_read(self):
         plan=self.plan(fallback_authorized=True)
         self.assertEqual(plan["nextAction"],"READ_FALLBACK_SOURCE")
