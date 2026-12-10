@@ -1,6 +1,6 @@
 """Deterministic metadata-only context selection; no host context mutation."""
 from autopilot.bootstrap import immutable_read_key
-from autopilot.repo_map import _excluded
+from autopilot.repo_map import _excluded, _in_scope
 
 
 def select_context(repository, head, entries, *, budget_bytes, scope=(),
@@ -17,6 +17,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
         raise ValueError("Invalid entries or scope")
     for prefix in scope:
         immutable_read_key(repo, head, prefix)
+    prefixes = frozenset(scope)
     if not isinstance(required_paths, (list, tuple)):
         raise ValueError("Invalid required paths")
     expected = set()
@@ -57,7 +58,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
             reason = "NON_REGULAR_SOURCE"
         elif entry["head"] != head:
             reason = "STALE_HEAD"
-        elif scope and not any(path == p or path.startswith(p + "/") for p in scope):
+        elif prefixes and not _in_scope(path, prefixes):
             reason = "OUTSIDE_SCOPE"
         elif _excluded(path):
             reason = "EXCLUDED_PATH"
