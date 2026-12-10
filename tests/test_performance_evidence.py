@@ -39,6 +39,24 @@ class PerformanceEvidenceTests(unittest.TestCase):
             summarize_samples([sample()],authorized=False)
 
 
+    def test_series_avoids_redundant_sorting(self):
+        from unittest.mock import patch
+        from autopilot.performance_evidence import _series
+        with patch("autopilot.performance_evidence.sorted", wraps=sorted, create=True) as outer:
+            with patch("statistics.sorted", wraps=sorted, create=True) as inner:
+                self.assertEqual(_series([20, 10, 30, 40]),
+                                 dict(observed=4,total=4,median=25.0,p95=40))
+                self.assertLessEqual(outer.call_count + inner.call_count, 1)
+                outer.reset_mock()
+                inner.reset_mock()
+                self.assertEqual(_series([20, None, 10]),
+                                 dict(observed=2,total=3,median=None,p95=None))
+                self.assertEqual(outer.call_count + inner.call_count, 0)
+        self.assertEqual(_series([30, 10, 20]),
+                         dict(observed=3,total=3,median=20,p95=30))
+        self.assertEqual(_series([None, None]),
+                         dict(observed=0,total=2,median=None,p95=None))
+
     def test_amdahl_hypothesis(self):
         from autopilot.performance_evidence import amdahl
         self.assertAlmostEqual(amdahl(.05,100),1/.9505)
