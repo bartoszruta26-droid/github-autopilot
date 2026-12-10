@@ -119,6 +119,16 @@ class PortfolioBudgetTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.plan(state)
 
+    def test_saved_scope_rejects_non_integer_priorities(self):
+        for priority, invalid in ((1, True), (0, False), (100, 100.0), (1, 1.0)):
+            with self.subTest(priority=priority, invalid=invalid):
+                self.projects[0]["priority"] = priority
+                saved = self.start()
+                self.assertEqual(self.plan(saved)["state"]["scope"]["o/a"]["priority"], priority)
+                saved["scope"]["o/a"]["priority"] = invalid
+                with self.assertRaisesRegex(ValueError, "scope or priority"):
+                    self.plan(saved)
+
     def test_scope_and_priority_pinned(self):
         s=self.start(); self.projects[0]["priority"]=99
         with self.assertRaises(ValueError): self.plan(s)
