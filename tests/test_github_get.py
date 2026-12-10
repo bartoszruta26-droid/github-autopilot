@@ -21,6 +21,12 @@ class TransportTests(unittest.TestCase):
         with self.assertRaises(OSError):
             parse_response(b"HTTP/2.0 200 OK\n\n{}",1)
 
+    def test_overflow_json_numbers_rejected(self):
+        for body in (b'{"x":1e999}', b'{"x":[-1e999]}'):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                parse_response(b"HTTP/2.0 200 OK\n\n"+body,0)
+        self.assertEqual(parse_response(b'HTTP/2.0 200 OK\n\n{"x":1.25}',0),{"x":1.25})
+
     def test_rate_limit_respects_observed_retry_after_only(self):
         with self.assertRaises(RetryAfter) as exc:
             parse_response(b"HTTP/2.0 429 Too Many Requests\nRetry-After: 45\n\n{}",1)

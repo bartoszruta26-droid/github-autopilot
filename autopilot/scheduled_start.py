@@ -37,6 +37,9 @@ def scheduled_start_plan(*, github_available, repo_access, native_version=None,
             raise ValueError("Expected explicit boolean observations")
     if repo_access is not None and type(repo_access) is not bool:
         raise ValueError("Invalid repository access observation")
+    # Verified native instructions do not depend on deferred fallback evidence.
+    if native_version is not None:
+        fallback_version = fallback_sha = None
     if (fallback_version is not None or fallback_sha is not None) and not fallback_attempted:
         raise ValueError("Fallback evidence requires an actual source read")
     base = bootstrap_mode(native_version=native_version, fallback_version=fallback_version,
