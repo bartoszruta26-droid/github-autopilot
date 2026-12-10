@@ -162,7 +162,7 @@ class GitHubCIReader:
         path="/actions/workflows/"+str(workflow)+"/runs"
         _,runs=self._pages(get,path,"workflow_runs",
             {"head_sha":sha,"branch":self.branch,"event":self.event})
-        numbers=set()
+        number_rows={}
         latest=None
         latest_number=0
         for index, row in enumerate(runs, start=1):
@@ -189,9 +189,11 @@ class GitHubCIReader:
                 _positive(row.get("run_attempt"))
             except ValueError:
                 raise ValueError(f"Invalid workflow run attempt (inventory row {index})") from None
-            if number in numbers:
-                raise ValueError("Ambiguous workflow run number")
-            numbers.add(number)
+            if number in number_rows:
+                raise ValueError(
+                    f"Ambiguous workflow run number (inventory rows {number_rows[number]} and {index})"
+                )
+            number_rows[number]=index
             if number>latest_number:
                 latest,latest_number=row,number
         # _pages already detached every row, including its repository identities.

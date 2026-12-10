@@ -154,7 +154,8 @@ class ReaderTests(unittest.TestCase):
         self.assertTrue(diagnose_required_workflows(
             SHA,requirements={11:["unit"]},observations=obs
         )["allRequiredPassed"])
-        for last, message in (({**older,"run_number":8}, "Ambiguous workflow run number"),
+        for last, message in (({**older,"run_number":8}, r"Ambiguous workflow run number \(inventory rows 1 and 3\)"),
+                              ({**older,"run_number":self.run["run_number"]}, r"Ambiguous workflow run number \(inventory rows 2 and 3\)"),
                               ({**older,"workflow_id":12}, "exact source scope")):
             with self.subTest(message=message):
                 rows[-1]=last
