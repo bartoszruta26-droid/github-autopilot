@@ -12,6 +12,17 @@ permissions:
   contents: read
 jobs:
   contract:
+    name: ${{ matrix.check_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - websockets: '15.0.1'
+            check_name: contract
+          - websockets: '16.0'
+            check_name: contract-websockets-16
+    env:
+      WEBSOCKETS_VERSION: ${{ matrix.websockets }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -32,15 +43,15 @@ jobs:
       - name: Install pinned local WSS fixture dependency
         run: |
           set -euo pipefail
-          python -m pip install --timeout 30 --retries 2 --only-binary=:all: websockets==15.0.1
+          python -m pip install --timeout 30 --retries 2 --only-binary=:all: "websockets==$WEBSOCKETS_VERSION"
           openssl version
-          python -c 'import websockets; assert websockets.__version__ == "15.0.1"'
+          python -c 'import os, websockets; assert websockets.__version__ == os.environ["WEBSOCKETS_VERSION"]'
       - name: Run mandatory loopback TLS regression tests
         run: |
           python - <<'PY'
           import sys, unittest
           suite = unittest.defaultTestLoader.discover("tests", pattern="test_application_event_transport.py")
-          assert suite.countTestCases() >= 7
+          assert suite.countTestCases() >= 8
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           sys.exit(0 if result.wasSuccessful() and not result.skipped else 1)
           PY
