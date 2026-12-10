@@ -1,3 +1,7 @@
+# GitHub AutoPilot 0.43.3-6.14
+
+Przy przekazaniu zadania z identyfikatorem sesji między Chat i Work sprawdź niezależnie bieżący zakres. Uzgodnij brak lub rozbieżność przed uruchomieniem pracy i przed przyjęciem potwierdzenia.
+
 # GitHub AutoPilot 0.43.3-6.13
 
 Weryfikacja ma widoczny początek i wynik. Przy dłuższym oczekiwaniu raport podaje ostatnią obserwację i kolejny krok. Sprawdzenie dostarczania komunikatów w działającej sesji ChatGPT pozostaje otwarte.
