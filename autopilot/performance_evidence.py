@@ -1,7 +1,6 @@
 """Measured performance evidence helpers. No host instrumentation or authority."""
 import math
 import re
-from statistics import median
 
 PHASES = ("model", "transport", "local", "ci", "other")
 METRICS = ("calls", "bytes", "verifiedUnits", "regressions")
@@ -53,11 +52,15 @@ def validate_sample(sample):
 
 
 def _series(values):
-    known = sorted(v for v in values if v is not None)
-    complete = bool(known) and len(known)==len(values)
-    return {"observed":len(known),"total":len(values),
-            "median":median(known) if complete else None,
-            "p95":known[math.ceil(.95*len(known))-1] if complete else None}
+    known = [v for v in values if v is not None]
+    n = len(known)
+    result = {"observed":n,"total":len(values),"median":None,"p95":None}
+    if n and n == len(values):
+        ordered = sorted(known)
+        middle = n // 2
+        result["median"] = ordered[middle] if n % 2 else (ordered[middle-1]+ordered[middle])/2
+        result["p95"] = ordered[math.ceil(.95*n)-1]
+    return result
 
 
 def summarize_samples(samples, *, authorized):
