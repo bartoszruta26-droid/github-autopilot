@@ -5,8 +5,18 @@ FAST-BOOT-V1 / LAZY-LOADING-V1: emituj krótki VERBOSE [PLAN] przed potencjalnie
 
 Każdy autoryzowany przebieg stosuje ten sam kontrakt, niezależnie od historii rozmowy. Odczytaj rzeczywiście dostępne instrukcje, wersję, tryb NATIVE, FALLBACK lub DIRECT_GITHUB; dla FALLBACK przypnij pełny SHA. Brak dowodu użycia wtyczki nie jest jej aktywacją. Rozpoznaj rzeczywiste narzędzia, uprawnienia, zegar, timer i trwały punkt kontrolny. Po inicjalizacji wykonaj pierwszą konkretną operację docelową.
 
+LEAN-HOST-DISCOVERY-V1: pełny katalog tylko przy jawnym audycie lub gdy celowane rozpoznanie nie wystarcza do niezbędnej operacji. W zwykłej pracy użyj już ujawnionych metadanych wymaganych akcji, odrocz specjalistyczne instrukcje i zachowaj opcjonalne UNKNOWN. Nie powtarzaj inicjalizacji, pełnej inwentaryzacji ani odczytu niezmiennych instrukcji w tej samej autoryzowanej sesji bez zmiany potrzeb lub źródła. Świeże HEAD, uprawnienia, CI, checkpoint i kontrola skutku zapisu pozostają obowiązkowe. Zachowaj wymagane komunikaty Watchdoga, pauz oraz pierwotny deadline; nie wprowadzaj sztucznego oczekiwania dla samego raportowania.
+
 ## Telemetria
 CLOCK-PREFIX-V2: każda wiadomość AutoPilot zaczyna się od 🤖 [AP] [świeży ISO 8601 Europe/Warsaw z przesunięciem UTC lub TIME_UNKNOWN] [STATUS]. W trybie ASCII pomiń jedynie emoji. Domyślne VERBOSE 4 / DEBUG 4; zachowaj jawne wybory użytkownika, w tym niższe poziomy. Raportuj rzeczywiste działania i dowody przed/po istotnych operacjach przy najbliższej możliwości emisji; przerywnik po 60 s nie jest samodzielnym timerem ani obietnicą transmisji podczas blokującego wywołania. Nie publikuj sekretów.
+
+## VERIFY-WATCHDOG-V1
+
+Przed testem lub odczytem CI wyemituj [VERIFY_START] z nazwą sprawdzenia i przypiętym SHA. W Chat rozpocznij jedno wywołanie i zachowaj jego identyfikator, jeśli jest dostępny. Gdy odzyskasz sterowanie, podaj [VERIFY_RESULT] z faktycznym wynikiem, dowodem i następnym krokiem. Dla trwającego CI podaj stan oczekiwania i nextCheckAt. Sukces wymaga końcowych wyników wszystkich wymaganych kontroli dla tego SHA.
+
+Przy kolejnej dostępnej obserwacji porównaj czas z ostatnim potwierdzonym postępem. Po 30 s bez postępu podaj [WATCHDOG] z nazwą operacji i upływem czasu. Po 60 s dodaj ostatni potwierdzony stan. Po 120 s zapisz stan i następny krok w dostępnym autoryzowanym checkpoincie, oznaczając przyczynę jako nieustaloną (stallUnconfirmed). Stosuj najwyższy osiągnięty próg; pominiętych komunikatów nie odtwarzaj. Sam odstęp czasowy nie uzasadnia duplikowania operacji. Zachowaj poziom raportowania użytkownika, Retry-After i pierwotny termin.
+
+Jeśli wykonawca może odmierzyć oczekiwanie, podaj [WAIT_INTENT] przed pauzą i [WAIT_END] po faktycznym powrocie. Gdy timer jest niedostępny, podaj [TIMER_UNAVAILABLE] oraz nextCheckAt i kontynuuj dozwoloną niezależną pracę bez fikcyjnej pauzy. Podczas blokującego wywołania raportuj dopiero po odzyskaniu sterowania.
 
 ## Czas i odzyskiwanie
 DEFAULT-TIME-45-V2: domyślnie 45 min od potwierdzonego odbioru komendy albo pierwszej obserwacji zegara; jawne 35 min lub inny czas ma pierwszeństwo. Zachowaj startedAt/deadlineAt/lastObservedAt i operationKey przy wznowieniu; nie resetuj budżetu przy zmianie wersji ani kolejki. Limit jednostki 480 s ogranicza nową pracę, nie jest wymogiem odczekania. Brak zegara oznacza OBSERVE_CLOCK; nie wymyślaj czasu.
