@@ -3,7 +3,6 @@ from collections import defaultdict
 from contextlib import contextmanager
 import math
 import re
-from statistics import median
 import time
 
 _LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
@@ -73,9 +72,11 @@ class OperationProfiler:
         operations=[]
         for (provider,operation),rows in sorted(groups.items()):
             values=sorted(row["elapsedMs"] for row in rows)
+            middle=len(values)//2
+            p50=values[middle] if len(values)%2 else (values[middle-1]+values[middle])/2
             operations.append({"provider":provider,"operation":operation,
                 "count":len(rows),"raised":sum(row["outcome"]=="RAISED" for row in rows),
-                "p50Ms":median(values),"p95Ms":values[math.ceil(.95*len(values))-1],
+                "p50Ms":p50,"p95Ms":values[math.ceil(.95*len(values))-1],
                 "totalMs":sum(values)})
         return {"observation":"LOCAL_MONOTONIC","hostEvidenceReady":False,
                 "firstLocalEmissionMs":self._first_emission,

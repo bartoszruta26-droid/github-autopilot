@@ -96,6 +96,7 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
     if cache is not None:
         cache.stats(scope_id=scope_id,authorized=authorized)
     keys, request_ids = set(), set()
+    expected = {}
     for category in ("reads","cacheHits","deferred"):
         rows=plan.get(category)
         if not isinstance(rows,list):
@@ -114,9 +115,10 @@ def reconcile_reads(plan, observations, *, cache=None, scope_id=None, authorized
                 raise ValueError("Required source cannot be deferred in a ready plan")
             keys.add(key)
             request_ids.update(ids)
+            if category == "reads":
+                expected[key] = item
     if type(plan.get("plannedBytes")) is not int or plan["plannedBytes"]!=sum(x["size"] for x in plan["reads"]):
         raise ValueError("Inconsistent planned byte budget")
-    expected={immutable_read_key(x["repository"],x["head"],x["path"]):x for x in plan["reads"]}
     seen,receipts,verified=set(),set(),[]
     for item in observations:
         if not isinstance(item,dict) or set(item)!={"repository","head","path","data","complete","regular","evidenceRef"}:
