@@ -124,6 +124,18 @@ class DefaultCommandBudgetTests(unittest.TestCase):
         self.assertEqual(command_budget(None,command_started_at=START)["state"],"OBSERVE_CLOCK")
         self.assertEqual(command_budget("2026-12-03T16:59:59Z",command_started_at=START)["state"],"CLOCK_REGRESSED")
 
+    def test_invalid_time_options_are_rejected_even_without_a_clock(self):
+        from autopilot.time_budget import command_budget
+        for kwargs in ({"minutes": 0}, {"minutes": True}, {"minutes": 1441},
+                       {"until": "2026-12-03T17:09:00"}, {"until": "not-a-date"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                command_budget(None, **kwargs)
+        for kwargs in ({"minutes": 5}, {"until": "2026-12-03T17:09:00Z"}):
+            with self.subTest(kwargs=kwargs):
+                pending = command_budget(None, **kwargs)
+                self.assertEqual(pending["state"], "OBSERVE_CLOCK")
+                self.assertIsNone(pending["budget"])
+
     def test_count_only_is_explicit(self):
         from autopilot.time_budget import command_budget
         self.assertEqual(command_budget(None,count_only=True)["state"],"COUNT")
