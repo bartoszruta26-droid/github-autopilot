@@ -449,6 +449,20 @@ def validate_task_history(previous_tasks, current_tasks):
             raise ValueError("Saved attempt counter cannot regress or disappear")
 
 
+def validate_budget_history(previous, current):
+    """Keep the original time window and clock progress across validated snapshots."""
+    if "timeBudget" not in previous:
+        return
+    if "timeBudget" not in current:
+        raise ValueError("Existing time budget cannot be removed")
+    before, after = previous["timeBudget"], current["timeBudget"]
+    if any(_instant(before[key]) != _instant(after[key])
+           for key in ("startedAt", "deadlineAt")):
+        raise ValueError("Existing time budget cannot be reset")
+    if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
+        raise ValueError("Saved clock observation cannot regress")
+
+
 def save_checkpoint_file(checkpoint, path, expected_revision=None):
     """Serialize cooperating local writers around revision check and replace."""
     path = Path(path)
@@ -468,15 +482,7 @@ def _save_checkpoint_locked(checkpoint, path, expected_revision):
         for field in ("version", "repository", "branch", "sessionId"):
             if previous.get(field) != checkpoint.get(field):
                 raise ValueError(f"Checkpoint identity changed: {field}")
-        if "timeBudget" in previous:
-            if "timeBudget" not in checkpoint:
-                raise ValueError("Existing time budget cannot be removed")
-            before, after = previous["timeBudget"], checkpoint["timeBudget"]
-            if any(_instant(before[key]) != _instant(after[key])
-                   for key in ("startedAt", "deadlineAt")):
-                raise ValueError("Existing time budget cannot be reset")
-            if _instant(after["lastObservedAt"]) < _instant(before["lastObservedAt"]):
-                raise ValueError("Saved clock observation cannot regress")
+        validate_budget_history(previous, checkpoint)
         validate_retry_history(previous.get("retryAfter"), checkpoint.get("retryAfter"))
         validate_task_history(previous["tasks"], checkpoint["tasks"])
         validate_profile_history(previous, checkpoint)
