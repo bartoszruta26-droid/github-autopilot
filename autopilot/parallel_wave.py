@@ -7,7 +7,10 @@ _WORKER={"workerId","available","authorized"}
 
 def _resource(repository,branch):
     repo,_,_=immutable_read_key(repository,"a"*40,"README.md")
-    return repo,validate_branch_name(branch)
+    branch = validate_branch_name(branch)
+    if branch.startswith("refs/"):
+        raise ValueError("Use a canonical short branch name")
+    return repo, branch
 
 
 def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,

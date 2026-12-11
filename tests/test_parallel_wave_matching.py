@@ -43,6 +43,16 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(pairs(result), [("a", "w1")])
         self.assertEqual(result["deferred"], {"b": "NO_AUTHORIZED_RESOURCE_SLOT"})
 
+    def test_full_ref_cannot_alias_task_occupied_or_worker_resources(self):
+        for source in ("task", "occupied", "worker"):
+            with self.subTest(source=source):
+                full = ("owner/repo", "refs/heads/a")
+                tasks = [task("a"), task("b", branch=full[1] if source == "task" else "b")]
+                scopes = {"w1": [("owner/repo", "a")],
+                          "w2": [full if source == "worker" else ("owner/repo", "b")]}
+                with self.assertRaisesRegex(ValueError, "canonical short branch"):
+                    plan(tasks, scopes, occupied=[full] if source == "occupied" else [])
+
     def test_start_cap_prevents_extra_assignment(self):
         scopes = {"w1": [("owner/repo", "a"), ("owner/repo", "b")],
                   "w2": [("owner/repo", "a")]}
