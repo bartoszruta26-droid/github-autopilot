@@ -64,6 +64,26 @@ class BootstrapTests(unittest.TestCase):
         tasks += [{"id": "leaf" + str(i), "dependsOn": ["4999"]} for i in range(50)]
         self.assertEqual(len(validate_dependencies(tasks)), 5050)
 
+    def test_dependency_chain_lookup_cost_grows_linearly(self):
+        # Count lookups instead of relying on the speed of the test machine.
+        class TaskId(str):
+            lookups = 0
+
+            def __hash__(self):
+                TaskId.lookups += 1
+                return super().__hash__()
+
+        def lookups_for_chain(length):
+            ids = [TaskId(str(i)) for i in range(length)]
+            tasks = [{"id": key, "dependsOn": [ids[i - 1]] if i else []}
+                     for i, key in enumerate(ids)]
+            TaskId.lookups = 0
+            validate_dependencies(tasks)
+            return TaskId.lookups
+
+        short = lookups_for_chain(128)
+        self.assertLess(lookups_for_chain(256), 3 * short)
+
     def test_cycle_with_independent_task_rejected(self):
         with self.assertRaises(ValueError):
             validate_dependencies([{"id": "a", "dependsOn": ["b"]},

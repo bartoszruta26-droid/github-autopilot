@@ -4,6 +4,7 @@ Inputs must come from an authorized, independently verified private ledger.
 The result is a redacted summary, not an attestation, scheduler or host event.
 """
 from collections import Counter
+from datetime import timedelta
 import re
 from autopilot.checkpoint import validate_checkpoint, validate_task_history
 from autopilot.concurrency import session_state_key
@@ -80,7 +81,35 @@ def _row(row):
                   for k in ids if "operationKey" in done[k]}
     if len(operations) != sum("operationKey" in done[k] for k in ids):
         raise ValueError("Duplicate operation identity")
-    return keys, operations, seconds
+    return keys, operations, seconds, (start, end) if seconds is not None else None
+
+
+def _observed_intervals(intervals, total):
+    """Report coverage of observed intervals, not proof of executor concurrency."""
+    result = dict(windowSeconds=None, coveredSeconds=None,
+                  overlappingSeconds=None, observedRuns=len(intervals), totalRuns=total)
+    if not intervals or len(intervals) != total:
+        return result
+    events = Counter()
+    for start, end in intervals:
+        events[start] += 1
+        events[end] -= 1
+    ordered = sorted(events)
+    previous = ordered[0]
+    active = 0
+    covered = overlap = timedelta()
+    for instant in ordered:
+        duration = instant - previous
+        if active > 0:
+            covered += duration
+        if active > 1:
+            overlap += duration
+        active += events[instant]
+        previous = instant
+    result.update(windowSeconds=(ordered[-1] - ordered[0]).total_seconds(),
+                  coveredSeconds=covered.total_seconds(),
+                  overlappingSeconds=overlap.total_seconds())
+    return result
 
 
 def summarize_runs(records, *, authorized, observation):
@@ -97,9 +126,10 @@ def summarize_runs(records, *, authorized, observation):
     runs, refs, keys, operations = set(), set(), set(), set()
     terminations = Counter()
     seconds = []
+    intervals = []
     counts = {k: [] for k in METRICS}
     for row in records:
-        units, effects, duration = _row(row)
+        units, effects, duration, interval = _row(row)
         if row["observation"] != observation:
             raise ValueError("Mixed host and synthetic records")
         if row["runId"] in runs or row["evidenceRef"] in refs:
@@ -110,6 +140,8 @@ def summarize_runs(records, *, authorized, observation):
         keys.update(units); operations.update(effects)
         terminations[row["termination"]] += 1
         seconds.append(duration)
+        if interval is not None:
+            intervals.append(interval)
         for k in METRICS:
             counts[k].append(row["metrics"][k])
     def metric(values):
@@ -120,6 +152,7 @@ def summarize_runs(records, *, authorized, observation):
     elapsed = duration["total"]
     return dict(observation=observation, runs=len(runs), verifiedUnits=len(keys),
                 terminations=dict(sorted(terminations.items())), summedRunSeconds=duration,
+                observedIntervals=_observed_intervals(intervals, len(runs)),
                 unitsPerRunHour=(round(len(keys)*3600/elapsed, 3) if elapsed else None),
                 metrics={k:metric(v) for k,v in counts.items()},
                 quotaSavings=None, hostSpeedup=None)

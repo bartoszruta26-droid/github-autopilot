@@ -26,6 +26,23 @@ class ContextTests(unittest.TestCase):
     def test_unknown_required_size_blocks(self):
         self.assertFalse(self.plan([row("a.py", None, required=True)])["ready"])
 
+    def test_blocked_plan_reports_each_omission_in_path_order(self):
+        rows = [row("valid.py", 10, required=True), row("optional.py", 1, 99),
+                row("unknown.py", None, required=True)]
+        for budget, required_reason in ((9, "REQUIRED_BUDGET"), (10, "BLOCKED_REQUIRED")):
+            with self.subTest(budget=budget):
+                plan = self.plan(rows, budget, required_paths=["missing.py"])
+                self.assertEqual(plan, self.plan(rows[::-1], budget, required_paths=["missing.py"]))
+                self.assertFalse(plan["ready"])
+                self.assertEqual(plan["selected"], [])
+                self.assertEqual(plan["usedBytes"], 0)
+                self.assertEqual(plan["omitted"], [
+                    {"path": "missing.py", "reason": "MISSING_REQUIRED", "required": True},
+                    {"path": "optional.py", "reason": "BLOCKED_REQUIRED", "required": False},
+                    {"path": "unknown.py", "reason": "UNKNOWN_SIZE", "required": True},
+                    {"path": "valid.py", "reason": required_reason, "required": True},
+                ])
+
     def test_unknown_optional_size_is_not_zero(self):
         p = self.plan([row("a.py", None), row("b.py", 5)])
         self.assertEqual([x["path"] for x in p["selected"]], ["b.py"])

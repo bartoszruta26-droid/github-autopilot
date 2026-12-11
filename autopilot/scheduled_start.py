@@ -366,7 +366,7 @@ def committed_repair_decision(*, repository, branch, commit_sha, observed_commit
     elif "CONTENT_MISMATCH" in reasons or "DIFF_OUTSIDE_SCOPE" in reasons:
         action, state = "REVIEW_COMMITTED_DIFF", "VERIFY"
     elif "CI_NOT_VERIFIED" in reasons:
-        if ci_head is not None and ci_head != commit_sha:
+        if ci_head != commit_sha or ci_status is None:
             action = "OBSERVE_EXACT_CI"
         elif ci_status == "failure":
             action = "DIAGNOSE_CI"
@@ -374,7 +374,7 @@ def committed_repair_decision(*, repository, branch, commit_sha, observed_commit
                            "action_required"):
             action = "REVIEW_CI_BLOCKER"
         else:
-            action = "OBSERVE_EXACT_CI" if ci_status is None or ci_head is None else "WAIT_VERIFY"
+            action = "WAIT_VERIFY"
         state = "VERIFY"
     else:
         action, state = "RECORD_VERIFIED_UNIT", "DONE"

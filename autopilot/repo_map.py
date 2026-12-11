@@ -62,18 +62,17 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         immutable_read_key(repo, head, prefix)
     prefixes = frozenset(scope)
     terms = set(term.strip().casefold() for term in focus)
-    seen, candidates, non_tree_paths = set(), [], set()
+    is_tree_by_path = {}
+    candidates = []
     excluded = non_regular = outside = 0
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("Invalid tree entry")
         path = entry.get("path")
         immutable_read_key(repo, head, path)
-        if path in seen:
+        if path in is_tree_by_path:
             raise ValueError("Duplicate tree path")
-        seen.add(path)
-        if entry.get("type") != "tree" or entry.get("mode") != "040000":
-            non_tree_paths.add(path)
+        is_tree_by_path[path] = entry.get("type") == "tree" and entry.get("mode") == "040000"
         if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
             non_regular += 1
             continue
@@ -93,10 +92,10 @@ def build_map(repository, head, entries, *, focus=(), scope=(), max_files=100,
         candidates.append((-score, path, sha, size))
     # Recursive tree responses may omit ancestors, but supplied ancestors
     # cannot be regular files, symlinks or submodules.
-    for path in seen:
+    for path in is_tree_by_path:
         parent = path.rpartition("/")[0]
         while parent:
-            if parent in non_tree_paths:
+            if is_tree_by_path.get(parent) is False:
                 raise ValueError("Non-tree ancestor in Git tree")
             parent = parent.rpartition("/")[0]
     # Unique paths break every score tie before sha or size is compared.
