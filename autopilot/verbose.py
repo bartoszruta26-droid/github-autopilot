@@ -170,9 +170,7 @@ def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False, dark_
         if type(value) is bool:
             return str(value).lower()
         return str(value)
-    prefix = timestamp_prefix(row, ascii_only=ascii_only)
-    parts = [f"{prefix} {status_marker(row['status'], ascii_only=True)}",
-             row["status"], row["code"]]
+    parts = [row["status"], row["code"]]
     if level >= 1:
         parts.append(row["stage"])
     if level >= 2:
@@ -184,8 +182,9 @@ def diagnostic_message(event, *, debug=None, ascii_only=False, ansi=False, dark_
     marker = {"STARTED": "ACTIVE", "SUCCESS": "OK", "FAILURE": "ERR",
               "WAITING": "WAIT", "SKIPPED": "SKIP", "BLOCKED": "BLOCKED",
               "RETRY": "RETRY", "CACHE_HIT": "CACHE", "UNKNOWN": "UNKNOWN"}[row["status"]]
-    return two_line_message(marker, " | ".join(parts[1:]), observed_at=row["observedAt"],
-                            level=level, ascii_only=ascii_only, ansi=ansi, dark_background=dark_background)
+    return _render_two_line_message(marker, " | ".join(parts), stamp=row,
+                                    level=level, ascii_only=ascii_only, ansi=ansi,
+                                    dark_background=dark_background)
 
 
 # Only known read operations are eligible. Unknown operations, even ones
@@ -268,6 +267,15 @@ _TWO_LINE_STYLES = {
 def two_line_message(status, detail, *, observed_at=None, level=4,
                      ansi=False, ascii_only=False, dark_background=False):
     """Render a trusted, redacted single-line detail; no raw provider payload."""
+    return _render_two_line_message(status, detail, observed_at=observed_at,
+                                    level=level, ansi=ansi, ascii_only=ascii_only,
+                                    dark_background=dark_background)
+
+
+def _render_two_line_message(status, detail, *, observed_at=None, stamp=None,
+                             level=4, ansi=False, ascii_only=False,
+                             dark_background=False):
+    """Internal renderer; stamp, when present, comes from validated debug_event."""
     if (not isinstance(status, str) or status not in _TWO_LINE_STYLES
             or type(level) is not int or not 0 <= level <= 4
             or type(ansi) is not bool or type(ascii_only) is not bool or type(dark_background) is not bool
@@ -275,7 +283,8 @@ def two_line_message(status, detail, *, observed_at=None, level=4,
             or any(unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in detail)):
         raise ValueError("Invalid safe telemetry message")
     channel, color, icon, title = _TWO_LINE_STYLES[status]
-    prefix = timestamp_prefix(timestamp(observed_at), ascii_only=ascii_only)
+    prefix = timestamp_prefix(timestamp(observed_at) if stamp is None else stamp,
+                              ascii_only=ascii_only)
     if ascii_only:
         title = unicodedata.normalize("NFKD", title.replace("Ł", "L")).encode("ascii", "ignore").decode("ascii")
     header = f"{prefix} [{channel} {level}] [{status}] "
