@@ -65,13 +65,22 @@ def _validate_portable_inventory(paths):
         raise ValueError("Archive member conflicts with a directory")
 
 
+def _source_entries(source):
+    def reject_unreadable_directory(error):
+        raise ValueError(f"Cannot enumerate plugin source: {error}") from error
+
+    for directory, subdirs, names in os.walk(source, onerror=reject_unreadable_directory):
+        for name in (*subdirs, *names):
+            yield Path(directory) / name
+
+
 def _source_inventory(source):
     """Read an allowlisted regular-file inventory in a trusted source tree."""
     source = Path(source)
     if source.is_symlink() or not source.is_dir():
         raise ValueError("Invalid plugin source directory")
     files = {}
-    for path in sorted(source.rglob("*")):
+    for path in sorted(_source_entries(source)):
         if path.is_symlink():
             raise ValueError("Unexpected symlink")
         if path.is_dir():
