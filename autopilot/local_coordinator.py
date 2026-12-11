@@ -932,6 +932,16 @@ class LocalCoordinator:
                 remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
                 remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
                 reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
+            # The transaction prevents concurrent evidence changes. Memoize only
+            # within this planner observation; claim still verifies afresh.
+            verified_dependencies = {}
+
+            def dependency_verified(key):
+                if key not in verified_dependencies:
+                    verified_dependencies[key] = (key in by_key and
+                        self._dependency_verified(db, by_key[key]))
+                return verified_dependencies[key]
+
             excluded, candidates = {}, []
             for row in rows:
                 if row["state"] != "READY":
@@ -942,7 +952,7 @@ class LocalCoordinator:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:
                     excluded[key] = "HEAD_CHANGED"
-                elif any(dep not in by_key or not self._dependency_verified(db, by_key[dep]) for dep in deps):
+                elif any(not dependency_verified(dep) for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
                 elif remaining_starts == 0:
                     excluded[key] = "START_LIMIT"
@@ -969,7 +979,7 @@ class LocalCoordinator:
                 return min(100, base+waited//aging_every_starts)
             chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
-                return {"action": "COMPLETE" if rows and all(self._dependency_verified(db, r) for r in rows)
+                return {"action": "COMPLETE" if rows and all(dependency_verified(r["key"]) for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
             plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
             if window_view is not None:
