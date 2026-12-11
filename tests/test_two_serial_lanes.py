@@ -1,4 +1,4 @@
-"""Two concurrent local lanes, each with ten strictly ordered fixture tasks.
+"""Concurrent local lanes, each with ten strictly ordered fixture tasks.
 
 No network, actual GitHub writes, or remote agent execution.
 """
@@ -18,10 +18,15 @@ def fixture_sha(lane, n):
 
 class TwoSerialLanesTests(unittest.TestCase):
     def test_two_lanes_ten_verified_steps_each(self):
+        self.run_lanes(("autopilot", "superpowers"))
+
+    def test_three_lanes_ten_verified_steps_each(self):
+        self.run_lanes(("autopilot", "superpowers", "third-worker"))
+
+    def run_lanes(self, lanes):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "coordinator.sqlite"
             store = LocalCoordinator(path)
-            lanes = ("autopilot", "superpowers")
             inventory = {}
             for lane in lanes:
                 worker = f"{lane}-owner"
@@ -42,7 +47,7 @@ class TwoSerialLanesTests(unittest.TestCase):
                     keys.append(row["taskKey"])
                 inventory[lane] = (worker, verifier, owner, reviewer, keys)
 
-            barrier = Barrier(2)
+            barrier = Barrier(len(lanes))
 
             def run_lane(lane):
                 worker, verifier, owner, reviewer, keys = inventory[lane]
@@ -60,7 +65,7 @@ class TwoSerialLanesTests(unittest.TestCase):
                             observed_head=current, authorized=True)
                         self.assertEqual(claim["state"], "CLAIMED")
                         generations.append(claim["lease"]["generation"])
-                        # Both lanes hold distinct claims before either can finish.
+                        # All lanes hold distinct claims before any can finish.
                         barrier.wait(timeout=20)
                         pending = local.submit_result(
                             owner, key, worker_id=worker, expected_revision=claim["revision"],
@@ -86,9 +91,9 @@ class TwoSerialLanesTests(unittest.TestCase):
                     barrier.abort()
                     raise
 
-            with ThreadPoolExecutor(max_workers=2) as pool:
+            with ThreadPoolExecutor(max_workers=len(lanes)) as pool:
                 reports = list(pool.map(run_lane, lanes))
-            self.assertEqual(sum(r["verifiedResults"] for r in reports), 20)
+            self.assertEqual(sum(r["verifiedResults"] for r in reports), 10 * len(lanes))
             for report in reports:
                 self.assertEqual(report["states"]["DONE"], 10)
                 self.assertEqual(report["reservedAttempts"], 10)
