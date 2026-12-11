@@ -23,6 +23,9 @@ class TwoSerialLanesTests(unittest.TestCase):
     def test_three_lanes_ten_verified_steps_each(self):
         self.run_lanes(("autopilot", "superpowers", "third-worker"))
 
+    def test_four_lanes_ten_verified_steps_each(self):
+        self.run_lanes(("autopilot", "superpowers", "third-worker", "fourth-worker"))
+
     def run_lanes(self, lanes):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "coordinator.sqlite"
