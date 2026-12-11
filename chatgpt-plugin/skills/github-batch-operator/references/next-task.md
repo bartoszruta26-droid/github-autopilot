@@ -19,3 +19,6 @@ READY lub BLOCKED z zapisanym commitSha jest obowiązkiem odzyskania VERIFY_REMO
 
 ## 0.39.5 — potwierdzony skutek BLOCKED
 Zadanie BLOCKED z niezależnie potwierdzonym operationKey i spełnionymi zależnościami wymaga VERIFY_EXISTING przed nowym zapisem w tej gałęzi, także po wyczerpaniu prób. Nie wykonuj ponownie BLOCKED, nie oznaczaj DONE bez dowodów i nie pomijaj zależności. W portfelu brak świeżego HEAD źródła zależności wstrzymuje nowy zapis tej gałęzi, ale nie niezależnych projektów.
+
+## 0.43.3-6.15 — wybór pojedynczego zadania
+Dla ACTIVE, VERIFY_REMOTE oraz VERIFY_EXISTING zachowaj pierwszeństwo uzgadniania i wybór najmniejszego stabilnego ID. Lokalna implementacja wybiera minimum bez pełnego sortowania; nie oznacza to zmiany kolejności ani pomijania walidacji. Zależności i blokady nadal obowiązują, a wynik planera nie jest potwierdzeniem wykonania.
