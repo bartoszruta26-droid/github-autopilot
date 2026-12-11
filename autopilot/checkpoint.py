@@ -70,7 +70,7 @@ def validate_dependencies(tasks):
         graph[key] = set(deps)
 
     for key, deps in graph.items():
-        missing = deps - graph.keys()
+        missing = [dep for dep in deps if dep not in graph]
         if missing:
             raise ValueError(f"Unknown dependencies for {key}: {sorted(missing)}")
 
