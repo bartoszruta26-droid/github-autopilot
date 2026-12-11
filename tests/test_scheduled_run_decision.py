@@ -228,6 +228,14 @@ class CommittedRepairDecisionTests(unittest.TestCase):
                 self.assertEqual(result["nextAction"], "OBSERVE_EXACT_CI")
                 self.assertFalse(result["verified"])
 
+    def test_terminal_ci_without_a_head_requires_exact_observation(self):
+        for status in ("failure", "cancelled", "skipped", "timed_out",
+                       "neutral", "action_required"):
+            with self.subTest(status=status):
+                result = self.decide(ci_head=None, ci_status=status)
+                self.assertEqual(result["nextAction"], "OBSERVE_EXACT_CI")
+                self.assertFalse(result["eligibleForVerifiedCount"])
+
     def test_failed_or_interrupted_ci_remains_verify(self):
         for status, action in (("failure", "DIAGNOSE_CI"),
                                ("cancelled", "REVIEW_CI_BLOCKER"),

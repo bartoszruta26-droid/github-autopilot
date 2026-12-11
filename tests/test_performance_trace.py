@@ -42,6 +42,21 @@ class PerformanceTraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 amdahl_bounds(trace(),"local_compute",speed)
 
+    def test_amdahl_preserves_one_ns_residual_at_large_wall_time(self):
+        from autopilot.performance_trace import amdahl_bounds, MAX_NS
+        record = trace(wallNs=MAX_NS, spans=[
+            {"phase":"local_compute","startNs":0,"endNs":MAX_NS-1,"evidenceRef":"cpu-1"},
+            {"phase":"tool_read","startNs":MAX_NS-1,"endNs":MAX_NS,"evidenceRef":"read-1"}])
+        result = amdahl_bounds(record, "local_compute", 1e30)
+        expected = MAX_NS / (1 + (MAX_NS-1)/1e30)
+        self.assertAlmostEqual(result["lower"]/expected, 1.0, places=12)
+        self.assertEqual(result["lower"], result["upper"])
+
+    def test_amdahl_unrepresentable_speedup_rejected(self):
+        from autopilot.performance_trace import amdahl_bounds
+        with self.assertRaises(ValueError):
+            amdahl_bounds(trace(), "local_compute", 10**400)
+
     def test_trace_comparison_requires_distinct_receipts_and_comparable_context(self):
         from autopilot.performance_trace import compare_traces
         a=trace()

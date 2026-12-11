@@ -11,7 +11,8 @@ def choose(**kw):
     return handoff_decision(**{"packet":request(),"observed_head":SHA,
         "observed_revision":4,"scope_authorized":True,"direct_sufficient":False,
         "work_necessary":True,"work_available":True,"host":"WORK",
-        "platform_confirmation_required":False,"receipt":None,**kw})
+        "platform_confirmation_required":False,"receipt":None,
+        "observed_scope":"test authorized UI",**kw})
 def receipt(**kw):
     return {"taskId":"T1","operationKey":"repo:dev:T1","revision":4,
             "head":SHA,"verified":True,"evidence":["artifact: observed test result"],**kw}
@@ -57,6 +58,28 @@ class HandoffTests(unittest.TestCase):
         for kw in ({"scope_authorized":1},{"observed_revision":True},{"host":"AUTO"},{"packet":request(escalations=-1)}):
             with self.subTest(kw=kw),self.assertRaises(ValueError):
                 choose(**kw)
+
+    def test_scoped_handoff_requires_independent_current_scope(self):
+        packet = request(sessionId="session-a")
+        for observed_scope in (None, "other repository"):
+            with self.subTest(observed_scope=observed_scope):
+                self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope=observed_scope)["action"], "RECONCILE")
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope=packet["scope"])["action"], "USE_EXISTING_WORK")
+        packet.update(phase="WORK_PENDING", escalations=1)
+        proof = receipt(sessionId="session-a", scope=packet["scope"])
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope="other repository", receipt=proof)["action"], "RECONCILE")
+        self.assertEqual(choose(packet=packet, observed_session_id="session-a",
+                    observed_scope=packet["scope"], receipt=proof)["action"], "RETURN_AUTOPILOT")
+
+    def test_multiline_scope_is_invalid_even_when_both_sources_agree(self):
+        for separator in ("\x85", "\u2028", "\u2029"):
+            scope = "repo-a" + separator + "repo-b"
+            with self.subTest(separator=separator), self.assertRaises(ValueError):
+                choose(packet=request(scope=scope, sessionId="a"),
+                       observed_scope=scope, observed_session_id="a")
 
     def test_scoped_packet_requires_observed_matching_session(self):
         packet = request(sessionId="session-a")
@@ -109,3 +132,6 @@ class HandoffEvidenceTests(unittest.TestCase):
     def test_control_character_in_handoff_identity_rejected(self):
         with self.assertRaises(ValueError):
             choose(packet=request(operationKey="bad\x7fkey"))
+
+    def test_legacy_sessionless_packet_without_observed_scope_remains_compatible(self):
+        self.assertEqual(choose(observed_scope=None)["action"], "USE_EXISTING_WORK")

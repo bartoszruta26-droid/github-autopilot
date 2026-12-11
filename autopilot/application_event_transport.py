@@ -33,9 +33,15 @@ def _tls_matches(connection,pin):
         return False
     # Require bounded incoming buffers at the actual connection, not just
     # after decoding a complete message. The caller must disable compression.
-    size=getattr(connection.protocol,"max_size",None)
-    queue=getattr(connection,"max_queue",None)
-    high=queue[0] if isinstance(queue,tuple) and queue else queue
+    # websockets 16 separates the whole-message limit from the fragment limit.
+    protocol = connection.protocol
+    size = getattr(protocol, "max_message_size", getattr(protocol, "max_size", None))
+    # Version 16 also exposes the queue watermarks as separate attributes.
+    if hasattr(connection, "max_queue_high"):
+        high = connection.max_queue_high
+    else:
+        queue = getattr(connection, "max_queue", None)
+        high = queue[0] if isinstance(queue, tuple) and queue else queue
     return (type(size) is int and 0<size<=MAX_EVENT_BYTES
             and type(high) is int and 0<high<=16
             and not connection.protocol.extensions)

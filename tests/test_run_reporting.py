@@ -23,6 +23,48 @@ class ReportingTests(unittest.TestCase):
         r=self.summary(run(),run("two"))
         self.assertEqual((r["runs"],r["verifiedUnits"],r["summedRunSeconds"]["total"]),(2,2,120))
         self.assertEqual(r["unitsPerRunHour"],60)
+    def test_observed_interval_overlap_and_gaps(self):
+        a = run(startedAt="2026-12-03T19:00:00+01:00",
+                endedAt="2026-12-03T18:01:00Z")
+        b = run("two", startedAt="2026-12-03T18:00:30Z",
+                endedAt="2026-12-03T18:01:30Z")
+        c = run("three", startedAt="2026-12-03T18:02:00Z",
+                endedAt="2026-12-03T18:03:00Z")
+        r = self.summary(c, a, b)
+        self.assertEqual(r["summedRunSeconds"]["total"], 180)
+        self.assertEqual(r["observedIntervals"], dict(windowSeconds=180,
+            coveredSeconds=150, overlappingSeconds=30, observedRuns=3, totalRuns=3))
+        self.assertIsNone(r["hostSpeedup"])
+
+    def test_interval_coverage_nested_touching_and_empty(self):
+        a = run()
+        b = run("two", startedAt="2026-12-03T18:00:10Z",
+                endedAt="2026-12-03T18:00:20Z")
+        c = run("three", startedAt="2026-12-03T18:01:00Z",
+                endedAt="2026-12-03T18:01:01Z")
+        d = run("four", startedAt="2026-12-03T18:00:15Z",
+                endedAt="2026-12-03T18:00:25Z")
+        self.assertEqual(self.summary(a,b,c,d)["observedIntervals"],
+            dict(windowSeconds=61, coveredSeconds=61, overlappingSeconds=15,
+                 observedRuns=4, totalRuns=4))
+        self.assertEqual(self.summary()["observedIntervals"],
+            dict(windowSeconds=None, coveredSeconds=None, overlappingSeconds=None,
+                 observedRuns=0, totalRuns=0))
+
+    def test_interval_missing_clock_not_reported_as_zero(self):
+        r = self.summary(run(), run("two", endedAt=None))
+        self.assertEqual(r["observedIntervals"], dict(windowSeconds=None,
+            coveredSeconds=None, overlappingSeconds=None, observedRuns=1, totalRuns=2))
+
+    def test_serial_and_dst_fold_intervals(self):
+        a = run(startedAt="2026-10-25T02:30:00+02:00",
+                endedAt="2026-10-25T02:30:00+01:00")
+        b = run("two", startedAt="2026-10-25T02:30:00+01:00",
+                endedAt="2026-10-25T02:31:00+01:00")
+        r = self.summary(a,b)
+        self.assertEqual(r["observedIntervals"], dict(windowSeconds=3660,
+            coveredSeconds=3660, overlappingSeconds=0, observedRuns=2, totalRuns=2))
+
     def test_no_raw_private_fields(self):
         r=str(self.summary(run()))
         for secret in ("owner/repo","session-one","op-one","proof:one",NEXT):

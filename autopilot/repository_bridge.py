@@ -158,6 +158,10 @@ def plan_repository_bootstrap(*, target_repository, target_head, entries,
             raise ValueError("Explicit boolean observations required")
     target, _, _ = immutable_read_key(target_repository, target_head, ADAPTER_PATH)
     source = None
+    # Native startup has no dependency on deferred fallback metadata.
+    # Do not validate or consume an instruction source that is not selected.
+    if native_version is not None:
+        fallback_repository = fallback_version = fallback_sha = None
     if fallback_repository is not None:
         # Validate source identity independently of target identity.
         source, _, _ = immutable_read_key(fallback_repository,

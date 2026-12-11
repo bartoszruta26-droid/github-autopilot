@@ -1,9 +1,9 @@
 """Wall-clock budget observations for an authorized run, not a host timer."""
 from datetime import datetime, timedelta, timezone
-import math
 import re
 
 MAX_SECONDS = 86400
+_SECOND = timedelta(seconds=1)
 _FIELDS = {"startedAt", "deadlineAt", "lastObservedAt"}
 _ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])")
 
@@ -28,14 +28,18 @@ def validate_budget(budget):
     return True
 
 
+def _validate_minutes(minutes):
+    if type(minutes) is not int or not 1 <= minutes <= 1440:
+        raise ValueError("Expected 1–1440 whole minutes")
+
+
 def start_budget(observed_at, *, minutes=None, until=None):
     """Start only on a fresh observed clock; duration and deadline are exclusive."""
     start = _instant(observed_at)
     if (minutes is None) == (until is None):
         raise ValueError("Specify exactly one time bound")
     if minutes is not None:
-        if type(minutes) is not int or not 1 <= minutes <= 1440:
-            raise ValueError("Expected 1–1440 whole minutes")
+        _validate_minutes(minutes)
         try:
             deadline = start + timedelta(minutes=minutes)
         except OverflowError as exc:
@@ -67,12 +71,14 @@ def observe_budget(budget, observed_at, *, reserve_seconds=0):
         return {"state": state, "budget": updated, "elapsedSeconds": None,
                 "remainingSeconds": None, "overrunSeconds": None}
     updated["lastObservedAt"] = current.isoformat()
-    remaining = (deadline - current).total_seconds()
-    state = "TIME_END" if remaining <= 0 else ("DRAIN" if remaining <= reserve_seconds else "RUNNING")
+    remaining = deadline - current
+    remaining_seconds = remaining // _SECOND
+    state = "TIME_END" if current >= deadline else (
+        "DRAIN" if remaining <= timedelta(seconds=reserve_seconds) else "RUNNING")
     return {"state": state, "budget": updated,
-            "elapsedSeconds": math.floor((current - start).total_seconds()),
-            "remainingSeconds": max(0, math.floor(remaining)),
-            "overrunSeconds": max(0, math.ceil(-remaining))}
+            "elapsedSeconds": (current - start) // _SECOND,
+            "remainingSeconds": max(0, remaining_seconds),
+            "overrunSeconds": max(0, -remaining_seconds)}
 
 
 DEFAULT_COMMAND_MINUTES = 45
@@ -104,6 +110,11 @@ def command_budget(observed_at, *, command_started_at=None, saved_budget=None,
         raise ValueError("Specify only one explicit time bound")
     start = command_started_at if command_started_at is not None else observed_at
     if start is None:
+        # Missing clock data must not hide an invalid requested time option.
+        if minutes is not None:
+            _validate_minutes(minutes)
+        elif until is not None:
+            _instant(until)
         return {"state": "OBSERVE_CLOCK", "budget": None, "startSource": None,
                 "elapsedSeconds": None, "remainingSeconds": None, "overrunSeconds": None}
     source = "COMMAND_RECEIPT" if command_started_at is not None else "FIRST_OBSERVATION"

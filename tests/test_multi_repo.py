@@ -62,6 +62,15 @@ class MultiRepoTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_observed(projects)
 
+    def test_cycle_spanning_local_and_external_edges_rejected(self):
+        projects = [
+            project("o/a", 1, [task("first", deps=["second"]),
+                               task("second", external=["o/b#third"])]),
+            project("o/b", 1, [task("third", external=["o/a#first"])]),
+        ]
+        with self.assertRaisesRegex(ValueError, "Dependency cycle"):
+            select_observed(projects)
+
     def test_checkpoint_identity_mismatch_rejected(self):
         p = project("o/a", 1, [])
         p["checkpoint"]["repository"] = "o/other"
