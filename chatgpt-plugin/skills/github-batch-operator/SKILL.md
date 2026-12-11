@@ -108,6 +108,8 @@ Stosuj references/release-gates.md: przed scaleniem sprawdź jawne upoważnienie
 Stosuj references/recovery.md: maksymalnie trzy rzeczywiste próby tej samej operacji w autoryzowanym zakresie, z zachowaniem operationKey i licznika. Po niejednoznacznym zapisie uzgodnij skutek przed ponowieniem. Respektuj Retry-After także przed odczytem kontrolnym, TIME_END i odmowę dostępu. Rozpoznanie wtyczek pozostaje odrębną procedurą. Nie zgłaszaj WORK_VERIFIED z niespójnego stanu inicjalizacji; po wznowieniu nie zmieniaj zapisanego terminu ani nie cofaj ostatniej obserwacji zegara. To procedura wykonawcza, nie gwarancja uruchomienia hosta.
 
 ## Równoległe rozmowy i harmonogramy
+**TWO-LANE-EXPLICIT-V1:** przy jawnym żądaniu dwóch prac równoległych po dziesięć zadań szeregowych odczytaj `../parallel-task-manager/SKILL.md` i kanoniczny kontrakt. Zachowaj jedną kolejkę, pierwotny termin, zależności oraz niezależną akceptację. INTERACTIVE-LIVENESS-V1 pozostaje nadrzędny; brak rzeczywistego wykonawcy oznacza tryb sekwencyjny. Nie utożsamiaj etapów administracyjnych z zadaniami ani nie raportuj fikcyjnej delegacji.
+
 Stosuj references/concurrency.md przed wyborem kolejki i każdą współdzieloną mutacją. Oddziel sessionId, checkpoint, raport, budżet oraz gałąź zadaniową; nie zakładaj dostępu do innych rozmów. Przy wspólnym ref wymagaj warunkowego expected_sha i force=false, a przy konflikcie uzgodnij rzeczywisty stan przed ponowieniem. Nie twierdź, że skill zapewnia globalną blokadę lub samodzielny dostęp do ID rozmowy.
 
 ## Jeden ciągły przebieg
