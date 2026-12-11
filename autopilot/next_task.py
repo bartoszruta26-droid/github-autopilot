@@ -42,20 +42,23 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
     immutable_read_key(repo, observed_head, "README.md")
     if observed_head != head:
         return result("RECONCILE_HEAD")
-    pending = sorted((t for t in tasks if t["state"] == "ACTIVE"), key=lambda t: t["id"])
-    if pending:
-        return result("RECONCILE_ACTIVE", pending[0])
-    pending = sorted((t for t in tasks if requires_verification(t)), key=lambda t: t["id"])
-    if pending:
-        return result("VERIFY_REMOTE", pending[0])
+    pending = min((t for t in tasks if t["state"] == "ACTIVE"),
+                  key=lambda t: t["id"], default=None)
+    if pending is not None:
+        return result("RECONCILE_ACTIVE", pending)
+    pending = min((t for t in tasks if requires_verification(t)),
+                  key=lambda t: t["id"], default=None)
+    if pending is not None:
+        return result("VERIFY_REMOTE", pending)
     done = {t["id"] for t in tasks if t["state"] == "DONE"}
     # Reconcile a previously observed mutation before initiating a new one.
-    known = sorted((t for t in tasks if t["state"] in {"READY", "BLOCKED"}
-                    and t.get("operationKey") in confirmed
-                    and set(t["dependsOn"]) <= done
-                    and not t.get("externalDependsOn")), key=lambda t: t["id"])
-    if known:
-        return result("VERIFY_EXISTING", known[0])
+    known = min((t for t in tasks if t["state"] in {"READY", "BLOCKED"}
+                 and t.get("operationKey") in confirmed
+                 and set(t["dependsOn"]) <= done
+                 and not t.get("externalDependsOn")),
+                key=lambda t: t["id"], default=None)
+    if known is not None:
+        return result("VERIFY_EXISTING", known)
     ready = [t for t in tasks if t["state"] == "READY"
              and t["id"] not in blocked
              and t.get("attempts", 0) < MAX_OPERATION_ATTEMPTS

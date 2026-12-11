@@ -121,6 +121,45 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(events, [])
         self.assertEqual(clock.delays, [])
 
+
+    def test_wait_report_or_timer_failure_after_deadline_records_fresh_budget(self):
+        for fail_at in ("WAIT_INTENT", "WAITING", "WAIT_FINISHED", "timer"):
+            with self.subTest(fail_at=fail_at):
+                clock, observations, events = Clock(), [], []
+                budget = start_budget(START, minutes=1)
+
+                def pending_run(timeout):
+                    observations.append(timeout)
+                    return {}
+
+                def fail_callback():
+                    clock.now += timedelta(seconds=60)
+                    raise OSError("local wait callback failed")
+
+                def report(event):
+                    events.append(event["status"])
+                    if event["status"] == fail_at:
+                        fail_callback()
+
+                def sleep(seconds):
+                    if fail_at == "timer":
+                        fail_callback()
+                    clock.sleep(seconds)
+
+                done, _, saved = self.execute(
+                    [], observe=pending_run, on_wait=report, sleep=sleep,
+                    clock=clock.stamp, budget=budget,
+                )
+                self.assertEqual((done["state"], done["reason"]),
+                                 ("PENDING_CI", "TIME_END"))
+                self.assertEqual(done["budget"]["deadlineAt"], budget["deadlineAt"])
+                self.assertEqual(datetime.fromisoformat(done["budget"]["lastObservedAt"]), clock.now)
+                self.assertEqual(datetime.fromisoformat(done["nextCheckAt"]),
+                                 datetime.fromisoformat(START) + timedelta(seconds=15))
+                self.assertEqual(done["checks"], len(observations))
+                self.assertEqual(len(observations), 1)
+                self.assertEqual(saved[-1], done)
+
     def test_wait_reporting_failure_keeps_provider_checkpoint_pending(self):
         from autopilot.ci_wait import RetryAfter
 
@@ -267,6 +306,21 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["state"],"PENDING_CI")
         self.assertLessEqual(sum(clock.delays),50)
         self.assertEqual(result["budget"]["deadlineAt"],"2026-12-05T06:41:00+00:00")
+
+    def test_fractional_time_before_reserve_cannot_admit_a_provider_read(self):
+        for reserve in (0, 10):
+            with self.subTest(reserve=reserve):
+                clock = Clock()
+                budget = start_budget(START, minutes=1)
+                clock.now += timedelta(seconds=59.5 - reserve)
+                result, _, saved = self.execute(
+                    [], budget=budget, reserve_seconds=reserve, clock=clock.stamp,
+                    sleep=clock.sleep, read_ref=lambda _: self.fail("unexpected ref read"),
+                )
+                self.assertEqual((result["state"], result["reason"], result["checks"]),
+                                 ("PENDING_CI", "INSUFFICIENT_WAIT_BUDGET", 0))
+                self.assertEqual(saved, [result])
+                self.assertEqual(clock.delays, [])
 
     def test_required_jobs_and_stable_snapshot_are_mandatory(self):
         obs=observation()

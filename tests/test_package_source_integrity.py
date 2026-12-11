@@ -81,6 +81,20 @@ class PackageSourceIntegrityTests(unittest.TestCase):
                 skill.unlink()
             self.both_reject(source, root)
 
+    def test_unreadable_assets_directory_rejected_in_both_archives(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            scandir = os.scandir
+
+            def deny_assets(path):
+                if Path(path) == source / "assets":
+                    raise PermissionError("Cannot enumerate assets")
+                return scandir(path)
+
+            with patch.object(os, "scandir", side_effect=deny_assets):
+                self.both_reject(source, root)
+
     def test_public_manifest_symlink_rejected_before_read(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

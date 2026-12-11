@@ -23,6 +23,23 @@ class OperationProfilerTests(unittest.TestCase):
         self.assertFalse(out["hostEvidenceReady"])
         self.assertNotIn("private output",repr(out))
 
+    def test_summary_reuses_sorted_durations_for_median(self):
+        from unittest.mock import patch
+        now = [0]
+        profiler = OperationProfiler(clock_ns=lambda: now[0])
+        for op, durations in (("odd", (9, 0, 3)), ("even", (8, 1, 5, 2))):
+            for duration in durations:
+                with profiler.measure("local", op):
+                    now[0] += duration * 1000000
+        with patch("statistics.sorted", wraps=sorted, create=True) as sort_again:
+            out = profiler.summary()
+        by_op = {row["operation"]: row for row in out["operations"]}
+        self.assertEqual((by_op["odd"]["p50Ms"], by_op["odd"]["p95Ms"],
+                          by_op["odd"]["totalMs"]), (3, 9, 12))
+        self.assertEqual((by_op["even"]["p50Ms"], by_op["even"]["p95Ms"],
+                          by_op["even"]["totalMs"]), (3.5, 8, 16))
+        sort_again.assert_not_called()
+
     def test_missing_emission_and_invalid_labels(self):
         profiler=OperationProfiler(clock_ns=lambda:0)
         self.assertIsNone(profiler.summary()["firstLocalEmissionMs"])

@@ -58,6 +58,26 @@ class ReadBatchTests(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 reconcile_reads(p,bad,authorized=True)
 
+    def test_reconciliation_reuses_validated_selected_keys(self):
+        from unittest.mock import patch
+        from autopilot import read_batch
+        from autopilot.immutable_cache import git_blob_sha
+        digest = git_blob_sha(b"1234")
+        plan = self.plan([request(key, path="src/" + key, blobSha=digest)
+                          for key in ("a", "b", "c")])
+        observed = [dict(repository="Owner/Repo", head="a"*40, path="src/"+key,
+                         data=b"1234", complete=True, regular=True, evidenceRef="proof:"+key)
+                    for key in ("a", "b")]
+        with patch.object(read_batch, "immutable_read_key",
+                          wraps=read_batch.immutable_read_key) as check:
+            result = read_batch.reconcile_reads(plan, observed, authorized=True)
+        self.assertEqual(result["verifiedRequestIds"], ["a", "b"])
+        self.assertEqual(result["deferredRequestIds"], ["c"])
+        self.assertTrue(result["complete"])
+        self.assertFalse(result["allRequestedComplete"])
+        # Two validations per admitted/deferred row, one per receipt.
+        self.assertEqual(check.call_count, 8)
+
     def test_planned_cache_hit_is_rechecked_before_credit(self):
         from autopilot.immutable_cache import ImmutableReadCache,git_blob_sha
         from autopilot.read_batch import reconcile_reads

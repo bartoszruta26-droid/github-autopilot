@@ -16,6 +16,13 @@ def _label(value):
             not any(ord(c) < 32 or ord(c) == 127 for c in value))
 
 
+def _finite(value):
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _validate(row):
     if not isinstance(row, dict) or not REQUIRED <= set(row) <= REQUIRED | OPTIONAL:
         raise ValueError("Invalid benchmark fields")
@@ -34,7 +41,7 @@ def _validate(row):
         if v is None:
             continue
         if key == "seconds":
-            if type(v) not in (int, float) or v < 0 or not math.isfinite(v):
+            if type(v) not in (int, float) or v < 0 or not _finite(v):
                 raise ValueError("Invalid duration")
         elif type(v) is not int or v < 0:
             raise ValueError("Invalid count")
@@ -98,17 +105,35 @@ def analyze_benchmark(records):
         return n / d if n is not None and d not in (None, 0) else None
 
     def summary(getter):
-        values = [(getter(a), getter(b)) for a, b in matched]
+        try:
+            values = [(getter(a), getter(b)) for a, b in matched]
+            if any(v is not None and not _finite(v) for pair in values for v in pair):
+                raise ValueError("Nonfinite benchmark statistic")
+            return summarize_values(values)
+        except OverflowError as exc:
+            raise ValueError("Unrepresentable benchmark statistic") from exc
+
+    def summarize_values(values):
         values = [(a, b) for a, b in values if a is not None and b is not None]
-        def p95(items):
-            ordered = sorted(items)
+        ordered_a = sorted(a for a, b in values)
+        ordered_b = sorted(b for a, b in values)
+        def p95(ordered):
             return ordered[math.ceil(0.95*len(ordered))-1] if ordered else None
-        return {"pairs": len(values),
-                "p95A": p95(a for a, b in values),
-                "p95B": p95(b for a, b in values),
-                "medianA": median(a for a, b in values) if values else None,
-                "medianB": median(b for a, b in values) if values else None,
+        def middle(ordered):
+            n = len(ordered)
+            if not n:
+                return None
+            i = n // 2
+            return ordered[i] if n % 2 else (ordered[i-1] + ordered[i]) / 2
+        result = {"pairs": len(values),
+                "p95A": p95(ordered_a),
+                "p95B": p95(ordered_b),
+                "medianA": middle(ordered_a),
+                "medianB": middle(ordered_b),
                 "medianDelta": median(b-a for a, b in values) if values else None}
+        if any(v is not None and not _finite(v) for v in result.values()):
+            raise ValueError("Nonfinite benchmark statistic")
+        return result
 
     metrics = {k: summary(lambda row, key=k: row[key]) for k in METRICS}
     metrics["interventionsPerUnit"] = summary(rate)

@@ -133,7 +133,10 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         wait_left = int(MAX_WAIT_SECONDS - wait_elapsed)
         if wait_left<=reserve_seconds:
             return 0,"WAIT_WINDOW_END"
-        return max(0,min(result["remainingSeconds"],wait_left)-reserve_seconds),result["state"]
+        if result["remainingSeconds"] <= reserve_seconds:
+            # The budget is still running, but no whole-second timeout fits.
+            return 0,"INSUFFICIENT_WAIT_BUDGET"
+        return min(result["remainingSeconds"],wait_left)-reserve_seconds,result["state"]
 
     def next_instant(delay):
         now=_instant(state["budget"]["lastObservedAt"])
@@ -144,6 +147,12 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
 
     def pending(reason,next_at=None):
         return save("PENDING_CI",reason,"RECHECK_CI",next_at if next_at is not None else state["nextCheckAt"])
+
+    def pending_after_wait_failure(failure):
+        # A local callback may block before it fails. Record elapsed time
+        # without another CI observation or moving the existing hold.
+        available, why = remaining()
+        return pending(failure if available else why)
 
     def report_wait(event):
         try:
@@ -205,7 +214,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                             "status":"WAIT_INTENT","observedAt":now.isoformat(),
                             "nextCheckAt":state["nextCheckAt"],"delaySeconds":delay,
                         }):
-                            return pending("WAIT_REPORT_FAILED")
+                            return pending_after_wait_failure("WAIT_REPORT_FAILED")
                         intent_reported=True
                 while delay>0:
                     # Persistence and reporting callbacks may themselves take
@@ -224,7 +233,7 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                         sleep(chunk)
                     except OSError:
                         # Keep the existing hold; a broken timer is not a CI read.
-                        return pending("TIMER_FAILED",state["nextCheckAt"])
+                        return pending_after_wait_failure("TIMER_FAILED")
                     # No busy spin if a timer returns without reaching its target.
                     available,why=remaining()
                     if not available:
@@ -236,13 +245,13 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
                         if not report_wait({"status":"WAITING","observedAt":actual.isoformat(),
                                             "nextCheckAt":state["nextCheckAt"],
                                             "waitingSeconds":int((actual-now).total_seconds())}):
-                            return pending("WAIT_REPORT_FAILED")
+                            return pending_after_wait_failure("WAIT_REPORT_FAILED")
                     delay=max(0,math.ceil((target-actual).total_seconds()))
                 if intent_reported and not report_wait({
                     "status":"WAIT_FINISHED","observedAt":state["budget"]["lastObservedAt"],
                     "nextCheckAt":state["nextCheckAt"],
                 }):
-                    return pending("WAIT_REPORT_FAILED")
+                    return pending_after_wait_failure("WAIT_REPORT_FAILED")
             available,why=remaining()
             if not available:
                 return pending(why,state["nextCheckAt"])

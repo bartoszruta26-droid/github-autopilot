@@ -39,11 +39,42 @@ class PerformanceEvidenceTests(unittest.TestCase):
             summarize_samples([sample()],authorized=False)
 
 
+    def test_series_avoids_redundant_sorting(self):
+        from unittest.mock import patch
+        from autopilot.performance_evidence import _series
+        with patch("autopilot.performance_evidence.sorted", wraps=sorted, create=True) as outer:
+            with patch("statistics.sorted", wraps=sorted, create=True) as inner:
+                self.assertEqual(_series([20, 10, 30, 40]),
+                                 dict(observed=4,total=4,median=25.0,p95=40))
+                self.assertLessEqual(outer.call_count + inner.call_count, 1)
+                outer.reset_mock()
+                inner.reset_mock()
+                self.assertEqual(_series([20, None, 10]),
+                                 dict(observed=2,total=3,median=None,p95=None))
+                self.assertEqual(outer.call_count + inner.call_count, 0)
+        self.assertEqual(_series([30, 10, 20]),
+                         dict(observed=3,total=3,median=20,p95=30))
+        self.assertEqual(_series([None, None]),
+                         dict(observed=0,total=2,median=None,p95=None))
+
     def test_amdahl_hypothesis(self):
         from autopilot.performance_evidence import amdahl
         self.assertAlmostEqual(amdahl(.05,100),1/.9505)
         with self.assertRaises(ValueError):
             amdahl(True,100)
+
+    def test_amdahl_finite_endpoint(self):
+        import sys
+        from autopilot.performance_evidence import amdahl
+        self.assertEqual(amdahl(1, sys.float_info.max), sys.float_info.max)
+        self.assertEqual(amdahl(0, sys.float_info.max), 1.0)
+
+    def test_amdahl_invalid_oversized_integer(self):
+        from autopilot.performance_evidence import amdahl
+        for fraction, speed in ((10**400, 2), (0.5, 10**400)):
+            with self.subTest(fraction=fraction, speed=speed):
+                with self.assertRaises(ValueError):
+                    amdahl(fraction, speed)
 
     def test_comparison_preserves_gates_and_requires_samples(self):
         from autopilot.performance_evidence import compare_cohorts
@@ -76,6 +107,25 @@ class PerformanceEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_sample(sample(receipt="   "))
 
+
+    def test_tail_latency_preserves_integer_precision(self):
+        from autopilot.performance_evidence import compare_cohorts
+        a = [sample(run=str(i), receipt="a"+str(i), wallNs=2**63-2) for i in range(3)]
+        b = [sample(run="b"+str(i), receipt="b"+str(i), wallNs=2**63-1) for i in range(3)]
+        gates = dict(authorization=True, verification=True, fullCI=True)
+        for ratio in (1, 1.0):
+            with self.subTest(ratio=ratio):
+                result = compare_cohorts(a, b, authorized=True, required_gates=gates,
+                                         max_p95_ratio=ratio)
+                self.assertEqual(result["reason"], "TAIL_LATENCY_REGRESSION")
+
+    def test_oversized_numeric_comparison_parameters(self):
+        from autopilot.performance_evidence import compare_cohorts
+        gates = dict(authorization=True, verification=True, fullCI=True)
+        for field in ("min_speedup", "max_p95_ratio"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                compare_cohorts([], [], authorized=True, required_gates=gates,
+                                **{field: 10**400})
 
     def test_local_sample_records_only_synthetic_observation(self):
         from autopilot.performance_evidence import record_local_sample

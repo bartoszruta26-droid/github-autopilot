@@ -15,7 +15,7 @@
     "composerIcon": "./assets/logo.svg"
   },
   "name": "github-autopilot",
-  "version": "0.43.3-6.11",
+  "version": "0.43.3-6.15",
   "description": "Orkiestracja GitHub: harmonogramy, bezpośrednia praca i tryb zastępczy, czas, Piper TTS oraz BrowserAct.",
   "author": {
     "name": "Bartosz Ruta"
