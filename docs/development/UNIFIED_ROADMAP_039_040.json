@@ -45,7 +45,7 @@
           "aliases": [],
           "status": "PARTIAL",
           "priority": "P0",
-          "acceptance": "Minimalny bootstrap: jedna obserwacja HEAD, wybór READY i pierwszy rzeczywisty krok; test porównawczy liczby wywołań i czasu, bez pomijania zgód.",
+          "acceptance": "Minimalny bootstrap: jedna obserwacja HEAD, wybór READY i pierwszy rzeczywisty krok; test porównawczy liczby wywołań i czasu, bez pomijania zgód. CROSS-CHAT-ACCEPTANCE-V1 CC01–CC03: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [],
           "sourceIds": [
             "AP-133/AP-135",
@@ -63,8 +63,8 @@
           "title": "SMART-CACHE",
           "aliases": [],
           "status": "PARTIAL",
-          "priority": "P1",
-          "acceptance": "Cache tylko niezmiennych blobów według repo/SHA/ścieżki; nie buforować uprawnień, HEAD ani CI jako świeżego dowodu; test izolacji i unieważnienia.",
+          "priority": "P0",
+          "acceptance": "Cache tylko niezmiennych blobów według repo/SHA/ścieżki; nie buforować uprawnień, HEAD ani CI jako świeżego dowodu; test izolacji i unieważnienia. CROSS-CHAT-ACCEPTANCE-V1 CC02/CC06/CC07: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-169"
           ],
@@ -85,8 +85,8 @@
           "title": "LAZY-LOADING",
           "aliases": [],
           "status": "PARTIAL",
-          "priority": "P1",
-          "acceptance": "Ładować wyłącznie profile potrzebne do konkretnej operacji; test minimalnej ścieżki i fallbacku.",
+          "priority": "P0",
+          "acceptance": "Ładować wyłącznie profile potrzebne do konkretnej operacji; test minimalnej ścieżki i fallbacku. CROSS-CHAT-ACCEPTANCE-V1 CC03/CC04/CC08: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-169"
           ],
@@ -106,8 +106,8 @@
           "title": "CONTEXT-COMPACTOR",
           "aliases": [],
           "status": "PARTIAL",
-          "priority": "P1",
-          "acceptance": "Kompaktować raport i kontekst bez utraty scope, deadline, operationKey, SHA, prób i kryteriów; test wznowienia.",
+          "priority": "P0",
+          "acceptance": "Kompaktować raport i kontekst bez utraty scope, deadline, operationKey, SHA, prób i kryteriów; test wznowienia. CROSS-CHAT-ACCEPTANCE-V1 CC05/CC06/CC07: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-169"
           ],
@@ -161,7 +161,7 @@
           "aliases": [],
           "status": "PARTIAL",
           "priority": "P0",
-          "acceptance": "Po potwierdzeniu dostępności i zgód wykonać bezpośrednio GitHub; uzgodnić nieznany zapis przed powtórką, zachować zakres i deadline.",
+          "acceptance": "Po potwierdzeniu dostępności i zgód wykonać bezpośrednio GitHub; uzgodnić nieznany zapis przed powtórką, zachować zakres i deadline. CROSS-CHAT-ACCEPTANCE-V1 CC04/CC08: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-173"
           ],
@@ -315,8 +315,8 @@
           "title": "AUTO-RECOVERY",
           "aliases": [],
           "status": "PARTIAL",
-          "priority": "P1",
-          "acceptance": "Odtwarzać kolejkę, deadline, próbę i nieznany skutek z CAS checkpointu; test utraty procesu i wyścigu.",
+          "priority": "P0",
+          "acceptance": "Odtwarzać kolejkę, deadline, próbę i nieznany skutek z CAS checkpointu; test utraty procesu i wyścigu. CROSS-CHAT-ACCEPTANCE-V1 CC05/CC09/CC10: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-177",
             "AP-178"
@@ -399,7 +399,7 @@
           "aliases": [],
           "status": "PARTIAL",
           "priority": "P1",
-          "acceptance": "Pomiary monotoniczne per operacja/transport, p50/p95, próby, czas pierwszego komunikatu, rzeczywiste commity; porównanie przed/po i jawny brak dowodów hosta.",
+          "acceptance": "Pomiary monotoniczne per operacja/transport, p50/p95, próby, czas pierwszego komunikatu, rzeczywiste commity; porównanie przed/po i jawny brak dowodów hosta. CROSS-CHAT-ACCEPTANCE-V1 CC01/CC02/CC09: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-169",
             "AP-173",
@@ -3005,8 +3005,8 @@
           "title": "Kontrakt przenośnych adapterów repozytoriów",
           "aliases": [],
           "status": "PROPOSED",
-          "priority": "P1",
-          "acceptance": "Zachować GitHub jako domyślny transport; jawne capabilities, identyczność zakresu, readback i CAS, mapowanie błędów oraz test kontraktowy.",
+          "priority": "P0",
+          "acceptance": "Zachować GitHub jako domyślny transport; jawne capabilities, identyczność zakresu, readback i CAS, mapowanie błędów oraz test kontraktowy. CROSS-CHAT-ACCEPTANCE-V1 CC01–CC08: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-107"
           ],
@@ -3038,7 +3038,7 @@
           "aliases": [],
           "status": "PROPOSED",
           "priority": "P0",
-          "acceptance": "Rozliczyć AP-025/066–068 oraz AP-131 według zakresu (opcjonalny GitLab nie blokuje GitHub), testy hosta, migracja, bezpieczeństwo, licencje, A/B i rollback; osobna zgoda na wydanie. Brak bramek = BLOCKED.",
+          "acceptance": "Rozliczyć AP-025/066–068 oraz AP-131 według zakresu (opcjonalny GitLab nie blokuje GitHub), testy hosta, migracja, bezpieczeństwo, licencje, A/B i rollback; osobna zgoda na wydanie. Brak bramek = BLOCKED. CROSS-CHAT-ACCEPTANCE-V1 CC01–CC10: rzeczywista akceptacja w docelowych czatach/repozytoriach, odrębna od CI; zachować istniejące kryteria.",
           "depends": [
             "AP-123",
             "AP-126",
