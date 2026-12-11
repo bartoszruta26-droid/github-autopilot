@@ -1,9 +1,9 @@
 """Wall-clock budget observations for an authorized run, not a host timer."""
 from datetime import datetime, timedelta, timezone
-import math
 import re
 
 MAX_SECONDS = 86400
+_SECOND = timedelta(seconds=1)
 _FIELDS = {"startedAt", "deadlineAt", "lastObservedAt"}
 _ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])")
 
@@ -71,12 +71,14 @@ def observe_budget(budget, observed_at, *, reserve_seconds=0):
         return {"state": state, "budget": updated, "elapsedSeconds": None,
                 "remainingSeconds": None, "overrunSeconds": None}
     updated["lastObservedAt"] = current.isoformat()
-    remaining = (deadline - current).total_seconds()
-    state = "TIME_END" if remaining <= 0 else ("DRAIN" if remaining <= reserve_seconds else "RUNNING")
+    remaining = deadline - current
+    remaining_seconds = remaining // _SECOND
+    state = "TIME_END" if current >= deadline else (
+        "DRAIN" if remaining <= timedelta(seconds=reserve_seconds) else "RUNNING")
     return {"state": state, "budget": updated,
-            "elapsedSeconds": math.floor((current - start).total_seconds()),
-            "remainingSeconds": max(0, math.floor(remaining)),
-            "overrunSeconds": max(0, math.ceil(-remaining))}
+            "elapsedSeconds": (current - start) // _SECOND,
+            "remainingSeconds": max(0, remaining_seconds),
+            "overrunSeconds": max(0, -remaining_seconds)}
 
 
 DEFAULT_COMMAND_MINUTES = 45

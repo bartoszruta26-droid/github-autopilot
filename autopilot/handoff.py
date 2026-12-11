@@ -1,9 +1,11 @@
 """Advisory bounded handoff; no host switching or agent launch API."""
 import re
+import unicodedata
 from autopilot.concurrency import validate_session_id
 
 def _label(x):
-    return isinstance(x,str) and bool(x.strip()) and not any(ord(c)<32 or ord(c)==127 for c in x)
+    return (isinstance(x, str) and bool(x.strip())
+            and all(unicodedata.category(c) not in {"Cc", "Zl", "Zp", "Cs"} for c in x))
 
 def _sha(x):
     return isinstance(x,str) and re.fullmatch(r"[a-f0-9]{40}",x) is not None

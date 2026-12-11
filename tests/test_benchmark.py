@@ -59,6 +59,23 @@ class BenchmarkTests(unittest.TestCase):
                             ("reads",True),("verifiedUnits",-1)):
             with self.subTest(field=field),self.assertRaises(ValueError):
                 analyze_benchmark([{**rows()[0],field:value}])
+    def test_unrepresentable_duration_rejected_as_invalid_input(self):
+        with self.assertRaises(ValueError):
+            analyze_benchmark([{**rows()[0], "seconds": 10**400}])
+
+    def test_nonfinite_derived_throughput_rejected(self):
+        data = rows()
+        data[1]["seconds"] = 1e-310
+        with self.assertRaisesRegex(ValueError, "benchmark"):
+            analyze_benchmark(data)
+
+    def test_nonfinite_derived_median_rejected(self):
+        data = rows()[:4]
+        for row in data:
+            row["seconds"] = 1e308
+        with self.assertRaisesRegex(ValueError, "benchmark"):
+            analyze_benchmark(data)
+
     def test_zero_units_not_used_as_rate_denominator(self):
         data=rows()
         data[1]["verifiedUnits"]=0
@@ -100,6 +117,19 @@ class BenchmarkTests(unittest.TestCase):
         data=[{**x,"observation":"HOST"} for x in rows()]
         data[0]["seconds"]=0
         self.assertFalse(analyze_benchmark(data)["hostEvidenceReady"])
+
+    def test_summary_reuses_sorted_samples_for_median_and_p95(self):
+        from unittest.mock import patch
+        data = rows() + [sample(3, g) for g in ("A", "B")]
+        for pair, (a, b) in enumerate(((4, 8), (1, 2), (10, 5), (3, 7))):
+            data[2 * pair]["seconds"] = a
+            data[2 * pair + 1]["seconds"] = b
+        with patch("statistics.sorted", wraps=sorted, create=True) as sort:
+            result = analyze_benchmark(data)["metrics"]["seconds"]
+        self.assertEqual(result, dict(pairs=4, p95A=10, p95B=8,
+                         medianA=3.5, medianB=6.0, medianDelta=2.5))
+        # Only the paired deltas need a separate sort per metric.
+        self.assertEqual(sort.call_count, 8)
 
     def test_throughput_and_nearest_rank_p95_use_observed_values(self):
         data=rows()

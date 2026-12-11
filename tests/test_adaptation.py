@@ -87,6 +87,24 @@ class AdaptationOutcomeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.record(before,after,["new"],target=2)
 
+    def test_outcome_preserves_the_original_budget_and_clock_progress(self):
+        budget = {"startedAt": "2026-12-10T10:00:00Z",
+                  "deadlineAt": "2026-12-10T10:05:00Z",
+                  "lastObservedAt": "2026-12-10T10:02:00Z"}
+        before = cp(task("new", "READY"), timeBudget=budget)
+        for change in (None, {"startedAt": "2026-12-10T10:01:00Z"},
+                       {"deadlineAt": "2026-12-10T10:06:00Z"},
+                       {"lastObservedAt": "2026-12-10T10:01:00Z"}):
+            after = cp(task("new"))
+            if change is not None:
+                after["timeBudget"] = {**budget, **change}
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.record(before, after, ["new"])
+        advanced = {**budget, "deadlineAt": "2026-12-10T11:05:00+01:00",
+                    "lastObservedAt": "2026-12-10T10:04:00Z"}
+        result = self.record(before, cp(task("new"), timeBudget=advanced), ["new"])
+        self.assertEqual(result["timeBudget"], advanced)
+
 
 class StartedHistoryAdaptationTests(unittest.TestCase):
     def assert_rejected_change(self, before, change, ids=("new",)):

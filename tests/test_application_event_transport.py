@@ -108,6 +108,18 @@ class LoopbackTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["action"],"POLL_RECONCILE")
         self.assertFalse(r["resumeEligible"])
         self.assertEqual(r["state"]["sequence"],0)
+    async def test_unbounded_or_oversized_receive_limits_are_blocked(self):
+        async def handler(ws):
+            await ws.wait_closed()
+        async with self.server(handler) as server:
+            for options in ({"max_size": None}, {"max_size": 8193},
+                            {"max_queue": None}, {"max_queue": 17}):
+                with self.subTest(options=options):
+                    async with self.client(server, **options) as ws:
+                        result = await self.consume(ws)
+                    self.assertEqual(result["action"], "BLOCKED")
+                    self.assertEqual(self.store.event_cursor(self.command, **self.auth)["revision"], 0)
+
     async def test_wrong_certificate_pin_is_blocked(self):
         async def handler(ws):
             await ws.send(self.frame())

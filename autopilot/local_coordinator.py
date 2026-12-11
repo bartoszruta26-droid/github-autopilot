@@ -5,6 +5,7 @@ authenticate and authorize each operation externally. SQLite is not a
 distributed lock, and this store does not coordinate with independent WorkStore
 instances or GitHub clients.
 """
+from bisect import bisect_right
 from contextlib import contextmanager
 import hashlib
 import json
@@ -932,6 +933,16 @@ class LocalCoordinator:
                 remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
                 remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
                 reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
+            # The transaction prevents concurrent evidence changes. Memoize only
+            # within this planner observation; claim still verifies afresh.
+            verified_dependencies = {}
+
+            def dependency_verified(key):
+                if key not in verified_dependencies:
+                    verified_dependencies[key] = (key in by_key and
+                        self._dependency_verified(db, by_key[key]))
+                return verified_dependencies[key]
+
             excluded, candidates = {}, []
             for row in rows:
                 if row["state"] != "READY":
@@ -942,7 +953,7 @@ class LocalCoordinator:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:
                     excluded[key] = "HEAD_CHANGED"
-                elif any(dep not in by_key or not self._dependency_verified(db, by_key[dep]) for dep in deps):
+                elif any(not dependency_verified(dep) for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
                 elif remaining_starts == 0:
                     excluded[key] = "START_LIMIT"
@@ -954,22 +965,30 @@ class LocalCoordinator:
                     excluded[key] = "TIME_FIT"
                 else:
                     candidates.append(row)
+            # Read a consistent scoped history once instead of issuing two
+            # queries per candidate. The claim still repeats all hard gates.
+            if aging_every_starts is not None and candidates:
+                scope = (session["repository"], session["branch"])
+                first_events = dict(db.execute(
+                    "SELECT e.task, MIN(e.seq) FROM task_events e JOIN tasks t ON e.task=t.key "
+                    "WHERE t.repository=? AND t.branch=? GROUP BY e.task", scope))
+                claim_sequences = [row[0] for row in db.execute(
+                    "SELECT e.seq FROM task_events e JOIN tasks t ON e.task=t.key "
+                    "WHERE t.repository=? AND t.branch=? AND e.state='CLAIMED' "
+                    "AND e.kind='TRANSITION' ORDER BY e.seq", scope)]
+
             def effective_priority(row):
                 base = priorities.get(row["key"],0)
                 if aging_every_starts is None:
                     return base
-                first = db.execute("SELECT MIN(seq) FROM task_events WHERE task=?",
-                                   (row["key"],)).fetchone()[0]
+                first = first_events.get(row["key"])
                 if first is None:
                     raise CoordinatorConflict("Missing queue history for aging")
-                waited = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
-                                    "WHERE t.repository=? AND t.branch=? AND e.seq>? "
-                                    "AND e.state='CLAIMED' AND e.kind='TRANSITION'",
-                                    (row["repository"],row["branch"],first)).fetchone()[0]
+                waited = len(claim_sequences) - bisect_right(claim_sequences, first)
                 return min(100, base+waited//aging_every_starts)
             chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
-                return {"action": "COMPLETE" if rows and all(self._dependency_verified(db, r) for r in rows)
+                return {"action": "COMPLETE" if rows and all(dependency_verified(r["key"]) for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
             plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
             if window_view is not None:

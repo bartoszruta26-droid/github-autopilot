@@ -41,11 +41,11 @@ def display_timestamp(stamp):
     return stamp["localTime"] or stamp["observedAt"] or "TIME_UNKNOWN"
 
 
-def _time_message(stamp, *, ascii_only):
-    """Match the clock-first prefix used by operation and wait reports."""
+def timestamp_prefix(stamp, *, ascii_only):
+    """Render the observed timestamp consistently across reporting channels."""
     identity = autopilot_marker(ascii_only=ascii_only)
     prefix = identity if ascii_only else identity + " [AP]"
-    return f"{prefix} [{display_timestamp(stamp)}] [TIME]"
+    return f"{prefix} [{display_timestamp(stamp)}]"
 
 
 def time_marker(budget, observed_at, *, last_marker_at=None,
@@ -72,7 +72,7 @@ def time_marker(budget, observed_at, *, last_marker_at=None,
         return result
     stamp = timestamp(observed_at, zone=zone)
     result["lastMarkerAt"] = stamp["observedAt"]
-    result["marker"] = {**stamp, "text": _time_message(stamp, ascii_only=ascii_only),
+    result["marker"] = {**stamp, "text": timestamp_prefix(stamp, ascii_only=ascii_only) + " [TIME]",
                         "elapsedSeconds": observation["elapsedSeconds"],
                         "remainingSeconds": observation["remainingSeconds"]}
     return result
@@ -89,22 +89,23 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     previous = _instant(last_observed_at)
     if not start <= last <= previous:
         raise ValueError("Invalid heartbeat observation order")
+    now = _instant(observed_at) if observed_at is not None else None
+    latest = max(previous, now) if now is not None else previous
     result = {"state":"NOT_DUE","marker":None,"gapSeconds":None,
-              "lastObservedAt":previous.isoformat()}
+              "lastObservedAt":latest.isoformat()}
     if not enabled:
         return {**result,"state":"DISABLED"}
-    if observed_at is None:
+    if now is None:
         return {**result,"state":"TIME_UNKNOWN"}
-    now = _instant(observed_at)
     if now < previous:
         return {**result,"state":"CLOCK_REGRESSED"}
     gap = (now-last).total_seconds()
-    result.update(gapSeconds=gap,lastObservedAt=now.isoformat())
+    result["gapSeconds"] = gap
     if gap < interval_seconds:
         return result
     stamp = timestamp(observed_at)
     return {**result,"state":"DUE","marker":{**stamp,
-            "text":_time_message(stamp, ascii_only=ascii_only),
+            "text":timestamp_prefix(stamp, ascii_only=ascii_only) + " [TIME]",
             "delivery":"UNCONFIRMED"}}
 
 

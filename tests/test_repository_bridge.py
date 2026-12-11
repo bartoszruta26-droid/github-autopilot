@@ -74,6 +74,23 @@ class RepositoryBridgeTests(unittest.TestCase):
         self.assertEqual(result["nextAction"], "READ_PROJECT_RULES_AND_QUEUE")
         self.assertFalse(result["executionVerified"])
 
+    def test_native_ignores_unneeded_fallback_observation(self):
+        for fallback in (
+                {"fallback_repository": CENTRAL_SOURCE},
+                {"fallback_repository": CENTRAL_SOURCE, "fallback_sha": "main",
+                 "fallback_version": "unknown"},
+                {"fallback_repository": "other/engine", "fallback_sha": SOURCE,
+                 "fallback_version": "0.43.3-6.8"}):
+            with self.subTest(fallback=fallback):
+                result = self.plan(native_version="0.43.3-6.8", **fallback)
+                self.assertEqual(result["mode"], "NATIVE")
+                self.assertIsNone(result["sourceRepo"])
+                self.assertIsNone(result["sourceSha"])
+                self.assertEqual(result["targetRepo"], "owner/other")
+                self.assertFalse(result["executionVerified"])
+                self.assertEqual(self.plan(native_version="0.43.3-6.8",
+                    repo_access=False, **fallback)["mode"], "BLOCKED")
+
     def test_fallback_keeps_separate_source_and_target(self):
         result = self.plan(fallback_repository=CENTRAL_SOURCE, fallback_sha=SOURCE,
                            fallback_version="0.43.3-6.8", fallback_authorized=True)

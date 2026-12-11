@@ -1,6 +1,6 @@
 """Deterministic metadata-only context selection; no host context mutation."""
 from autopilot.bootstrap import immutable_read_key
-from autopilot.repo_map import _excluded
+from autopilot.repo_map import _excluded, _in_scope
 
 
 def select_context(repository, head, entries, *, budget_bytes, scope=(),
@@ -17,6 +17,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
         raise ValueError("Invalid entries or scope")
     for prefix in scope:
         immutable_read_key(repo, head, prefix)
+    prefixes = frozenset(scope)
     if not isinstance(required_paths, (list, tuple)):
         raise ValueError("Invalid required paths")
     expected = set()
@@ -57,7 +58,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
             reason = "NON_REGULAR_SOURCE"
         elif entry["head"] != head:
             reason = "STALE_HEAD"
-        elif scope and not any(path == p or path.startswith(p + "/") for p in scope):
+        elif prefixes and not _in_scope(path, prefixes):
             reason = "OUTSIDE_SCOPE"
         elif _excluded(path):
             reason = "EXCLUDED_PATH"
@@ -77,22 +78,22 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
             if parent in non_tree_paths:
                 raise ValueError("Non-tree ancestor in context metadata")
             parent = parent.rpartition("/")[0]
-    for path in sorted(expected - seen):
+    for path in expected - seen:
         blocked = True
         omitted.append({"path": path, "reason": "MISSING_REQUIRED", "required": True})
-    rank = lambda x: (-x["priority"], x["size"], x["path"])
-    required.sort(key=rank)
-    optional.sort(key=rank)
-    if sum(x["size"] for x in required) > budget_bytes:
-        blocked = True
-        omitted.extend({"path": x["path"], "reason": "REQUIRED_BUDGET", "required": True}
-                       for x in required)
+    over_budget = sum(x["size"] for x in required) > budget_bytes
+    blocked = blocked or over_budget
     selected, used = [], 0
     if blocked:
-        recorded = {x["path"] for x in omitted}
-        omitted.extend({"path": x["path"], "reason": "BLOCKED_REQUIRED", "required": x["required"]}
-                       for x in required + optional if x["path"] not in recorded)
+        required_reason = "REQUIRED_BUDGET" if over_budget else "BLOCKED_REQUIRED"
+        omitted.extend({"path": x["path"], "reason": required_reason, "required": True}
+                       for x in required)
+        omitted.extend({"path": x["path"], "reason": "BLOCKED_REQUIRED", "required": False}
+                       for x in optional)
     else:
+        rank = lambda x: (-x["priority"], x["size"], x["path"])
+        required.sort(key=rank)
+        optional.sort(key=rank)
         for x in required + optional:
             if used + x["size"] <= budget_bytes:
                 selected.append(x)

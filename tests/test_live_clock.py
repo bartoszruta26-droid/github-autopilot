@@ -87,6 +87,21 @@ class CooperativeHeartbeatTests(unittest.TestCase):
                    last_observed_at="2026-12-04T16:00:50Z")
         self.assertEqual(r["state"],"NOT_DUE")
 
+    def test_disabled_reporting_preserves_latest_observation_on_resume(self):
+        observed = "2026-12-04T16:02:00+00:00"
+        paused = self.due(observed, enabled=False)
+        self.assertEqual(paused["state"], "DISABLED")
+        self.assertIsNone(paused["marker"])
+        self.assertEqual(paused["lastObservedAt"], observed)
+        for earlier in (None, "2026-12-04T16:01:00Z"):
+            with self.subTest(earlier=earlier):
+                skipped = self.due(earlier, enabled=False, last_observed_at=observed)
+                self.assertEqual(skipped["state"], "DISABLED")
+                self.assertEqual(skipped["lastObservedAt"], observed)
+        resumed = self.due("2026-12-04T16:01:30Z", last_observed_at=paused["lastObservedAt"])
+        self.assertEqual(resumed["state"], "CLOCK_REGRESSED")
+        self.assertIsNone(resumed["marker"])
+
     def test_missing_regressed_disabled_and_ascii(self):
         self.assertEqual(self.due(None)["state"],"TIME_UNKNOWN")
         self.assertEqual(self.due("2026-12-04T15:59:59Z")["state"],"CLOCK_REGRESSED")

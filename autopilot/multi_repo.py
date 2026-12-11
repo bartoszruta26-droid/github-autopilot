@@ -28,7 +28,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
     confirmed_operations = set(confirmed_operations)
     by_repo = {}
     tasks = {}
-    graph = []
+    external_tasks = []
     active = []
     operation_keys = set()
     for project in projects:
@@ -60,27 +60,31 @@ def select_next(projects, last_repository=None, observed_heads=None,
                     raise ValueError("Duplicate operationKey across projects")
                 operation_keys.add(operation_key)
             task_key = key + "#" + task["id"]
-            ext = task.get("externalDependsOn", [])
-            if not isinstance(ext, list) or any(
-                    not isinstance(x, str) or not x.strip() for x in ext):
-                raise ValueError("Invalid external dependencies")
-            if len(set(ext)) != len(ext) or any(x.startswith(key + "#") for x in ext):
-                raise ValueError("Duplicate or local external dependency")
-            deps = [key + "#" + d for d in task["dependsOn"]] + ext
-            graph.append({"id": task_key, "dependsOn": deps})
+            if task.get("externalDependsOn"):
+                external_tasks.append(task)
             tasks[task_key] = task
             if task["state"] == "ACTIVE":
                 active.append((key, task))
-    validate_dependencies(graph)
+    # Each checkpoint already validated its local graph. Only cross-project
+    # edges can introduce an unknown dependency or cycle at this point.
+    if external_tasks:
+        graph = []
+        for key, project in by_repo.items():
+            prefix = key + "#"
+            for task in project["checkpoint"]["tasks"]:
+                deps = [prefix + dep for dep in task["dependsOn"]]
+                deps.extend(task.get("externalDependsOn", ()))
+                graph.append({"id": prefix + task["id"], "dependsOn": deps})
+        validate_dependencies(graph)
     if execute_keys is not None:
         if not isinstance(execute_keys, (set, frozenset, list, tuple)) or any(not isinstance(k, str) or k not in tasks for k in execute_keys):
             raise ValueError("Invalid execution admission keys")
         execute_keys = set(execute_keys)
     if len(active) > 1:
         raise ValueError("Only one ACTIVE task across projects")
-    for row in graph:
-        if tasks[row["id"]]["state"] in {"ACTIVE", "VERIFY", "DONE"} and any(
-                tasks[d]["state"] != "DONE" for d in row["dependsOn"]):
+    for task in external_tasks:
+        if task["state"] in {"ACTIVE", "VERIFY", "DONE"} and any(
+                tasks[d]["state"] != "DONE" for d in task["externalDependsOn"]):
             raise ValueError("Started task depends on unfinished project task")
     heads = {}
     for key, sha in observed_heads.items():

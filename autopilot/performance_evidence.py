@@ -1,7 +1,6 @@
 """Measured performance evidence helpers. No host instrumentation or authority."""
 import math
 import re
-from statistics import median
 
 PHASES = ("model", "transport", "local", "ci", "other")
 METRICS = ("calls", "bytes", "verifiedUnits", "regressions")
@@ -53,11 +52,15 @@ def validate_sample(sample):
 
 
 def _series(values):
-    known = sorted(v for v in values if v is not None)
-    complete = bool(known) and len(known)==len(values)
-    return {"observed":len(known),"total":len(values),
-            "median":median(known) if complete else None,
-            "p95":known[math.ceil(.95*len(known))-1] if complete else None}
+    known = [v for v in values if v is not None]
+    n = len(known)
+    result = {"observed":n,"total":len(values),"median":None,"p95":None}
+    if n and n == len(values):
+        ordered = sorted(known)
+        middle = n // 2
+        result["median"] = ordered[middle] if n % 2 else (ordered[middle-1]+ordered[middle])/2
+        result["p95"] = ordered[math.ceil(.95*n)-1]
+    return result
 
 
 def summarize_samples(samples, *, authorized):
@@ -86,10 +89,17 @@ def summarize_samples(samples, *, authorized):
 
 def amdahl(local_fraction, local_speedup):
     """Hypothetical bound only, not a measured AutoPilot speedup."""
-    if (type(local_fraction) not in (int,float) or not math.isfinite(local_fraction)
-            or not 0 <= local_fraction <= 1 or type(local_speedup) not in (int,float)
-            or not math.isfinite(local_speedup) or local_speedup < 1):
+    if (type(local_fraction) not in (int,float) or not 0 <= local_fraction <= 1
+            or type(local_speedup) not in (int,float) or local_speedup < 1):
         raise ValueError("Invalid Amdahl inputs")
+    try:
+        finite = math.isfinite(local_speedup)
+    except OverflowError as exc:
+        raise ValueError("Invalid Amdahl inputs") from exc
+    if not finite:
+        raise ValueError("Invalid Amdahl inputs")
+    if local_fraction == 1:
+        return float(local_speedup)
     return 1/(1-local_fraction+local_fraction/local_speedup)
 
 
@@ -98,10 +108,16 @@ def compare_cohorts(before, after, *, authorized, minimum_samples=3,
     """Advisory comparison; caller must independently verify gate receipts."""
     if type(minimum_samples) is not int or minimum_samples < 2:
         raise ValueError("Minimum sample count must be at least two")
-    if type(min_speedup) not in (float,int) or not math.isfinite(min_speedup) or min_speedup < 1:
-        raise ValueError("Invalid target speedup")
-    if type(max_p95_ratio) not in (int,float) or not math.isfinite(max_p95_ratio) or max_p95_ratio < 1:
-        raise ValueError("Invalid tail latency tolerance")
+    for value, message in ((min_speedup, "Invalid target speedup"),
+                           (max_p95_ratio, "Invalid tail latency tolerance")):
+        if type(value) not in (int,float) or value < 1:
+            raise ValueError(message)
+        try:
+            finite = math.isfinite(value)
+        except OverflowError as exc:
+            raise ValueError(message) from exc
+        if not finite:
+            raise ValueError(message)
     if not isinstance(required_gates,dict) or set(required_gates)!={"authorization","verification","fullCI"}:
         raise ValueError("Explicit required gates")
     if any(type(x) is not bool for x in required_gates.values()):
@@ -125,7 +141,9 @@ def compare_cohorts(before, after, *, authorized, minimum_samples=3,
         return {"decision":"BLOCKED","reason":"WORK_NOT_EQUIVALENT","speedup":None}
     if any(s["metrics"]["regressions"] for s in (*before,*after)):
         return {"decision":"BLOCKED","reason":"REGRESSION","speedup":None}
-    if b["wallNs"]["p95"] > a["wallNs"]["p95"]*max_p95_ratio:
+    # Compare measured integer nanoseconds against the exact represented ratio.
+    numerator, denominator = max_p95_ratio.as_integer_ratio()
+    if b["wallNs"]["p95"]*denominator > a["wallNs"]["p95"]*numerator:
         return {"decision":"BLOCKED","reason":"TAIL_LATENCY_REGRESSION","speedup":None}
     gain = a["wallNs"]["median"]/b["wallNs"]["median"]
     return {"decision":"PASS" if gain>=min_speedup else "NO_GAIN","reason":"MEASURED_COHORT",

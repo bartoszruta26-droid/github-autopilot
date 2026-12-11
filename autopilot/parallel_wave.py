@@ -7,7 +7,10 @@ _WORKER={"workerId","available","authorized"}
 
 def _resource(repository,branch):
     repo,_,_=immutable_read_key(repository,"a"*40,"README.md")
-    return repo,validate_branch_name(branch)
+    branch = validate_branch_name(branch)
+    if branch.startswith("refs/"):
+        raise ValueError("Use a canonical short branch name")
+    return repo, branch
 
 
 def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
@@ -55,7 +58,32 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
             if not isinstance(resources,(list,tuple)):
                 raise ValueError("Invalid worker resource scope")
             scopes[wid]={_resource(*resource) for resource in resources}
-    used_workers=set()
+    scoped_workers={}
+    if scopes is not None:
+        for wid in eligible:
+            for resource in scopes[wid]:
+                scoped_workers.setdefault(resource,[]).append(wid)
+    used_workers={}
+
+    def find_worker(resource, seen):
+        # Prefer an unused worker to keep existing assignments stable.
+        candidates=eligible if scopes is None else scoped_workers.get(resource,())
+        for wid in candidates:
+            if wid not in used_workers:
+                return wid
+        # All assignments are still advisory. An augmenting path can move
+        # earlier assignments without dropping them or changing their priority.
+        for wid in candidates:
+            if wid in seen:
+                continue
+            seen.add(wid)
+            previous=used_workers[wid]
+            replacement=find_worker((previous["repository"],previous["branch"]),seen)
+            if replacement is not None:
+                previous["workerId"]=replacement
+                used_workers[replacement]=previous
+                return wid
+        return None
     rows,task_ids=[],set()
     for item in tasks:
         if not isinstance(item,dict) or set(item)!=_TASK:
@@ -92,14 +120,14 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         elif len(assignments)>=limit:
             deferred[tid]="NO_OBSERVED_SLOT"
         else:
-            worker=next((wid for wid in eligible if wid not in used_workers and
-                         (scopes is None or resource in scopes[wid])),None)
+            worker=find_worker(resource,set())
             if worker is None:
                 deferred[tid]="NO_AUTHORIZED_RESOURCE_SLOT"
                 continue
-            used_workers.add(worker)
-            assignments.append({"taskId":tid,"workerId":worker,
-                                "repository":resource[0],"branch":resource[1],"head":item["head"]})
+            assignment={"taskId":tid,"workerId":worker,
+                        "repository":resource[0],"branch":resource[1],"head":item["head"]}
+            assignments.append(assignment)
+            used_workers[worker]=assignment
             used.add(resource)
     return {"assignments":assignments,"deferred":deferred,
             "observedAvailableWorkers":len(eligible),"execution":"ADVISORY_ONLY"}

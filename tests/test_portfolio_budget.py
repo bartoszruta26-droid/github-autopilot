@@ -119,13 +119,25 @@ class PortfolioBudgetTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.plan(state)
 
+    def test_saved_scope_rejects_non_integer_priorities(self):
+        for priority, invalid in ((1, True), (0, False), (100, 100.0), (1, 1.0)):
+            with self.subTest(priority=priority, invalid=invalid):
+                self.projects[0]["priority"] = priority
+                saved = self.start()
+                self.assertEqual(self.plan(saved)["state"]["scope"]["o/a"]["priority"], priority)
+                saved["scope"]["o/a"]["priority"] = invalid
+                with self.assertRaisesRegex(ValueError, "scope or priority"):
+                    self.plan(saved)
+
     def test_scope_and_priority_pinned(self):
         s=self.start(); self.projects[0]["priority"]=99
         with self.assertRaises(ValueError): self.plan(s)
     def test_aging_rotates_after_bounded_wait(self):
         s=self.reserve(self.start(aging_per_turn=100))
         self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
+        before = deepcopy(self.projects)
         self.assertEqual(self.plan(s,confirmed_absences=[("o/a#a",1)])["repository"],"o/b")
+        self.assertEqual(self.projects, before)
     def test_invalid_budget_values(self):
         for kw in (dict(max_starts=True),dict(project_caps={"o/x":1}),dict(aging_per_turn=-1),dict(reserve_seconds=-1)):
             with self.subTest(kw=kw),self.assertRaises(ValueError): self.start(**kw)

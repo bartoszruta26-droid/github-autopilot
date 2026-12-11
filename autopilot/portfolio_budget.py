@@ -75,7 +75,10 @@ def _validate(state, projects):
         scope[repo] = _scope_entry(p)
         for t in p["checkpoint"]["tasks"]:
             tasks[_key(repo, t["id"])] = t
-    if scope != state["scope"]:
+    saved_scope = state["scope"]
+    if (not isinstance(saved_scope, dict) or
+            any(not isinstance(entry, dict) or type(entry.get("priority")) is not int
+                for entry in saved_scope.values()) or scope != saved_scope):
         raise ValueError("Portfolio scope or priority changed; reconcile policy")
     caps = state["projectCaps"]
     if not isinstance(caps, dict) or not set(caps) <= set(scope):
@@ -190,11 +193,14 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
         else:
             result["excluded"][key] = reason
     # Aging is an opt-in bounded score; original priorities remain immutable.
-    ranked = deepcopy(projects)
-    for p in ranked:
-        repo = p["repository"].lower()
-        turns = total - 1 - last.get(repo, -1)
-        p["priority"] = min(100, p["priority"] + turns * state["agingPerTurn"])
+    ranked = projects
+    if state["agingPerTurn"] and total:
+        ranked = []
+        for project in projects:
+            repo = project["repository"].lower()
+            turns = total - 1 - last.get(repo, -1)
+            priority = min(100, project["priority"] + turns * state["agingPerTurn"])
+            ranked.append(dict(project, priority=priority))
     cursor = state["reservations"][-1]["taskKey"].split("#", 1)[0] if total else None
     choice = select_next(ranked, last_repository=cursor, observed_heads=observed_heads,
                          confirmed_dependencies=confirmed_dependencies,

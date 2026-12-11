@@ -59,7 +59,13 @@ def parse_response(raw, returncode):
             raise RetryAfter(delay)
     if status!=200 or returncode!=0:
         raise OSError("GitHub GET unavailable (HTTP "+str(status)+")")
-    result=json.loads(body,object_pairs_hook=_pairs,parse_constant=_constant)
+    def finite_float(value):
+        number=float(value)
+        if not math.isfinite(number):
+            raise ValueError("Nonfinite JSON number")
+        return number
+    result=json.loads(body,object_pairs_hook=_pairs,parse_constant=_constant,
+                      parse_float=finite_float)
     if not isinstance(result,dict):
         raise ValueError("Expected GitHub JSON object")
     return result
