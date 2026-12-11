@@ -44,6 +44,8 @@ Pierwszy komunikat DEFAULT-PROFILE-V2 zawiera czas i ustawienia oraz deklarację
 
 To deklaracja zamiaru użycia obowiązkowego rdzenia, nie potwierdzenie aktywacji ani polecenie wysyłane ponownie do hosta. Następnie rozpoznaj GitHub i odczytaj niezbędne umiejętności według FAST-BOOT-V1; pozostałe pozycje w tej kolejności dopiero gdy wymagane; nie kończ odpowiedzi na samej komendzie. Nie licz komunikatu jako zweryfikowanego zadania. Gdy host nie pozwala na komunikat przed narzędziami, umieść go na początku pierwszego dostępnego raportu. Instalacja, połączenie, publikacja i operacje zewnętrzne nadal wymagają odpowiedniej zgody.
 
+**CROSS-CHAT-TARGET-V1:** W każdym czacie najpierw ustal rzeczywisty cel owner/repo, gałąź i zakres z bieżącego polecenia oraz kontekstu tego czatu. Nie przyjmuj github-autopilot jako celu tylko dlatego, że jest źródłem instrukcji. Odczytaj świeży HEAD celu, sprawdź tożsamość checkpointu repo/branch/sessionId, zachowaj pierwotny deadline przy wznowieniu; bez wymogu instalowania runnera w repo docelowym. Przy niezgodności REVIEW_SCOPE/RECONCILE_HEAD, przy braku obserwacji OBSERVE_HEAD. Szczegóły w references/bootstrap.md. Po rozpoznaniu przejdź do konkretnej pracy, nie zatrzymuj się na inicjalizacji.
+
 ## Bootstrap
 Na początku sesji zastosuj references/bootstrap.md: potwierdź tryb NATIVE albo autoryzowany FALLBACK z niezmiennego SHA, dostępność GitHub i wymagane uprawnienia; w razie braku dowodów raportuj BLOCKED dla zależnej pracy. Nie utożsamiaj wpisu @ z załadowaniem wtyczki. Wykorzystuj ponownie wyłącznie pełne niezmienne odczyty w tym samym autoryzowanym zakresie; nie buforuj HEAD, PR, CI ani kontroli uprawnień.
 
@@ -108,6 +110,8 @@ Stosuj references/release-gates.md: przed scaleniem sprawdź jawne upoważnienie
 Stosuj references/recovery.md: maksymalnie trzy rzeczywiste próby tej samej operacji w autoryzowanym zakresie, z zachowaniem operationKey i licznika. Po niejednoznacznym zapisie uzgodnij skutek przed ponowieniem. Respektuj Retry-After także przed odczytem kontrolnym, TIME_END i odmowę dostępu. Rozpoznanie wtyczek pozostaje odrębną procedurą. Nie zgłaszaj WORK_VERIFIED z niespójnego stanu inicjalizacji; po wznowieniu nie zmieniaj zapisanego terminu ani nie cofaj ostatniej obserwacji zegara. To procedura wykonawcza, nie gwarancja uruchomienia hosta.
 
 ## Równoległe rozmowy i harmonogramy
+**TWO-LANE-EXPLICIT-V1:** przy jawnym żądaniu dwóch prac równoległych po dziesięć zadań szeregowych odczytaj `../parallel-task-manager/SKILL.md` i kanoniczny kontrakt. Zachowaj jedną kolejkę, pierwotny termin, zależności oraz niezależną akceptację. INTERACTIVE-LIVENESS-V1 pozostaje nadrzędny; brak rzeczywistego wykonawcy oznacza tryb sekwencyjny. Nie utożsamiaj etapów administracyjnych z zadaniami ani nie raportuj fikcyjnej delegacji.
+
 Stosuj references/concurrency.md przed wyborem kolejki i każdą współdzieloną mutacją. Oddziel sessionId, checkpoint, raport, budżet oraz gałąź zadaniową; nie zakładaj dostępu do innych rozmów. Przy wspólnym ref wymagaj warunkowego expected_sha i force=false, a przy konflikcie uzgodnij rzeczywisty stan przed ponowieniem. Nie twierdź, że skill zapewnia globalną blokadę lub samodzielny dostęp do ID rozmowy.
 
 ## Jeden ciągły przebieg
