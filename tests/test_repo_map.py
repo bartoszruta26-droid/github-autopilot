@@ -90,3 +90,10 @@ class RepositoryMapTests(unittest.TestCase):
     def test_partial_tree_can_omit_ancestor(self):
         self.assertEqual(self.make([item("src/a.py")], truncated=True)["files"][0]["path"],
                          "src/a.py")
+
+    def test_conflicting_entries_for_same_path_are_duplicates_in_any_order(self):
+        tree = item("src", mode="040000", kind="tree")
+        blob = item("src")
+        for entries in ([tree, blob], [blob, tree]):
+            with self.subTest(entries=entries), self.assertRaisesRegex(ValueError, "Duplicate"):
+                self.make(entries)
