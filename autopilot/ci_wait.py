@@ -133,7 +133,10 @@ def wait_for_ci(*, expected_head, expected_tree, requirements, budget,
         wait_left = int(MAX_WAIT_SECONDS - wait_elapsed)
         if wait_left<=reserve_seconds:
             return 0,"WAIT_WINDOW_END"
-        return max(0,min(result["remainingSeconds"],wait_left)-reserve_seconds),result["state"]
+        if result["remainingSeconds"] <= reserve_seconds:
+            # The budget is still running, but no whole-second timeout fits.
+            return 0,"INSUFFICIENT_WAIT_BUDGET"
+        return min(result["remainingSeconds"],wait_left)-reserve_seconds,result["state"]
 
     def next_instant(delay):
         now=_instant(state["budget"]["lastObservedAt"])

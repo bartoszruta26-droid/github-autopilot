@@ -307,6 +307,21 @@ class WaitTests(unittest.TestCase):
         self.assertLessEqual(sum(clock.delays),50)
         self.assertEqual(result["budget"]["deadlineAt"],"2026-12-05T06:41:00+00:00")
 
+    def test_fractional_time_before_reserve_cannot_admit_a_provider_read(self):
+        for reserve in (0, 10):
+            with self.subTest(reserve=reserve):
+                clock = Clock()
+                budget = start_budget(START, minutes=1)
+                clock.now += timedelta(seconds=59.5 - reserve)
+                result, _, saved = self.execute(
+                    [], budget=budget, reserve_seconds=reserve, clock=clock.stamp,
+                    sleep=clock.sleep, read_ref=lambda _: self.fail("unexpected ref read"),
+                )
+                self.assertEqual((result["state"], result["reason"], result["checks"]),
+                                 ("PENDING_CI", "INSUFFICIENT_WAIT_BUDGET", 0))
+                self.assertEqual(saved, [result])
+                self.assertEqual(clock.delays, [])
+
     def test_required_jobs_and_stable_snapshot_are_mandatory(self):
         obs=observation()
         del obs[11]["runAfter"]

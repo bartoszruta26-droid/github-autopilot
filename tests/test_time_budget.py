@@ -155,6 +155,16 @@ class DefaultCommandBudgetTests(unittest.TestCase):
 
 
 class CalendarBudgetBoundaryTests(unittest.TestCase):
+    def test_long_expired_budget_preserves_fractional_second_rounding(self):
+        budget = start_budget("1900-01-01T00:00:00Z", minutes=1)
+        # 219146 days separate the two calendar dates.
+        elapsed = 219146 * 86400
+        for fraction in ("000001", "999999"):
+            with self.subTest(fraction=fraction):
+                result = observe_budget(budget, f"2500-01-01T00:00:00.{fraction}Z")
+                self.assertEqual(result["elapsedSeconds"], elapsed)
+                self.assertEqual(result["overrunSeconds"], elapsed - 60 + 1)
+
     def test_unrepresentable_deadline_is_a_validation_error(self):
         from autopilot.time_budget import command_budget
         start="9999-12-31T23:59:30Z"

@@ -89,17 +89,18 @@ def heartbeat_due(*, started_at, last_emitted_at, last_observed_at, observed_at,
     previous = _instant(last_observed_at)
     if not start <= last <= previous:
         raise ValueError("Invalid heartbeat observation order")
+    now = _instant(observed_at) if observed_at is not None else None
+    latest = max(previous, now) if now is not None else previous
     result = {"state":"NOT_DUE","marker":None,"gapSeconds":None,
-              "lastObservedAt":previous.isoformat()}
+              "lastObservedAt":latest.isoformat()}
     if not enabled:
         return {**result,"state":"DISABLED"}
-    if observed_at is None:
+    if now is None:
         return {**result,"state":"TIME_UNKNOWN"}
-    now = _instant(observed_at)
     if now < previous:
         return {**result,"state":"CLOCK_REGRESSED"}
     gap = (now-last).total_seconds()
-    result.update(gapSeconds=gap,lastObservedAt=now.isoformat())
+    result["gapSeconds"] = gap
     if gap < interval_seconds:
         return result
     stamp = timestamp(observed_at)
