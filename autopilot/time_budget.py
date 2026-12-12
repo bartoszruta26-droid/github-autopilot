@@ -103,12 +103,12 @@ def command_budget(observed_at, *, command_started_at=None, saved_budget=None,
             raise ValueError("Count-only cannot erase or override a timed budget")
         return {"state": "COUNT", "budget": None, "startSource": None}
     if saved_budget is not None:
-        validate_budget(saved_budget)
         if minutes is not None or until is not None:
             raise ValueError("Resume must preserve the original deadline")
+        observation = observe_budget(saved_budget, observed_at)
         if command_started_at is not None and _instant(command_started_at) != _instant(saved_budget["startedAt"]):
             raise ValueError("Resume command identity disagrees with saved start")
-        return {**observe_budget(saved_budget, observed_at), "startSource": "SAVED"}
+        return {**observation, "startSource": "SAVED"}
     if minutes is not None and until is not None:
         raise ValueError("Specify only one explicit time bound")
     start = command_started_at if command_started_at is not None else observed_at
