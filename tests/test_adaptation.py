@@ -56,6 +56,22 @@ class AdaptationOutcomeTests(unittest.TestCase):
             with self.subTest(after=after),self.assertRaises(ValueError):
                 self.record(before,after,[])
 
+    def test_outcome_preserves_profile_progress_across_run_snapshots(self):
+        from autopilot.time_budget import start_budget
+        before = cp(task("old"), timeBudget=start_budget("2026-12-12T10:00:00Z", minutes=5),
+                    profilePass=dict(passNumber=3, passWindow=None, commitCounts={}))
+        for number in (None, 2):
+            after = deepcopy(before)
+            if number is None:
+                del after["profilePass"]
+            else:
+                after["profilePass"]["passNumber"] = number
+            with self.subTest(number=number), self.assertRaisesRegex(ValueError, "profile pass"):
+                self.record(before, after, [])
+        later = deepcopy(before)
+        later["profilePass"]["passNumber"] = 5
+        self.assertEqual(self.record(before, later, [])["profilePass"], later["profilePass"])
+
     def test_incomplete_external_failure_and_regression(self):
         before=cp(task("new","READY"))
         after=cp(task("new"))
