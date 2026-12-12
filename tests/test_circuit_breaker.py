@@ -35,6 +35,27 @@ class CircuitBreakerTests(unittest.TestCase):
         row = self.call(event="RATE_LIMIT",event_id="b")["snapshot"]
         self.assertEqual(self.call(90,snapshot=row)["action"],"OBSERVE_RETRY_AFTER")
 
+    def test_denial_during_rate_limit_blocks_future_probes(self):
+        for delay in (None, 10):
+            with self.subTest(delay=delay):
+                prior = self.call(event="RATE_LIMIT", event_id="limit",
+                                  retry_after_seconds=delay)["snapshot"]
+                result = self.call(1, snapshot=prior, event="ACCESS_DENIED", event_id="denial")
+                self.assertEqual(result["action"], "REVIEW_AUTHORIZATION")
+                self.assertEqual(result["snapshot"]["seenEventIds"], ["limit", "denial"])
+                self.assertEqual(prior["seenEventIds"], ["limit"])
+                self.assertEqual(self.call(11, snapshot=result["snapshot"])["action"],
+                                 "REVIEW_AUTHORIZATION")
+
+    def test_full_history_retains_denial_and_stays_within_capacity(self):
+        from unittest.mock import patch
+        with patch("autopilot.circuit_breaker._MAX_EVENTS", 1):
+            prior = self.call(event="TIMEOUT", event_id="first")["snapshot"]
+            denied = self.call(1, snapshot=prior, event="ACCESS_DENIED", event_id="last")
+            self.assertEqual(denied["snapshot"]["seenEventIds"], ["last"])
+            self.assertEqual(self.call(2, snapshot=denied["snapshot"])["action"],
+                             "REVIEW_AUTHORIZATION")
+
     def test_denial_scope_clock_and_authorization(self):
         row = self.call(event="ACCESS_DENIED",event_id="a")["snapshot"]
         self.assertEqual(self.call(100,snapshot=row)["action"],"REVIEW_AUTHORIZATION")
