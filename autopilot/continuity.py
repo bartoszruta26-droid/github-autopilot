@@ -2,7 +2,7 @@
 from copy import deepcopy
 from autopilot.bootstrap import immutable_read_key
 from autopilot.checkpoint import (restored_target, validate_checkpoint, next_adaptive_target,
-                                 validate_budget_history, validate_task_history)
+                                 validate_budget_history, validate_task_history, validate_profile_history)
 from autopilot.next_task import choose_next
 from autopilot.time_budget import observe_budget, validate_retry_history
 
@@ -107,6 +107,14 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
     validate_budget_history(baseline, checkpoint)
     validate_retry_history(baseline.get("retryAfter"), checkpoint.get("retryAfter"))
     validate_task_history(baseline["tasks"], checkpoint["tasks"])
+    if "profilePass" in baseline:
+        old_pass = baseline["profilePass"]["passNumber"]
+        if "profilePass" not in checkpoint or checkpoint["profilePass"]["passNumber"] < old_pass:
+            raise ValueError("Saved profile pass cannot disappear or regress")
+        # A run can span multiple committed transitions. Only compare frozen
+        # membership and cumulative counts while still in the same pass.
+        if checkpoint["profilePass"]["passNumber"] == old_pass:
+            validate_profile_history(baseline, checkpoint)
     if (not isinstance(verified_ids, (list, tuple))
             or any(not isinstance(key, str) or not key.strip() for key in verified_ids)
             or len(set(verified_ids)) != len(verified_ids)
