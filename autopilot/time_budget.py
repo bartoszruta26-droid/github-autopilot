@@ -18,13 +18,18 @@ def _instant(value):
         raise ValueError("Invalid clock observation") from exc
 
 
-def validate_budget(budget):
+def _validated_budget_instants(budget):
     if not isinstance(budget, dict) or set(budget) != _FIELDS:
         raise ValueError("Invalid saved time budget")
     start, deadline, last = (_instant(budget[k]) for k in
                              ("startedAt", "deadlineAt", "lastObservedAt"))
     if not 0 < (deadline - start).total_seconds() <= MAX_SECONDS or last < start:
         raise ValueError("Invalid budget interval or last observation")
+    return start, deadline, last
+
+
+def validate_budget(budget):
+    _validated_budget_instants(budget)
     return True
 
 
@@ -58,11 +63,9 @@ def observe_budget(budget, observed_at, *, reserve_seconds=0):
     Reserve is an optional estimated drain window, not extra authorized time.
     No sleep, waiting, background execution, cancellation or clock API here.
     """
-    validate_budget(budget)
+    start, deadline, last = _validated_budget_instants(budget)
     if type(reserve_seconds) is not int or not 0 <= reserve_seconds <= MAX_SECONDS:
         raise ValueError("Invalid reserve")
-    start, deadline, last = (_instant(budget[k]) for k in
-                             ("startedAt", "deadlineAt", "lastObservedAt"))
     current = None if observed_at is None else _instant(observed_at)
     updated = dict(budget)
     if current is None or current < last:
