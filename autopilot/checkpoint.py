@@ -15,7 +15,7 @@ import re
 import tempfile
 
 from autopilot.bootstrap import validate_branch_name
-from autopilot.time_budget import (validate_budget, _instant, validate_retry_after,
+from autopilot.time_budget import (observe_budget, validate_budget, _instant, validate_retry_after,
                                    observe_retry_after, validate_retry_history, make_retry_after)
 from autopilot.concurrency import exclusive_file_lock, validate_session_id
 
@@ -322,6 +322,17 @@ def advance_revision(checkpoint, expected_revision):
     return updated
 
 
+def checkpoint_time_gate(checkpoint, observed_at):
+    """Apply the saved deadline to an explicit clock reading before retry holds."""
+    if observed_at is not None and "timeBudget" in checkpoint:
+        state = observe_budget(checkpoint["timeBudget"], observed_at)["state"]
+        if state != "RUNNING":
+            return state
+    if "retryAfter" in checkpoint:
+        return observe_retry_after(checkpoint["retryAfter"], observed_at)
+    return None
+
+
 def plan_resume(checkpoint, observed_head=None, confirmed_operations=(), *, observed_at=None):
     """Return a safe next action without writing to GitHub.
 
@@ -329,10 +340,9 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=(), *, obse
     This planner never marks a task DONE or assumes exactly-once execution.
     """
     validate_checkpoint(checkpoint)
-    if "retryAfter" in checkpoint:
-        hold = observe_retry_after(checkpoint["retryAfter"], observed_at)
-        if hold is not None:
-            return {"action": hold, "taskId": None}
+    hold = checkpoint_time_gate(checkpoint, observed_at)
+    if hold is not None:
+        return {"action": hold, "taskId": None}
     if checkpoint.get("head") is not None and observed_head is None:
         return {"action": "OBSERVE_HEAD", "taskId": None}
     if observed_head is not None:

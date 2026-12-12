@@ -24,6 +24,21 @@ def decisions(snapshot):
             decide_run(snapshot,observed_head=SHA)]
 
 class StateRecoveryTests(unittest.TestCase):
+    def test_observed_resume_clock_respects_persisted_deadline(self):
+        from autopilot.time_budget import start_budget, make_retry_after
+        start = "2026-12-12T10:00:00Z"
+        snapshot = cp(task(), timeBudget=start_budget(start, minutes=1))
+        for planner in (plan_resume, choose_next):
+            for now, expected in (("2026-12-12T09:59:59Z", "CLOCK_REGRESSED"),
+                                  ("2026-12-12T10:00:59Z", "EXECUTE"),
+                                  ("2026-12-12T10:01:00Z", "TIME_END")):
+                with self.subTest(planner=planner.__name__, now=now):
+                    self.assertEqual(planner(snapshot, observed_head=SHA, observed_at=now)["action"],
+                                     expected)
+            waiting = dict(snapshot, retryAfter=make_retry_after(start, 120, "receipt"))
+            decision = planner(waiting, observed_head=None, observed_at="2026-12-12T10:01:01Z")
+            self.assertEqual(decision, {"action": "TIME_END", "taskId": None})
+
     def test_legacy_ready_commit_is_reconciled_not_replayed(self):
         for result in decisions(cp(task(commitSha=COMMIT),task("next"))):
             self.assertEqual((result["action"],result["taskId"]),("VERIFY_REMOTE","one"))
