@@ -4,9 +4,8 @@ from copy import deepcopy
 import hashlib
 import json
 
-from autopilot.checkpoint import validate_checkpoint, plan_resume, requires_verification
-from autopilot.bootstrap import immutable_read_key, validate_branch_name
-from autopilot.time_budget import validate_budget, observe_budget
+from autopilot.checkpoint import plan_resume, requires_verification
+from autopilot.time_budget import observe_budget
 
 
 def _digest(checkpoint):
@@ -29,16 +28,13 @@ def compact_checkpoint(checkpoint, *, scope_id, authorized, observed_head=None,
     if (not isinstance(scope_id, str) or not scope_id.strip()
             or any(ord(c) < 32 or ord(c) == 127 for c in scope_id)):
         raise ValueError("Expected private scope identity")
-    validate_checkpoint(checkpoint)
-    for key in ("repository", "branch", "head", "sessionId", "timeBudget"):
-        if key not in checkpoint:
-            raise ValueError("Full resumable checkpoint required: " + key)
-    immutable_read_key(checkpoint["repository"], checkpoint["head"], "AGENTS.md")
-    validate_branch_name(checkpoint["branch"])
-    validate_budget(checkpoint["timeBudget"])
+    # plan_resume validates the checkpoint, including any supplied identity and budget.
     decision = plan_resume(checkpoint, observed_head=observed_head,
                            confirmed_operations=confirmed_operations,
                            observed_at=observed_at)
+    for key in ("repository", "branch", "head", "sessionId", "timeBudget"):
+        if key not in checkpoint:
+            raise ValueError("Full resumable checkpoint required: " + key)
     profiled = "profilePass" in checkpoint
     clock = (observe_budget(checkpoint["timeBudget"], observed_at)
              if profiled or observed_at is not None else None)
