@@ -162,8 +162,8 @@ def plan_repository_bootstrap(*, target_repository, target_head, entries,
     # Do not validate or consume an instruction source that is not selected.
     if native_version is not None:
         fallback_repository = fallback_version = fallback_sha = None
-    if fallback_repository is not None:
-        # Validate source identity independently of target identity.
+    if fallback_repository is not None and fallback_sha is not None:
+        # A known source name alone does not establish a pinned fallback.
         source, _, _ = immutable_read_key(fallback_repository,
                                           fallback_sha, "chatgpt-plugin/plugin.json")
     trusted_source = source == CENTRAL_SOURCE and fallback_authorized
