@@ -6,9 +6,11 @@ from autopilot.repo_map import _excluded
 
 
 def git_blob_sha(data):
-    if not isinstance(data,bytes):
+    if not isinstance(data, bytes):
         raise ValueError("Exact source bytes required")
-    return hashlib.sha1(b"blob "+str(len(data)).encode("ascii")+b"\x00"+data).hexdigest()
+    digest = hashlib.sha1(f"blob {len(data)}\0".encode("ascii"))
+    digest.update(data)
+    return digest.hexdigest()
 
 
 class ImmutableReadCache:
