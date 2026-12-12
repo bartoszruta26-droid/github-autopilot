@@ -145,8 +145,7 @@ def commit_admission(budget, observed_at, *, estimated_seconds=None,
                        else observation["state"])}
 
 
-def validate_retry_after(hold):
-    """Validate a retained GitHub provider hold, not a local sleep timer."""
+def _validated_retry_interval(hold):
     if not isinstance(hold, dict) or set(hold) != {"observedAt", "notBefore", "evidenceId"}:
         raise ValueError("Invalid persisted Retry-After observation")
     start, end = (_instant(hold[k]) for k in ("observedAt", "notBefore"))
@@ -154,18 +153,24 @@ def validate_retry_after(hold):
     if (end < start or not isinstance(evidence, str) or not evidence.strip()
             or len(evidence) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in evidence)):
         raise ValueError("Invalid Retry-After interval or evidence identity")
+    return start, end
+
+
+def validate_retry_after(hold):
+    """Validate a retained GitHub provider hold, not a local sleep timer."""
+    _validated_retry_interval(hold)
     return True
 
 
 def observe_retry_after(hold, observed_at):
     """Return a gate action or None once the actual observed hold elapsed."""
-    validate_retry_after(hold)
+    start, end = _validated_retry_interval(hold)
     if observed_at is None:
         return "OBSERVE_CLOCK"
     now = _instant(observed_at)
-    if now < _instant(hold["observedAt"]):
+    if now < start:
         return "CLOCK_REGRESSED"
-    if now < _instant(hold["notBefore"]):
+    if now < end:
         return "WAIT_RETRY_AFTER"
     return None
 
@@ -176,15 +181,13 @@ def validate_retry_history(previous, current):
         if current is not None:
             validate_retry_after(current)
         return
-    validate_retry_after(previous)
+    old_start, old_end = _validated_retry_interval(previous)
     if current is None:
         raise ValueError("Existing Retry-After watermark cannot disappear")
-    validate_retry_after(current)
-    if (_instant(current["observedAt"]) < _instant(previous["observedAt"])
-            or _instant(current["notBefore"]) < _instant(previous["notBefore"])):
+    start, end = _validated_retry_interval(current)
+    if start < old_start or end < old_end:
         raise ValueError("Retry-After watermark cannot regress or shorten")
-    if current["evidenceId"] == previous["evidenceId"] and any(
-            _instant(current[k]) != _instant(previous[k]) for k in ("observedAt", "notBefore")):
+    if current["evidenceId"] == previous["evidenceId"] and (start, end) != (old_start, old_end):
         raise ValueError("Existing Retry-After evidence cannot change")
 
 
