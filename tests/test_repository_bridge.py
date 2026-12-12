@@ -108,6 +108,21 @@ class RepositoryBridgeTests(unittest.TestCase):
         self.assertIsNone(result["version"])
         self.assertIsNone(result["sourceRepo"])
 
+    def test_known_fallback_without_commit_allows_independent_direct_scope(self):
+        observations = dict(fallback_repository=CENTRAL_SOURCE,
+                            fallback_version="0.43.3-6.15", fallback_authorized=True)
+        for direct, access, available, expected in (
+                (True, True, True, "DIRECT_GITHUB"),
+                (False, True, True, "BLOCKED"),
+                (True, False, True, "BLOCKED"),
+                (True, True, False, "BLOCKED")):
+            with self.subTest(direct=direct, access=access, available=available):
+                result = self.plan(**observations, direct_authorized=direct,
+                                   repo_access=access, github_available=available)
+                self.assertEqual(result["mode"], expected)
+                self.assertIsNone(result["sourceRepo"])
+                self.assertIsNone(result["sourceSha"])
+
     def test_direct_does_not_bypass_github_or_target_access(self):
         for flag in ("github_available", "repo_access"):
             with self.subTest(flag=flag):
