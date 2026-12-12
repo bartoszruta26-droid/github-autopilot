@@ -165,6 +165,14 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
                   projectStarts=counts, excluded={})
     if clock["state"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED", "TIME_END"}:
         return dict(result, action=clock["state"], repository=None, taskId=None)
+    # The portfolio reserve belongs to its shared clock. A project may also
+    # have a shorter hard deadline that must cover the task estimate itself.
+    project_seconds = {}
+    for project in projects:
+        budget = project["checkpoint"].get("timeBudget")
+        if budget is not None:
+            observation = observe_budget(budget, observed_at)
+            project_seconds[project["repository"].lower()] = observation["remainingSeconds"] or 0
     eligible = set()
     for key, task in tasks.items():
         repo = key.split("#", 1)[0]
@@ -188,6 +196,8 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
             reason = "ESTIMATE_MISSING"
         elif clock["state"] != "RUNNING" or estimates[key] + state["reserveSeconds"] > clock["remainingSeconds"]:
             reason = "TIME_FIT"
+        elif repo in project_seconds and estimates[key] > project_seconds[repo]:
+            reason = "PROJECT_TIME_FIT"
         if reason is None:
             eligible.add(key)
         else:
