@@ -60,18 +60,21 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
             raise ValueError("Invalid circuit event history")
     else:
         previous = retry = None
+    # Detach the mutable event history even when the clock observation is unusable.
+    row = None if snapshot is None else {**snapshot, "seenEventIds": list(seen)}
+
     def output(action, row):
-        return {"action":action,"snapshot":None if row is None else dict(row)}
+        return {"action": action, "snapshot": row}
+
     if observed_at is None:
-        return output("OBSERVE_CLOCK", snapshot)
+        return output("OBSERVE_CLOCK", row)
     now = _instant(observed_at)
     if previous is not None and now < previous:
-        return output("CLOCK_REGRESSED", snapshot)
-    row = dict(snapshot) if snapshot is not None else {
-        **identity,"state":"CLOSED","failures":0,"lastObservedAt":now.isoformat(),
-        "retryAt":None,"lastEventId":None,"seenEventIds":[]}
+        return output("CLOCK_REGRESSED", row)
+    if row is None:
+        row = {**identity, "state": "CLOSED", "failures": 0, "retryAt": None,
+               "lastEventId": None, "seenEventIds": []}
     row["lastObservedAt"] = now.isoformat()
-    row["seenEventIds"] = list(row["seenEventIds"])
     state = row["state"]
     if state == "DENIED":
         return output("REVIEW_AUTHORIZATION",row)
