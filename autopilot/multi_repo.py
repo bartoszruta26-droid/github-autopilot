@@ -1,7 +1,7 @@
 """Pure multi-repository planner. No GitHub writes or implicit authorization."""
 
 import re
-from .time_budget import observe_retry_after
+from .time_budget import observe_budget, observe_retry_after
 from .checkpoint import validate_checkpoint, validate_dependencies, MAX_OPERATION_ATTEMPTS, requires_verification
 
 
@@ -102,6 +102,23 @@ def select_next(projects, last_repository=None, observed_heads=None,
     def stale(key):
         return key in heads and heads[key] != by_repo[key]["checkpoint"]["head"]
 
+    # Project deadlines constrain their own branches. A pending mutation still
+    # requires recovery on its original branch before the portfolio can switch.
+    clock_gates = {}
+    if observed_at is not None:
+        for key, project in by_repo.items():
+            budget = project["checkpoint"].get("timeBudget")
+            if budget is not None:
+                state = observe_budget(budget, observed_at)["state"]
+                if state != "RUNNING":
+                    clock_gates[key] = state
+    if active and active[0][0] in clock_gates:
+        key = active[0][0]
+        return result(clock_gates[key], key)
+    if len(clock_gates) == len(by_repo):
+        key = next(iter(clock_gates))
+        return result(clock_gates[key], key)
+
     # All included projects use GitHub; conservatively gate every remote
     # action while any observed provider hold remains active. A different
     # repository is not proof of an independent provider quota.
@@ -127,6 +144,7 @@ def select_next(projects, last_repository=None, observed_heads=None,
         index = order.index(cursor) + 1
         order = order[index:] + order[:index]
     order.sort(key=lambda key: -by_repo[key]["priority"])
+    order = [key for key in order if key not in clock_gates]
     for key in order:
         if stale(key):
             return result("RECONCILE_HEAD", key)
@@ -158,6 +176,8 @@ def select_next(projects, last_repository=None, observed_heads=None,
                 continue
             needed = [d.split("#", 1)[0] for d in task.get("externalDependsOn", [])
                       if d.split("#", 1)[0] not in heads]
+            if any(repo in clock_gates for repo in needed):
+                continue
             if key not in heads:
                 needed.insert(0, key)
             if needed:
@@ -185,6 +205,9 @@ def select_next(projects, last_repository=None, observed_heads=None,
         if key not in heads:
             return result("OBSERVE_HEAD", key)
         return result("VERIFY_REMOTE", key, task)
+    if clock_gates:
+        key = next(iter(clock_gates))
+        return result(clock_gates[key], key)
     if all(t["state"] == "DONE" for t in tasks.values()):
         for key in order:
             if key not in heads:
