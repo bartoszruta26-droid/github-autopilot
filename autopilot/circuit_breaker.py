@@ -78,6 +78,14 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
     state = row["state"]
     if state == "DENIED":
         return output("REVIEW_AUTHORIZATION",row)
+    if event == "ACCESS_DENIED" and event_id not in row["seenEventIds"]:
+        # An independently observed denial also applies during a rate-limit wait.
+        # DENIED is terminal, so retaining the newest receipt at capacity is safe.
+        if len(row["seenEventIds"]) == _MAX_EVENTS:
+            row["seenEventIds"].pop(0)
+        row["seenEventIds"].append(event_id)
+        row.update(state="DENIED", retryAt=None, lastEventId=event_id)
+        return output("REVIEW_AUTHORIZATION", row)
     if state == "EMBARGO_UNKNOWN":
         # A later independently observed rate-limit receipt can establish the embargo.
         if event != "RATE_LIMIT" or retry_after_seconds is None or event_id in row["seenEventIds"]:
@@ -92,9 +100,6 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
             return output("REVIEW_EVENT_HISTORY",row)
         row["seenEventIds"].append(event_id)
         row["lastEventId"] = event_id
-        if event == "ACCESS_DENIED":
-            row.update(state="DENIED",retryAt=None)
-            return output("REVIEW_AUTHORIZATION",row)
         if event == "SUCCESS":
             row.update(state="CLOSED",failures=0,retryAt=None)
         elif event in _TRANSIENT:
