@@ -1,7 +1,6 @@
 """Priority-aware single-repository planner. Original implementation."""
-from autopilot.checkpoint import validate_checkpoint, MAX_OPERATION_ATTEMPTS, requires_verification
+from autopilot.checkpoint import checkpoint_time_gate, validate_checkpoint, MAX_OPERATION_ATTEMPTS, requires_verification
 from autopilot.bootstrap import immutable_read_key
-from autopilot.time_budget import observe_retry_after
 
 
 def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_tasks=(), observed_at=None):
@@ -33,10 +32,9 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
     def result(action, task=None):
         return {"action": action, "taskId": task["id"] if task else None}
 
-    if "retryAfter" in checkpoint:
-        hold = observe_retry_after(checkpoint["retryAfter"], observed_at)
-        if hold is not None:
-            return result(hold)
+    hold = checkpoint_time_gate(checkpoint, observed_at)
+    if hold is not None:
+        return result(hold)
     if observed_head is None:
         return result("OBSERVE_HEAD")
     immutable_read_key(repo, observed_head, "README.md")
