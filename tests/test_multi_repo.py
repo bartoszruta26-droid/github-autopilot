@@ -23,6 +23,28 @@ def select_observed(projects, **kwargs):
 
 
 class MultiRepoTests(unittest.TestCase):
+    def test_project_deadline_blocks_only_its_own_work(self):
+        from autopilot.time_budget import start_budget
+        expired = project("o/a", 100, [task("one")])
+        live = project("o/b", 1, [task("two")])
+        expired["checkpoint"]["timeBudget"] = start_budget("2026-12-12T10:00:00Z", minutes=1)
+        now = "2026-12-12T10:01:00Z"
+        self.assertEqual(select_observed([expired], observed_at=now)["action"], "TIME_END")
+        self.assertEqual(select_observed([expired, live], observed_at=now)["repository"], "o/b")
+        expired["checkpoint"]["tasks"][0]["state"] = "ACTIVE"
+        self.assertEqual(select_observed([expired, live], observed_at=now),
+                         {"action": "TIME_END", "repository": "o/a", "taskId": None})
+
+    def test_missing_dependency_head_is_not_read_after_project_deadline(self):
+        from autopilot.time_budget import start_budget
+        prior = project("o/a", 1, [task("one", "DONE")])
+        prior["checkpoint"]["timeBudget"] = start_budget("2026-12-12T10:00:00Z", minutes=1)
+        dependent = project("o/b", 100, [task("two", external=["o/a#one"])])
+        options = dict(confirmed_dependencies=["o/a#one"], observed_at="2026-12-12T10:01:00Z")
+        gated = select_observed([prior, dependent], observed_heads={"o/b": "a"*40}, **options)
+        self.assertEqual(gated["action"], "TIME_END")
+        self.assertEqual(select_observed([prior, dependent], **options)["action"], "EXECUTE")
+
     def test_priority_and_rotation(self):
         projects = [project("o/a", 60, [task("one")]), project("o/b", 90, [task("two")]),
                     project("o/c", 90, [task("three")])]
