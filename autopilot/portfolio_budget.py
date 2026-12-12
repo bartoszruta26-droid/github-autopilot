@@ -221,6 +221,7 @@ def plan_portfolio(state, projects, *, observed_at, estimates,
                             "ADMISSION_BLOCKED")
     if choice["action"] == "EXECUTE":
         key = _key(choice["repository"], choice["taskId"])
+        choice["attempt"] = tasks[key].get("attempts", 0) + 1
         choice["estimatedSeconds"] = estimates[key]
     return dict(result, **choice)
 
@@ -239,10 +240,9 @@ def reserve_start(state, projects, *, expected_revision, repository, task_id, **
             "EXECUTE", repository, task_id):
         raise ValueError("Task no longer admissible")
     key = _key(repository, task_id)
-    tasks, _, _, _ = _validate(state, projects)
     updated = decision["state"]
     updated["reservations"].append(dict(taskKey=key,
-        attempt=tasks[key].get("attempts", 0)+1,
+        attempt=decision["attempt"],
         estimatedSeconds=decision["estimatedSeconds"]))
     updated["revision"] += 1
     return updated

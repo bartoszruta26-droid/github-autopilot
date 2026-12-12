@@ -58,6 +58,14 @@ class PortfolioBudgetTests(unittest.TestCase):
         self.assertEqual(s["revision"],1)
         self.assertEqual(self.plan(s)["remainingStarts"],2)
         self.assertEqual(self.plan(s)["excluded"]["o/a#a"],"RESERVATION_UNRECONCILED")
+    def test_planned_attempt_matches_reservation_after_recovery(self):
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"] = 1
+        state = self.start()
+        self.assertEqual(self.plan(state)["attempt"], 2)
+        reserved = self.reserve(state)
+        self.assertEqual(reserved["reservations"][0]["attempt"], 2)
+        self.assertEqual(state["reservations"], [])
+
     def test_no_replay_after_restart(self):
         s=self.reserve(self.start())
         with self.assertRaises(ValueError): self.reserve(s)
