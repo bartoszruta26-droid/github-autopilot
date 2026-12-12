@@ -55,6 +55,19 @@ class CircuitBreakerTests(unittest.TestCase):
         self.assertEqual(replay["failures"],2)
         self.assertEqual(replay["seenEventIds"],["a","b"])
 
+    def test_clock_fallback_snapshot_keeps_independent_replay_history(self):
+        for clock, action in ((None, "OBSERVE_CLOCK"),
+                              ("2026-12-05T15:59:59+00:00", "CLOCK_REGRESSED")):
+            with self.subTest(action=action):
+                checkpoint = self.call(event="TIMEOUT", event_id="receipt")["snapshot"]
+                result = self.call(snapshot=checkpoint, observed_at=clock)
+                self.assertEqual(result["action"], action)
+                self.assertEqual(result["snapshot"], checkpoint)
+                result["snapshot"]["seenEventIds"].clear()
+                self.assertEqual(checkpoint["seenEventIds"], ["receipt"])
+                replay = self.call(1, snapshot=checkpoint, event="TIMEOUT", event_id="receipt")
+                self.assertEqual(replay["snapshot"]["failures"], 1)
+
     def test_failed_probe_after_rate_limit_reopens_with_fresh_backoff(self):
         for event in ("TRANSIENT","TIMEOUT"):
             with self.subTest(event=event):
