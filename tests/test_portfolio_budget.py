@@ -32,6 +32,19 @@ class PortfolioBudgetTests(unittest.TestCase):
         self.assertEqual(s,before)
     def test_fit_skips_large_task(self):
         self.assertEqual(self.plan(self.start(),estimates={"o/a#a":300,"o/b#b":30})["repository"],"o/b")
+    def test_project_estimate_must_fit_before_reservation(self):
+        from autopilot.time_budget import start_budget
+        self.projects[0]["checkpoint"]["timeBudget"] = start_budget(START, minutes=2)
+        state = self.start()
+        self.assertEqual(self.reserve(state)["reservations"][0]["estimatedSeconds"], 60)
+        self.estimates["o/a#a"] = 61
+        decision = self.plan(state)
+        self.assertEqual(decision["excluded"]["o/a#a"], "PROJECT_TIME_FIT")
+        self.assertEqual(decision["repository"], "o/b")
+        with self.assertRaisesRegex(ValueError, "no longer admissible"):
+            self.reserve(state)
+        self.assertEqual(state["reservations"], [])
+
     def test_unknown_estimate_no_start(self):
         r=self.plan(self.start(),estimates={})
         self.assertEqual(r["action"],"ADMISSION_BLOCKED")
