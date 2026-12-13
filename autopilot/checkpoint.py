@@ -4,7 +4,7 @@ The JSON Schema checks document structure; this function rejects graph defects
 that cannot be expressed as ordinary JSON Schema constraints.
 """
 
-from collections import deque
+from collections import defaultdict, deque
 from copy import deepcopy
 import json
 import math
@@ -71,7 +71,10 @@ def validate_dependencies(tasks):
 
     # Build the reverse edges while checking references. Keep the original
     # dependency lists read-only instead of retaining a second copy per task.
-    dependents = {key: [] for key in graph}
+    if not any(graph.values()):
+        return set(graph)
+
+    dependents = defaultdict(list)
     remaining = {}
     for key, deps in graph.items():
         remaining[key] = len(deps)
@@ -85,7 +88,7 @@ def validate_dependencies(tasks):
     while ready:
         key = ready.popleft()
         resolved.add(key)
-        for dependent in dependents[key]:
+        for dependent in dependents.get(key, ()):
             remaining[dependent] -= 1
             if remaining[dependent] == 0:
                 ready.append(dependent)
