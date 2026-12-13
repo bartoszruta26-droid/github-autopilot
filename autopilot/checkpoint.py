@@ -67,18 +67,18 @@ def validate_dependencies(tasks):
             raise ValueError(f"Dependencies must be non-empty strings: {key}")
         if len(deps) != len(set(deps)):
             raise ValueError(f"Duplicate dependency: {key}")
-        graph[key] = set(deps)
+        graph[key] = deps
 
-    for key, deps in graph.items():
-        missing = [dep for dep in deps if dep not in graph]
-        if missing:
-            raise ValueError(f"Unknown dependencies for {key}: {sorted(missing)}")
-
-    # Kahn's algorithm: each node and edge is processed once.
+    # Build the reverse edges while checking references. Keep the original
+    # dependency lists read-only instead of retaining a second copy per task.
     dependents = {key: [] for key in graph}
-    remaining = {key: len(deps) for key, deps in graph.items()}
+    remaining = {}
     for key, deps in graph.items():
+        remaining[key] = len(deps)
         for dep in deps:
+            if dep not in graph:
+                missing = sorted(ref for ref in deps if ref not in graph)
+                raise ValueError(f"Unknown dependencies for {key}: {missing}")
             dependents[dep].append(key)
     ready = deque(key for key, count in remaining.items() if count == 0)
     resolved = set()
