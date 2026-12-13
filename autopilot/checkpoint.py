@@ -366,17 +366,18 @@ def plan_resume(checkpoint, observed_head=None, confirmed_operations=(), *, obse
         if requires_verification(task):
             return {"action": "VERIFY_REMOTE", "taskId": task["id"]}
     done = {task["id"] for task in tasks if task["state"] == "DONE"}
-    ready = [task for task in tasks
-             if task["state"] == "READY" and set(task["dependsOn"]) <= done
-             and not task.get("externalDependsOn")]
+    if confirmed:
+        for task in tasks:
+            if (task["state"] in {"READY", "BLOCKED"}
+                    and task.get("operationKey") in confirmed
+                    and set(task["dependsOn"]) <= done
+                    and not task.get("externalDependsOn")):
+                return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
     for task in tasks:
-        if (task["state"] in {"READY", "BLOCKED"}
-                and task.get("operationKey") in confirmed
+        if (task["state"] == "READY"
+                and task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS
                 and set(task["dependsOn"]) <= done
                 and not task.get("externalDependsOn")):
-            return {"action": "VERIFY_EXISTING", "taskId": task["id"]}
-    for task in ready:
-        if task.get("attempts", 0) < MAX_OPERATION_ATTEMPTS:
             return {"action": "EXECUTE", "taskId": task["id"]}
     if len(done) == len(tasks):
         return {"action": "COMPLETE", "taskId": None}
