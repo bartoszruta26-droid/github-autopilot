@@ -54,6 +54,8 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
              and set(t["dependsOn"]) <= done and not t.get("externalDependsOn")]
     if not ready:
         return result("COMPLETE" if len(done) == len(tasks) else "BLOCKED")
+    if len(ready) == 1:
+        return result("EXECUTE", ready[0])
     unlocks = {t["id"]: 0 for t in ready}
     for dependent in tasks:
         if (dependent["state"] != "READY" or dependent["id"] in blocked
