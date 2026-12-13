@@ -249,7 +249,7 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
     initial_clock = _instant(first) if first is not None else None
     checkpoint_gap = (int((initial_clock-last_clock).total_seconds())
                       if initial_clock is not None and initial_clock >= last_clock else None)
-    verified = []
+    verified = {}
     steps = batches = completed_cycles = 0
     last = None
 
@@ -336,6 +336,7 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
         after_ids = {row["id"] for row in after["tasks"]}
         done_ids = {row["id"] for row in after["tasks"] if row["state"] == "DONE"}
         prior_done = {row["id"] for row in before["tasks"] if row["state"] == "DONE"}
+        newly_done = done_ids - prior_done
         claimed_verified = last["verifiedTaskIds"]
         old_pass = before.get("profilePass")
         new_pass = after.get("profilePass")
@@ -355,17 +356,15 @@ def run_profile_command(worktree, repository, path, *, clock=stamp, report=None,
                 or after.get("checkpointRevision",0) < before.get("checkpointRevision",0)
                 or _instant(after["timeBudget"]["lastObservedAt"]) < _instant(before["timeBudget"]["lastObservedAt"])
                 or not isinstance(claimed_verified,list)
-                or any(not isinstance(task,str) or task not in done_ids-prior_done
-                       for task in claimed_verified)
-                or len(set(claimed_verified)) != len(claimed_verified)
-                or set(claimed_verified) != done_ids-prior_done
+                or len(claimed_verified) != len(newly_done)
+                or any(not isinstance(task, str) for task in claimed_verified)
+                or set(claimed_verified) != newly_done
                 or (last["status"] == "COMPLETE" and done_ids != after_ids)
                 or (last["status"] == "PASS_LIMIT" and (stop_before is None
                     or new_pass is None or new_pass["passNumber"] < stop_before))):
             return result("RECONCILE_REQUIRED","REVIEW_PROGRESS")
         for task in claimed_verified:
-            if task not in verified:
-                verified.append(task)
+            verified[task] = None
         if last["status"]=="PASS_LIMIT":
             # The prior boundary must be reached exactly, with no sixth window
             # admitted. Do not treat a fabricated or overshot boundary as progress.
