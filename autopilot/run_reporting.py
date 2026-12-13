@@ -5,6 +5,7 @@ The result is a redacted summary, not an attestation, scheduler or host event.
 """
 from collections import Counter
 from datetime import timedelta
+from decimal import Decimal
 import re
 from autopilot.checkpoint import validate_checkpoint, validate_task_history
 from autopilot.concurrency import session_state_key
@@ -167,7 +168,10 @@ def mobile_summary(records, *, authorized, observation):
     """Three compact lines from the same validated aggregate, no extra claims."""
     r = summarize_runs(records, authorized=authorized, observation=observation)
     elapsed = r["summedRunSeconds"]["total"]
-    duration = "unknown" if elapsed is None else f"{elapsed:g} s (sum of runs)"
+    duration = "unknown"
+    if elapsed is not None:
+        seconds = format(Decimal(str(elapsed)), "f").removesuffix(".0")
+        duration = f"{seconds} s (sum of runs)"
     stops = ", ".join(f"{k}:{v}" for k,v in r["terminations"].items()) or "none"
     return [f'{r["observation"]}: {r["verifiedUnits"]} verified units / {r["runs"]} runs',
             "Measured duration: " + duration, "Termination: " + stops]

@@ -144,6 +144,15 @@ class ReportingTests(unittest.TestCase):
     def test_mobile_summary_does_not_bypass_authorization(self):
         with self.assertRaises(PermissionError):
             mobile_summary([run()],authorized=False,observation="SYNTHETIC")
+
+    def test_mobile_duration_preserves_fractional_seconds(self):
+        for end, expected in (("18:00:00Z", "0"), ("18:01:00Z", "60"),
+                              ("18:01:00.000001Z", "60.000001"),
+                              ("18:01:00.250000Z", "60.25")):
+            with self.subTest(end=end):
+                lines = mobile_summary([run(endedAt="2026-12-03T" + end)],
+                                       authorized=True, observation="SYNTHETIC")
+                self.assertEqual(lines[1], f"Measured duration: {expected} s (sum of runs)")
     def test_run_identity_immutable(self):
         a=run();a["checkpoint"]["sessionId"]="changed"
         with self.assertRaises(ValueError):self.summary(a)
