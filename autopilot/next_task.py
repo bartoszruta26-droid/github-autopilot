@@ -19,15 +19,6 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
             or not set(blocked_tasks) <= {t["id"] for t in tasks}):
         raise ValueError("Invalid resource-blocked task IDs")
     blocked = set(blocked_tasks)
-    scores = {}
-    for task in tasks:
-        priority, impact, effort = (task.get("priority", 50), task.get("impact", 50),
-                                    task.get("effort", 1))
-        if (type(priority) is not int or not 0 <= priority <= 100
-                or type(impact) is not int or not 0 <= impact <= 100
-                or type(effort) is not int or not 1 <= effort <= 100):
-            raise ValueError("Invalid task ranking")
-        scores[task["id"]] = (priority, impact, effort)
 
     def result(action, task=None):
         return {"action": action, "taskId": task["id"] if task else None}
@@ -77,7 +68,9 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
 
     def rank(task):
         key = task["id"]
-        priority, impact, effort = scores[key]
+        priority = task.get("priority", 50)
+        impact = task.get("impact", 50)
+        effort = task.get("effort", 1)
         return (-priority, -unlocks[key], -impact, effort, key)
 
     return result("EXECUTE", min(ready, key=rank))
