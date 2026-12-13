@@ -84,16 +84,12 @@ def _row(row):
     return keys, operations, seconds, (start, end) if seconds is not None else None
 
 
-def _observed_intervals(intervals, total):
+def _observed_intervals(events, observed, total):
     """Report coverage of observed intervals, not proof of executor concurrency."""
     result = dict(windowSeconds=None, coveredSeconds=None,
-                  overlappingSeconds=None, observedRuns=len(intervals), totalRuns=total)
-    if not intervals or len(intervals) != total:
+                  overlappingSeconds=None, observedRuns=observed, totalRuns=total)
+    if not observed or observed != total:
         return result
-    events = Counter()
-    for start, end in intervals:
-        events[start] += 1
-        events[end] -= 1
     ordered = sorted(events)
     previous = ordered[0]
     active = 0
@@ -126,7 +122,8 @@ def summarize_runs(records, *, authorized, observation):
     runs, refs, keys, operations = set(), set(), set(), set()
     terminations = Counter()
     seconds = []
-    intervals = []
+    events = Counter()
+    observed_intervals = 0
     counts = {k: [] for k in METRICS}
     for row in records:
         units, effects, duration, interval = _row(row)
@@ -140,8 +137,14 @@ def summarize_runs(records, *, authorized, observation):
         keys.update(units); operations.update(effects)
         terminations[row["termination"]] += 1
         seconds.append(duration)
-        if interval is not None:
-            intervals.append(interval)
+        if interval is None:
+            events = None  # Partial coverage cannot produce a window or overlap.
+        else:
+            observed_intervals += 1
+            if events is not None:
+                start, end = interval
+                events[start] += 1
+                events[end] -= 1
         for k in METRICS:
             counts[k].append(row["metrics"][k])
     def metric(values):
@@ -152,7 +155,7 @@ def summarize_runs(records, *, authorized, observation):
     elapsed = duration["total"]
     return dict(observation=observation, runs=len(runs), verifiedUnits=len(keys),
                 terminations=dict(sorted(terminations.items())), summedRunSeconds=duration,
-                observedIntervals=_observed_intervals(intervals, len(runs)),
+                observedIntervals=_observed_intervals(events, observed_intervals, len(runs)),
                 unitsPerRunHour=(round(len(keys)*3600/elapsed, 3) if elapsed else None),
                 metrics={k:metric(v) for k,v in counts.items()},
                 quotaSavings=None, hostSpeedup=None)
