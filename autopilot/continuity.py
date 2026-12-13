@@ -90,7 +90,7 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
     checkpoint. The caller must independently verify each newly DONE task.
     This pure helper does not persist the outcome or observe the host.
     """
-    validate_checkpoint(baseline)
+    saved_target = restored_target(baseline)
     validate_checkpoint(checkpoint)
     for field in ("version", "repository", "branch", "sessionId"):
         if baseline.get(field) != checkpoint.get(field):
@@ -103,8 +103,8 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
         raise ValueError("Current HEAD is not confirmed")
     if checkpoint.get("checkpointRevision", 0) < baseline.get("checkpointRevision", 0):
         raise ValueError("Checkpoint revision regressed")
-    before = {t["id"]: t for t in baseline["tasks"] if t["state"] == "DONE"}
-    after = {t["id"]: t for t in checkpoint["tasks"] if t["state"] == "DONE"}
+    before = {t["id"] for t in baseline["tasks"] if t["state"] == "DONE"}
+    after = {t["id"] for t in checkpoint["tasks"] if t["state"] == "DONE"}
     validate_budget_history(baseline, checkpoint)
     validate_retry_history(baseline.get("retryAfter"), checkpoint.get("retryAfter"))
     validate_task_history(baseline["tasks"], checkpoint["tasks"])
@@ -119,9 +119,9 @@ def record_run_outcome(baseline, checkpoint, *, verified_ids, observed_head,
     if (not isinstance(verified_ids, (list, tuple))
             or any(not isinstance(key, str) or not key.strip() for key in verified_ids)
             or len(set(verified_ids)) != len(verified_ids)
-            or set(verified_ids) != set(after) - set(before)):
+            or set(verified_ids) != after - before):
         raise ValueError("Verified IDs must match distinct newly DONE tasks")
-    target = restored_target(baseline) if target is None else target
+    target = saved_target if target is None else target
     next_target, reason = next_adaptive_target(
         target, len(verified_ids), regressions, interventions, overloaded,
         external_failure)
