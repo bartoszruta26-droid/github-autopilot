@@ -14,11 +14,11 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
     confirmed = set(confirmed_operations)
     tasks = checkpoint["tasks"]
     if (not isinstance(blocked_tasks, (list, tuple, set, frozenset))
-            or any(not isinstance(key, str) or not key.strip() for key in blocked_tasks)
-            or len(set(blocked_tasks)) != len(blocked_tasks)
-            or not set(blocked_tasks) <= {t["id"] for t in tasks}):
+            or any(not isinstance(key, str) or not key.strip() for key in blocked_tasks)):
         raise ValueError("Invalid resource-blocked task IDs")
     blocked = set(blocked_tasks)
+    if len(blocked) != len(blocked_tasks) or (blocked and not blocked.issubset(t["id"] for t in tasks)):
+        raise ValueError("Invalid resource-blocked task IDs")
 
     def result(action, task=None):
         return {"action": action, "taskId": task["id"] if task else None}
@@ -41,13 +41,14 @@ def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_t
         return result("VERIFY_REMOTE", pending)
     done = {t["id"] for t in tasks if t["state"] == "DONE"}
     # Reconcile a previously observed mutation before initiating a new one.
-    known = min((t for t in tasks if t["state"] in {"READY", "BLOCKED"}
-                 and t.get("operationKey") in confirmed
-                 and set(t["dependsOn"]) <= done
-                 and not t.get("externalDependsOn")),
-                key=lambda t: t["id"], default=None)
-    if known is not None:
-        return result("VERIFY_EXISTING", known)
+    if confirmed:
+        known = min((t for t in tasks if t["state"] in {"READY", "BLOCKED"}
+                     and t.get("operationKey") in confirmed
+                     and set(t["dependsOn"]) <= done
+                     and not t.get("externalDependsOn")),
+                    key=lambda t: t["id"], default=None)
+        if known is not None:
+            return result("VERIFY_EXISTING", known)
     ready = [t for t in tasks if t["state"] == "READY"
              and t["id"] not in blocked
              and t.get("attempts", 0) < MAX_OPERATION_ATTEMPTS
