@@ -68,7 +68,6 @@ def _row(row):
     end = None if row["endedAt"] is None else _instant(row["endedAt"])
     if start is not None and end is not None and end < start:
         raise ValueError("Observed clock regressed")
-    seconds = (end-start).total_seconds() if start is not None and end is not None else None
     metrics = row["metrics"]
     if not isinstance(metrics, dict) or set(metrics) != set(METRICS):
         raise ValueError("Explicit metric availability required")
@@ -81,7 +80,8 @@ def _row(row):
                   for k in ids if "operationKey" in done[k]}
     if len(operations) != sum("operationKey" in done[k] for k in ids):
         raise ValueError("Duplicate operation identity")
-    return keys, operations, seconds, (start, end) if seconds is not None else None
+    interval = (start, end) if start is not None and end is not None else None
+    return keys, operations, interval
 
 
 def _observed_intervals(events, observed, total):
@@ -121,12 +121,13 @@ def summarize_runs(records, *, authorized, observation):
         raise ValueError("Explicit observation class and records required")
     runs, refs, keys, operations = set(), set(), set(), set()
     terminations = Counter()
-    seconds = []
+    elapsed_microseconds = 0
+    microsecond = timedelta(microseconds=1)
     events = Counter()
     observed_intervals = 0
     counts = {k: [] for k in METRICS}
     for row in records:
-        units, effects, duration, interval = _row(row)
+        units, effects, interval = _row(row)
         if row["observation"] != observation:
             raise ValueError("Mixed host and synthetic records")
         if row["runId"] in runs or row["evidenceRef"] in refs:
@@ -136,13 +137,13 @@ def summarize_runs(records, *, authorized, observation):
         runs.add(row["runId"]); refs.add(row["evidenceRef"])
         keys.update(units); operations.update(effects)
         terminations[row["termination"]] += 1
-        seconds.append(duration)
         if interval is None:
             events = None  # Partial coverage cannot produce a window or overlap.
         else:
             observed_intervals += 1
+            start, end = interval
+            elapsed_microseconds += (end - start) // microsecond
             if events is not None:
-                start, end = interval
                 events[start] += 1
                 events[end] -= 1
         for k in METRICS:
@@ -151,8 +152,9 @@ def summarize_runs(records, *, authorized, observation):
         known = [v for v in values if v is not None]
         return dict(total=sum(known) if known and len(known)==len(values) else None,
                     observedRuns=len(known), totalRuns=len(values))
-    duration = metric(seconds)
-    elapsed = duration["total"]
+    elapsed = (elapsed_microseconds / 1_000_000
+               if runs and observed_intervals == len(runs) else None)
+    duration = dict(total=elapsed, observedRuns=observed_intervals, totalRuns=len(runs))
     return dict(observation=observation, runs=len(runs), verifiedUnits=len(keys),
                 terminations=dict(sorted(terminations.items())), summedRunSeconds=duration,
                 observedIntervals=_observed_intervals(events, observed_intervals, len(runs)),
