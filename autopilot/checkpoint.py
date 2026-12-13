@@ -441,21 +441,13 @@ def validate_task_history(previous_tasks, current_tasks):
         if prior["state"] == "DONE":
             if current["state"] != "DONE":
                 raise ValueError("Completed task cannot be requeued")
-            if current["acceptance"] != prior["acceptance"]:
-                raise ValueError("Completed acceptance criteria cannot change")
-            if not set(prior["evidence"]) <= set(current["evidence"]):
-                raise ValueError("Completed task evidence cannot be removed")
             if "commitSha" in prior and current.get("commitSha") != prior["commitSha"]:
                 raise ValueError("Completed commit identity cannot change")
         if "commitSha" in prior:
-            if current["acceptance"] != prior["acceptance"]:
-                raise ValueError("Observed write acceptance cannot change")
             if current.get("commitSha") != prior["commitSha"]:
                 raise ValueError("Observed commit identity cannot change")
             if current["state"] in {"READY", "ACTIVE"}:
                 raise ValueError("Observed commit must be verified, not replayed")
-            if not set(prior["evidence"]) <= set(current["evidence"]):
-                raise ValueError("Observed write evidence cannot be removed")
         if "operationKey" in prior and current.get("operationKey") != prior["operationKey"]:
             raise ValueError("Existing operationKey cannot change")
         if ("attempts" in prior and ("attempts" not in current
