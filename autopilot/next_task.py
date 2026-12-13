@@ -6,6 +6,13 @@ from autopilot.bootstrap import immutable_read_key
 def choose_next(checkpoint, *, observed_head, confirmed_operations=(), blocked_tasks=(), observed_at=None):
     """Return one decision, never mutate checkpoint or infer remote evidence."""
     validate_checkpoint(checkpoint)
+    return _choose_next_validated(checkpoint, observed_head=observed_head,
+                                  confirmed_operations=confirmed_operations,
+                                  blocked_tasks=blocked_tasks, observed_at=observed_at)
+
+
+def _choose_next_validated(checkpoint, *, observed_head, confirmed_operations, blocked_tasks, observed_at):
+    """Plan from a checkpoint already validated by the caller."""
     repo, head = checkpoint.get("repository"), checkpoint.get("head")
     immutable_read_key(repo, head, "README.md")
     if not isinstance(confirmed_operations, (tuple, list, set, frozenset)) or any(

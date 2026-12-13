@@ -3,7 +3,7 @@ from copy import deepcopy
 from autopilot.bootstrap import immutable_read_key
 from autopilot.checkpoint import (restored_target, validate_checkpoint, next_adaptive_target,
                                  validate_budget_history, validate_task_history, validate_profile_history)
-from autopilot.next_task import choose_next
+from autopilot.next_task import _choose_next_validated
 from autopilot.time_budget import observe_budget, validate_retry_history
 
 
@@ -17,6 +17,7 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
     actual acceptance evidence and authorized remaining goals independently.
     A target is never a hard cap. No assertion here can establish a host limit.
     """
+    # Restoring the target validates the full checkpoint before any early return.
     saved_target = restored_target(checkpoint)
     target = saved_target if target is None else target
     if type(target) is not int or target < 1:
@@ -57,9 +58,9 @@ def decide_run(checkpoint, *, observed_head, verified_ids=(), target=None,
             return result("TIME_END", terminal=True)
         if clock["state"] in {"OBSERVE_CLOCK", "CLOCK_REGRESSED"}:
             return result(clock["state"])
-    decision = choose_next(checkpoint, observed_head=observed_head,
-                           confirmed_operations=confirmed_operations,
-                           blocked_tasks=blocked_tasks, observed_at=observed_at)
+    decision = _choose_next_validated(
+        checkpoint, observed_head=observed_head, confirmed_operations=confirmed_operations,
+        blocked_tasks=blocked_tasks, observed_at=observed_at)
     action, task = decision["action"], decision["taskId"]
     if action in {"OBSERVE_HEAD", "RECONCILE_HEAD", "RECONCILE_ACTIVE",
                   "VERIFY_REMOTE", "VERIFY_EXISTING", "WAIT_RETRY_AFTER", "OBSERVE_CLOCK", "CLOCK_REGRESSED"}:
