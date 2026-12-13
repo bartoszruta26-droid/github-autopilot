@@ -23,6 +23,14 @@ class ReportingTests(unittest.TestCase):
         r=self.summary(run(),run("two"))
         self.assertEqual((r["runs"],r["verifiedUnits"],r["summedRunSeconds"]["total"]),(2,2,120))
         self.assertEqual(r["unitsPerRunHour"],60)
+
+    def test_fractional_run_durations_are_summed_before_conversion_to_seconds(self):
+        first = run(endedAt="2026-12-03T18:00:00.100000Z")
+        second = run("two", startedAt="2026-12-03T18:00:00.100000Z",
+                     endedAt="2026-12-03T18:00:00.300000Z")
+        result = self.summary(first, second)
+        self.assertEqual(result["summedRunSeconds"]["total"], 0.3)
+        self.assertEqual(result["observedIntervals"]["coveredSeconds"], 0.3)
     def test_observed_interval_overlap_and_gaps(self):
         a = run(startedAt="2026-12-03T19:00:00+01:00",
                 endedAt="2026-12-03T18:01:00Z")
