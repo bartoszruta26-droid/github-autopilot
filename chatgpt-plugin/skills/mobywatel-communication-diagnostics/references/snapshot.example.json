@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "kind": "mobywatel.communication.snapshot",
+  "source": "ANDROID_LOCAL_UNVERIFIED",
+  "level": "DEBUG",
+  "components": [
+    {
+      "component": "MAIL",
+      "eventCount": 2,
+      "errorCount": 1,
+      "lastError": "AUTHENTICATION"
+    },
+    {
+      "component": "NEXTCLOUD",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    },
+    {
+      "component": "CARDDAV",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    },
+    {
+      "component": "TOR",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    },
+    {
+      "component": "AI",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    },
+    {
+      "component": "MOODLE",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    },
+    {
+      "component": "JOOMLA",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    },
+    {
+      "component": "CHATGPT",
+      "eventCount": 0,
+      "errorCount": 0,
+      "lastError": null
+    }
+  ]
+}

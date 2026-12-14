@@ -1,0 +1,544 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mObywatel communication snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "source",
+    "level",
+    "components"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "mobywatel.communication.snapshot"
+    },
+    "source": {
+      "const": "ANDROID_LOCAL_UNVERIFIED"
+    },
+    "level": {
+      "enum": [
+        "OFF",
+        "ERROR",
+        "DEBUG",
+        "VERBOSE"
+      ]
+    },
+    "components": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "MAIL"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "NEXTCLOUD"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "CARDDAV"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "TOR"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "AI"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "MOODLE"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "JOOMLA"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "eventCount",
+            "errorCount",
+            "lastError"
+          ],
+          "properties": {
+            "component": {
+              "const": "CHATGPT"
+            },
+            "eventCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "errorCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "lastError": {
+              "enum": [
+                null,
+                "AUTHENTICATION",
+                "TLS",
+                "DNS",
+                "TIMEOUT",
+                "CONNECTION",
+                "CONFIGURATION",
+                "MAIL",
+                "OTHER",
+                "HTTP_STATUS",
+                "PERMISSION",
+                "RATE_LIMIT",
+                "SERVER",
+                "SERVICE_UNAVAILABLE",
+                "PROTOCOL",
+                "CONFLICT"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "errorCount": {
+                    "const": 0
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "lastError": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": false
+    }
+  }
+}
