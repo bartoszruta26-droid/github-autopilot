@@ -51,3 +51,7 @@ The reply adapter reports input/output token counts from a successfully complete
 ## Local CPU preference
 
 The Android settings now allow choosing 1–4 CPU threads (limited further by the processor count reported at runtime), with a default preference of two. The next local conversation request applies a bounded snapshot of this preference when constructing its provider. Invalid stored values are constrained locally. The separate synthetic diagnostic retains its fixed configuration. This is a conservative configuration policy, not measured thermal, memory or throughput performance. It does not change MCP metadata, expose device controls to other applications, or grant any remote execution permissions.
+
+## Local heap observations
+
+Successful local replies can now display optional process-wide managed heap and native allocated heap samples before inference and after provider release. These are point-in-time samples, not peak memory, model-specific allocation, mapped model pages, or full process PSS. Missing samples do not imply zero allocation or invalidate an otherwise successful reply. The UI associates observations with the current conversation and does not persist or export them. Existing DEBUG, VERBOSE and ERROR diagnostics remain unchanged. No MCP access, permissions or transport changes follow from these observations.
