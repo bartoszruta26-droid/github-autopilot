@@ -31,3 +31,7 @@ This diagnostic remains conditional on a provisioned signed catalog and an activ
 The configured Android AI settings conversation can now request a single text reply using the active verified LLM and exact installed version. The local adapter collects a correlated complete stream, limits generation to 128 tokens and 4096 UTF-16 units, requests cancellation after 120 seconds, and releases native resources. It supplies only the user's current text, not the document store or prior conversation history. Replies are displayed as text, never executed as instructions. Failure does not silently trigger external processing. An unconfigured UI continues to provide deterministic local help.
 
 This code does not provision a signed catalog or activate a model; physical Android generation and current CI must still be verified. No change to MCP tools or remote connectivity follows from the local conversation integration.
+
+## Bounded local context extension
+
+The Android local reply adapter accepts an optional text history from the selected conversation only. It retains at most two complete recent user/assistant pairs and at most 1000 UTF-16 units, without truncating individual messages or inserting tool results. The current question is separate. History inclusion requires a local UI selection and is disabled by default. This is not a new MCP tool or permission to access stored conversations remotely. The token budget remains enforced by the native provider, which may reject a request that does not fit.
