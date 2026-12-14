@@ -55,3 +55,7 @@ The Android settings now allow choosing 1–4 CPU threads (limited further by th
 ## Local heap observations
 
 Successful local replies can now display optional process-wide managed heap and native allocated heap samples before inference and after provider release. These are point-in-time samples, not peak memory, model-specific allocation, mapped model pages, or full process PSS. Missing samples do not imply zero allocation or invalidate an otherwise successful reply. The UI associates observations with the current conversation and does not persist or export them. Existing DEBUG, VERBOSE and ERROR diagnostics remain unchanged. No MCP access, permissions or transport changes follow from these observations.
+
+## Local generation profiles
+
+The Android user can choose SHORT (1024 context / 64 output tokens), STANDARD (2048 / 128, default), or EXTENDED (2048 / 256). Stable profile names are stored locally; unknown values fall back to STANDARD. The verified model coordinator configures the native provider with the selected context limit, and the reply adapter validates the corresponding output budget. A request exceeding the actual native token budget may fail rather than silently truncate history. These settings neither prove measured performance nor create new MCP access. The Python compatibility classifier now also checks the entire static capabilities object, including its confirmation requirement and nested agent profile; compatibility is not a live receipt.
