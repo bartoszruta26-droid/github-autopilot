@@ -2,7 +2,7 @@
 import json
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 _ID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
 ACTIONS = ("SHOW_MESSAGE", "OPEN_APP")
@@ -22,7 +22,7 @@ def _unique_pairs(pairs):
 class PreparedUiHandoff:
     request_id: str
     action: str
-    payload: bytes
+    payload: bytes = field(repr=False)
 
     @property
     def status(self):
@@ -65,6 +65,7 @@ def read_display_result(raw: bytes, prepared: PreparedUiHandoff) -> str:
         raise ValueError("invalid result shape")
     if (type(data["schemaVersion"]) is not int or data["schemaVersion"] != 1
         or data["kind"] != "assistant.android.result"
+        or type(prepared.request_id) is not str
         or not _ID.fullmatch(prepared.request_id)
         or data["requestId"] != prepared.request_id
         or data["action"] != prepared.action
