@@ -24,7 +24,7 @@ class NextTaskInvariants(unittest.TestCase):
                 task("c", ["b"]), task("d", ["b"])]
         for order in itertools.permutations(rows):
             with self.subTest(order=[x["id"] for x in order]):
-                self.assertEqual(pick(order), {"action": "EXECUTE", "taskId": "b"})
+                self.assertEqual(pick(list(order)), {"action": "EXECUTE", "taskId": "b"})
 
     def test_two_unfinished_dependencies_do_not_count_as_direct_unlock(self):
         rows = [task("a"), task("b", impact=90),
