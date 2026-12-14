@@ -57,3 +57,36 @@ class ModeGateMatrix(unittest.TestCase):
                                platform_confirmation_required=True)
         self.assertFalse(result["writeReady"])
         self.assertEqual(result["reason"], "WRITE_NOT_AUTHORIZED")
+
+    def test_read_only_reason_is_stable_across_all_flags(self):
+        for mode, flags in itertools.product(("ASK", "PLAN", "ARCHITECT"),
+                                               itertools.product((False, True), repeat=len(FLAGS))):
+            with self.subTest(mode=mode, flags=flags):
+                result = mode_decision(mode, planned_head=SHA, observed_head=SHA,
+                                       **dict(zip(FLAGS, flags)))
+                self.assertEqual(result, dict(mode=mode, reason="READ_ONLY_MODE",
+                                              writeReady=False))
+
+    def test_plan_precedes_design_and_platform_confirmation(self):
+        result = mode_decision("AUTO", write_authorized=True, scope_confirmed=True,
+                               planned_head=SHA, observed_head=SHA, plan_ready=False,
+                               design_required=True, platform_confirmation_required=True)
+        self.assertEqual(result, dict(mode="PLAN", reason="PLAN_REQUIRED", writeReady=False))
+
+    def test_design_precedes_platform_confirmation(self):
+        result = mode_decision("AUTO", write_authorized=True, scope_confirmed=True,
+                               planned_head=SHA, observed_head=SHA, plan_ready=True,
+                               design_required=True, platform_confirmation_required=True)
+        self.assertEqual(result, dict(mode="ARCHITECT", reason="DESIGN_REQUIRED",
+                                      writeReady=False))
+
+    def test_both_missing_heads_never_satisfy_equality_gate(self):
+        result = mode_decision("EDIT", write_authorized=True, scope_confirmed=True,
+                               planned_head=None, observed_head=None, plan_ready=True)
+        self.assertEqual(result, dict(mode="PLAN", reason="HEAD_UNCONFIRMED",
+                                      writeReady=False))
+
+    def test_invalid_mode_types_and_case_are_rejected(self):
+        for mode in (None, True, 1, [], {}, "auto", "ACT "):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                mode_decision(mode)
