@@ -83,3 +83,9 @@ The JNI session check and active artifact preflight record a VERBOSE start and o
 ## Local text and response completion
 
 The Android local reply path validates UTF-16 before inference, rejecting NUL and malformed surrogate sequences while preserving valid Unicode. Stored history is opt-in and limited to complete contiguous recent turns. A normal provider STOP does not guarantee factual or semantic completeness. A LENGTH completion is explicitly marked as potentially incomplete in the conversation UI. The AutoPilot static metadata decoder rejects invalid UTF-8 and escaped unpaired surrogates, while preserving the distinction between syntactically valid JSON and a compatible static profile. None of these observations attest a live remote connection.
+
+## Completion metadata and encoding compatibility
+
+Android PR #885 persists the optional boolean endedByLimit on the assistant message only, within the existing encrypted version-1 conversation history. Older messages remain readable without inventing a completion reason. A LENGTH marker is a local warning, not proof of semantic completeness or any remote capability. The local profile schema remains unchanged.
+
+The static Python decoder counts UTF-8 bytes, rejects a BOM and non-JSON whitespace, and compares decoded keys, including escaped spellings, before detecting duplicates. Valid escaped Unicode keys preserve compatibility; a valid but unexpected shape remains UNVERIFIED. These checks do not attest a running model or grant access to conversation history. Physical-device generation and authenticated catalog provisioning remain separate release gates.
