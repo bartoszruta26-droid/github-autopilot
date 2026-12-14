@@ -86,3 +86,16 @@ class MatchingTests(unittest.TestCase):
         for value in (True, -1, 101, 2.5):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 plan_wave([task("invalid", priority=value)], [], authorized=True)
+
+    def test_priority_threshold_and_large_inventory_preserve_order(self):
+        for size in (0, 1, 255, 256, 257, 1000):
+            with self.subTest(size=size):
+                tasks = [task(f"t{i}", priority=(i * 43) % 101)
+                         for i in range(size)]
+                expected = [x["taskId"] for x in sorted(
+                    tasks, key=lambda x: -x["priority"])]
+                result = plan_wave(tasks, [worker(f"w{i}") for i in range(3)],
+                                   max_parallel=3, authorized=True)
+                self.assertEqual([x["taskId"] for x in result["assignments"]],
+                                 expected[:3])
+                self.assertEqual(list(result["deferred"]), expected[3:])

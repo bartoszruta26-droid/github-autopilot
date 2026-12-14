@@ -85,9 +85,10 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
                 used_workers[replacement]=previous
                 return wid
         return None
-    # Priorities are validated integers in 0..100. Stable buckets retain
-    # inventory order for ties without comparison-sorting the whole queue.
-    rows = [[] for _ in range(101)]
+    # For small inventories, Python's stable sort avoids bucket overhead.
+    # Large inventories use bounded integer priorities and preserve FIFO ties.
+    use_buckets = len(tasks) >= 256
+    rows = [[] for _ in range(101)] if use_buckets else []
     task_ids=set()
     for item in tasks:
         if not isinstance(item,dict) or set(item)!=_TASK:
@@ -102,12 +103,17 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
             immutable_read_key(resource[0],item[field],"README.md")
         if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
             raise ValueError("Invalid dependency or priority observation")
-        rows[item["priority"]].append((item,resource))
+        if use_buckets:
+            rows[item["priority"]].append((item,resource))
+        else:
+            rows.append((item,resource))
     if not set(estimates)<=task_ids:
         raise ValueError("Estimate outside task inventory")
     assignments,deferred=[],{}
     limit=min(max_parallel,len(eligible))
-    for item,resource in chain.from_iterable(reversed(rows)):
+    ordered = (chain.from_iterable(reversed(rows)) if use_buckets
+               else sorted(rows, key=lambda pair: -pair[0]["priority"]))
+    for item,resource in ordered:
         tid=item["taskId"]
         if item["head"]!=item["observedHead"]:
             deferred[tid]="HEAD_CHANGED"
