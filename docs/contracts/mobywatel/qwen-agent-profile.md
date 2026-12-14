@@ -59,3 +59,7 @@ Successful local replies can now display optional process-wide managed heap and 
 ## Local generation profiles
 
 The Android user can choose SHORT (1024 context / 64 output tokens), STANDARD (2048 / 128, default), or EXTENDED (2048 / 256). Stable profile names are stored locally; unknown values fall back to STANDARD. The verified model coordinator configures the native provider with the selected context limit, and the reply adapter validates the corresponding output budget. A request exceeding the actual native token budget may fail rather than silently truncate history. These settings neither prove measured performance nor create new MCP access. The Python compatibility classifier now also checks the entire static capabilities object, including its confirmation requirement and nested agent profile; compatibility is not a live receipt.
+
+## Local resource admission
+
+The Android model coordinator now shares a process-local non-queuing inference admission gate between conversation replies and synthetic generation checks. A concurrent request is rejected before resolving or allocating a second model, with a redacted ERROR conflict diagnostic. The owner retains admission through cancellation cleanup and provider release. This is scoped to these coordinator entry points, not a system-wide RAM guarantee; it does not add any MCP method, remote permission, or transport.
