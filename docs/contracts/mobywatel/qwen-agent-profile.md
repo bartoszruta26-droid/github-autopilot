@@ -43,3 +43,7 @@ Local reply collection now records a correlated VERBOSE start and DEBUG completi
 ## Provisional local reply preview
 
 The local reply adapter exposes accumulated, size-bounded text after each validated text event. The configured Android conversation displays it as provisional during generation and clears it on completion, failure or cancellation. Only a successfully completed correlated stream is eligible for history persistence. Preview text is never added to diagnostic logs or forwarded to another application. The MCP metadata remains static and does not attest live inference or remote connectivity.
+
+## Local performance observations
+
+The reply adapter reports input/output token counts from a successfully completed, correlated provider stream and monotonic elapsed milliseconds, including model resolution, generation and resource release (excluding UI history persistence). This is an in-memory local observation, not a pure decoding throughput benchmark. Native generation timing and first-token measurements remain separate diagnostics. No question, answer, model artifact path or credential is added to telemetry. No MCP capability or external execution permission follows from a successful local reply.
