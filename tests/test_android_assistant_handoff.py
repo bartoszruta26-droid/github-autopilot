@@ -30,3 +30,20 @@ class AndroidAssistantHandoffTest(unittest.TestCase):
         for answer in ("", "x" * 8001, "€" * 8000):
             with self.assertRaises(ValueError):
                 encode_reply(request, answer)
+
+    def test_android_share_reply_wire_fixture(self):
+        request = parse_request(json.dumps(self.payload).encode("utf-8"))
+        self.assertNotIn("Sprawdź status", repr(request))
+        result = encode_reply(request, "Syntetyczna odpowiedź")
+        self.assertEqual(json.loads(result), {
+            "schemaVersion": 1, "kind": "assistant.reply",
+            "requestId": "12345678-abcd-1234-abcd-123456789abc",
+            "answer": "Syntetyczna odpowiedź",
+        })
+        self.assertLessEqual(len(result), 16384)
+
+    def test_reply_contains_only_text_and_correlation(self):
+        request = parse_request(json.dumps(self.payload).encode("utf-8"))
+        result = json.loads(encode_reply(request, "Testowy wynik"))
+        self.assertEqual(set(result), {"schemaVersion", "kind", "requestId", "answer"})
+        self.assertNotIn("command", result)
