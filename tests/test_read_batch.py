@@ -188,6 +188,25 @@ class ReadBatchTests(unittest.TestCase):
             with self.subTest(scope=scope),self.assertRaises(PermissionError):
                 reconcile_reads(plan,[],cache=cache,scope_id=scope,authorized=True)
 
+    def test_interleaved_required_and_optional_inventory_retains_stable_priority(self):
+        rows = [request("optional-a", path="src/a"),
+                request("required-b", path="src/b", required=True),
+                request("optional-c", path="src/c"),
+                request("promote-a", path="src/a", required=True),
+                request("optional-d", path="src/d"),
+                request("required-e", path="src/e", required=True)]
+        result = self.plan(rows, max_reads=4, max_bytes=16)
+        self.assertEqual([x["path"] for x in result["reads"]],
+                         ["src/a", "src/b", "src/e", "src/c"])
+        self.assertEqual(result["reads"][0]["requestIds"], ["optional-a", "promote-a"])
+        self.assertEqual([x["path"] for x in result["deferred"]], ["src/d"])
+        self.assertEqual(result["plannedBytes"], 16)
+        blocked = self.plan(rows, max_reads=2, max_bytes=16)
+        self.assertFalse(blocked["ready"])
+        self.assertEqual(blocked["reads"], [])
+        self.assertEqual([x["path"] for x in blocked["deferred"]],
+                         ["src/a", "src/b", "src/c", "src/d", "src/e"])
+
 
 class ReadExecutionTests(unittest.TestCase):
     def setUp(self):

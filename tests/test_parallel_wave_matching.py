@@ -67,3 +67,35 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(len(result["assignments"]), 10)
         self.assertEqual(len({a["workerId"] for a in result["assignments"]}), 10)
         self.assertEqual(result["execution"], "ADVISORY_ONLY")
+
+    def test_bounded_priority_order_preserves_fifo_ties_and_slot_limit(self):
+        priorities = [0, 100, 8, 100, 50, 0, 50, 8, 100, 1] * 3
+        tasks = [task(f"t{i}", priority=p) for i, p in enumerate(priorities)]
+        workers = [worker(f"w{i}") for i in range(24)]
+        original_order = [x["taskId"] for x in sorted(
+            tasks, key=lambda x: -x["priority"])]
+        for limit in (1, 3, 10, 24):
+            with self.subTest(limit=limit):
+                result = plan_wave(tasks, workers, max_parallel=limit, authorized=True)
+                self.assertEqual([x["taskId"] for x in result["assignments"]],
+                                 original_order[:limit])
+                self.assertEqual(list(result["deferred"]), original_order[limit:])
+                self.assertEqual(set(result["deferred"].values()), {"NO_OBSERVED_SLOT"})
+
+    def test_invalid_priorities_rejected_even_without_available_workers(self):
+        for value in (True, -1, 101, 2.5):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                plan_wave([task("invalid", priority=value)], [], authorized=True)
+
+    def test_priority_threshold_and_large_inventory_preserve_order(self):
+        for size in (0, 1, 255, 256, 257, 1000):
+            with self.subTest(size=size):
+                tasks = [task(f"t{i}", priority=(i * 43) % 101)
+                         for i in range(size)]
+                expected = [x["taskId"] for x in sorted(
+                    tasks, key=lambda x: -x["priority"])]
+                result = plan_wave(tasks, [worker(f"w{i}") for i in range(3)],
+                                   max_parallel=3, authorized=True)
+                self.assertEqual([x["taskId"] for x in result["assignments"]],
+                                 expected[:3])
+                self.assertEqual(list(result["deferred"]), expected[3:])

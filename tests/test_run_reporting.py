@@ -156,3 +156,20 @@ class ReportingTests(unittest.TestCase):
     def test_run_identity_immutable(self):
         a=run();a["checkpoint"]["sessionId"]="changed"
         with self.assertRaises(ValueError):self.summary(a)
+
+    def test_metric_aggregation_preserves_zero_partial_and_unknown_values(self):
+        rows = [run(str(i)) for i in range(30)]
+        for i, row in enumerate(rows):
+            row["metrics"].update(reads=i, cacheHits=0, writes=None,
+                                  retries=i if i % 2 else None,
+                                  interventions=10**30, regressions=1)
+        result = self.summary(*rows)["metrics"]
+        for key in METRICS:
+            known = [row["metrics"][key] for row in rows
+                     if row["metrics"][key] is not None]
+            self.assertEqual(result[key], dict(
+                total=sum(known) if len(known) == len(rows) else None,
+                observedRuns=len(known), totalRuns=len(rows)))
+        self.assertEqual(result["cacheHits"]["total"], 0)
+        self.assertEqual(result["writes"]["observedRuns"], 0)
+        self.assertEqual(result["interventions"]["total"], 30 * 10**30)
