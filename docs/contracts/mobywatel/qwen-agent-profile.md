@@ -79,3 +79,7 @@ The settings JNI session check now uses the same process-local admission gate as
 ## Correlated local diagnostics
 
 The JNI session check and active artifact preflight record a VERBOSE start and one DEBUG success or cancellation, or ERROR failure, correlated by a local operation identifier and monotonic elapsed milliseconds. DEBUG and ERROR enter the existing notification buffer subject to configured levels. The standalone Python static profile validator now provides the same fixed reason vocabulary as its capability validator; neither includes input text in its result. These are local observations or static metadata validations, not live transport receipts.
+
+## Local text and response completion
+
+The Android local reply path validates UTF-16 before inference, rejecting NUL and malformed surrogate sequences while preserving valid Unicode. Stored history is opt-in and limited to complete contiguous recent turns. A normal provider STOP does not guarantee factual or semantic completeness. A LENGTH completion is explicitly marked as potentially incomplete in the conversation UI. The AutoPilot static metadata decoder rejects invalid UTF-8 and escaped unpaired surrogates, while preserving the distinction between syntactically valid JSON and a compatible static profile. None of these observations attest a live remote connection.
