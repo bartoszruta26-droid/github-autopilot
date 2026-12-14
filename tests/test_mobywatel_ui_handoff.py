@@ -38,3 +38,27 @@ class MobywatelUiHandoffTest(unittest.TestCase):
                        {"schemaVersion": True}, {"extra": "field"}):
             with self.assertRaises(ValueError):
                 read_display_result(json.dumps(result | change).encode(), prepared)
+
+    def test_representation_excludes_message(self):
+        prepared = prepare_ui_handoff("SHOW_MESSAGE", "synthetic-private-message")
+        self.assertNotIn("synthetic-private-message", repr(prepared))
+
+    def test_rejects_duplicate_fields_and_mismatched_action(self):
+        prepared = prepare_ui_handoff("SHOW_MESSAGE", "fixture")
+        result = {"schemaVersion": 1, "kind": "assistant.android.result",
+                  "requestId": prepared.request_id, "action": prepared.action,
+                  "status": "MESSAGE_DISPLAYED_LOCAL_UNVERIFIED"}
+        raw = json.dumps(result).encode()
+        duplicate = raw[:-1] + b', "status":"MESSAGE_DISPLAYED_LOCAL_UNVERIFIED"}'
+        for candidate in (duplicate, raw+b"{}", b" " * 4097,
+                          json.dumps(result | {"action": "OPEN_APP"}).encode()):
+            with self.assertRaises(ValueError):
+                read_display_result(candidate, prepared)
+
+    def test_message_utf16_boundary_and_unique_correlation(self):
+        a = prepare_ui_handoff("SHOW_MESSAGE", "😀" * 500)
+        b = prepare_ui_handoff("SHOW_MESSAGE", "😀" * 500)
+        self.assertNotEqual(a.request_id, b.request_id)
+        self.assertLessEqual(len(a.payload), 4096)
+        with self.assertRaises(ValueError):
+            prepare_ui_handoff("SHOW_MESSAGE", "😀" * 501)
