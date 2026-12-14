@@ -23,6 +23,10 @@ def classify_profile(raw: bytes) -> str:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
     except (ValueError, RecursionError):
         return "UNVERIFIED"
+    return _classify_profile(data)
+
+
+def _classify_profile(data: object) -> str:
     if type(data) is not dict or set(data) != {
         "defaultModelId", "status", "inferenceAvailable", "autonomousExecutionAvailable"
     }:
@@ -53,5 +57,4 @@ def classify_capabilities(raw: bytes) -> str:
             or data["handoffActions"] != ["SHOW_MESSAGE", "OPEN_APP"]
             or type(data["agentProfile"]) is not dict):
         return "UNVERIFIED"
-    profile = json.dumps(data["agentProfile"], ensure_ascii=True).encode("ascii")
-    return classify_profile(profile)
+    return _classify_profile(data["agentProfile"])
