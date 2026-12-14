@@ -19,15 +19,22 @@ def _reject_nonfinite(_value: str):
     raise ValueError("nonfinite JSON value")
 
 
+def _decode_metadata(raw: bytes) -> tuple[object, str | None]:
+    """One strict decoding boundary for both static metadata entry points."""
+    if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
+        return None, "INPUT_LIMIT"
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
+                          parse_constant=_reject_nonfinite), None
+    except (ValueError, RecursionError):
+        return None, "INVALID_JSON"
+
+
 def diagnose_profile(raw: bytes) -> tuple[str, str]:
     """Return a static profile classification and a fixed diagnostic reason."""
-    if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
-        return "UNVERIFIED", "INPUT_LIMIT"
-    try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
-                          parse_constant=_reject_nonfinite)
-    except (ValueError, RecursionError):
-        return "UNVERIFIED", "INVALID_JSON"
+    data, error = _decode_metadata(raw)
+    if error is not None:
+        return "UNVERIFIED", error
     classification = _classify_profile(data)
     return classification, ("STATIC_ONLY" if classification == "STATIC_SKELETON_COMPATIBLE"
                             else "PROFILE_MISMATCH")
@@ -52,13 +59,9 @@ def _classify_profile(data: object) -> str:
 
 def diagnose_capabilities(raw: bytes) -> tuple[str, str]:
     """Static validation with a fixed, content-free reason suitable for diagnostics."""
-    if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
-        return "UNVERIFIED", "INPUT_LIMIT"
-    try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
-                          parse_constant=_reject_nonfinite)
-    except (ValueError, RecursionError):
-        return "UNVERIFIED", "INVALID_JSON"
+    data, error = _decode_metadata(raw)
+    if error is not None:
+        return "UNVERIFIED", error
     if type(data) is not dict or set(data) != {
         "transport", "remoteExecution", "handoffActions",
         "handoffRequiresUserConfirmation", "agentProfile"
