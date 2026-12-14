@@ -168,3 +168,26 @@ class LocalWorkerTests(unittest.TestCase):
                 self.run_child("print('not started')",on_event=observer)
             self.assertIs(exc.exception,original)
         self.assertEqual([e["status"] for e in events],["WAIT_INTENT","ERR"])
+
+    def test_bounded_utf8_prompt_is_encoded_once(self):
+        from unittest.mock import patch
+
+        class CountingPrompt(str):
+            calls = 0
+
+            def encode(self, *args, **kwargs):
+                self.calls += 1
+                return super().encode(*args, **kwargs)
+
+        prompt = CountingPrompt("ą" * 8)
+        with patch("autopilot.local_worker._MAX_OUTPUT", 16):
+            result = self.run_child(
+                "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())",
+                prompt=prompt)
+            self.assertEqual(result, prompt)
+            self.assertEqual(prompt.calls, 1)
+            with patch("autopilot.local_worker.subprocess.Popen") as launch:
+                with self.assertRaisesRegex(ValueError, "bounded executor input"):
+                    self.run_child("print('not started')", prompt="ą" * 9)
+                launch.assert_not_called()
+            self.assertEqual(self.events, [])
