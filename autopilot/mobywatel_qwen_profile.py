@@ -38,23 +38,29 @@ def _classify_profile(data: object) -> str:
         return "STATIC_SKELETON_COMPATIBLE"
     return "UNVERIFIED"
 
-def classify_capabilities(raw: bytes) -> str:
-    """Check the complete static read-only capabilities object, not a live receipt."""
+def diagnose_capabilities(raw: bytes) -> tuple[str, str]:
+    """Static validation with a fixed, content-free reason suitable for diagnostics."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
-        return "UNVERIFIED"
+        return "UNVERIFIED", "INPUT_LIMIT"
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
     except (ValueError, RecursionError):
-        return "UNVERIFIED"
+        return "UNVERIFIED", "INVALID_JSON"
     if type(data) is not dict or set(data) != {
         "transport", "remoteExecution", "handoffActions",
         "handoffRequiresUserConfirmation", "agentProfile"
     }:
-        return "UNVERIFIED"
+        return "UNVERIFIED", "INVALID_SHAPE"
     if (data["transport"] != "LOCAL_ONLY"
             or data["remoteExecution"] is not False
             or data["handoffRequiresUserConfirmation"] is not True
-            or data["handoffActions"] != ["SHOW_MESSAGE", "OPEN_APP"]
-            or type(data["agentProfile"]) is not dict):
-        return "UNVERIFIED"
-    return _classify_profile(data["agentProfile"])
+            or data["handoffActions"] != ["SHOW_MESSAGE", "OPEN_APP"]):
+        return "UNVERIFIED", "CAPABILITY_MISMATCH"
+    classification = _classify_profile(data["agentProfile"])
+    return classification, ("STATIC_ONLY" if classification == "STATIC_SKELETON_COMPATIBLE"
+                            else "PROFILE_MISMATCH")
+
+
+def classify_capabilities(raw: bytes) -> str:
+    """Check static metadata, never a live connection or execution receipt."""
+    return diagnose_capabilities(raw)[0]
