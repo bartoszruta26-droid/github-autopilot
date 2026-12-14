@@ -1,10 +1,12 @@
 """Local source comparisons use the existing exact packaging inventory."""
+import io
 import json
+from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
 import unittest
 
-from publication.compare_local_sources import compare_sources
+from publication.compare_local_sources import compare_sources, main
 
 
 class CompareLocalSourcesTests(unittest.TestCase):
@@ -55,3 +57,30 @@ class CompareLocalSourcesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare_sources(left, right)
             self.assertEqual("Fixture", extra.read_text(encoding="utf-8"))
+
+    def test_cli_exit_codes_and_local_scope(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            left = self.fixture(root / "a")
+            right = self.fixture(root / "b")
+            def run():
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    code = main([str(left), str(right)])
+                receipt = json.loads(output.getvalue())
+                self.assertEqual("LOCAL_SOURCE_TREES_ONLY", receipt["scope"])
+                self.assertNotIn(str(root), output.getvalue())
+                return code, receipt
+            code, receipt = run()
+            self.assertEqual(0, code)
+            self.assertTrue(receipt["identical"])
+            changed = right / "skills/example/SKILL.md"
+            changed.write_text("Changed", encoding="utf-8")
+            code, receipt = run()
+            self.assertEqual(1, code)
+            self.assertEqual(["skills/example/SKILL.md"], receipt["changed"])
+            self.assertEqual("Changed", changed.read_text(encoding="utf-8"))
+            (right / "unexpected.txt").write_text("Fixture", encoding="utf-8")
+            code, receipt = run()
+            self.assertEqual(2, code)
+            self.assertEqual("INVALID_SOURCE", receipt["result"])
