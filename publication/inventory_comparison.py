@@ -3,6 +3,8 @@
 This is advisory evidence only. A matching inventory does not authenticate
 the release, the source commit or the authority to publish.
 """
+import hashlib
+import json
 import re
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -24,6 +26,13 @@ def _validate(inventory):
             raise ValueError("Expected lowercase SHA-256")
 
 
+def _fingerprint(inventory):
+    # Stable identity of the supplied mapping, not a signature or source attestation.
+    encoded = json.dumps(inventory, sort_keys=True, ensure_ascii=True,
+                         separators=(",", ":")).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def compare_inventories(expected, observed):
     """Classify exact supplied path/digest pairs; neither side is authenticated."""
     _validate(expected)
@@ -36,6 +45,9 @@ def compare_inventories(expected, observed):
     return {
         "scope": "SUPPLIED_INVENTORIES_ONLY",
         "identical": not (changed or missing or added),
+        "fingerprintFormat": "SORTED_ASCII_JSON_V1",
+        "expectedFingerprint": _fingerprint(expected),
+        "observedFingerprint": _fingerprint(observed),
         "matching": matching,
         "changed": changed,
         "missing": missing,

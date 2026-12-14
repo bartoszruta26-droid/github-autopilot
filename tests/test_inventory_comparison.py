@@ -40,6 +40,21 @@ class InventoryComparisonTests(unittest.TestCase):
         self.assertEqual({"a": A}, before)
         self.assertEqual({"a": B}, after)
 
+    def test_inventory_fingerprints_are_order_independent_and_content_sensitive(self):
+        expected = {"plugin.json": A, "skills/żółć/SKILL.md": B}
+        reversed_order = dict(reversed(list(expected.items())))
+        equal = compare_inventories(expected, reversed_order)
+        self.assertEqual("SORTED_ASCII_JSON_V1", equal["fingerprintFormat"])
+        self.assertRegex(equal["expectedFingerprint"], r"^[0-9a-f]{64}$")
+        self.assertEqual(equal["expectedFingerprint"], equal["observedFingerprint"])
+        for changed in ({"plugin.json": B, "skills/żółć/SKILL.md": B},
+                        {"plugin.json": A, "skills/żółć/SKILL.md": B, "extra.md": A},
+                        {"plugin.json": A}):
+            with self.subTest(changed=changed):
+                result = compare_inventories(expected, changed)
+                self.assertEqual(equal["expectedFingerprint"], result["expectedFingerprint"])
+                self.assertNotEqual(result["expectedFingerprint"], result["observedFingerprint"])
+
 
 if __name__ == "__main__":
     unittest.main()
