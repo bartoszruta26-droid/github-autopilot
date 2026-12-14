@@ -126,7 +126,8 @@ def summarize_runs(records, *, authorized, observation):
     microsecond = timedelta(microseconds=1)
     events = Counter()
     observed_intervals = 0
-    counts = {k: [] for k in METRICS}
+    metric_totals = dict.fromkeys(METRICS, 0)
+    metric_observed = dict.fromkeys(METRICS, 0)
     for row in records:
         units, effects, interval = _row(row)
         if row["observation"] != observation:
@@ -148,11 +149,14 @@ def summarize_runs(records, *, authorized, observation):
                 events[start] += 1
                 events[end] -= 1
         for k in METRICS:
-            counts[k].append(row["metrics"][k])
-    def metric(values):
-        known = [v for v in values if v is not None]
-        return dict(total=sum(known) if known and len(known)==len(values) else None,
-                    observedRuns=len(known), totalRuns=len(values))
+            value = row["metrics"][k]
+            if value is not None:
+                metric_totals[k] += value
+                metric_observed[k] += 1
+    def metric(key):
+        known = metric_observed[key]
+        return dict(total=metric_totals[key] if known and known == len(runs) else None,
+                    observedRuns=known, totalRuns=len(runs))
     elapsed = (elapsed_microseconds / 1_000_000
                if runs and observed_intervals == len(runs) else None)
     duration = dict(total=elapsed, observedRuns=observed_intervals, totalRuns=len(runs))
@@ -160,7 +164,7 @@ def summarize_runs(records, *, authorized, observation):
                 terminations=dict(sorted(terminations.items())), summedRunSeconds=duration,
                 observedIntervals=_observed_intervals(events, observed_intervals, len(runs)),
                 unitsPerRunHour=(round(len(keys)*3600/elapsed, 3) if elapsed else None),
-                metrics={k:metric(v) for k,v in counts.items()},
+                metrics={k:metric(k) for k in METRICS},
                 quotaSavings=None, hostSpeedup=None)
 
 
