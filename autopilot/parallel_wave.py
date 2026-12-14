@@ -1,4 +1,5 @@
 """Advisory allocation of independent branch work; no dispatch or worker creation."""
+from itertools import chain
 from autopilot.bootstrap import immutable_read_key,validate_branch_name
 from autopilot.concurrency import validate_session_id
 
@@ -84,7 +85,10 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
                 used_workers[replacement]=previous
                 return wid
         return None
-    rows,task_ids=[],set()
+    # Priorities are validated integers in 0..100. Stable buckets retain
+    # inventory order for ties without comparison-sorting the whole queue.
+    rows = [[] for _ in range(101)]
+    task_ids=set()
     for item in tasks:
         if not isinstance(item,dict) or set(item)!=_TASK:
             raise ValueError("Invalid task observation")
@@ -98,12 +102,12 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
             immutable_read_key(resource[0],item[field],"README.md")
         if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
             raise ValueError("Invalid dependency or priority observation")
-        rows.append((item,resource))
+        rows[item["priority"]].append((item,resource))
     if not set(estimates)<=task_ids:
         raise ValueError("Estimate outside task inventory")
     assignments,deferred=[],{}
     limit=min(max_parallel,len(eligible))
-    for item,resource in sorted(rows,key=lambda pair:-pair[0]["priority"]):
+    for item,resource in chain.from_iterable(reversed(rows)):
         tid=item["taskId"]
         if item["head"]!=item["observedHead"]:
             deferred[tid]="HEAD_CHANGED"
