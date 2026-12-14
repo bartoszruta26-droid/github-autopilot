@@ -24,8 +24,20 @@ def _decode_metadata(raw: bytes) -> tuple[object, str | None]:
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         return None, "INPUT_LIMIT"
     try:
-        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
-                          parse_constant=_reject_nonfinite), None
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
+                          parse_constant=_reject_nonfinite)
+        # Escaped lone surrogates can survive JSON decoding despite valid input bytes.
+        pending = [data]
+        while pending:
+            value = pending.pop()
+            if isinstance(value, str):
+                value.encode("utf-8", errors="strict")
+            elif isinstance(value, dict):
+                pending.extend(value.keys())
+                pending.extend(value.values())
+            elif isinstance(value, list):
+                pending.extend(value)
+        return data, None
     except (ValueError, RecursionError):
         return None, "INVALID_JSON"
 
