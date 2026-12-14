@@ -39,3 +39,7 @@ The Android local reply adapter accepts an optional text history from the select
 ## Local reply diagnostics and cancellation
 
 Local reply collection now records a correlated VERBOSE start and DEBUG completion or cancellation, or ERROR failure, using the existing Android diagnostic buffer. Records contain enumerated stage/outcome/error categories, an operation identifier and elapsed time, not questions, answers, document content, credentials, or raw exception messages. DEBUG and ERROR enter the existing notification buffer subject to configured levels; VERBOSE stays in the diagnostic log. The user can stop generation before history persistence starts. Cancellation propagates and native resources are released. No additional MCP tools, remote access or live connection claims are introduced.
+
+## Provisional local reply preview
+
+The local reply adapter exposes accumulated, size-bounded text after each validated text event. The configured Android conversation displays it as provisional during generation and clears it on completion, failure or cancellation. Only a successfully completed correlated stream is eligible for history persistence. Preview text is never added to diagnostic logs or forwarded to another application. The MCP metadata remains static and does not attest live inference or remote connectivity.
