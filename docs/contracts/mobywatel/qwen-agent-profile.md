@@ -19,3 +19,9 @@ Keep MCP input validation independent of LLM output. Do not send sensitive devic
 The Android catalog now provides a user-initiated read-only check for installed models when an authenticated catalog and installation coordinator are available. The coordinator reuses its existing activation validation: current catalog trust, installed identity and task, managed artifact path, recorded digest and full artifact size/SHA-256, and current device requirements. This preflight does not set the registry active flag, start a model, or invoke inference.
 
 The result is a local observation at the time of the check. It cannot replace a fresh check when loading a model, an actual backend initialization, or a generation test. No new fields have been added to the static MCP agentProfile object. AutoPilot must not interpret a successful preflight as evidence of live inference or a remote connection.
+
+## Local generation diagnostic
+
+The Android native llama.cpp provider already exists. The new user-initiated catalog diagnostic binds the request to the exact active verified GGUF version and submits a fixed synthetic text prompt with at most 16 output tokens. It requires a correlated completed local stream and releases the provider afterwards. The cooperative timeout is 120 seconds; native cleanup can take longer. No model output is exported to MCP, no tools are invoked and no persistent readiness flag is set.
+
+This diagnostic remains conditional on a provisioned signed catalog and an active verified model. A successful local generation is not evidence that ChatGPT, AutoPilot or Dot are connected. The static MCP profile is unchanged. Android physical-device execution remains to be verified.
