@@ -18,7 +18,10 @@ def _unique_pairs(pairs):
 
 
 def _utf16_length(value: str) -> int:
-    return len(value.encode("utf-16-le")) // 2
+    try:
+        return len(value.encode("utf-16-le")) // 2
+    except UnicodeError:
+        raise ValueError("invalid Unicode text") from None
 
 
 @dataclass(frozen=True)
@@ -30,7 +33,10 @@ class AndroidAssistantRequest:
 def parse_request(raw: bytes) -> AndroidAssistantRequest:
     if type(raw) is not bytes or not 1 <= len(raw) <= _MAX_REQUEST_BYTES:
         raise ValueError("invalid request size")
-    root = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    try:
+        root = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except (ValueError, RecursionError):
+        raise ValueError("invalid request JSON") from None
     if type(root) is not dict or set(root) != {"schemaVersion", "kind", "requestId", "command"}:
         raise ValueError("invalid shape")
     if type(root["schemaVersion"]) is not int or root["schemaVersion"] != 1 or root["kind"] != "assistant.request":
