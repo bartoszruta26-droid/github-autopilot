@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from autopilot.mobywatel_qwen_profile import DEFAULT_MODEL_ID, classify_profile
+from autopilot.mobywatel_qwen_profile import DEFAULT_MODEL_ID, classify_profile, classify_capabilities
 
 
 class MobywatelQwenProfileTest(unittest.TestCase):
@@ -42,3 +42,42 @@ class MobywatelQwenProfileTest(unittest.TestCase):
         duplicate = raw[:-1] + b', "status":"SKELETON_ONLY"}'
         for candidate in (duplicate, raw+b"{}", b"\xff", b" " * 4097, b"", [], b"[]"):
             self.assertEqual(classify_profile(candidate), "UNVERIFIED")
+
+    def capabilities(self):
+        return {
+            "transport": "LOCAL_ONLY",
+            "remoteExecution": False,
+            "handoffActions": ["SHOW_MESSAGE", "OPEN_APP"],
+            "handoffRequiresUserConfirmation": True,
+            "agentProfile": self.profile.copy(),
+        }
+
+    def test_complete_static_capabilities_are_compatible(self):
+        self.assertEqual(classify_capabilities(json.dumps(self.capabilities()).encode()),
+                         "STATIC_SKELETON_COMPATIBLE")
+
+    def test_capability_expansion_and_invalid_nested_profiles_are_rejected(self):
+        for changed in (
+            {"remoteExecution": True},
+            {"remoteExecution": 0},
+            {"handoffRequiresUserConfirmation": False},
+            {"handoffRequiresUserConfirmation": 1},
+            {"handoffActions": ["SHOW_MESSAGE", "OPEN_APP", "OTHER"]},
+            {"transport": "REMOTE"},
+            {"agentProfile": None},
+            {"agentProfile": self.profile | {"inferenceAvailable": True}},
+            {"unexpected": True},
+        ):
+            with self.subTest(changed=changed):
+                self.assertEqual(classify_capabilities(json.dumps(self.capabilities() | changed).encode()),
+                                 "UNVERIFIED")
+
+    def test_nested_duplicates_and_missing_fields_are_rejected(self):
+        raw = json.dumps(self.capabilities()).encode()
+        duplicate = raw.replace(b'"inferenceAvailable": false',
+                                b'"inferenceAvailable": false, "inferenceAvailable": false')
+        self.assertEqual(classify_capabilities(duplicate), "UNVERIFIED")
+        for key in self.capabilities():
+            cap = self.capabilities()
+            del cap[key]
+            self.assertEqual(classify_capabilities(json.dumps(cap).encode()), "UNVERIFIED")
