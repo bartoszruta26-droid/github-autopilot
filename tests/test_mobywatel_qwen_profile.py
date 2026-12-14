@@ -133,3 +133,18 @@ class MobywatelQwenProfileTest(unittest.TestCase):
             with self.subTest(reason=expected[1]):
                 self.assertEqual(diagnose_profile(raw), expected)
                 self.assertEqual(classify_profile(raw), expected[0])
+
+    def test_both_entry_points_share_input_and_json_error_classification(self):
+        for raw, reason in (
+            (None, "INPUT_LIMIT"),
+            (bytearray(b"{}"), "INPUT_LIMIT"),
+            (b"", "INPUT_LIMIT"),
+            (b" " * 4097, "INPUT_LIMIT"),
+            (b"\xff", "INVALID_JSON"),
+            (b'{"x":1,"x":2}', "INVALID_JSON"),
+            (b'{"x":NaN}', "INVALID_JSON"),
+            (b"{}{}", "INVALID_JSON"),
+        ):
+            with self.subTest(reason=reason):
+                self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", reason))
+                self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", reason))
