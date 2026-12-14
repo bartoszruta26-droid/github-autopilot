@@ -1,7 +1,7 @@
 """User-mediated Android assistant handoff, not a live transport."""
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 _ID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
 _MAX_REQUEST_BYTES = 16 * 1024
@@ -24,7 +24,7 @@ def _utf16_length(value: str) -> int:
 @dataclass(frozen=True)
 class AndroidAssistantRequest:
     request_id: str
-    command: str
+    command: str = field(repr=False)
 
 
 def parse_request(raw: bytes) -> AndroidAssistantRequest:
@@ -44,7 +44,8 @@ def parse_request(raw: bytes) -> AndroidAssistantRequest:
 
 
 def encode_reply(request: AndroidAssistantRequest, answer: str) -> bytes:
-    if not isinstance(request, AndroidAssistantRequest) or _ID.fullmatch(request.request_id) is None:
+    if (not isinstance(request, AndroidAssistantRequest) or type(request.request_id) is not str
+            or _ID.fullmatch(request.request_id) is None):
         raise ValueError("invalid request")
     if not isinstance(answer, str) or not answer.strip() or _utf16_length(answer) > 8000:
         raise ValueError("invalid answer")
