@@ -165,3 +165,19 @@ class MobywatelQwenProfileTest(unittest.TestCase):
         self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "PROFILE_MISMATCH"))
         self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_SHAPE"))
 
+    def test_valid_static_profile_is_independent_of_json_whitespace_and_key_order(self):
+        for indent in (None, 1, 2):
+            for sort_keys in (False, True):
+                with self.subTest(indent=indent, sort_keys=sort_keys):
+                    profile = json.dumps(self.profile, indent=indent, sort_keys=sort_keys).encode()
+                    capabilities = json.dumps(self.capabilities(), indent=indent, sort_keys=sort_keys).encode()
+                    self.assertEqual(diagnose_profile(profile),
+                                     ("STATIC_SKELETON_COMPATIBLE", "STATIC_ONLY"))
+                    self.assertEqual(diagnose_capabilities(capabilities),
+                                     ("STATIC_SKELETON_COMPATIBLE", "STATIC_ONLY"))
+
+    def test_valid_json_scalars_do_not_become_static_metadata(self):
+        for raw in (b"null", b"false", b"0", b"[]", b'""'):
+            with self.subTest(raw=raw):
+                self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "PROFILE_MISMATCH"))
+                self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_SHAPE"))
