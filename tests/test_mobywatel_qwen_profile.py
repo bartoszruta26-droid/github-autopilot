@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from autopilot.mobywatel_qwen_profile import DEFAULT_MODEL_ID, classify_profile, classify_capabilities, diagnose_capabilities
+from autopilot.mobywatel_qwen_profile import DEFAULT_MODEL_ID, classify_profile, classify_capabilities, diagnose_capabilities, diagnose_profile
 
 
 class MobywatelQwenProfileTest(unittest.TestCase):
@@ -117,3 +117,19 @@ class MobywatelQwenProfileTest(unittest.TestCase):
                          ("STATIC_SKELETON_COMPATIBLE", "STATIC_ONLY"))
         self.assertEqual(diagnose_capabilities(at_limit + b" "),
                          ("UNVERIFIED", "INPUT_LIMIT"))
+
+    def test_profile_diagnostic_reasons_are_fixed_and_classification_is_unchanged(self):
+        cases = (
+            (b"", ("UNVERIFIED", "INPUT_LIMIT")),
+            (b" " * 4097, ("UNVERIFIED", "INPUT_LIMIT")),
+            (b"\xff", ("UNVERIFIED", "INVALID_JSON")),
+            (b"{}", ("UNVERIFIED", "PROFILE_MISMATCH")),
+            (json.dumps(self.profile | {"status": "private fixture"}).encode(),
+             ("UNVERIFIED", "PROFILE_MISMATCH")),
+            (json.dumps(self.profile).encode(),
+             ("STATIC_SKELETON_COMPATIBLE", "STATIC_ONLY")),
+        )
+        for raw, expected in cases:
+            with self.subTest(reason=expected[1]):
+                self.assertEqual(diagnose_profile(raw), expected)
+                self.assertEqual(classify_profile(raw), expected[0])
