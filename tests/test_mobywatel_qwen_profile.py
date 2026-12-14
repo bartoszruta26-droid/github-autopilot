@@ -99,3 +99,21 @@ class MobywatelQwenProfileTest(unittest.TestCase):
                 self.assertEqual(classify_capabilities(raw), "UNVERIFIED")
         self.assertEqual(diagnose_capabilities(json.dumps(self.capabilities()).encode()),
                          ("STATIC_SKELETON_COMPATIBLE", "STATIC_ONLY"))
+
+    def test_strict_json_rejects_nonfinite_constants_in_both_entry_points(self):
+        for value in (b"NaN", b"Infinity", b"-Infinity"):
+            with self.subTest(value=value):
+                raw = json.dumps(self.capabilities()).encode().replace(
+                    b'"remoteExecution": false', b'"remoteExecution": ' + value)
+                self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_JSON"))
+                profile = json.dumps(self.profile).encode().replace(
+                    b'"inferenceAvailable": false', b'"inferenceAvailable": ' + value)
+                self.assertEqual(classify_profile(profile), "UNVERIFIED")
+
+    def test_size_boundary_is_exact_for_utf8_bytes(self):
+        raw = json.dumps(self.capabilities()).encode()
+        at_limit = raw + b" " * (4096 - len(raw))
+        self.assertEqual(diagnose_capabilities(at_limit),
+                         ("STATIC_SKELETON_COMPATIBLE", "STATIC_ONLY"))
+        self.assertEqual(diagnose_capabilities(at_limit + b" "),
+                         ("UNVERIFIED", "INPUT_LIMIT"))
