@@ -63,3 +63,7 @@ The Android user can choose SHORT (1024 context / 64 output tokens), STANDARD (2
 ## Local resource admission
 
 The Android model coordinator now shares a process-local non-queuing inference admission gate between conversation replies and synthetic generation checks. A concurrent request is rejected before resolving or allocating a second model, with a redacted ERROR conflict diagnostic. The owner retains admission through cancellation cleanup and provider release. This is scoped to these coordinator entry points, not a system-wide RAM guarantee; it does not add any MCP method, remote permission, or transport.
+
+## Fresh pre-load compatibility and failure diagnostics
+
+The verified Android model resolver now refreshes its device compatibility observation after artifact hashing and before native allocation. A change in the observed available RAM or ABI can prevent loading; this is not a reservation or guarantee of future memory availability. The pre-load threshold is not reapplied during token decoding. Local replies retain structured diagnostic categories for provider failures, distinguish cancellation from runtime failure, and reject usage outside the selected input-token budget. These changes do not expose new MCP functions or establish external connectivity.
