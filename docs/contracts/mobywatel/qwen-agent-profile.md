@@ -67,3 +67,7 @@ The Android model coordinator now shares a process-local non-queuing inference a
 ## Fresh pre-load compatibility and failure diagnostics
 
 The verified Android model resolver now refreshes its device compatibility observation after artifact hashing and before native allocation. A change in the observed available RAM or ABI can prevent loading; this is not a reservation or guarantee of future memory availability. The pre-load threshold is not reapplied during token decoding. Local replies retain structured diagnostic categories for provider failures, distinguish cancellation from runtime failure, and reject usage outside the selected input-token budget. These changes do not expose new MCP functions or establish external connectivity.
+
+## Active artifact preflight and provisioning gate
+
+Android AI settings distinguish a missing authenticated installation catalog from a configured one. An explicit local preflight verifies the exact active model version, current catalog proof, managed artifact hash and observed device compatibility without starting JNI. It records only fixed diagnostic categories and does not activate or download models. A successful preflight is not a successful generation test. Production deployment still requires an authorized root public key, its signed key bundle, independently authenticated current catalog checkpoint, signed model manifest, the matching artifact, and a release-supplied management instance. Test keys or discovery links are not substitutes. MCP remains metadata-only; no external connection is attested.
