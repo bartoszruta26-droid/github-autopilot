@@ -148,3 +148,20 @@ class MobywatelQwenProfileTest(unittest.TestCase):
             with self.subTest(reason=reason):
                 self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", reason))
                 self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", reason))
+
+    def test_escaped_lone_surrogates_are_invalid_json_in_both_entry_points(self):
+        for raw in (
+            rb'{"x":"\uD800"}',
+            rb'{"\uDC00":"x"}',
+            rb'{"x":["\uD800x"]}',
+            rb'{"x":{"y":"\uDC00"}}',
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "INVALID_JSON"))
+                self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_JSON"))
+
+    def test_valid_supplementary_unicode_remains_valid_json(self):
+        raw = rb'{"x":"\uD83D\uDE00"}'
+        self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "PROFILE_MISMATCH"))
+        self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_SHAPE"))
+
