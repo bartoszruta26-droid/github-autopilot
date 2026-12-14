@@ -33,3 +33,25 @@ def classify_profile(raw: bytes) -> str:
             and data["autonomousExecutionAvailable"] is False):
         return "STATIC_SKELETON_COMPATIBLE"
     return "UNVERIFIED"
+
+def classify_capabilities(raw: bytes) -> str:
+    """Check the complete static read-only capabilities object, not a live receipt."""
+    if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
+        return "UNVERIFIED"
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except (ValueError, RecursionError):
+        return "UNVERIFIED"
+    if type(data) is not dict or set(data) != {
+        "transport", "remoteExecution", "handoffActions",
+        "handoffRequiresUserConfirmation", "agentProfile"
+    }:
+        return "UNVERIFIED"
+    if (data["transport"] != "LOCAL_ONLY"
+            or data["remoteExecution"] is not False
+            or data["handoffRequiresUserConfirmation"] is not True
+            or data["handoffActions"] != ["SHOW_MESSAGE", "OPEN_APP"]
+            or type(data["agentProfile"]) is not dict):
+        return "UNVERIFIED"
+    profile = json.dumps(data["agentProfile"], ensure_ascii=True).encode("ascii")
+    return classify_profile(profile)
