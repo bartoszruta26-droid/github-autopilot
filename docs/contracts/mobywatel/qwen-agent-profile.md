@@ -35,3 +35,7 @@ This code does not provision a signed catalog or activate a model; physical Andr
 ## Bounded local context extension
 
 The Android local reply adapter accepts an optional text history from the selected conversation only. It retains at most two complete recent user/assistant pairs and at most 1000 UTF-16 units, without truncating individual messages or inserting tool results. The current question is separate. History inclusion requires a local UI selection and is disabled by default. This is not a new MCP tool or permission to access stored conversations remotely. The token budget remains enforced by the native provider, which may reject a request that does not fit.
+
+## Local reply diagnostics and cancellation
+
+Local reply collection now records a correlated VERBOSE start and DEBUG completion or cancellation, or ERROR failure, using the existing Android diagnostic buffer. Records contain enumerated stage/outcome/error categories, an operation identifier and elapsed time, not questions, answers, document content, credentials, or raw exception messages. DEBUG and ERROR enter the existing notification buffer subject to configured levels; VERBOSE stays in the diagnostic log. The user can stop generation before history persistence starts. Cancellation propagates and native resources are released. No additional MCP tools, remote access or live connection claims are introduced.
