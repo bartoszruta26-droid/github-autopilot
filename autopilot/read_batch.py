@@ -1,4 +1,5 @@
 """Bounded immutable read plan; not an actual host batch invocation."""
+from itertools import chain
 from autopilot.bootstrap import immutable_read_key
 from autopilot.repo_map import _excluded
 
@@ -58,19 +59,25 @@ def _plan_reads(requests, *, max_reads, max_bytes, authorized, cache=None,
         else:
             grouped[key]={**{k:row[k] for k in ("head","path","blobSha","size","required")},
                           "repository":key[0],"requestIds":[request]}
-    hits, pending=[],[]
+    hits, required, optional = [], [], []
+    required_bytes = 0
     for item in grouped.values():
         cached = None
         if cache is not None:
             cached=cache.get_verified(item["repository"],item["head"],item["path"],
                                       expected_blob_sha=item["blobSha"],expected_size=item["size"],
                                       scope_id=scope_id,authorized=authorized)
-        (hits if cached is not None else pending).append(item)
-    required=[item for item in pending if item["required"]]
-    if len(required)>max_reads or sum(item["size"] for item in required)>max_bytes:
+        if cached is not None:
+            hits.append(item)
+        elif item["required"]:
+            required.append(item)
+            required_bytes += item["size"]
+        else:
+            optional.append(item)
+    if len(required)>max_reads or required_bytes>max_bytes:
         return {"ready":False,"reads":[],"deferred":list(grouped.values()),"plannedBytes":0,"cacheHits":[]}
     chosen, deferred, used=[],[],0
-    for item in required+[x for x in pending if not x["required"]]:
+    for item in chain(required, optional):
         if len(chosen)<max_reads and used+item["size"]<=max_bytes:
             chosen.append(item)
             used+=item["size"]
