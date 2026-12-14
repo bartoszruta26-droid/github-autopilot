@@ -69,7 +69,11 @@ class AndroidAssistantHandoffTest(unittest.TestCase):
             encode_reply(request, "\ud800")
 
     def test_deep_json_and_invalid_utf8_fail_as_value_error(self):
-        for raw in (b"[" * 1500 + b"]" * 1500, b"\xff", b"{}{}"):
+        # Depending on the Python recursion limit the deep array is rejected
+        # during decoding or by the required object-shape check.
+        with self.assertRaises(ValueError):
+            parse_request(b"[" * 1500 + b"]" * 1500)
+        for raw in (b"\xff", b"{}{}"):
             with self.subTest(length=len(raw)):
                 with self.assertRaisesRegex(ValueError, "invalid request JSON"):
                     parse_request(raw)
