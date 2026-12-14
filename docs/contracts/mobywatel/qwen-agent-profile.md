@@ -47,3 +47,7 @@ The local reply adapter exposes accumulated, size-bounded text after each valida
 ## Local performance observations
 
 The reply adapter reports input/output token counts from a successfully completed, correlated provider stream and monotonic elapsed milliseconds, including model resolution, generation and resource release (excluding UI history persistence). This is an in-memory local observation, not a pure decoding throughput benchmark. Native generation timing and first-token measurements remain separate diagnostics. No question, answer, model artifact path or credential is added to telemetry. No MCP capability or external execution permission follows from a successful local reply.
+
+## Local CPU preference
+
+The Android settings now allow choosing 1–4 CPU threads (limited further by the processor count reported at runtime), with a default preference of two. The next local conversation request applies a bounded snapshot of this preference when constructing its provider. Invalid stored values are constrained locally. The separate synthetic diagnostic retains its fixed configuration. This is a conservative configuration policy, not measured thermal, memory or throughput performance. It does not change MCP metadata, expose device controls to other applications, or grant any remote execution permissions.
