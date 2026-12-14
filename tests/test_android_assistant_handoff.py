@@ -47,3 +47,14 @@ class AndroidAssistantHandoffTest(unittest.TestCase):
         result = json.loads(encode_reply(request, "Testowy wynik"))
         self.assertEqual(set(result), {"schemaVersion", "kind", "requestId", "answer"})
         self.assertNotIn("command", result)
+
+    def test_recipient_hints_are_not_wire_identity(self):
+        for label in ("ChatGPT", "GitHub AutoPilot", "Julia (Dot)"):
+            with self.subTest(label=label):
+                raw = json.dumps(self.payload).encode("utf-8")
+                request = parse_request(raw)
+                reply = json.loads(encode_reply(request, "Wynik testowy"))
+                self.assertEqual(reply["requestId"], self.payload["requestId"])
+                self.assertNotIn("recipient", reply)
+                with self.assertRaises(ValueError):
+                    parse_request(json.dumps(self.payload | {"recipient": label}).encode("utf-8"))
