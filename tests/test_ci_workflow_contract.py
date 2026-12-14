@@ -35,7 +35,8 @@ class CIWorkflowContractTests(unittest.TestCase):
                       "test_run_reporting.py", "test_android_benchmark.py", "test_course_progress.py", "test_artifact_transfer.py", "test_artifact_stream.py", "test_runner.py", "test_github_release.py", "test_github_release_workflow.py", "test_ci_workflow_contract.py",
                       "test_scheduled_start.py", "test_scheduled_run_decision.py",
                       "test_schedule_prompt.py", "test_code_repair.py", "test_skill_audit.py",
-                      "test_skill_generator.py", "test_modular_skills.py"):
+                      "test_skill_generator.py", "test_modular_skills.py",
+                      "test_mobywatel_qwen_profile.py", "test_mobywatel_qwen_encoding.py"):
             with self.subTest(suite=suite):
                 self.assertIn(suite, step)
         self.assertIn("python -m unittest discover -s tests -p", step)
