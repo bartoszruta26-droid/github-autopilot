@@ -71,3 +71,7 @@ The verified Android model resolver now refreshes its device compatibility obser
 ## Active artifact preflight and provisioning gate
 
 Android AI settings distinguish a missing authenticated installation catalog from a configured one. An explicit local preflight verifies the exact active model version, current catalog proof, managed artifact hash and observed device compatibility without starting JNI. It records only fixed diagnostic categories and does not activate or download models. A successful preflight is not a successful generation test. Production deployment still requires an authorized root public key, its signed key bundle, independently authenticated current catalog checkpoint, signed model manifest, the matching artifact, and a release-supplied management instance. Test keys or discovery links are not substitutes. MCP remains metadata-only; no external connection is attested.
+
+## JNI diagnostic admission
+
+The settings JNI session check now uses the same process-local admission gate as model replies, synthetic generation checks and active-artifact preflight. It creates and closes only a small native session; a busy gate prevents native allocation. The diagnostic distinguishes contention, unavailable JNI and other failure using fixed categories and records no prompt, credentials or model path. Successful session creation is not evidence of model inference or external connectivity.
