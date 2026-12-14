@@ -13,3 +13,9 @@ These are static metadata, not proof of a running model or a connected device. T
 A future local inference backend needs a verified model artifact, a pinned compatible native dependency, actual model load and a bounded generation test on Android. Distinguish model preference, verified installation, registry selection, model load and measured inference. The public catalog must not bypass the verified installation coordinator. No model or credential is transferred through this contract.
 
 Keep MCP input validation independent of LLM output. Do not send sensitive device or document data to a model or another connector based on this metadata. ChatGPT/AutoPilot/Dot live connectivity remains unverified.
+
+## Installed artifact preflight
+
+The Android catalog now provides a user-initiated read-only check for installed models when an authenticated catalog and installation coordinator are available. The coordinator reuses its existing activation validation: current catalog trust, installed identity and task, managed artifact path, recorded digest and full artifact size/SHA-256, and current device requirements. This preflight does not set the registry active flag, start a model, or invoke inference.
+
+The result is a local observation at the time of the check. It cannot replace a fresh check when loading a model, an actual backend initialization, or a generation test. No new fields have been added to the static MCP agentProfile object. AutoPilot must not interpret a successful preflight as evidence of live inference or a remote connection.
