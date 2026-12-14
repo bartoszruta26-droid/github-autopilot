@@ -35,3 +35,7 @@ Odczyt wykazał 17 otwartych PR; 15 poprzednich head/base pozostało identycznyc
 - Zachować odrębne prace #413 i #414; #414 obejmuje także workflow oraz porównanie lokalnych pakietów. Nie zastępować całego drzewa.
 
 Odbiór AP-140 nadal częściowy: nie zinwentaryzowano wszystkich gałęzi, nie uzgodniono nowych PR ani wszystkich dowodów historycznych. Przed każdym scaleniem odświeżyć base/head, CI i porównać dokładne drzewa. Brak automatycznego zamykania PR, żadnej deklaracji ukończenia 0.43.10.
+
+## Rozszerzenie inwentarza gałęzi
+
+[Wykaz JSON](CLOSE_043_BRANCH_INVENTORY_20261214.json) zawiera 489 odczytanych gałęzi z pełnymi SHA oraz 20 otwartych PR. Strony: 100, 100, 100, 100, 89, 0. Nie stwierdzono powtarzających się nazw gałęzi; main nie zmienił się pomiędzy obserwacjami. Lista jest nieatomowa i nie zastępuje indywidualnej klasyfikacji historii, różnic i CI. AP-140 pozostaje PARTIAL.
