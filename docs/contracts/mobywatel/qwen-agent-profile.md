@@ -75,3 +75,7 @@ Android AI settings distinguish a missing authenticated installation catalog fro
 ## JNI diagnostic admission
 
 The settings JNI session check now uses the same process-local admission gate as model replies, synthetic generation checks and active-artifact preflight. It creates and closes only a small native session; a busy gate prevents native allocation. The diagnostic distinguishes contention, unavailable JNI and other failure using fixed categories and records no prompt, credentials or model path. Successful session creation is not evidence of model inference or external connectivity.
+
+## Correlated local diagnostics
+
+The JNI session check and active artifact preflight record a VERBOSE start and one DEBUG success or cancellation, or ERROR failure, correlated by a local operation identifier and monotonic elapsed milliseconds. DEBUG and ERROR enter the existing notification buffer subject to configured levels. The standalone Python static profile validator now provides the same fixed reason vocabulary as its capability validator; neither includes input text in its result. These are local observations or static metadata validations, not live transport receipts.
