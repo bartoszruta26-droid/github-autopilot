@@ -89,3 +89,7 @@ The Android local reply path validates UTF-16 before inference, rejecting NUL an
 Android PR #885 persists the optional boolean endedByLimit on the assistant message only, within the existing encrypted version-1 conversation history. Older messages remain readable without inventing a completion reason. A LENGTH marker is a local warning, not proof of semantic completeness or any remote capability. The local profile schema remains unchanged.
 
 The static Python decoder counts UTF-8 bytes, rejects a BOM and non-JSON whitespace, and compares decoded keys, including escaped spellings, before detecting duplicates. Valid escaped Unicode keys preserve compatibility; a valid but unexpected shape remains UNVERIFIED. These checks do not attest a running model or grant access to conversation history. Physical-device generation and authenticated catalog provisioning remain separate release gates.
+
+## Release verification
+
+Use the [Qwen Android release checklist](qwen-release-checklist.md) to record independent catalog, device, conversation and packaging evidence. Static compatibility and desktop BWE remain distinct from physical Android Qwen inference.
