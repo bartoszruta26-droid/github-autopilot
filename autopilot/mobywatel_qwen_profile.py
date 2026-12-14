@@ -15,12 +15,17 @@ def _unique_pairs(pairs):
     return result
 
 
+def _reject_nonfinite(_value: str):
+    raise ValueError("nonfinite JSON value")
+
+
 def classify_profile(raw: bytes) -> str:
     """Return a static compatibility classification, never a live readiness claim."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         return "UNVERIFIED"
     try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
+                          parse_constant=_reject_nonfinite)
     except (ValueError, RecursionError):
         return "UNVERIFIED"
     return _classify_profile(data)
@@ -43,7 +48,8 @@ def diagnose_capabilities(raw: bytes) -> tuple[str, str]:
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         return "UNVERIFIED", "INPUT_LIMIT"
     try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
+                          parse_constant=_reject_nonfinite)
     except (ValueError, RecursionError):
         return "UNVERIFIED", "INVALID_JSON"
     if type(data) is not dict or set(data) != {
