@@ -181,3 +181,16 @@ class MobywatelQwenProfileTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "PROFILE_MISMATCH"))
                 self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_SHAPE"))
+
+    def test_numeric_overflow_is_rejected_consistently(self):
+        for value in (b"1e9999", b"-1e9999", b"9.9e999"):
+            raw = b'{"x":' + value + b'}'
+            with self.subTest(value=value):
+                self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "INVALID_JSON"))
+                self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_JSON"))
+
+    def test_finite_numeric_values_remain_shape_mismatches(self):
+        for raw in (b'{"x":1.5}', b'{"x":-1e3}', b'{"x":0.0}'):
+            with self.subTest(raw=raw):
+                self.assertEqual(diagnose_profile(raw), ("UNVERIFIED", "PROFILE_MISMATCH"))
+                self.assertEqual(diagnose_capabilities(raw), ("UNVERIFIED", "INVALID_SHAPE"))

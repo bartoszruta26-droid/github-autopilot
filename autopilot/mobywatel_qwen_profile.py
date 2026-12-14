@@ -1,5 +1,6 @@
 """Validate static Qwen metadata. No transport, model loading or execution."""
 import json
+import math
 
 DEFAULT_MODEL_ID = ("Qwen2.5-Coder-0.5B-Instruct-GGUF/"
                     "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf")
@@ -19,13 +20,20 @@ def _reject_nonfinite(_value: str):
     raise ValueError("nonfinite JSON value")
 
 
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite JSON value")
+    return number
+
+
 def _decode_metadata(raw: bytes) -> tuple[object, str | None]:
     """One strict decoding boundary for both static metadata entry points."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         return None, "INPUT_LIMIT"
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
-                          parse_constant=_reject_nonfinite)
+                          parse_constant=_reject_nonfinite, parse_float=_finite_float)
         # Escaped lone surrogates can survive JSON decoding despite valid input bytes.
         pending = [data]
         while pending:
