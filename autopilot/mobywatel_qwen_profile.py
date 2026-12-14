@@ -19,16 +19,23 @@ def _reject_nonfinite(_value: str):
     raise ValueError("nonfinite JSON value")
 
 
-def classify_profile(raw: bytes) -> str:
-    """Return a static compatibility classification, never a live readiness claim."""
+def diagnose_profile(raw: bytes) -> tuple[str, str]:
+    """Return a static profile classification and a fixed diagnostic reason."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
-        return "UNVERIFIED"
+        return "UNVERIFIED", "INPUT_LIMIT"
     try:
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
                           parse_constant=_reject_nonfinite)
     except (ValueError, RecursionError):
-        return "UNVERIFIED"
-    return _classify_profile(data)
+        return "UNVERIFIED", "INVALID_JSON"
+    classification = _classify_profile(data)
+    return classification, ("STATIC_ONLY" if classification == "STATIC_SKELETON_COMPATIBLE"
+                            else "PROFILE_MISMATCH")
+
+
+def classify_profile(raw: bytes) -> str:
+    """Return a static compatibility classification, never a live readiness claim."""
+    return diagnose_profile(raw)[0]
 
 
 def _classify_profile(data: object) -> str:
