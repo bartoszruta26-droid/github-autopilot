@@ -172,3 +172,29 @@ class ContextAncestorTests(unittest.TestCase):
                 report=self.plan([ancestor,row("src/a.py",required=True)])
                 self.assertTrue(report["ready"])
                 self.assertEqual([x["path"] for x in report["selected"]],["src/a.py"])
+
+    def test_large_interleaved_context_retains_required_first_and_exact_budget(self):
+        rows = [row(f"src/{i:04d}.py", size=i % 7, priority=i % 101,
+                    required=i % 5 == 0) for i in range(1000)]
+        required = sorted((x for x in rows if x["required"]),
+                          key=lambda x: (-x["priority"], x["size"], x["path"]))
+        optional = sorted((x for x in rows if not x["required"]),
+                          key=lambda x: (-x["priority"], x["size"], x["path"]))
+        required_bytes = sum(x["size"] for x in required)
+        for budget in (required_bytes - 1, required_bytes, required_bytes + 100):
+            with self.subTest(budget=budget):
+                result = select_context("owner/repo", SHA, rows, budget_bytes=budget)
+                if budget < required_bytes:
+                    self.assertFalse(result["ready"])
+                    self.assertEqual(result["selected"], [])
+                    continue
+                chosen, used = [], 0
+                for item in required + optional:
+                    if used + item["size"] <= budget:
+                        chosen.append(item["path"])
+                        used += item["size"]
+                self.assertEqual([x["path"] for x in result["selected"]], chosen)
+                self.assertEqual(result["usedBytes"], used)
+                self.assertTrue(result["ready"])
+                self.assertEqual(result, select_context(
+                    "owner/repo", SHA, rows[::-1], budget_bytes=budget))

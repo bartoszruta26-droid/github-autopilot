@@ -79,6 +79,8 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
     if state in PENDING:
         return finish("WAITING", "RUN_PENDING") if outcome is None else finish("INCOMPLETE", "INCONSISTENT_RUN")
     by_name = {}
+    required_names = set(required_jobs)
+    inconsistent_jobs = False
     seen = set()
     for job in jobs:
         js, jc = _status(job)
@@ -96,20 +98,22 @@ def diagnose_ci(expected_head, run, jobs, *, required_jobs, jobs_complete=True,
                 return finish("INCOMPLETE", "JOB_LIST_INCOMPLETE")
             raise ValueError("Invalid job identity")
         seen.add(jid)
-        by_name.setdefault(name, []).append((jid, js, jc))
+        # Validate every observed job, but retain rows only for required names.
+        inconsistent_jobs = inconsistent_jobs or js != "completed" or jc is None
+        if name in required_names:
+            by_name.setdefault(name, []).append((jid, js, jc))
     if outcome in {"cancelled", "timed_out", "stale"}:
         return finish("INTERRUPTED", "RUN_INTERRUPTED")
     if not jobs_complete:
         return finish("INCOMPLETE", "JOB_LIST_INCOMPLETE")
-    if any(js != "completed" or jc is None
-           for rows in by_name.values() for _, js, jc in rows):
+    if inconsistent_jobs:
         return finish("INCOMPLETE", "INCONSISTENT_JOB_OBSERVATIONS")
     if outcome == "success" and failure_cause is not None:
         return finish("INCOMPLETE", "INCONSISTENT_FAILURE_CAUSE")
     # A completed startup_failure may never create jobs. A complete empty
     # inventory proves no jobs started, not the underlying cause. Do not
     # misclassify it as a code failure or infer infrastructure without evidence.
-    if outcome == "startup_failure" and not by_name:
+    if outcome == "startup_failure" and not seen:
         if failure_cause == "INFRASTRUCTURE":
             return finish("INFRA_FAILURE", "OBSERVED_STARTUP_INFRASTRUCTURE_FAILURE")
         return finish("UNKNOWN_FAILURE", "STARTUP_FAILED_BEFORE_JOBS")

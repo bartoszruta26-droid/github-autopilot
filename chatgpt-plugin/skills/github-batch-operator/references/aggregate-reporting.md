@@ -10,3 +10,18 @@
 
 ## Kontrakt lokalny
 `autopilot.run_reporting.summarize_runs(records, authorized, observation)` wymaga danych z zaufanego rejestru i oddzielnej klasy obserwacji. Waliduje tożsamość checkpointów, historię, rewizję, zachowanie terminu, potwierdzony HEAD, różnicę DONE, unikalność przebiegu i logicznych celów. Liczniki mają total, observedRuns i totalRuns. `mobile_summary` zwraca trzy linie na podstawie tych samych bramek. Helper nie pobiera dowodów, nie mierzy czasu, nie wysyła raportu ani nie uruchamia hosta. Autoryzacja, autentyczność i aktualność danych pozostają po stronie rzeczywistego wykonawcy. Wyniki nie zastępują dotychczasowego szczegółowego raportu wydawniczego.
+
+## Jak czytać czas w raporcie
+
+Dla klasy obserwacji `SYNTHETIC` przyjmij cztery przykładowe przedziały (sekundy od początku): 0–60, 20–50, 35–45 i 80–90.
+
+| Pole | Przykład | Znaczenie |
+|---|---:|---|
+| `summedRunSeconds.total` | 110 s | Suma czterech czasów przebiegu; nakładanie zwiększa tę sumę. |
+| `observedIntervals.windowSeconds` | 90 s | Od najwcześniejszego startu do końca ostatniego przebiegu, łącznie z lukami. |
+| `observedIntervals.coveredSeconds` | 70 s | Czas objęty przez co najmniej jeden przebieg; nie liczy ponownie nakładających się odcinków. |
+| `observedIntervals.overlappingSeconds` | 30 s | Czas objęty przez co najmniej dwa przebiegi; odcinek 35–45 s liczy się raz mimo trzech przebiegów. |
+
+W przykładzie nieobserwowany odcinek między przebiegami to 20 s. To nie jest dowód, że host był bezczynny.
+Jeśli tylko 3 z 4 przebiegów mają kompletne zegary, raportuj „pełne znaczniki 3/4; czas zbiorczy i nakładanie nieustalone”. Nie podstawiaj zera i nie wyliczaj przepustowości z niepełnej sumy.
+Jeżeli wszystkie odczyty są kompletne, wartość 0 s nakładania jest wynikiem, nie brakiem danych. Żaden z tych wskaźników sam nie dowodzi równoległej pracy wykonawców, oszczędności limitu ani przyspieszenia hosta.

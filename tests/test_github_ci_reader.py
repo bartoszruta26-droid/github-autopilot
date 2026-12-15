@@ -77,3 +77,33 @@ class ReaderTests(unittest.TestCase):
         self.reader.get_json=excessive
         with self.assertRaises(ValueError):
             self.reader.observe(REPO,REF,SHA,10)
+
+    def test_stable_job_snapshot_is_discarded_if_the_latest_run_changes(self):
+        for final_inventory in ("newer", "missing"):
+            with self.subTest(final_inventory=final_inventory):
+                run_lists, run_details, job_lists = [], [], []
+                original = self.get
+
+                def transport(url, timeout):
+                    path = urlsplit(url).path
+                    if path.endswith("/workflows/11/runs"):
+                        run_lists.append(path)
+                        if len(run_lists) == 2:
+                            if final_inventory == "missing":
+                                return {"total_count": 0, "workflow_runs": []}
+                            newer = dict(self.run, id=124, run_number=8,
+                                         status="queued", conclusion=None)
+                            return {"total_count": 2, "workflow_runs": [self.run, newer]}
+                    if path.endswith("/runs/123"):
+                        run_details.append(path)
+                    if path.endswith("/attempts/2/jobs"):
+                        job_lists.append(path)
+                    return original(url, timeout)
+
+                self.reader.get_json = transport
+                obs = self.reader.observe(REPO, REF, SHA, 10)
+                self.assertEqual(obs, {})
+                result = diagnose_required_workflows(SHA, requirements={11: ["unit"]},
+                                                     observations=obs)
+                self.assertFalse(result["allRequiredPassed"])
+                self.assertEqual((len(run_lists), len(run_details), len(job_lists)), (2, 2, 1))
