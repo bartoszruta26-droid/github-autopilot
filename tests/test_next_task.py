@@ -22,6 +22,23 @@ class NextTaskTests(unittest.TestCase):
     def test_direct_unblocks_break_priority_tie(self):
         self.assertEqual(self.pick([task("a"),task("b"),task("c",deps=["b"])])["taskId"],"b")
 
+    def test_only_immediately_eligible_dependents_break_priority_tie(self):
+        # Both candidates are ready; only b would unlock an executable task.
+        # Neither spent attempts nor an unverified external prerequisite may
+        # make a look more valuable. A task needing both is not ready after one.
+        rows = [
+            task("a", impact=100),
+            task("b", impact=1),
+            task("done", state="DONE"),
+            task("retry-spent", deps=["a"], attempts=3),
+            task("external-pending", deps=["a"], externalDependsOn=["x/y#z"]),
+            task("two-prerequisites", deps=["a", "b"]),
+            task("ready-after-b", deps=["done", "b"]),
+        ]
+        for order in (rows, list(reversed(rows)), rows[3:] + rows[:3]):
+            with self.subTest(order=[row["id"] for row in order]):
+                self.assertEqual(self.pick(order), {"action": "EXECUTE", "taskId": "b"})
+
     def test_impact_then_effort_then_id_stable(self):
         rows=[task("z",impact=90,effort=2),task("a",impact=90,effort=2),
               task("b",impact=90,effort=3),task("c",impact=20)]
