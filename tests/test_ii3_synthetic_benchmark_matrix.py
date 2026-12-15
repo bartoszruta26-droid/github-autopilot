@@ -32,7 +32,7 @@ class SyntheticBenchmarkStability(unittest.TestCase):
         for i, seconds in enumerate((4, 8, 2, 6, 10, 5, 3, 7)):
             data[i]["seconds"] = seconds
         stat = analyze_benchmark(data)["metrics"]["seconds"]
-        self.assertEqual((stat["medianA"], stat["medianB"]), (3.5, 6))
+        self.assertEqual((stat["medianA"], stat["medianB"]), (3.5, 6.5))
         self.assertEqual((stat["p95A"], stat["p95B"]), (10, 8))
 
     def test_missing_value_reduces_only_its_metric_coverage(self):
