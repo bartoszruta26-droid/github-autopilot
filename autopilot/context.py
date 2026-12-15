@@ -1,4 +1,5 @@
 """Deterministic metadata-only context selection; no host context mutation."""
+from itertools import chain
 from autopilot.bootstrap import immutable_read_key
 from autopilot.repo_map import _excluded, _in_scope
 
@@ -29,6 +30,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
     seen, required, optional, omitted = set(), [], [], []
     current_paths, non_tree_paths = set(), set()
     blocked = False
+    required_bytes = 0
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("Invalid context entry")
@@ -70,7 +72,11 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
             continue
         clean = {"path": path, "blobSha": entry["blobSha"], "size": size,
                  "priority": priority, "required": must}
-        (required if must else optional).append(clean)
+        if must:
+            required.append(clean)
+            required_bytes += size
+        else:
+            optional.append(clean)
     # Only current, same-repository metadata can contradict the tree.
     for path in current_paths:
         parent = path.rpartition("/")[0]
@@ -81,7 +87,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
     for path in expected - seen:
         blocked = True
         omitted.append({"path": path, "reason": "MISSING_REQUIRED", "required": True})
-    over_budget = sum(x["size"] for x in required) > budget_bytes
+    over_budget = required_bytes > budget_bytes
     blocked = blocked or over_budget
     selected, used = [], 0
     if blocked:
@@ -94,7 +100,7 @@ def select_context(repository, head, entries, *, budget_bytes, scope=(),
         rank = lambda x: (-x["priority"], x["size"], x["path"])
         required.sort(key=rank)
         optional.sort(key=rank)
-        for x in required + optional:
+        for x in chain(required, optional):
             if used + x["size"] <= budget_bytes:
                 selected.append(x)
                 used += x["size"]
