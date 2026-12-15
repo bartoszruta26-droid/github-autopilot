@@ -95,13 +95,13 @@ def _observed_intervals(events, observed, total):
     previous = ordered[0]
     active = 0
     covered = overlap = timedelta()
-    for instant in ordered:
+    for instant in ordered[1:]:
         duration = instant - previous
         if active > 0:
             covered += duration
         if active > 1:
             overlap += duration
-        active += events[instant]
+        active += events[previous]
         previous = instant
     result.update(windowSeconds=(ordered[-1] - ordered[0]).total_seconds(),
                   coveredSeconds=covered.total_seconds(),
