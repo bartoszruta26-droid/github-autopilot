@@ -25,6 +25,22 @@ Run from the repository root:
 
 Optional: --logo-png path/to/verified-logo.png. This is a deliberately incomplete draft ZIP, never a submission-ready package. The script does not mutate private source, submit, or claim to verify URLs. Inspect the package and resolve every blocker before portal upload. The publisher must review legal terms independently.
 
+## Porównanie lokalnych źródeł prywatnej wtyczki
+
+Jeżeli poprzedni i bieżący pakiet pokazują tę samą wersję, porównaj zawartość, nie sam numer. Z katalogu głównego repozytorium uruchom porównanie dwóch zaufanych, lokalnych katalogów. Polecenie nie przyjmuje plików ZIP ani URL-i:
+
+    python -m publication.compare_local_sources chatgpt-plugin /ścieżka/do/lokalnego-eksportu
+
+Pierwszy katalog to oczekiwane źródło ze sprawdzonego commitu, drugi to katalog faktycznie wyeksportowany. Raport JSON rozróżnia pliki nowe (`added`), brakujące (`missing`) i o zmienionej treści (`changed`).
+
+| Kod wyjścia | Co oznacza |
+| --- | --- |
+| 0 | Porównane pliki mają identyczną zawartość. |
+| 1 | Katalogi są poprawne, ale ich zawartość się różni. |
+| 2 | Brak katalogu, niepoprawne źródło lub różne nazwy wtyczki; nie potwierdzono porównania. |
+
+Raport `LOCAL_SOURCE_TREES_ONLY` nie odczytuje aktywnej instalacji w ChatGPT, nie zmienia wtyczki i nie potwierdza publikacji ani działania w innym czacie. Jeżeli nie masz eksportu konkretnej wersji, pozostaw zgodność instalacji jako niezweryfikowaną.
+
 ## Private package integrity — 0.39.4
 `prepare_private.py` rejects duplicate manifest keys, non-finite JSON constants, nested hidden files and output symlinks. It builds and verifies a temporary ZIP in the destination directory before atomic replacement; a failed build or readback leaves the previous package intact. This is local file integrity, not a publication receipt or a cross-process lock.
 
