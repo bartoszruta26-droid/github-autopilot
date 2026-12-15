@@ -7,10 +7,12 @@ instances or GitHub clients.
 """
 from bisect import bisect_right
 from contextlib import contextmanager
+from itertools import groupby
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import stat
 import time
@@ -40,16 +42,19 @@ def _worker(worker_id):
     return _digest("worker-v1", worker_id)
 
 
+_HEX = re.compile(r"[0-9a-f]+")
+
+
 def _key(value):
     if (not isinstance(value, str) or len(value) != 64
-            or any(ch not in "0123456789abcdef" for ch in value)):
+            or not _HEX.fullmatch(value)):
         raise ValueError("Expected opaque coordinator key")
     return value
 
 
 def _sha(value):
     if (not isinstance(value, str) or len(value) != 40
-            or any(ch not in "0123456789abcdef" for ch in value)):
+            or not _HEX.fullmatch(value)):
         raise ValueError("Expected full observed Git SHA")
     return value
 
@@ -449,27 +454,41 @@ class LocalCoordinator:
             return {**self._view(row), "lease": self._lease(db, row["key"])}
 
     @staticmethod
-    def _dependency_verified(db, row):
-        if row["state"] != "DONE" or not LocalCoordinator._history_status(db, row)["consistent"]:
-            return False
-        result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
-                            (row["key"],)).fetchone()
-        if result is None or result["evidence"] is None or result["verifier"] is None:
-            return False
-        try:
-            _sha(result["result_head"])
-            _key(result["evidence"])
-        except ValueError:
-            return False
-        owner = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
-                           (row["owner"],)).fetchone()
-        verifier = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
-                              (result["verifier"],)).fetchone()
-        scope = (row["repository"],row["branch"])
-        return bool(result["result_head"] != row["head"] and owner is not None
-                    and verifier is not None and (owner["repository"],owner["branch"]) == scope
-                    and (verifier["repository"],verifier["branch"]) == scope
-                    and owner["worker"] != verifier["worker"])
+    def _verified_keys(db, scope, keys):
+        """Verify scoped receipts in bounded batches in the current snapshot."""
+        verified = set()
+        keys = list(dict.fromkeys(keys))
+        for start in range(0, len(keys), 128):
+            batch = keys[start:start+128]
+            marks = ",".join("?" for _ in batch)
+            receipts = db.execute(
+                "SELECT t.key,t.revision,t.head,t.state,t.attempts,r.result_head,r.evidence,"
+                "o.worker AS producer,v.worker AS reviewer FROM tasks t "
+                "JOIN task_results r ON r.task=t.key "
+                "JOIN sessions o ON o.key=t.owner AND o.repository=t.repository AND o.branch=t.branch "
+                "JOIN sessions v ON v.key=r.verifier AND v.repository=t.repository AND v.branch=t.branch "
+                "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
+                "AND o.worker<>v.worker AND r.result_head<>t.head "
+                f"AND t.key IN ({marks})", (*scope, *batch))
+            valid = {}
+            for task in receipts:
+                try:
+                    _sha(task["result_head"])
+                    for name in ("producer", "reviewer", "evidence"):
+                        _key(task[name])
+                except ValueError:
+                    continue
+                valid[task["key"]] = task
+            if not valid:
+                continue
+            marks = ",".join("?" for _ in valid)
+            events = db.execute(
+                f"SELECT * FROM task_events WHERE task IN ({marks}) ORDER BY task,seq",
+                tuple(valid))
+            for key, history in groupby(events, key=lambda event: event["task"]):
+                if LocalCoordinator._audit_rows(valid[key], list(history))["consistent"]:
+                    verified.add(key)
+        return verified
 
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
               observed_head, authorized, lease_seconds=300, window_key=None,
@@ -485,9 +504,10 @@ class LocalCoordinator:
             if (row["revision"] != expected_revision or row["state"] != "READY"
                     or row["head"] != observed_head or row["attempts"] >= 3):
                 raise CoordinatorConflict("Task revision, state, HEAD or attempt limit changed")
-            for dep in json.loads(row["dependencies"]):
-                if not self._dependency_verified(db, self._task(db, dep, session)):
-                    raise CoordinatorConflict("Dependency not verified")
+            deps = json.loads(row["dependencies"])
+            scope = (row["repository"], row["branch"])
+            if deps and len(self._verified_keys(db, scope, deps)) != len(deps):
+                raise CoordinatorConflict("Dependency not verified")
             occupied = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
                 "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
                 (row["repository"], row["branch"])).fetchone()
@@ -848,22 +868,18 @@ class LocalCoordinator:
             occupied = next((row["key"] for row in rows
                              if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
             edges = {}
-            verified = {}
-            for row in rows:
-                if row["state"] != "READY":
-                    continue
-                deps = json.loads(row["dependencies"])
-                if any(dep not in by_key for dep in deps):
-                    raise CoordinatorConflict("Missing dependency in stored graph")
-                waits = set()
-                for dep in deps:
-                    if dep not in verified:
-                        verified[dep] = self._dependency_verified(db, by_key[dep])
-                    if not verified[dep]:
-                        waits.add(dep)
+            ready = {row["key"]: json.loads(row["dependencies"]) for row in rows
+                     if row["state"] == "READY"}
+            needed = {dep for deps in ready.values() for dep in deps}
+            if not needed <= by_key.keys():
+                raise CoordinatorConflict("Missing dependency in stored graph")
+            scope = (session["repository"], session["branch"])
+            verified = self._verified_keys(db, scope, needed) if needed else set()
+            for key, deps in ready.items():
+                waits = set(deps) - verified
                 if occupied is not None:
                     waits.add(occupied)
-                edges[row["key"]] = sorted(waits)
+                edges[key] = sorted(waits)
             return {"edges": edges, "occupiedBy": occupied,
                     "cycles": _wait_cycles(edges)}
 
@@ -912,6 +928,10 @@ class LocalCoordinator:
     def _history_status(db, task):
         rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
                           (task["key"],)).fetchall()
+        return LocalCoordinator._audit_rows(task, rows)
+
+    @staticmethod
+    def _audit_rows(task, rows):
         reasons = []
         if not rows:
             reasons.append("MISSING_HISTORY")
@@ -1019,27 +1039,25 @@ class LocalCoordinator:
                 remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
                 remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
                 reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
-            # The transaction prevents concurrent evidence changes. Memoize only
-            # within this planner observation; claim still verifies afresh.
-            verified_dependencies = {}
-
-            def dependency_verified(key):
-                if key not in verified_dependencies:
-                    verified_dependencies[key] = (key in by_key and
-                        self._dependency_verified(db, by_key[key]))
-                return verified_dependencies[key]
+            ready = {row["key"]: json.loads(row["dependencies"]) for row in rows
+                     if row["state"] == "READY"}
+            complete = bool(rows) and all(row["state"] == "DONE" for row in rows)
+            needed = by_key.keys() if complete else {
+                dep for key, deps in ready.items() if by_key[key]["head"] == observed_head
+                for dep in deps if dep in by_key and by_key[dep]["state"] == "DONE"}
+            verified = self._verified_keys(db, scope, needed)
 
             excluded, candidates = {}, []
             for row in rows:
                 if row["state"] != "READY":
                     continue
                 key = row["key"]
-                deps = json.loads(row["dependencies"])
+                deps = ready[key]
                 if row["attempts"] >= 3:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:
                     excluded[key] = "HEAD_CHANGED"
-                elif any(not dependency_verified(dep) for dep in deps):
+                elif any(dep not in verified for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
                 elif remaining_starts == 0:
                     excluded[key] = "START_LIMIT"
@@ -1074,7 +1092,7 @@ class LocalCoordinator:
                 return min(100, base+waited//aging_every_starts)
             chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
-                return {"action": "COMPLETE" if rows and all(dependency_verified(r["key"]) for r in rows)
+                return {"action": "COMPLETE" if complete and len(verified) == len(rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
             if not self._history_status(db, chosen)["consistent"]:
                 excluded[chosen["key"]] = "INCONSISTENT_CHECKPOINT"
@@ -1105,9 +1123,9 @@ class LocalCoordinator:
                                 "WHERE t.repository=? AND t.branch=?", scope).fetchone()[0]
             # A DONE label and nonnull fields are not proof of a valid
             # independent receipt. Use the same predicate as admission.
-            verified = sum(self._dependency_verified(db, row) for row in
-                           db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? "
-                                      "AND state='DONE'", scope).fetchall())
+            done = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
+                              "AND state='DONE'", scope)
+            verified = len(self._verified_keys(db, scope, (item[0] for item in done)))
             window = self._active_admission(db, session)
             budget = None
             if window is not None:

@@ -1381,7 +1381,7 @@ class ScopedThroughputTests(unittest.TestCase):
         self.submit(self.key)
         self.verify(self.key)
         self.task_record(task_id="next", operation_key="next")
-        with patch.object(self.store, "_dependency_verified", wraps=self.store._dependency_verified) as check:
+        with patch.object(self.store, "_verified_keys", wraps=self.store._verified_keys) as check:
             self.store.wait_graph(self.session, **self.auth)
             check.assert_not_called()
 
@@ -1392,3 +1392,108 @@ class ScopedThroughputTests(unittest.TestCase):
         self.task_record(task_id="next", operation_key="next")
         data = self.store.dashboard(self.session, **self.auth)
         self.assertEqual((data["reservedAttempts"], data["states"]["READY"]), (2, 1))
+
+
+class BatchReceiptTests(unittest.TestCase):
+    change = CheckpointGateTests.change
+
+    @staticmethod
+    def populate(store, n):
+        auth = dict(worker_id="worker-a", authorized=True)
+        check = dict(worker_id="worker-b", authorized=True)
+        scope = dict(repository="owner/repo", branch="dev")
+        session = store.register_session(session_id="first", **scope, **auth)
+        verifier = store.register_session(session_id="second", **scope, **check)
+        keys = []
+        for i in range(1, n+1):
+            head = f"{i:040x}"
+            result = f"{i+1:040x}"
+            key = store.register_task(session, task_id=f"task-{i}", operation_key=f"op-{i}",
+                                      head=head, **auth)["taskKey"]
+            store.claim(session, key, observed_head=head, expected_revision=0, **auth)
+            store.submit_result(session, key, generation=i, expected_revision=1, result_head=result, **auth)
+            store.verify_result(verifier, key, expected_revision=2, observed_commit=result,
+                observed_head=result, content_match=True, diff_in_scope=True, ci_head=result,
+                ci_status="success", executor_stopped=True, evidence_id=f"proof-{i}",
+                authenticated=True, **check)
+            keys.append(key)
+        return session, keys, auth
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.session, self.keys, self.auth = self.populate(self.store, 2)
+
+    def plan(self):
+        return self.store.plan_next(self.session, observed_head="a"*40, **self.auth)
+
+    def child(self):
+        return self.store.register_task(self.session, task_id="child", operation_key="child",
+            dependencies=self.keys, head="a"*40, **self.auth)["taskKey"]
+
+    def test_batch_boundary_and_query_count(self):
+        from unittest.mock import patch
+        from contextlib import contextmanager
+        self.path = self.path.with_name("many.sqlite")
+        self.store = LocalCoordinator(self.path)
+        self.session, self.keys, self.auth = self.populate(self.store, 130)
+        statements = []
+        transaction = self.store._transaction
+
+        @contextmanager
+        def observed(**kwargs):
+            with transaction(**kwargs) as db:
+                db.set_trace_callback(statements.append)
+                yield db
+
+        with patch.object(self.store, "_transaction", observed):
+            self.assertEqual(self.plan()["action"], "COMPLETE")
+        self.assertEqual(sum("JOIN task_results" in sql for sql in statements), 2)
+        self.assertEqual(sum("FROM task_events WHERE" in sql for sql in statements), 2)
+        self.change("DELETE FROM task_events WHERE task=(SELECT key FROM tasks ORDER BY rowid DESC LIMIT 1)")
+        self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_dashboard_omits_only_missing_receipt(self):
+        self.change("DELETE FROM task_results WHERE task=(SELECT key FROM tasks ORDER BY rowid LIMIT 1)")
+        self.assertEqual(self.store.dashboard(self.session, **self.auth)["verifiedResults"], 1)
+
+    def test_graph_omits_only_verified_edges(self):
+        child = self.child()
+        self.change("UPDATE task_results SET evidence='short' WHERE result_head=printf('%040x',2)")
+        graph = self.store.wait_graph(self.session, **self.auth)
+        self.assertEqual(graph["edges"][child], [self.keys[0]])
+
+    def test_claim_rechecks_after_plan(self):
+        child = self.child()
+        self.assertEqual(self.plan()["action"], "CLAIM_CANDIDATE")
+        self.change("UPDATE task_results SET verifier=(SELECT owner FROM tasks LIMIT 1)")
+        with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
+            self.store.claim(self.session, child, expected_revision=0, observed_head="a"*40, **self.auth)
+
+    def test_valid_dependency_fan_in(self):
+        child = self.child()
+        self.assertEqual(self.store.claim(self.session, child, expected_revision=0,
+            observed_head="a"*40, **self.auth)["state"], "CLAIMED")
+
+    def test_corrupt_worker_hash_blocks_completion(self):
+        self.change("UPDATE sessions SET worker='bad' WHERE key=(SELECT verifier FROM task_results LIMIT 1)")
+        self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_wrong_reviewer_branch_blocks_dependency(self):
+        child = self.child()
+        self.change("UPDATE sessions SET branch='other' WHERE key=(SELECT verifier FROM task_results LIMIT 1)")
+        self.assertEqual(self.plan()["excluded"][child], "DEPENDENCY_UNVERIFIED")
+
+    def test_invalid_result_head_cannot_complete(self):
+        self.change("UPDATE task_results SET result_head=upper(printf('%040x', 255))")
+        self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_unchanged_result_not_counted(self):
+        self.change("UPDATE task_results SET result_head=(SELECT head FROM tasks WHERE key=task_results.task)")
+        self.assertEqual(self.store.dashboard(self.session, **self.auth)["verifiedResults"], 0)
+
+    def test_hex_validation_requires_full_ascii_identity(self):
+        from autopilot.local_coordinator import _key, _sha
+        for validator, size in ((_key, 64), (_sha, 40)):
+            for suffix in ("\n", "Ａ", "F", " ", "０"):
+                with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                    validator("a"*(size-1)+suffix)
