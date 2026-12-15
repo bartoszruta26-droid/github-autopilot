@@ -39,5 +39,43 @@ class PrivateManifestTypeParityTests(unittest.TestCase):
             _manifest_pair(manifests(a, b))
 
 
+    def test_both_builders_preserve_previous_archive_on_type_mismatch(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from publication.prepare_private import prepare_private
+        from publication.prepare_public import prepare_public
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            (source / ".codex-plugin").mkdir(parents=True)
+            (source / "skills/example").mkdir(parents=True)
+            (source / "skills/example/SKILL.md").write_text("Example\n", encoding="utf-8")
+            for name, data in manifests(
+                {"capabilities": [{"enabled": True}]},
+                {"capabilities": [{"enabled": 1}]},
+            ).items():
+                (source / name).write_bytes(data)
+            before = {p.relative_to(source): p.read_bytes()
+                      for p in source.rglob("*") if p.is_file()}
+            for kind in ("private", "public"):
+                with self.subTest(kind=kind):
+                    output = root / (kind + ".zip")
+                    output.write_bytes(b"previous archive")
+                    with self.assertRaisesRegex(ValueError, "mismatched manifest identity"):
+                        if kind == "private":
+                            prepare_private(source, output)
+                        else:
+                            with patch("publication.prepare_public.PLUGIN", source):
+                                prepare_public(output)
+                    self.assertEqual(output.read_bytes(), b"previous archive")
+                    self.assertEqual({p.relative_to(source): p.read_bytes()
+                                      for p in source.rglob("*") if p.is_file()}, before)
+                    self.assertEqual(set(root.iterdir()),
+                                     {source, root / "private.zip"} if kind == "private"
+                                     else {source, root / "private.zip", root / "public.zip"})
+
+
 if __name__ == "__main__":
     unittest.main()
