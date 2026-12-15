@@ -60,6 +60,7 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
         # Caller-supplied result checks are outside the measured operation.
         check(result)
     rank = (95 * len(wall_values) + 99) // 100 - 1
+    rank99 = (99 * len(wall_values) + 99) // 100 - 1
     sorted_wall = sorted(wall_values)
     sorted_cpu = sorted(cpu_values)
     wall_median = median(wall_values)
@@ -75,6 +76,8 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
         "medianCpuNs": cpu_median,
         "p95WallNs": sorted_wall[rank],
         "p95CpuNs": sorted_cpu[rank],
+        "p99WallNs": sorted_wall[rank99],
+        "p99CpuNs": sorted_cpu[rank99],
         "medianAbsoluteDeviationWallNs": median(abs(x - wall_median) for x in wall_values),
         "medianAbsoluteDeviationCpuNs": median(abs(x - cpu_median) for x in cpu_values),
         "minWallNs": min_wall,
