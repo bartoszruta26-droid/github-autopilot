@@ -53,7 +53,7 @@ def _portable(path):
     return unicodedata.normalize("NFC", path).casefold()
 
 
-def plan_skill(name, description, body, existing):
+def _scaffold_document(name, description, body, existing):
     """Return a new document mapping only; the caller must authorize and verify writes."""
     if (not isinstance(name, str) or not 1 <= len(name) <= 64
             or not _NAME.fullmatch(name) or name in _RESERVED or name in _IMPLICIT):
@@ -77,14 +77,20 @@ def plan_skill(name, description, body, existing):
         raise ValueError("Skill directory already exists")
     path = prefix + "SKILL.md"
     content = f"---\nname: {name}\ndescription: {description.strip()}\n---\n\n{CHAT_ONLY_POLICY}\n\n{body.strip()}\n"
-    report = audit_skill_library({path: content})
+    return {path: content}
+
+
+def plan_skill(name, description, body, existing):
+    """Plan and audit a standalone skill document."""
+    result = _scaffold_document(name, description, body, existing)
+    report = audit_skill_library(result)
     if report["findings"]:
         raise ValueError("New skill has static audit findings")
-    return {path: content}
+    return result
 
 def plan_skill_package(name, description, body, existing):
     """Plan a complete Chat-only skill package without writing any files."""
-    result = plan_skill(name, description, body, existing)
+    result = _scaffold_document(name, description, body, existing)
     prefix = f"skills/{name}/"
     root = prefix + "SKILL.md"
     result[root] += "\nExecution policy reference: references/chat-only-operation.md.\n"

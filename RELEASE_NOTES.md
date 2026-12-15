@@ -1,3 +1,8 @@
+# GitHub AutoPilot 0.43.3-6.28 — complete scaffold audit
+
+- Validate complete Chat-only skill packages after adding their canonical policy reference and metadata; retain standalone document validation.
+- Regression tests cover canonical and missing references. Native host activation requires separate evidence.
+
 # GitHub AutoPilot 0.43.3-6.19 — naprawa metadanych startowych
 
 - Skrócono opis i polecenia startowe w obu manifestach, zachowując pełny historyczny profil i opis w referencjach.
