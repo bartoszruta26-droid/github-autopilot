@@ -1,0 +1,47 @@
+"""Local synthetic-only timing of deterministic context-selection fixtures."""
+from statistics import median
+from time import perf_counter_ns
+
+from autopilot.context import select_context
+from autopilot.synthetic_context_fixture import synthetic_context_fixture
+
+
+def benchmark_synthetic_context(repository, head, *, count=256, required_count=4,
+                                seed=0, budget_bytes=1_048_576,
+                                warmups=2, repeats=7, clock=perf_counter_ns):
+    """Run bounded fixture selection; results never attest a host or network."""
+    if type(budget_bytes) is not int or not 0 <= budget_bytes <= 1_000_000_000:
+        raise ValueError("Invalid synthetic context budget")
+    if (type(warmups) is not int or not 0 <= warmups <= 16 or
+            type(repeats) is not int or not 1 <= repeats <= 64 or
+            not callable(clock)):
+        raise ValueError("Invalid synthetic context timing controls")
+    fixture = synthetic_context_fixture(repository, head, count=count,
+                                        required_count=required_count, seed=seed)
+    def select():
+        return select_context(fixture["repository"], head, fixture["entries"],
+                              budget_bytes=budget_bytes)
+    for _ in range(warmups):
+        select()
+    baseline, samples = None, []
+    for _ in range(repeats):
+        start = clock()
+        plan = select()
+        stop = clock()
+        if type(start) is not int or type(stop) is not int or start < 0 or stop < start:
+            raise ValueError("Invalid synthetic clock sample")
+        if baseline is None:
+            baseline = plan
+        elif baseline != plan:
+            raise ValueError("Context selection changed between identical fixtures")
+        samples.append(stop - start)
+    return {
+        "observation": "SYNTHETIC", "sourceHead": head,
+        "fixtureCount": count, "seed": seed, "budgetBytes": budget_bytes,
+        "requiredCount": required_count, "warmups": warmups, "repeats": repeats,
+        "ready": baseline["ready"], "selectedCount": len(baseline["selected"]),
+        "omittedCount": len(baseline["omitted"]), "usedBytes": baseline["usedBytes"],
+        "wallSamplesNs": tuple(samples), "medianWallNs": median(samples),
+        "minWallNs": min(samples), "maxWallNs": max(samples),
+        "hostSpeedup": None, "quotaSavings": None, "verifiedGitBlobs": False,
+    }
