@@ -403,6 +403,34 @@ def _finite_json_float(value):
     return parsed
 
 
+def _check_json_values(value, active):
+    """Catch silent type conversions and strings that cannot be saved as UTF-8."""
+    if isinstance(value, str):
+        value.encode("utf-8")
+        return
+    if isinstance(value, tuple):
+        raise ValueError("Checkpoint arrays must be lists")
+    if not isinstance(value, (dict, list)):
+        # json.dump checks unsupported scalars and nonfinite numbers.
+        return
+    identity = id(value)
+    if identity in active:
+        raise ValueError("Circular checkpoint value")
+    active.add(identity)
+    try:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if not isinstance(key, str):
+                    raise ValueError("Checkpoint object keys must be strings")
+                key.encode("utf-8")
+                _check_json_values(child, active)
+        else:
+            for child in value:
+                _check_json_values(child, active)
+    finally:
+        active.remove(identity)
+
+
 def load_checkpoint_file(path):
     """Read a regular, non-symlink snapshot in a trusted local directory."""
     if not hasattr(os, "O_NOFOLLOW"):
@@ -417,6 +445,7 @@ def load_checkpoint_file(path):
                                    parse_float=_finite_json_float)
     finally:
         os.close(fd)
+    _check_json_values(checkpoint, set())
     validate_checkpoint(checkpoint)
     return checkpoint
 
@@ -477,6 +506,7 @@ def save_checkpoint_file(checkpoint, path, expected_revision=None):
 
 
 def _save_checkpoint_locked(checkpoint, path, expected_revision):
+    _check_json_values(checkpoint, set())
     validate_checkpoint(checkpoint)
     if expected_revision is not None and (
         type(expected_revision) is not int or expected_revision < 0
