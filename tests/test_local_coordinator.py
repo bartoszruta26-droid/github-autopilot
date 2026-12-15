@@ -1125,3 +1125,96 @@ class DependencyEvidenceTests(unittest.TestCase):
         self.assertNotIn(key,str(state))
         other = self.register(branch="other")
         self.assertIsNone(self.store.dashboard(other,worker_id="worker-a",authorized=True)["admission"])
+
+class CheckpointGateTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+    replan = ConflictPlanningTests.replan
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.key = self.task_record()["taskKey"]
+        self.auth = dict(worker_id="worker-a", authorized=True)
+
+    def change(self, statement):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(statement)
+
+    def audit(self):
+        return self.store.audit_event_history(self.register(), self.key, **self.auth)
+
+    def test_invalid_head_in_retained_history(self):
+        self.change("UPDATE task_events SET head='short'")
+        self.assertIn("INVALID_EVENT_IDENTITY", self.audit()["reasons"])
+
+    def test_negative_baseline_revision(self):
+        self.change("UPDATE task_events SET kind='BASELINE', revision=-1")
+        self.assertIn("INVALID_EVENT_IDENTITY", self.audit()["reasons"])
+
+    def test_nonnumeric_attempts_do_not_crash_audit(self):
+        self.claim(self.key)
+        self.change("UPDATE task_events SET attempts='bad' WHERE revision=1")
+        self.assertIn("INVALID_ATTEMPT_HISTORY", self.audit()["reasons"])
+
+    def test_exhausted_ready_baseline(self):
+        self.change("UPDATE task_events SET kind='BASELINE', attempts=3, revision=6")
+        self.assertIn("INVALID_ATTEMPT_HISTORY", self.audit()["reasons"])
+
+    def test_missing_origin_after_restart_redirects_plan(self):
+        self.change("DELETE FROM task_events")
+        self.store = LocalCoordinator(self.path)
+        plan = self.store.plan_next(self.register(), observed_head="a"*40, **self.auth)
+        self.assertEqual(plan["action"], "RECONCILE")
+        self.assertEqual(plan["excluded"][self.key], "INCONSISTENT_CHECKPOINT")
+
+    def test_lost_claim_event_rolls_back_charge_and_lease(self):
+        window = self.store.open_admission(self.register(), run_id="run-a",
+            duration_seconds=60, start_limit=1, **self.auth)
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.claim(self.key, window_key=window, estimated_seconds=10)
+        self.assertEqual(self.store.admission(self.register(), **self.auth)["remainingStarts"], 1)
+        self.store = LocalCoordinator(self.path)
+        result = self.claim(self.key, window_key=window, estimated_seconds=10)
+        self.assertEqual(result["lease"]["generation"], 1)
+
+    def test_lost_replan_event_rolls_back_receipt(self):
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.replan(self.key)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.replan(self.key)["revision"], 1)
+
+    def test_lost_recovery_event_preserves_retry_history(self):
+        self.claim(self.key)
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.absence(self.key)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.absence(self.key)["attempts"], 1)
+
+    def test_lost_done_event_preserves_verification(self):
+        self.claim(self.key)
+        self.submit(self.key)
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.verify(self.key)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.verify(self.key)["state"], "DONE")
+
+    def test_interrupted_dependency_does_not_unlock_next_claim(self):
+        self.claim(self.key)
+        self.submit(self.key)
+        self.verify(self.key)
+        self.change("DELETE FROM task_events WHERE revision=1")
+        child = self.task_record(task_id="next", operation_key="next",
+                                 head="b"*40, dependencies=[self.key])
+        with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
+            self.claim(child["taskKey"], observed_head="b"*40)

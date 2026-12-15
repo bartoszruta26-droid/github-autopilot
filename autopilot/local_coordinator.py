@@ -434,7 +434,7 @@ class LocalCoordinator:
 
     @staticmethod
     def _dependency_verified(db, row):
-        if row["state"] != "DONE":
+        if row["state"] != "DONE" or not LocalCoordinator._history_status(db, row)["consistent"]:
             return False
         result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
                             (row["key"],)).fetchone()
@@ -484,7 +484,7 @@ class LocalCoordinator:
             if changed.rowcount != 1:
                 raise CoordinatorConflict("Task revision changed")
             lease = self._issue_lease(db, row, lease_seconds)
-            return {**self._view(self._task(db, task_key, session)), "lease": lease}
+            return {**self._view(self._checked_checkpoint(db, task_key, session)), "lease": lease}
 
     @staticmethod
     def _require_owner(row, session, revision, states):
@@ -578,7 +578,7 @@ class LocalCoordinator:
                        (receipt, session["key"], row["key"]))
             db.execute("UPDATE tasks SET state='DONE', revision=revision+1 WHERE key=?",
                        (row["key"],))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     def quarantine(self, session_key, task_key, *, worker_id,
                    expected_revision, authorized):
@@ -624,7 +624,7 @@ class LocalCoordinator:
             state = "BLOCKED" if row["attempts"] >= 3 else "READY"
             db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
                        (state, row["key"]))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     @staticmethod
     def _assert_fence(db, row, generation):
@@ -789,7 +789,7 @@ class LocalCoordinator:
                         receipt, session["key"]))
             db.execute("UPDATE tasks SET head=?, revision=revision+1 WHERE key=?",
                        (observed_head, row["key"]))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     def wait_graph(self, session_key, *, worker_id, authorized):
         """Scoped wait graph of existing tasks; diagnostic only, never cancels."""
@@ -855,26 +855,53 @@ class LocalCoordinator:
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             task = self._task(db, task_key, session)
-            rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
-                              (task["key"],)).fetchall()
-            reasons = []
-            if not rows:
-                reasons.append("MISSING_HISTORY")
+            return self._history_status(db, task)
+
+    @staticmethod
+    def _history_status(db, task):
+        rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
+                          (task["key"],)).fetchall()
+        reasons = []
+        if not rows:
+            reasons.append("MISSING_HISTORY")
+        else:
+            first, last = rows[0], rows[-1]
+            if (first["kind"] not in ("REGISTER", "BASELINE")
+                    or (first["kind"] == "REGISTER" and
+                        (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
+                reasons.append("INVALID_ORIGIN")
+            for event in rows:
+                try:
+                    _sha(event["head"])
+                    _revision(event["revision"])
+                except ValueError:
+                    reasons.append("INVALID_EVENT_IDENTITY")
+                    break
+                attempts = event["attempts"]
+                if (type(attempts) is not int or not 0 <= attempts <= 3
+                        or attempts > event["revision"]
+                        or (event["state"] == "BLOCKED" and attempts != 3)
+                        or (event["state"] == "READY" and attempts == 3)
+                        or (attempts == 0 and event["state"] != "READY")):
+                    reasons.append("INVALID_ATTEMPT_HISTORY")
+                    break
             else:
-                first, last = rows[0], rows[-1]
-                if (first["kind"] not in ("REGISTER", "BASELINE")
-                        or (first["kind"] == "REGISTER" and
-                            (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
-                    reasons.append("INVALID_ORIGIN")
                 for previous, current in zip(rows, rows[1:]):
                     if not _event_step_valid(previous, current):
                         reasons.append("DISCONTINUOUS_HISTORY")
                         break
-                if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
-                        task[k] for k in ("revision","state","attempts","head")):
-                    reasons.append("CURRENT_STATE_MISMATCH")
-            return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
-                    "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
+            if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
+                    task[k] for k in ("revision","state","attempts","head")):
+                reasons.append("CURRENT_STATE_MISMATCH")
+        return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
+                "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
+
+    def _checked_checkpoint(self, db, task_key, session):
+        """Read back before commit so a lost event rolls back all side effects."""
+        task = self._task(db, task_key, session)
+        if not self._history_status(db, task)["consistent"]:
+            raise CoordinatorConflict("Inconsistent task checkpoint")
+        return task
 
     def plan_next(self, session_key, *, worker_id, observed_head, authorized,
                   priorities=None, remaining_seconds=None, estimates=None,
@@ -990,6 +1017,9 @@ class LocalCoordinator:
             if chosen is None:
                 return {"action": "COMPLETE" if rows and all(dependency_verified(r["key"]) for r in rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
+            if not self._history_status(db, chosen)["consistent"]:
+                excluded[chosen["key"]] = "INCONSISTENT_CHECKPOINT"
+                return {"action": "RECONCILE", "task": self._view(chosen), "excluded": excluded}
             plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
             if window_view is not None:
                 plan["admission"] = {"windowKey":window_view["windowKey"],
