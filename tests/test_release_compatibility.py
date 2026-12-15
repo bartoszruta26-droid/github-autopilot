@@ -2,7 +2,8 @@
 import json
 import unittest
 from pathlib import Path
-from autopilot.release_compatibility import (evaluate, MANIFEST, COMPAT, CONTRACT, PROFILE, SKILL)
+from autopilot.release_compatibility import (evaluate, MANIFEST, COMPAT, CONTRACT, PROFILE, SKILL,
+                                            STARTUP_REFERENCE, STARTUP_HEADER, STARTER)
 
 ROOT = Path(__file__).resolve().parents[1]
 P = (MANIFEST, COMPAT, CONTRACT, PROFILE, SKILL, "tests/test_ci_wait.py",
@@ -107,3 +108,44 @@ class ReleaseCompatibilityTests(unittest.TestCase):
     def test_single_version_contract_cannot_disappear(self):
         self.contents[CONTRACT]=self.contents[CONTRACT].replace("SINGLE-VERSION-V1","REMOVED")
         self.assertIn("SINGLE_VERSION_CONTRACT_REGRESSION",self.audit())
+
+    def migrate_startup_metadata(self):
+        old = json.loads(self.prior[MANIFEST])["extensions"]["com.openai"]["interface"]["defaultPrompt"][0]
+        self.head[STARTUP_REFERENCE] = ("100644", "b" * 40)
+        self.contents[STARTUP_REFERENCE] = STARTUP_HEADER + old + "\n"
+        self.contents[SKILL] += "\nRead references/manifest-startup-profile.md\n"
+        for path in (MANIFEST, COMPAT):
+            def migrate(m):
+                interface = m["extensions"]["com.openai"]["interface"] if "extensions" in m else m["interface"]
+                interface.update(defaultPrompt=[STARTER], longDescription="Short description.")
+            self.rewrite(path, migrate)
+
+    def test_short_metadata_preserves_exact_original_profile(self):
+        self.migrate_startup_metadata()
+        self.assertEqual(self.audit(), [])
+
+    def test_migration_rejects_lost_profile_and_invalid_metadata(self):
+        self.migrate_startup_metadata()
+        self.contents[STARTUP_REFERENCE] += "changed"
+        self.assertIn("STARTUP_PROFILE_CONTENT_CHANGED", self.audit())
+        for path in (MANIFEST, COMPAT):
+            def invalid(m):
+                interface = m["extensions"]["com.openai"]["interface"] if "extensions" in m else m["interface"]
+                interface["defaultPrompt"].append("x" * 129)
+            self.rewrite(path, invalid)
+        self.assertIn("INVALID_STARTUP_METADATA", self.audit())
+
+    def test_migration_requires_regular_referenced_profile(self):
+        self.migrate_startup_metadata()
+        del self.head[STARTUP_REFERENCE]
+        self.assertIn("MISSING_STARTUP_PROFILE", self.audit())
+
+    def test_migrated_base_cannot_restore_oversized_manifest(self):
+        legacy = self.prior.copy()
+        self.migrate_startup_metadata()
+        self.base = self.head.copy()
+        self.prior = self.contents.copy()
+        self.assertEqual(self.audit(), [])
+        for path in (MANIFEST, COMPAT):
+            self.contents[path] = legacy[path]
+        self.assertIn("STARTUP_METADATA_REGRESSION", self.audit())
