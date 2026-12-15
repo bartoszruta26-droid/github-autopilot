@@ -2,8 +2,8 @@
 import re
 
 
-def host_skill_read_gate(plugin_id, release_id, expected, observations):
-    """Require one exact, independently obtained native read per skill and host."""
+def host_skill_read_gate(plugin_id, release_id, expected, observations, *, required_hosts=('chat',)):
+    """Verify Chat by default; historical cross-host diagnostics require explicit selection."""
     def label(value):
         return isinstance(value, str) and bool(value.strip())
 
@@ -14,8 +14,13 @@ def host_skill_read_gate(plugin_id, release_id, expected, observations):
         raise ValueError('Invalid skill inventory')
     if not isinstance(observations, (list, tuple)) or any(not isinstance(row, dict) for row in observations):
         raise ValueError('Expected observation records')
+    if (not isinstance(required_hosts, (tuple, list)) or not required_hosts
+            or any(host not in ('chat', 'work') for host in required_hosts)
+            or len(set(required_hosts)) != len(required_hosts)
+            or 'chat' not in required_hosts):
+        raise ValueError('Expected unique host requirements including chat')
     reasons = []
-    for host in ('chat', 'work'):
+    for host in required_hosts:
         for skill, digest in sorted(expected.items()):
             rows = [r for r in observations if r.get('host') == host and r.get('skill') == skill]
             key = f'{host}:{skill}'

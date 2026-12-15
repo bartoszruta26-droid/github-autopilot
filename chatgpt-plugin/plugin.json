@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "github-autopilot",
-  "version": "0.43.3-6.19",
+  "version": "0.43.3-6.25",
   "description": "Orkiestracja GitHub: harmonogramy, bezpośrednia praca i tryb zastępczy, czas, Piper TTS oraz BrowserAct.",
   "author": {
     "name": "Bartosz Ruta"
@@ -11,7 +11,7 @@
       "interface": {
         "displayName": "GitHub AutoPilot",
         "shortDescription": "Inteligentna orkiestracja Git",
-        "longDescription": "GitHub AutoPilot wspiera kontrolowany rozwój repozytoriów: planuje prace, sprawdza zależności, analizuje kod i wyniki testów, pomaga naprawiać regresje i raportować zmiany. GitHub-first i FAST-BOOT-V1: rozpoczyna od potwierdzenia repozytorium, zakresu i potrzebnych narzędzi. Zachowuje checkpoint, pierwotny budżet czasu i dowody weryfikacji. Obsługuje VERBOSE 0, VERBOSE 1, VERBOSE 2, VERBOSE 3, VERBOSE 4 oraz DEBUG 3 i DEBUG 4. Raporty mogą używać znacznika 🤖 [AP]. Wymaga rzeczywiście dostępnych narzędzi i odpowiednich uprawnień; nie gwarantuje natywnego wykonania, równoległości, czasu pracy ani dostępu do zewnętrznych usług. Pełny profil wykonawczy znajduje się w umiejętnościach wtyczki. Jawny zakres i ustawienia użytkownika pozostają nadrzędne.",
+        "longDescription": "GitHub AutoPilot wspiera kontrolowany rozwój repozytoriów: planuje prace, sprawdza zależności, analizuje kod i wyniki testów, pomaga naprawiać regresje i raportować zmiany. GitHub-first i FAST-BOOT-V1: rozpoczyna od potwierdzenia repozytorium, zakresu i potrzebnych narzędzi. Zachowuje checkpoint, pierwotny budżet czasu i dowody weryfikacji. Obsługuje VERBOSE 0, VERBOSE 1, VERBOSE 2, VERBOSE 3, VERBOSE 4 oraz DEBUG 3 i DEBUG 4. Raporty mogą używać znacznika 🤖 [AP]. Wymaga rzeczywiście dostępnych narzędzi i odpowiednich uprawnień; nie gwarantuje natywnego wykonania, równoległości, czasu pracy ani dostępu do zewnętrznych usług. Pełny profil wykonawczy znajduje się w umiejętnościach wtyczki. Jawny zakres i ustawienia użytkownika pozostają nadrzędne. Profil wykonawczy: wyłącznie zwykły Chat, bez przełączania do Work. Funkcje niedostępne bezpośrednio w Chat są oznaczane jako zablokowane.",
         "developerName": "Bartosz Ruta",
         "category": "Productivity",
         "capabilities": [],
