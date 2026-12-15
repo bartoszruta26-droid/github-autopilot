@@ -67,6 +67,23 @@ class DiagnosticsTests(unittest.TestCase):
     def test_job_with_matching_new_attempt(self):
         self.assertEqual(self.diagnose(run(run_attempt=2),[job(run_attempt=2)])["state"],"PASS")
 
+    def test_large_optional_inventory_still_requires_complete_provenance(self):
+        optional = [job(name=f"optional-{i}", id=1000+i) for i in range(1000)]
+        result = self.diagnose(run(), optional + [job()])
+        self.assertEqual(result["state"], "PASS")
+        self.assertEqual(result["requiredJobIds"], [201])
+        for bad in (job(name="extra", id=4000, status="in_progress", conclusion=None),
+                    job(name="extra", id=4001, run_attempt=2)):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.diagnose(run(), optional + [job(), bad])["state"],
+                                 "INCOMPLETE")
+        with self.assertRaises(ValueError):
+            self.diagnose(run(), optional + [job(), optional[0]])
+        failed = self.diagnose(run(conclusion="startup_failure"),
+                               [job(name="optional", conclusion="failure")])
+        self.assertEqual(failed["state"], "INCOMPLETE")
+        self.assertEqual(failed["reason"], "REQUIRED_JOB_MISSING_OR_AMBIGUOUS")
+
 class RepairTests(unittest.TestCase):
     def test_stale_or_missing_ci_observe(self):
         for state in ("STALE","MISSING","INCOMPLETE","UNKNOWN_FAILURE"):

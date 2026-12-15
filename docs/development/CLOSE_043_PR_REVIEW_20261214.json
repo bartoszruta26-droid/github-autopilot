@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-14",
+  "repository": "bartoszruta26-droid/github-autopilot",
+  "mainSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+  "candidateSha": "6ee60b9eed740a89877dfe38927f2ed6affc1a15",
+  "observation": "PINNED_NON_ATOMIC",
+  "prs": [
+    {
+      "number": 442,
+      "headSha": "96a5e987e9994cb680e33b0dae409f613936859b",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 1,
+      "ci": [
+        {
+          "runId": 49395434024,
+          "result": "queued"
+        },
+        {
+          "runId": 49395434013,
+          "result": "queued"
+        }
+      ],
+      "classification": "VERIFY",
+      "draft": false,
+      "merged": false
+    },
+    {
+      "number": 441,
+      "headSha": "6ee60b9eed740a89877dfe38927f2ed6affc1a15",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 35,
+      "ci": [
+        {
+          "runId": 49394045844,
+          "result": "queued"
+        },
+        {
+          "runId": 49394045905,
+          "result": "queued"
+        }
+      ],
+      "classification": "CANDIDATE_VERIFY",
+      "draft": false,
+      "merged": false
+    },
+    {
+      "number": 440,
+      "headSha": "1355a945f7a579bd07d6a2bff57648d3e67ad6e3",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 1,
+      "ci": [
+        {
+          "runId": 49392579357,
+          "result": "success"
+        },
+        {
+          "runId": 49392578969,
+          "result": "queued"
+        }
+      ],
+      "classification": "VERIFY",
+      "draft": false,
+      "merged": false
+    },
+    {
+      "number": 437,
+      "headSha": "094cf98e15aa7e4df53d7302fc281ad828a4515a",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49394372215,
+          "result": "queued"
+        },
+        {
+          "runId": 49394372246,
+          "result": "queued"
+        }
+      ],
+      "classification": "VERIFY",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 436,
+      "headSha": "26c016f27dd3ba43759f7cf873852e80792ca6a9",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49386008750,
+          "result": "success"
+        },
+        {
+          "runId": 49386008797,
+          "result": "success"
+        }
+      ],
+      "classification": "SEPARATE_REVIEW",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 435,
+      "headSha": "4506e51b063a9f37ca7024a45d2509df07d9db3a",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49385890239,
+          "result": "success"
+        },
+        {
+          "runId": 49385890407,
+          "result": "success"
+        }
+      ],
+      "classification": "SEPARATE_REVIEW",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 434,
+      "headSha": "df4cc400bd341a070735fb76530996a74d0ea6c2",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 19,
+      "ci": [
+        {
+          "runId": 49383063854,
+          "result": "success"
+        },
+        {
+          "runId": 49383063745,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 433,
+      "headSha": "c84a8d1b40ede6469a2ca363020706ae1bc09301",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 4,
+      "ci": [
+        {
+          "runId": 49382659954,
+          "result": "success"
+        },
+        {
+          "runId": 49382659997,
+          "result": "success"
+        }
+      ],
+      "classification": "SEPARATE_REVIEW",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 432,
+      "headSha": "b8198fe4ba85f2d013ba0c23bcc973b9a5e7bfe7",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49381647853,
+          "result": "success"
+        },
+        {
+          "runId": 49381647826,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 430,
+      "headSha": "51ba04f118b962cfe4b004b4d36a01654b8130c0",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 1,
+      "ci": [
+        {
+          "runId": 49381492438,
+          "result": "success"
+        },
+        {
+          "runId": 49381492401,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 429,
+      "headSha": "ed77d54fee316228da12946da7ecc60609770a15",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 16,
+      "ci": [
+        {
+          "runId": 49381200874,
+          "result": "success"
+        },
+        {
+          "runId": 49381200727,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 428,
+      "headSha": "b4e9618a528efc7044e1d4e373d9b5120e87382d",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 8,
+      "ci": [
+        {
+          "runId": 49375976163,
+          "result": "success"
+        },
+        {
+          "runId": 49375976190,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 427,
+      "headSha": "3a6155943196f3d7a86b977597c9654af297cbf1",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 1,
+      "ci": [
+        {
+          "runId": 49375673414,
+          "result": "success"
+        },
+        {
+          "runId": 49375673696,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 426,
+      "headSha": "a4163ab318dc6b5b999d7d329d644d3f9fef2a22",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 7,
+      "ci": [
+        {
+          "runId": 49375359868,
+          "result": "success"
+        },
+        {
+          "runId": 49375359997,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 423,
+      "headSha": "29753222a42c459178e3c5cf926b3525b4e63b98",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49368991068,
+          "result": "success"
+        },
+        {
+          "runId": 49368991032,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 422,
+      "headSha": "73ad3db5a5361c41b6124dc16d0537481fc94172",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 5,
+      "ci": [
+        {
+          "runId": 49368494420,
+          "result": "success"
+        },
+        {
+          "runId": 49368494432,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 421,
+      "headSha": "b25d184ee8e0fba66f2b14b81249979dde3e465e",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 1,
+      "ci": [
+        {
+          "runId": 49367283221,
+          "result": "success"
+        },
+        {
+          "runId": 49367283208,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 420,
+      "headSha": "10bc4b5ddd5d68889ef6cfe0cda6606273ab0d59",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49367158559,
+          "result": "success"
+        },
+        {
+          "runId": 49367158635,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 419,
+      "headSha": "70d4a5fbe8cccda4d62deff4df72d4456432c01b",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49366958652,
+          "result": "success"
+        },
+        {
+          "runId": 49366959424,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 414,
+      "headSha": "72b39c2ea3aa63e6d2cefa3e7d14cc89d3cff532",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 16,
+      "ci": [
+        {
+          "runId": 49389765539,
+          "result": "success"
+        },
+        {
+          "runId": 49389765552,
+          "result": "success"
+        },
+        {
+          "runId": 49389765529,
+          "result": "success"
+        }
+      ],
+      "classification": "IN_CANDIDATE",
+      "draft": false,
+      "merged": false
+    },
+    {
+      "number": 413,
+      "headSha": "908e75a98b0c4cabcc34d7905b8aef7ff5e3f527",
+      "baseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "mergeBaseSha": "36edce4ab1e908b424c3c74db60493e2e379697e",
+      "behindBy": 0,
+      "changedFiles": 2,
+      "ci": [
+        {
+          "runId": 49274761764,
+          "result": "success"
+        },
+        {
+          "runId": 49274761908,
+          "result": "success"
+        }
+      ],
+      "classification": "SEPARATE_REVIEW",
+      "draft": false,
+      "merged": false
+    }
+  ],
+  "limitations": [
+    "Observed counts are diffs against main, not independent unique changes across PRs.",
+    "IN_CANDIDATE means observed ancestry through #434 or #414, not semantic equivalence or successful merge.",
+    "CI observations are exact-head results from this audit, not a future authorization to merge.",
+    "No complete historical branch-diff classification or actual host acceptance yet. AP-140 remains PARTIAL."
+  ]
+}

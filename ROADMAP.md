@@ -8,6 +8,8 @@ Decyzja właściciela z 2026-12-05: po audycie odzyskać pominięte i niedokońc
 
 **Uzupełnienie dokumentacji z 2026-12-10:** [priorytety rozwojowe](docs/development/ROADMAP_PRIORYTETY_20261210.md), [odzyskana historyczna macierz odbioru](docs/development/CROSS_CHAT_ACCEPTANCE_20261207.md), [audyt rozbieżności PR](docs/development/HISTORICAL_PR_RECONCILIATION_20261210.md) i [pomiary lokalne](docs/development/COHORT_SERIES_BENCHMARK_20261210.md) stanowią dokumentację uzupełniającą. Wszystkie dziesięć historycznych scenariuszy CC01–CC10 pozostaje NOT_RUN; zielone CI i zgodność pakietu nie zastępują dowodów odbioru w rzeczywistym środowisku. To uzupełnienie nie zmienia kanonicznych statusów, zależności, priorytetów ani uprawnień.
 
+**Nakładka zamknięcia 0.43 (2026-12-14):** [30 ponumerowanych prac w trzech ciągach](docs/development/CLOSE_043_20261214.md) i [JSON](docs/development/CLOSE_043_20261214.json) grupują 60 AP bez zmiany kanonicznych statusów, kryteriów i zależności. Cel 0.43.10; brak wymaganej akceptacji hosta blokuje domknięcie.
+
 | Docelowa wersja | Zakres | Pakiety | Liczba |
 |---|---|---|---:|
 | 0.43.3-4 | Minimalny start i kontekst | AP-169, AP-170, AP-171, AP-172 | 4 |

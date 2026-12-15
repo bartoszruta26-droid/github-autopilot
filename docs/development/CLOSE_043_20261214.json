@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "target": "0.43.10",
+  "sourceRegistry": "docs/development/UNIFIED_ROADMAP_039_040.json",
+  "sourceRevision": "36edce4ab1e908b424c3c74db60493e2e379697e",
+  "sourceRegistryBlob": "77342a4406ea952f53b57919f92ff74a7bf97a64",
+  "mode": "PLANNING_ONLY",
+  "canonicalStatusesUnchanged": true,
+  "lanes": [
+    {
+      "lane": "A",
+      "packages": [
+        {
+          "id": "43-A01",
+          "title": "Szybki start i selektywne ładowanie modułów",
+          "apIds": [
+            "AP-169",
+            "AP-171"
+          ],
+          "dependsOn": [],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A02",
+          "title": "Cache i kompresja kontekstu",
+          "apIds": [
+            "AP-170",
+            "AP-172"
+          ],
+          "dependsOn": [
+            "43-A01"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A03",
+          "title": "Watchdog i rzeczywista telemetria",
+          "apIds": [
+            "AP-173",
+            "AP-176"
+          ],
+          "dependsOn": [
+            "43-A02"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A04",
+          "title": "Tryb zastępczy, izolacja awarii i ponowienia",
+          "apIds": [
+            "AP-174",
+            "AP-175"
+          ],
+          "dependsOn": [
+            "43-A03"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A05",
+          "title": "Bramka końcowa i adaptacyjne etapy kontroli",
+          "apIds": [
+            "AP-177",
+            "AP-179"
+          ],
+          "dependsOn": [
+            "43-A04"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A06",
+          "title": "Mikropakiety i odzyskiwanie checkpointów",
+          "apIds": [
+            "AP-178",
+            "AP-180"
+          ],
+          "dependsOn": [
+            "43-A05"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A07",
+          "title": "Integracja profilu V2/V6 z wykonawcą",
+          "apIds": [
+            "AP-133",
+            "AP-134",
+            "AP-135"
+          ],
+          "dependsOn": [
+            "43-A06"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A08",
+          "title": "Trwałość kolejki, wznowienie, blokady i konflikty",
+          "apIds": [
+            "AP-004",
+            "AP-005",
+            "AP-007",
+            "AP-023"
+          ],
+          "dependsOn": [
+            "43-A07"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A09",
+          "title": "Niezależny wykonawca i nieblokujące CI",
+          "apIds": [
+            "AP-181",
+            "AP-182"
+          ],
+          "dependsOn": [
+            "43-A06",
+            "43-A08"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-A10",
+          "title": "Profilowanie rzeczywistej wydajności",
+          "apIds": [
+            "AP-183"
+          ],
+          "dependsOn": [
+            "43-A01",
+            "43-A03",
+            "43-A05",
+            "43-A09"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        }
+      ]
+    },
+    {
+      "lane": "B",
+      "packages": [
+        {
+          "id": "43-B01",
+          "title": "Diagnostyka CI i zgodność wydania",
+          "apIds": [
+            "AP-013",
+            "AP-139"
+          ],
+          "dependsOn": [],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B02",
+          "title": "Integracja CI-WAIT z wykonawcą",
+          "apIds": [
+            "AP-136"
+          ],
+          "dependsOn": [
+            "43-A07",
+            "43-B01"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B03",
+          "title": "Kontynuacja kolejki po rozstrzygnięciu CI",
+          "apIds": [
+            "AP-137"
+          ],
+          "dependsOn": [
+            "43-B02"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B04",
+          "title": "Rzeczywiste przebiegi i migracja harmonogramów",
+          "apIds": [
+            "AP-138"
+          ],
+          "dependsOn": [
+            "43-A07",
+            "43-B03"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B05",
+          "title": "Testy sesji, uprawnień i dostępności narzędzi",
+          "apIds": [
+            "AP-006",
+            "AP-008",
+            "AP-009"
+          ],
+          "dependsOn": [
+            "43-B04"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B06",
+          "title": "Raporty mobilne, portfel, kontekst i handoff",
+          "apIds": [
+            "AP-010",
+            "AP-011",
+            "AP-012",
+            "AP-014"
+          ],
+          "dependsOn": [
+            "43-B05"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B07",
+          "title": "Akceptacja ciągłości, zakresu i integracji H1–H3",
+          "apIds": [
+            "AP-145",
+            "AP-146"
+          ],
+          "dependsOn": [
+            "43-B03",
+            "43-B06"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B08",
+          "title": "Akceptacja mobilna i kontekstowa H4–H5",
+          "apIds": [
+            "AP-147"
+          ],
+          "dependsOn": [
+            "43-B07"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B09",
+          "title": "Rozliczenie macierzy E01–E447",
+          "apIds": [
+            "AP-148",
+            "AP-015"
+          ],
+          "dependsOn": [
+            "43-A08",
+            "43-B01",
+            "43-B05",
+            "43-B06",
+            "43-B07",
+            "43-B08"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-B10",
+          "title": "Testy E2E niezależnych sesji i zgodności mobilnej",
+          "apIds": [
+            "AP-154"
+          ],
+          "dependsOn": [
+            "43-B04",
+            "43-B09"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        }
+      ]
+    },
+    {
+      "lane": "C",
+      "packages": [
+        {
+          "id": "43-C01",
+          "title": "Aktualny inwentarz PR-ów i gałęzi",
+          "apIds": [
+            "AP-140"
+          ],
+          "dependsOn": [],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C02",
+          "title": "Odzyskanie historycznych zmian",
+          "apIds": [
+            "AP-141",
+            "AP-142"
+          ],
+          "dependsOn": [
+            "43-C01"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C03",
+          "title": "Kontrola regresji i aktualizacja rejestru dowodów",
+          "apIds": [
+            "AP-143",
+            "AP-144"
+          ],
+          "dependsOn": [
+            "43-B01",
+            "43-C01",
+            "43-C02"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C04",
+          "title": "Uzgodnienie źródeł, ZIP i rejestrów wersji",
+          "apIds": [
+            "AP-150"
+          ],
+          "dependsOn": [
+            "43-C03"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C05",
+          "title": "Rzeczywisty transfer małych i dużych artefaktów",
+          "apIds": [
+            "AP-002",
+            "AP-024",
+            "AP-149"
+          ],
+          "dependsOn": [
+            "43-C04"
+          ],
+          "externalApDependencies": [
+            "AP-001"
+          ],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C06",
+          "title": "Przegląd historycznych wydań i bramka prywatnej publikacji",
+          "apIds": [
+            "AP-003",
+            "AP-016"
+          ],
+          "dependsOn": [
+            "43-B09",
+            "43-C05"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C07",
+          "title": "Read Aloud, BrowserAct, Piper i SoXR",
+          "apIds": [
+            "AP-018",
+            "AP-019",
+            "AP-020",
+            "AP-151"
+          ],
+          "dependsOn": [
+            "43-C05",
+            "43-C06"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C08",
+          "title": "BWE, ONNX i ocena jakości audio",
+          "apIds": [
+            "AP-021",
+            "AP-022",
+            "AP-152"
+          ],
+          "dependsOn": [
+            "43-C07"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C09",
+          "title": "Końcowe porównanie E2E i A/B",
+          "apIds": [
+            "AP-025"
+          ],
+          "dependsOn": [
+            "43-A08",
+            "43-C05",
+            "43-C06",
+            "43-C07",
+            "43-C08"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        },
+        {
+          "id": "43-C10",
+          "title": "Bramka domknięcia 0.43.10",
+          "apIds": [
+            "AP-153"
+          ],
+          "dependsOn": [
+            "43-B09",
+            "43-C04",
+            "43-C08",
+            "43-C09"
+          ],
+          "externalApDependencies": [],
+          "canonicalCriteria": "All original AP acceptance criteria and dependencies; see canonical registry. No status promotion by this grouping."
+        }
+      ]
+    }
+  ],
+  "externalApDependencies": [
+    "AP-001"
+  ],
+  "releaseGate": "All applicable original acceptance criteria, independently verified evidence, no unresolved required host tests, exact-head CI and authorized release; otherwise BLOCKED. No host capacity inferred."
+}
