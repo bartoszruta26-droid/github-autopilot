@@ -1,0 +1,44 @@
+"""Regression tests for independent, evidence-only startup diagnostics."""
+import unittest
+from autopilot.startup_diagnostics import startup_receipt
+
+
+class StartupDiagnosticsTests(unittest.TestCase):
+    def test_package_read_does_not_prove_native_activation(self):
+        r = startup_receipt(catalog=True, native_read="failed",
+                            package_version="0.43.3-6.27", github_read="ok")
+        self.assertEqual(r["nativeRead"], "failed")
+        self.assertEqual(r["packageVersion"], "0.43.3-6.27")
+        self.assertEqual(r["githubRead"], "ok")
+        self.assertFalse(r["nativeActivationVerified"])
+        self.assertFalse(r["executionVerified"])
+
+    def test_catalog_alone_does_not_prove_native_or_github_access(self):
+        r = startup_receipt(catalog=True)
+        self.assertEqual(r["nativeRead"], "unknown")
+        self.assertEqual(r["githubRead"], "unknown")
+        self.assertFalse(r["nativeActivationVerified"])
+
+    def test_native_success_requires_observed_version(self):
+        with self.assertRaises(ValueError):
+            startup_receipt(catalog=True, native_read="ok")
+        r = startup_receipt(catalog=True, native_read="ok", native_version="1.2.3")
+        self.assertTrue(r["nativeActivationVerified"])
+        self.assertFalse(r["executionVerified"])
+
+    def test_differing_versions_are_preserved(self):
+        r = startup_receipt(catalog=True, native_read="ok",
+                            native_version="0.43.3-6.24",
+                            package_version="0.43.3-6.27")
+        self.assertEqual(r["versionComparison"], "mismatch")
+        self.assertEqual(r["nativeVersion"], "0.43.3-6.24")
+
+    def test_reject_contradictory_or_invalid_observations(self):
+        for kw in (dict(catalog="true"), dict(native_read="failed", native_version="1.2.3"),
+                   dict(github_read="installed"), dict(package_version="latest")):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                startup_receipt(**kw)
+
+
+if __name__ == "__main__":
+    unittest.main()
