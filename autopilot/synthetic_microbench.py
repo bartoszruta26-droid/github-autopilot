@@ -9,7 +9,8 @@ from time import perf_counter_ns, process_time_ns
 
 
 def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
-                      wall_clock=perf_counter_ns, cpu_clock=process_time_ns):
+                      wall_clock=perf_counter_ns, cpu_clock=process_time_ns,
+                      verify_result=None):
     """Measure separate elapsed and process CPU time after unmeasured warmups.
 
     Clock injection permits deterministic offline tests. All reported values
@@ -17,19 +18,34 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
     """
     if not callable(operation) or not callable(wall_clock) or not callable(cpu_clock):
         raise ValueError("A callable operation and both clocks are required")
+    if verify_result is not None and not callable(verify_result):
+        raise ValueError("Result verification must be callable")
     if not isinstance(head_sha, str) or re.fullmatch(r"[a-f0-9]{40}", head_sha) is None:
         raise ValueError("Full source SHA required")
     if type(warmups) is not int or type(repeats) is not int:
         raise ValueError("Integer warmup and repeat counts required")
     if not 0 <= warmups <= 64 or not 1 <= repeats <= 256:
         raise ValueError("Unbounded microbenchmark request")
+    result_checks = 0
+
+    def check(value):
+        nonlocal result_checks
+        if verify_result is None:
+            return
+        verdict = verify_result(value)
+        if type(verdict) is not bool:
+            raise ValueError("Synthetic result checker must return a boolean")
+        if not verdict:
+            raise ValueError("Synthetic operation failed caller result check")
+        result_checks += 1
+
     for _ in range(warmups):
-        operation()
+        check(operation())
     wall_values, cpu_values = [], []
     for _ in range(repeats):
         wall_start = wall_clock()
         cpu_start = cpu_clock()
-        operation()
+        result = operation()
         cpu_end = cpu_clock()
         wall_end = wall_clock()
         if any(type(x) is not int or x < 0
@@ -41,6 +57,8 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
             raise ValueError("Clock regressed")
         wall_values.append(wall_elapsed)
         cpu_values.append(cpu_elapsed)
+        # Caller-supplied result checks are outside the measured operation.
+        check(result)
     return {
         "observation": "SYNTHETIC",
         "sourceHead": head_sha,
@@ -54,4 +72,6 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
         "cpuSamplesNs": tuple(cpu_values),
         "hostSpeedup": None,
         "quotaSavings": None,
+        "callerResultChecks": result_checks,
+        "independentEquivalenceProven": False,
     }
