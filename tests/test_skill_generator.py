@@ -131,3 +131,14 @@ class SkillGeneratorTests(unittest.TestCase):
                 self.assertEqual(meta.split("policy:", 1)[1].strip(), "products:\n  - CHAT")
                 ref = path.parent / "references" / "chat-only-operation.md"
                 self.assertEqual(ref.read_text(encoding="utf-8").strip(), CHAT_ONLY_POLICY)
+
+    def test_package_accepts_its_own_policy_reference(self):
+        body = "Read references/chat-only-operation.md before proceeding."
+        result = plan_skill_package("new-profile", "Focused profile", body, {})
+        self.assertIn(body, result["skills/new-profile/SKILL.md"])
+        with self.assertRaises(ValueError):
+            plan_skill("new-profile", "Focused profile", body, {})
+
+    def test_package_still_rejects_missing_reference(self):
+        with self.assertRaises(ValueError):
+            plan_skill_package("new-profile", "Focused profile", "Read references/missing.md", {})
