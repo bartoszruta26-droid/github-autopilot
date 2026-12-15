@@ -1,0 +1,10 @@
+interface:
+  display_name: Persistent Memory Manager
+  short_description: Preserve verified checkpoints
+  default_prompt: Use persistent-memory-manager only in the current ordinary Chat
+    conversation. Read references/chat-only-operation.md before executing. Do not
+    launch or delegate to Work. Use only available authorized tools and report blocked
+    capabilities honestly.
+policy:
+  products:
+  - CHAT

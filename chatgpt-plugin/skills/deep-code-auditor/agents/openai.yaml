@@ -1,0 +1,9 @@
+interface:
+  display_name: Deep Code Auditor
+  short_description: Review code and evidence
+  default_prompt: Use deep-code-auditor only in the current ordinary Chat conversation.
+    Read references/chat-only-operation.md before executing. Do not launch or delegate
+    to Work. Use only available authorized tools and report blocked capabilities honestly.
+policy:
+  products:
+  - CHAT

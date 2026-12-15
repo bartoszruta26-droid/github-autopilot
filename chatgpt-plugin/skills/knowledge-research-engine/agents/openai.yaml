@@ -1,0 +1,10 @@
+interface:
+  display_name: Knowledge Research Engine
+  short_description: Research and verify sources
+  default_prompt: Use knowledge-research-engine only in the current ordinary Chat
+    conversation. Read references/chat-only-operation.md before executing. Do not
+    launch or delegate to Work. Use only available authorized tools and report blocked
+    capabilities honestly.
+policy:
+  products:
+  - CHAT

@@ -81,3 +81,16 @@ def plan_skill(name, description, body, existing):
     if report["findings"]:
         raise ValueError("New skill has static audit findings")
     return {path: content}
+
+def plan_skill_package(name, description, body, existing):
+    """Plan a complete Chat-only skill package without writing any files."""
+    result = plan_skill(name, description, body, existing)
+    prefix = f"skills/{name}/"
+    root = prefix + "SKILL.md"
+    result[root] += "\nExecution policy reference: references/chat-only-operation.md.\n"
+    result[prefix + "references/chat-only-operation.md"] = CHAT_ONLY_POLICY + "\n"
+    result[prefix + "agents/openai.yaml"] = "policy:\n  products:\n  - CHAT\n"
+    report = audit_skill_library(result)
+    if report["findings"]:
+        raise ValueError("New skill package has static audit findings")
+    return result

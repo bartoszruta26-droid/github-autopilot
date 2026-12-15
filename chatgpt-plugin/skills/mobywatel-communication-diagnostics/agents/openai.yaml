@@ -1,0 +1,8 @@
+interface:
+  display_name: Communication Diagnostics
+  short_description: Review supplied communication diagnostics
+  default_prompt: Use this skill only in the current ordinary Chat conversation.
+    Read references/chat-only-operation.md before executing. Report unavailable capabilities honestly.
+policy:
+  products:
+  - CHAT

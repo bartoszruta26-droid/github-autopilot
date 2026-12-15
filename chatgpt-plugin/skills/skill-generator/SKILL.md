@@ -24,3 +24,6 @@ Acceptance: a duplicate name must fail; malformed frontmatter or missing referen
 
 ## Portable inventory preflight
 Validate the complete supplied path inventory before proposing a new skill. Reject reserved device names, prohibited filename characters, invalid Unicode surrogate code points, trailing dots/spaces, case-folded or NFC-equivalent path prefixes, and file/directory conflicts. Keep unrelated valid Unicode paths unchanged. This check is advisory and does not prove that the caller supplied a complete snapshot or that the host activated the generated skill.
+
+## Complete Chat-only package
+Use `plan_skill_package` for a new distributable skill: create its instruction entrypoint, `agents/openai.yaml` with only the CHAT product policy, and the canonical policy reference. The older `plan_skill` is a document-only compatibility helper, not a complete distributable package. Check all three components before any authorized publication.

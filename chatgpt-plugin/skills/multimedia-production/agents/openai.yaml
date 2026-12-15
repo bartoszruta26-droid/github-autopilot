@@ -1,0 +1,9 @@
+interface:
+  display_name: Multimedia Production
+  short_description: Prepare media artifacts
+  default_prompt: Use multimedia-production only in the current ordinary Chat conversation.
+    Read references/chat-only-operation.md before executing. Do not launch or delegate
+    to Work. Use only available authorized tools and report blocked capabilities honestly.
+policy:
+  products:
+  - CHAT
