@@ -236,6 +236,12 @@ class LocalCoordinator:
                        "(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL REFERENCES tasks(key), "
                        "revision INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, "
                        "head TEXT NOT NULL, kind TEXT NOT NULL, UNIQUE(task,revision))")
+            # Keep branch-local work proportional to the selected scope.
+            # The task index retains rowid order for FIFO within a branch.
+            db.execute("CREATE INDEX IF NOT EXISTS task_scope ON tasks(repository,branch)")
+            db.execute("CREATE INDEX IF NOT EXISTS session_scope ON sessions(repository,branch)")
+            db.execute("CREATE INDEX IF NOT EXISTS event_task_seq ON task_events(task,seq)")
+            db.execute("CREATE INDEX IF NOT EXISTS charge_window ON admission_charges(window)")
             # Only a genuinely pre-ledger database receives a baseline.
             # Missing history in an already initialized ledger is not repaired.
             if event_version is None:
@@ -267,13 +273,17 @@ class LocalCoordinator:
         return identity
 
     @contextmanager
-    def _transaction(self):
+    def _transaction(self, *, read_only=False):
         self._check_file()
         db = sqlite3.connect(str(self.path), timeout=5)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
-            db.execute("BEGIN IMMEDIATE")
+            if read_only:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+            else:
+                db.execute("BEGIN IMMEDIATE")
             self._check_file()
             yield db
             self._check_file()
@@ -375,7 +385,7 @@ class LocalCoordinator:
     def session(self, session_key, *, worker_id, authorized):
         """Return only the authorized session's scope, not raw worker identity."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             row = self._session(db, session_key, worker_id)
             return {"sessionKey": row["key"], "repository": row["repository"],
                     "branch": row["branch"]}
@@ -433,7 +443,7 @@ class LocalCoordinator:
     def task(self, session_key, task_key, *, worker_id, authorized):
         """Read a task in the authenticated caller's repository/ref scope."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             return {**self._view(row), "lease": self._lease(db, row["key"])}
@@ -830,7 +840,7 @@ class LocalCoordinator:
     def wait_graph(self, session_key, *, worker_id, authorized):
         """Scoped wait graph of existing tasks; diagnostic only, never cancels."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY key",
                               (session["repository"], session["branch"])).fetchall()
@@ -838,14 +848,19 @@ class LocalCoordinator:
             occupied = next((row["key"] for row in rows
                              if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
             edges = {}
-            verified = {row["key"] for row in rows if self._dependency_verified(db, row)}
+            verified = {}
             for row in rows:
                 if row["state"] != "READY":
                     continue
                 deps = json.loads(row["dependencies"])
                 if any(dep not in by_key for dep in deps):
                     raise CoordinatorConflict("Missing dependency in stored graph")
-                waits = {dep for dep in deps if dep not in verified}
+                waits = set()
+                for dep in deps:
+                    if dep not in verified:
+                        verified[dep] = self._dependency_verified(db, by_key[dep])
+                    if not verified[dep]:
+                        waits.add(dep)
                 if occupied is not None:
                     waits.add(occupied)
                 edges[row["key"]] = sorted(waits)
@@ -855,7 +870,7 @@ class LocalCoordinator:
     def replan_history(self, session_key, task_key, *, worker_id, authorized):
         """Read retained plan revisions without exposing raw receipt or actor IDs."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             return [dict(revision=r["revision"], oldHead=r["old_head"],
@@ -869,7 +884,7 @@ class LocalCoordinator:
         _revision(after)
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValueError("Expected event page size 1–500")
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
                               "WHERE t.repository=? AND t.branch=? AND e.seq>? "
@@ -888,7 +903,7 @@ class LocalCoordinator:
         A BASELINE can describe only the retained suffix of an older database.
         """
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             task = self._task(db, task_key, session)
             return self._history_status(db, task)
@@ -975,17 +990,25 @@ class LocalCoordinator:
                 raise ValueError("Expected integer priority 0–100")
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
-            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
-                              (session["repository"], session["branch"])).fetchall()
-            by_key = {row["key"]: row for row in rows}
-            if not (set(priorities) | set(estimates)) <= set(by_key):
-                raise ValueError("Priority or estimate outside authorized scope")
-            occupied = next((row for row in rows if row["state"] in
-                             ("CLAIMED","VERIFY","QUARANTINED")), None)
+            scope = (session["repository"], session["branch"])
+            occupied = db.execute(
+                "SELECT * FROM tasks WHERE repository=? AND branch=? "
+                "AND state IN ('CLAIMED','VERIFY','QUARANTINED')", scope).fetchone()
+            policy_keys = set(priorities) | set(estimates)
             if occupied is not None:
+                # A busy branch needs only the supplied policy identities.
+                if policy_keys:
+                    known = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=?", scope)
+                    if not policy_keys <= {item[0] for item in known}:
+                        raise ValueError("Priority or estimate outside authorized scope")
                 return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
                                    "QUARANTINED":"RECONCILE"}[occupied["state"]],
                         "task": self._view(occupied), "excluded": {}}
+            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
+                              scope).fetchall()
+            by_key = {row["key"]: row for row in rows}
+            if not policy_keys <= by_key.keys():
+                raise ValueError("Priority or estimate outside authorized scope")
             managed = self._active_admission(db, session)
             window_view = None
             if managed is not None:
@@ -1069,14 +1092,14 @@ class LocalCoordinator:
             session = self._session(db, session_key, worker_id)
             scope = (session["repository"], session["branch"])
             counts = dict.fromkeys(("READY","CLAIMED","VERIFY","QUARANTINED","DONE","BLOCKED"),0)
-            for state, count in db.execute("SELECT state,COUNT(*) FROM tasks WHERE "
+            attempts = 0
+            for state, count, starts in db.execute("SELECT state,COUNT(*),SUM(attempts) FROM tasks WHERE "
                                            "repository=? AND branch=? GROUP BY state", scope):
                 if state not in counts:
                     raise CoordinatorConflict("Unknown stored task state")
                 counts[state] = count
+                attempts += starts
             sessions = db.execute("SELECT COUNT(*) FROM sessions WHERE repository=? AND branch=?",
-                                  scope).fetchone()[0]
-            attempts = db.execute("SELECT COALESCE(SUM(attempts),0) FROM tasks WHERE repository=? AND branch=?",
                                   scope).fetchone()[0]
             events = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
                                 "WHERE t.repository=? AND t.branch=?", scope).fetchone()[0]

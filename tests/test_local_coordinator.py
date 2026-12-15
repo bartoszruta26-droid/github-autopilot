@@ -1293,3 +1293,102 @@ class LiveLeaseBudgetTests(unittest.TestCase):
             self.inspect(self.key)
         self.now += 10**10
         self.assertEqual(self.inspect(self.key)["state"], "QUARANTINED")
+
+
+class ScopedThroughputTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.key = self.task_record()["taskKey"]
+        self.session = self.register()
+        self.auth = dict(worker_id="worker-a", authorized=True)
+
+    def plan(self, **kw):
+        return self.store.plan_next(self.session, observed_head="a"*40, **self.auth, **kw)
+
+    def test_snapshot_does_not_observe_uncommitted_state(self):
+        with self.store._transaction() as db:
+            db.execute("UPDATE tasks SET revision=1 WHERE key=?", (self.key,))
+            self.assertEqual(self.store.task(self.session, self.key, **self.auth)["revision"], 0)
+            self.assertEqual(len(self.store.events(self.session, **self.auth)["events"]), 1)
+
+    def test_diagnostics_allow_concurrent_reserved_writer(self):
+        with self.store._transaction():
+            self.assertTrue(self.store.audit_event_history(self.session, self.key, **self.auth)["consistent"])
+            self.assertEqual(self.store.wait_graph(self.session, **self.auth)["edges"], {self.key: []})
+            self.assertEqual(self.store.replan_history(self.session, self.key, **self.auth), [])
+            self.assertEqual(self.store.session(self.session, **self.auth)["branch"], "dev")
+
+    def test_snapshot_is_read_only(self):
+        import sqlite3
+        with self.store._transaction(read_only=True) as db:
+            with self.assertRaises(sqlite3.OperationalError):
+                db.execute("DELETE FROM task_events")
+
+    def test_migration_restores_scope_indexes_without_replacing_history(self):
+        indexes = {"task_scope", "session_scope", "charge_window", "event_task_seq"}
+        with self.store._transaction() as db:
+            for index in indexes:
+                db.execute("DROP INDEX " + index)
+        reopened = LocalCoordinator(self.path)
+        with reopened._transaction(read_only=True) as db:
+            self.assertTrue(indexes <= {r[0] for r in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='index'")})
+        self.assertTrue(reopened.audit_event_history(self.session, self.key, **self.auth)["historyComplete"])
+
+    def test_busy_branch_does_not_load_fifo(self):
+        from unittest.mock import patch
+        from contextlib import contextmanager
+        self.claim(self.key)
+        statements = []
+        transaction = self.store._transaction
+
+        @contextmanager
+        def observed(**kwargs):
+            with transaction(**kwargs) as db:
+                db.set_trace_callback(statements.append)
+                yield db
+
+        with patch.object(self.store, "_transaction", observed):
+            self.assertEqual(self.plan()["action"], "INSPECT_CLAIM")
+        self.assertFalse(any("ORDER BY rowid" in sql for sql in statements))
+
+    def test_busy_branch_rejects_foreign_policy(self):
+        self.claim(self.key)
+        for option in ("priorities", "estimates"):
+            with self.subTest(option=option), self.assertRaises(ValueError):
+                self.plan(**{option: {"b"*64: 1}})
+
+    def test_busy_branch_accepts_known_estimates(self):
+        self.claim(self.key)
+        self.assertEqual(self.plan(estimates={self.key: 10})["action"], "INSPECT_CLAIM")
+
+    def test_index_preserves_registration_order(self):
+        for i in range(12):
+            self.task_record(task_id=f"extra-{i}", operation_key=f"extra-{i}")
+        self.assertEqual(self.plan()["task"]["taskKey"], self.key)
+
+    def test_graph_ignores_unreferenced_results(self):
+        from unittest.mock import patch
+        self.claim(self.key)
+        self.submit(self.key)
+        self.verify(self.key)
+        self.task_record(task_id="next", operation_key="next")
+        with patch.object(self.store, "_dependency_verified", wraps=self.store._dependency_verified) as check:
+            self.store.wait_graph(self.session, **self.auth)
+            check.assert_not_called()
+
+    def test_scoped_attempt_totals_after_retry(self):
+        self.claim(self.key)
+        self.absence(self.key)
+        self.claim(self.key, expected_revision=2)
+        self.task_record(task_id="next", operation_key="next")
+        data = self.store.dashboard(self.session, **self.auth)
+        self.assertEqual((data["reservedAttempts"], data["states"]["READY"]), (2, 1))
