@@ -173,3 +173,20 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(result["cacheHits"]["total"], 0)
         self.assertEqual(result["writes"]["observedRuns"], 0)
         self.assertEqual(result["interventions"]["total"], 30 * 10**30)
+
+    def test_mobile_summary_is_order_independent_and_does_not_echo_receipts(self):
+        first = run("fixture-alpha", termination="USER_STOP",
+                    terminationRef="private-stop-alpha", evidenceRef="private-evidence-alpha")
+        second = run("fixture-beta", termination="BATCH_END",
+                     startedAt="2026-12-03T19:00:00+01:00",
+                     endedAt="2026-12-03T19:01:00+01:00",
+                     terminationRef="private-stop-beta", evidenceRef="private-evidence-beta")
+        expected = [
+            "SYNTHETIC: 2 verified units / 2 runs",
+            "Measured duration: 120 s (sum of runs)",
+            "Termination: BATCH_END:1, USER_STOP:1",
+        ]
+        for rows in ([first, second], [second, first]):
+            with self.subTest(order=[row["runId"] for row in rows]):
+                self.assertEqual(mobile_summary(rows, authorized=True, observation="SYNTHETIC"),
+                                 expected)
