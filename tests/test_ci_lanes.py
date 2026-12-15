@@ -86,3 +86,18 @@ class CILaneTests(unittest.TestCase):
         result=self.plan([independent])
         self.assertEqual(result["action"],"SELECT_ISOLATED_TASK")
         self.assertEqual(result["candidate"]["repository"],"other/repo")
+
+    def test_independent_work_waits_for_exact_tree_readback(self):
+        # A matching head does not substitute for a separate tree observation.
+        for observed, action in ((None, "OBSERVE_PENDING_REF"),
+                                 ("e"*40, "RECONCILE_PENDING"),
+                                 (TREE, "SELECT_ISOLATED_TASK")):
+            with self.subTest(tree=observed):
+                result = self.plan(observed_tree=observed)
+                self.assertEqual(result["action"], action)
+                self.assertEqual(result["pendingHead"], HEAD)
+                self.assertEqual(result["pendingTree"], TREE)
+                self.assertEqual(result["nextCheckAt"], self.pending["nextCheckAt"])
+                self.assertFalse(result["providerCallsAuthorized"])
+                if observed != TREE:
+                    self.assertIsNone(result["candidate"])
