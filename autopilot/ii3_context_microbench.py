@@ -1,4 +1,5 @@
 """Local synthetic-only timing of deterministic context-selection fixtures."""
+from copy import deepcopy
 from statistics import median
 from time import perf_counter_ns
 
@@ -21,19 +22,25 @@ def benchmark_synthetic_context(repository, head, *, count=256, required_count=4
     def select():
         return select_context(fixture["repository"], head, fixture["entries"],
                               budget_bytes=budget_bytes)
+    baseline = None
+
+    def verify(plan):
+        nonlocal baseline
+        if baseline is None:
+            baseline = deepcopy(plan)
+        elif baseline != plan:
+            raise ValueError("Context selection changed between identical fixtures")
+
     for _ in range(warmups):
-        select()
-    baseline, samples = None, []
+        verify(select())
+    samples = []
     for _ in range(repeats):
         start = clock()
         plan = select()
         stop = clock()
         if type(start) is not int or type(stop) is not int or start < 0 or stop < start:
             raise ValueError("Invalid synthetic clock sample")
-        if baseline is None:
-            baseline = plan
-        elif baseline != plan:
-            raise ValueError("Context selection changed between identical fixtures")
+        verify(plan)
         samples.append(stop - start)
     return {
         "observation": "SYNTHETIC", "sourceHead": head,
