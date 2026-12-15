@@ -38,7 +38,25 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
     estimates={} if estimates is None else estimates
     if not isinstance(estimates,dict) or any(type(v) is not int or v<=0 for v in estimates.values()):
         raise ValueError("Invalid observed task estimates")
-    used={_resource(*item) for item in occupied}
+    # Keep only the most recent normalization for repeated branch observations.
+    last_pair = last_resource = None
+
+    def normalize(repository, branch):
+        nonlocal last_pair, last_resource
+        pair = (repository, branch)
+        if type(repository) is not str or type(branch) is not str:
+            return _resource(repository, branch)
+        if pair != last_pair:
+            last_resource = _resource(repository, branch)
+            last_pair = pair
+        return last_resource
+
+    def resource_pair(item):
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("Expected a repository and branch pair")
+        return normalize(*item)
+
+    used = {resource_pair(item) for item in occupied}
     eligible,worker_ids=[],set()
     for worker in workers:
         if not isinstance(worker,dict) or set(worker)!=_WORKER:
@@ -50,41 +68,46 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         worker_ids.add(wid)
         if worker["available"] and worker["authorized"]:
             eligible.append(wid)
-    scopes=None
+    scoped_workers = {}
     if worker_scopes is not None:
-        if not isinstance(worker_scopes,dict) or set(worker_scopes)!=worker_ids:
+        if not isinstance(worker_scopes, dict) or set(worker_scopes) != worker_ids:
             raise ValueError("Explicit scope for every observed worker required")
-        scopes={}
-        for wid,resources in worker_scopes.items():
-            if not isinstance(resources,(list,tuple)):
+        # Index directly in inventory order. Even inactive scopes need validation.
+        for worker in workers:
+            wid = worker["workerId"]
+            resources = worker_scopes[wid]
+            if not isinstance(resources, (list, tuple)):
                 raise ValueError("Invalid worker resource scope")
-            scopes[wid]={_resource(*resource) for resource in resources}
-    scoped_workers={}
-    if scopes is not None:
-        for wid in eligible:
-            for resource in scopes[wid]:
-                scoped_workers.setdefault(resource,[]).append(wid)
-    used_workers={}
+            active = worker["available"] and worker["authorized"]
+            for pair in resources:
+                resource = resource_pair(pair)
+                if active and resource not in used:
+                    candidates = scoped_workers.setdefault(resource, [])
+                    if not candidates or candidates[-1] != wid:
+                        candidates.append(wid)
+
+    used_workers = {}
+    saturated = set()
 
     def find_worker(resource, seen):
-        # Prefer an unused worker to keep existing assignments stable.
-        candidates=eligible if scopes is None else scoped_workers.get(resource,())
+        candidates = scoped_workers.get(resource, ())
         for wid in candidates:
             if wid not in used_workers:
                 return wid
-        # All assignments are still advisory. An augmenting path can move
-        # earlier assignments without dropping them or changing their priority.
+        # A failed top-level search proves every visited worker is in a
+        # closed, fully matched set. Later additions cannot free any of them.
         for wid in candidates:
-            if wid in seen:
+            if wid in seen or wid in saturated:
                 continue
             seen.add(wid)
-            previous=used_workers[wid]
-            replacement=find_worker((previous["repository"],previous["branch"]),seen)
+            previous = used_workers[wid]
+            replacement = find_worker((previous["repository"], previous["branch"]), seen)
             if replacement is not None:
-                previous["workerId"]=replacement
-                used_workers[replacement]=previous
+                previous["workerId"] = replacement
+                used_workers[replacement] = previous
                 return wid
         return None
+
     # For small inventories, Python's stable sort avoids bucket overhead.
     # Large inventories use bounded integer priorities and preserve FIFO ties.
     use_buckets = len(tasks) >= 256
@@ -98,7 +121,7 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         if tid in task_ids:
             raise ValueError("Duplicate task identity")
         task_ids.add(tid)
-        resource=_resource(item["repository"],item["branch"])
+        resource=normalize(item["repository"],item["branch"])
         for field in ("head","observedHead"):
             immutable_read_key(resource[0],item[field],"README.md")
         if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
@@ -107,12 +130,15 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
             rows[item["priority"]].append((item,resource))
         else:
             rows.append((item,resource))
-    if not set(estimates)<=task_ids:
+    if not estimates.keys() <= task_ids:
         raise ValueError("Estimate outside task inventory")
     assignments,deferred=[],{}
     limit=min(max_parallel,len(eligible))
-    ordered = (chain.from_iterable(reversed(rows)) if use_buckets
-               else sorted(rows, key=lambda pair: -pair[0]["priority"]))
+    if use_buckets:
+        ordered = chain.from_iterable(reversed(rows))
+    else:
+        rows.sort(key=lambda pair: -pair[0]["priority"])
+        ordered = rows
     for item,resource in ordered:
         tid=item["taskId"]
         if item["head"]!=item["observedHead"]:
@@ -130,14 +156,22 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         elif len(assignments)>=limit:
             deferred[tid]="NO_OBSERVED_SLOT"
         else:
-            worker=find_worker(resource,set())
+            if worker_scopes is None:
+                worker = eligible[len(assignments)]
+            else:
+                seen = set()
+                worker = find_worker(resource, seen)
+                if worker is None:
+                    saturated.update(seen)
+                    scoped_workers.pop(resource, None)
             if worker is None:
                 deferred[tid]="NO_AUTHORIZED_RESOURCE_SLOT"
                 continue
             assignment={"taskId":tid,"workerId":worker,
                         "repository":resource[0],"branch":resource[1],"head":item["head"]}
             assignments.append(assignment)
-            used_workers[worker]=assignment
+            if worker_scopes is not None:
+                used_workers[worker] = assignment
             used.add(resource)
     return {"assignments":assignments,"deferred":deferred,
             "observedAvailableWorkers":len(eligible),"execution":"ADVISORY_ONLY"}
