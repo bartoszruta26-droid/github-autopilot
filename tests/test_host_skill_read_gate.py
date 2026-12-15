@@ -11,8 +11,9 @@ class HostSkillReadGateTests(unittest.TestCase):
     def gate(self, *rows):
         return host_skill_read_gate('p1', 'r1', {'probe': DIGEST}, rows)
 
-    def test_requires_both_hosts(self):
-        self.assertTrue(self.gate(receipt('chat'), receipt('work'))['verified'])
+    def test_requires_chat_not_work(self):
+        self.assertTrue(self.gate(receipt('chat'))['verified'])
+        self.assertTrue(self.gate(receipt('chat'), receipt('work', outcome='READ_ERROR'))['verified'])
         self.assertFalse(self.gate(receipt('work'))['verified'])
 
     def test_package_read_is_not_native_read(self):

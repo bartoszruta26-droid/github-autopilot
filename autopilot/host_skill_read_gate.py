@@ -3,7 +3,7 @@ import re
 
 
 def host_skill_read_gate(plugin_id, release_id, expected, observations):
-    """Require one exact, independently obtained native read per skill and host."""
+    """Require one exact native Chat read per skill; Work is not an acceptance dependency."""
     def label(value):
         return isinstance(value, str) and bool(value.strip())
 
@@ -15,7 +15,7 @@ def host_skill_read_gate(plugin_id, release_id, expected, observations):
     if not isinstance(observations, (list, tuple)) or any(not isinstance(row, dict) for row in observations):
         raise ValueError('Expected observation records')
     reasons = []
-    for host in ('chat', 'work'):
+    for host in ('chat',):
         for skill, digest in sorted(expected.items()):
             rows = [r for r in observations if r.get('host') == host and r.get('skill') == skill]
             key = f'{host}:{skill}'

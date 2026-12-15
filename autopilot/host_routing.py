@@ -8,10 +8,10 @@ HOSTS = {"CHAT", "WORK", "UNKNOWN"}
 def route_operation(*, host, host_observed, operation, authorized,
                     direct_available, direct_sufficient, direct_provider=None,
                     work_available=False, work_authorized=False):
-    """Prefer a sufficient, authorized direct integration in either host.
+    """Classify authorized direct integration for the Chat-only profile.
 
-    All inputs are caller observations, not grants. WORK_NATIVE denotes a
-    necessary existing-host capability, never starting another Work session.
+    All inputs are caller observations, not grants. Legacy Work flags are
+    accepted for API compatibility but cannot authorize a Work route.
     """
     if not isinstance(host, str) or host not in HOSTS:
         raise ValueError("Invalid host mode")
@@ -33,6 +33,8 @@ def route_operation(*, host, host_observed, operation, authorized,
 
     if not authorized:
         return result("BLOCKED", "NOT_AUTHORIZED")
+    if observed == "WORK":
+        return result("BLOCKED", "CHAT_ONLY_POLICY")
     required_provider = ("GitHub" if operation.split(".", 1)[0] in ("repo", "ci")
                          else "Plugin Creator" if operation.split(".", 1)[0] == "plugin"
                          else None)
@@ -42,6 +44,4 @@ def route_operation(*, host, host_observed, operation, authorized,
         return result("DIRECT", "SUFFICIENT_DIRECT_INTEGRATION")
     if required_provider is not None:
         return result("BLOCKED", "REQUIRED_DIRECT_CAPABILITY_UNAVAILABLE")
-    if observed == "WORK" and work_available and work_authorized:
-        return result("WORK_NATIVE", "NECESSARY_EXISTING_WORK_CAPABILITY")
     return result("BLOCKED", "NO_AUTHORIZED_SUFFICIENT_CAPABILITY")

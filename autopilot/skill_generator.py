@@ -3,6 +3,12 @@ import re
 import unicodedata
 from .skill_audit import audit_skill_library
 
+CHAT_ONLY_POLICY = "## CHAT-ONLY-EXECUTION-V1\n\nOperate only in the current ordinary Chat conversation. Do not start, switch to, delegate to, resume or require Work, Computer Use, Codex or a separate agent session. A product policy of CHAT does not by itself prove that the current execution mode is ordinary Chat; if the host explicitly identifies another mode, stop this skill and ask the user to return to Chat. Use only directly exposed, authorized tools in this conversation. DIRECT_GITHUB is available only through the actual GitHub connector, and every write requires scoped authorization and independent readback. A missing tool is BLOCKED for dependent work, not permission to move to another mode. Continue only independent authorized tasks. Preserve the canonical queue, checkpoints, review gates, user-specified limits and telemetry; report observed progress only, with no background execution, fabricated parallelism, or implied wall-clock guarantee. Work/local-worker/browser-only sections below or in references are retained for documentation and are inactive under this profile. Package inspection is not proof of native skill activation; distinguish READ_OK from SKILL_READ_FAILED. This profile governs execution mode, without weakening authorization or acceptance criteria."
+
+# Conservative scaffold preflight; not a natural-language semantic verifier.
+_HOST_DEPENDENCY = re.compile(r"\b(?:Work|WORK|WORK_NATIVE|WORK_PENDING|HANDOFF_READY)\b|\b(?:work\s+(?:mode|host|session)|computer\s+use|codex|separate\s+agent\s+session)\b")
+
+
 _NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
 _RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)),
              *(f"lpt{i}" for i in range(1, 10))}
@@ -61,13 +67,16 @@ def plan_skill(name, description, body, existing):
         raise ValueError("Description must be a safe plain frontmatter scalar")
     if not isinstance(body, str) or not body.strip():
         raise ValueError("A substantive body is required")
+    if ("CHAT-ONLY-EXECUTION-V1" in body or _HOST_DEPENDENCY.search(body)
+            or _HOST_DEPENDENCY.search(description)):
+        raise ValueError("New active skill instructions must use only ordinary Chat")
     _validate_inventory(existing)
     prefix = f"skills/{name}/"
     if any(_portable(p).startswith(_portable(prefix)) or
            _portable(p) in {"skills", _portable(prefix[:-1])} for p in existing):
         raise ValueError("Skill directory already exists")
     path = prefix + "SKILL.md"
-    content = f"---\nname: {name}\ndescription: {description.strip()}\n---\n\n{body.strip()}\n"
+    content = f"---\nname: {name}\ndescription: {description.strip()}\n---\n\n{CHAT_ONLY_POLICY}\n\n{body.strip()}\n"
     report = audit_skill_library({path: content})
     if report["findings"]:
         raise ValueError("New skill has static audit findings")
