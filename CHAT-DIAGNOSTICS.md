@@ -12,7 +12,11 @@ python -m autopilot.startup_diagnostics --catalog yes --native-read failed \
 ```
 
 Wynik rozróżnia katalog, wersję paczki, natywny odczyt i odczyt GitHub.
-Wersję natywną podawaj wyłącznie po udanym odczycie instrukcji. Odczyt
+Wersję natywną podawaj wyłącznie po udanym odczycie instrukcji.
+Jeżeli odczyt treści powiódł się, ale dokładna wersja natywna nie jest
+potwierdzona, użyj `--native-read ok_unversioned` bez `--native-version`.
+Wersja paczki nie zastępuje brakującej wersji natywnej; wynik porównania
+pozostaje `unknown`. Ten stan nie spełnia bramki NATIVE z BOOTSTRAP.md. Odczyt
 metadanych pakietu nie zastępuje natywnego odczytu; rozbieżne wersje pozostają
 widoczne. Dane wejściowe muszą pochodzić z rzeczywistej obserwacji. Sam
 klasyfikator nie pozyskuje dowodów, a jego wynik nie potwierdza aktywacji,
