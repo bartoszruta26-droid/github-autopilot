@@ -1,0 +1,33 @@
+# Diagnostyka startu bez natywnego odczytu umiejętności
+
+Niezależny moduł diagnostyczny działa lokalnie w Pythonie, bez katalogu
+`chatgpt-plugin/skills`, sieci i mechanizmu ładowania umiejętności. Nie jest
+automatycznie wywoływany w ChatGPT i nie przyznaje uprawnień.
+
+Przykład klasyfikacji obserwacji z 15 grudnia 2026:
+
+```bash
+python -m autopilot.startup_diagnostics --catalog yes --native-read failed \
+  --package-version 0.43.3-6.27 --github-read ok
+```
+
+Wynik rozróżnia katalog, wersję paczki, natywny odczyt i odczyt GitHub.
+Wersję natywną podawaj wyłącznie po udanym odczycie instrukcji. Odczyt
+metadanych pakietu nie zastępuje natywnego odczytu; rozbieżne wersje pozostają
+widoczne. Dane wejściowe muszą pochodzić z rzeczywistej obserwacji. Sam
+klasyfikator nie pozyskuje dowodów, a jego wynik nie potwierdza aktywacji,
+wykonania zadań, uprawnień do zapisu ani dostępności równoległych wykonawców.
+
+W przypadku nieudanego odczytu stosuj istniejący kontrakt w BOOTSTRAP.md:
+FALLBACK wymaga autoryzowanego źródła i pełnego SHA; DIRECT_GITHUB wymaga
+niezależnie autoryzowanego kompletnego zakresu. Nie deklaruj NATIVE,
+nie rozszerzaj zakresu i nie powtarzaj zapisu o nieznanym skutku.
+Nie zmieniaj trybu Chat na Work automatycznie.
+
+Testy lokalne:
+
+```bash
+python -m unittest discover -s tests -p test_startup_diagnostics.py -v
+```
+
+Naprawa natywnego odczytu wymaga odrębnego testu rzeczywistego hosta ChatGPT.
