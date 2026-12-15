@@ -289,7 +289,10 @@ class LocalCoordinator:
         now = self._clock_ns()
         if type(now) is not int or not 0 < now < 2**63 - 3600*10**9:
             raise ValueError("Invalid coordinator clock")
-        last = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()[0]
+        watermark = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()
+        if watermark is None:
+            raise CoordinatorConflict("Coordinator clock watermark missing")
+        last = watermark[0]
         if type(last) is not int or last < 0:
             raise CoordinatorConflict("Invalid persisted clock watermark")
         if now < last:
@@ -302,7 +305,10 @@ class LocalCoordinator:
         row = db.execute("SELECT * FROM task_leases WHERE task=?", (task_key,)).fetchone()
         if row is None:
             return None
-        _fence(row["generation"])
+        try:
+            _fence(row["generation"])
+        except ValueError as exc:
+            raise CoordinatorConflict("Invalid persisted lease generation") from exc
         if (type(row["attempt"]) is not int or not 1 <= row["attempt"] <= 3
                 or any(type(row[k]) is not int for k in ("issued_ns","heartbeat_ns","expires_ns"))
                 or not 0 < row["issued_ns"] <= row["heartbeat_ns"] < row["expires_ns"]
@@ -517,16 +523,18 @@ class LocalCoordinator:
             row = self._task(db, task_key, session)
             self._require_owner(row, session, expected_revision, ("CLAIMED",))
             lease = self._assert_fence(db, row, generation)
-            if self._now(db) >= lease["expiresNs"]:
+            now = self._now(db)
+            if now >= lease["expiresNs"]:
                 self._expire(db, row)
                 return self._view(self._task(db, task_key, session))
+            self._live_lease_cap(db, row, lease, now)
             if result_head == row["head"]:
                 raise CoordinatorConflict("No new commit; reconcile rather than report success")
             db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
                        (row["key"], result_head))
             db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
                        (row["key"],))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     def verify_result(self, session_key, task_key, *, worker_id,
                       expected_revision, observed_commit, observed_head,
@@ -637,6 +645,33 @@ class LocalCoordinator:
             raise CoordinatorConflict("Stale or missing fencing generation")
         return lease
 
+    def _live_lease_cap(self, db, row, lease, now):
+        """Recheck the original admission before accepting live worker activity.
+
+        Expiry and independent recovery stay available even when the ledger
+        cannot substantiate a live renewal.
+        """
+        if now < lease["heartbeatNs"]:
+            raise CoordinatorConflict("Lease heartbeat is in the future")
+        window = self._active_admission(db, row)
+        charge = db.execute("SELECT window, charged_ns FROM admission_charges "
+                            "WHERE task=? AND attempt=?",
+                            (row["key"], lease["attempt"])).fetchone()
+        if window is None:
+            if charge is not None:
+                raise CoordinatorConflict("Missing lease admission window")
+            return None
+        if charge is None or charge["window"] != window["key"]:
+            raise CoordinatorConflict("Missing or stale lease charge")
+        self._admission_view(window, now)
+        self._check_admission_charges(db, window)
+        if charge["charged_ns"] > lease["issuedNs"]:
+            raise CoordinatorConflict("Lease issued before admission")
+        cap = window["deadline_ns"] - window["reserve_seconds"] * 10**9
+        if lease["expiresNs"] > cap:
+            raise CoordinatorConflict("Lease exceeds admission deadline")
+        return cap
+
     @staticmethod
     def _expire(db, row):
         db.execute("UPDATE tasks SET state='QUARANTINED', revision=revision+1 WHERE key=?",
@@ -664,14 +699,13 @@ class LocalCoordinator:
             else:
                 deadline = min(lease["issuedNs"]+3600*10**9,
                                max(lease["expiresNs"], now+lease_seconds*10**9))
-                cap = db.execute("SELECT w.deadline_ns-w.reserve_seconds*1000000000 "
-                                 "FROM admission_charges a JOIN admission_windows w ON a.window=w.key "
-                                 "WHERE a.task=? AND a.attempt=?", (row["key"],row["attempts"])).fetchone()
+                cap = self._live_lease_cap(db, row, lease, now)
                 if cap is not None:
-                    deadline = min(deadline,cap[0])
+                    deadline = min(deadline, cap)
                 db.execute("UPDATE task_leases SET heartbeat_ns=?, expires_ns=? WHERE task=?",
                            (now, deadline, row["key"]))
                 db.execute("UPDATE tasks SET revision=revision+1 WHERE key=?", (row["key"],))
+                self._checked_checkpoint(db, task_key, session)
             return {**self._view(self._task(db, task_key, session)),
                     "lease": self._lease(db, row["key"])}
 
@@ -696,6 +730,7 @@ class LocalCoordinator:
                     self._expire(db, row)
                 else:
                     self._assert_fence(db, row, lease["generation"])
+                    self._live_lease_cap(db, row, lease, now)
             return {**self._view(self._task(db, task_key, session)),
                     "lease": lease, "observedNs": now}
 
@@ -720,6 +755,7 @@ class LocalCoordinator:
                 self._expire(db, row)
                 return {"allowedLocally": False, "reason": "LEASE_EXPIRED",
                         "revision": expected_revision+1}
+            self._live_lease_cap(db, row, lease, now)
             return {"allowedLocally": observed_head == row["head"],
                     "reason": "LOCAL_CHECK_ONLY" if observed_head == row["head"] else "HEAD_CHANGED",
                     "revision": expected_revision}

@@ -1218,3 +1218,78 @@ class CheckpointGateTests(unittest.TestCase):
                                  head="b"*40, dependencies=[self.key])
         with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
             self.claim(child["taskKey"], observed_head="b"*40)
+
+
+class LiveLeaseBudgetTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    heartbeat = LeaseTests.heartbeat
+    inspect = LeaseTests.inspect
+    change = CheckpointGateTests.change
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        AdmissionWindowTests.fake_clock(self)
+        window = AdmissionWindowTests.open(self)
+        self.key = self.task_record()["taskKey"]
+        self.claim(self.key, lease_seconds=10, window_key=window, estimated_seconds=5)
+
+    def test_missing_clock_while_open(self):
+        self.change("DELETE FROM coordinator_clock")
+        with self.assertRaisesRegex(CoordinatorConflict, "watermark missing"):
+            self.inspect(self.key)
+
+    def test_bad_persisted_generation_is_a_conflict(self):
+        self.change("UPDATE task_leases SET generation=0")
+        with self.assertRaisesRegex(CoordinatorConflict, "lease generation"):
+            self.inspect(self.key)
+
+    def test_renewal_cannot_rewind_heartbeat(self):
+        self.change("UPDATE task_leases SET heartbeat_ns=heartbeat_ns+1")
+        with self.assertRaisesRegex(CoordinatorConflict, "future"):
+            self.heartbeat(self.key)
+
+    def test_orphan_charge_does_not_make_lease_unmanaged(self):
+        self.change("DELETE FROM admission_windows")
+        with self.assertRaisesRegex(CoordinatorConflict, "admission window"):
+            self.heartbeat(self.key)
+
+    def test_missing_charge_cannot_lift_cap(self):
+        self.change("DELETE FROM admission_charges")
+        with self.assertRaisesRegex(CoordinatorConflict, "lease charge"):
+            self.heartbeat(self.key, lease_seconds=3600)
+
+    def test_late_charge_cannot_authorize_submission(self):
+        self.now += 1
+        self.change("UPDATE admission_charges SET charged_ns=charged_ns+1")
+        with self.assertRaisesRegex(CoordinatorConflict, "before admission"):
+            self.submit(self.key)
+
+    def test_fence_rejects_extended_expiry(self):
+        self.change("UPDATE task_leases SET expires_ns=issued_ns+56000000000")
+        with self.assertRaisesRegex(CoordinatorConflict, "admission deadline"):
+            self.store.check_fence(self.register(), self.key, worker_id="worker-a",
+                expected_revision=1, generation=1, observed_head="a"*40, authorized=True)
+
+    def test_unrecorded_renewal_rolls_back_expiry(self):
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.heartbeat(self.key, lease_seconds=45)
+        self.assertEqual(self.inspect(self.key)["lease"]["expiresNs"], self.now+10**10)
+
+    def test_lost_submission_event_allows_retry_after_restart(self):
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.submit(self.key)
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+        self.assertEqual(self.submit(self.key)["state"], "VERIFY")
+
+    def test_budget_damage_blocks_live_inspection_but_not_expiry(self):
+        self.change("UPDATE admission_windows SET starts=0")
+        with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
+            self.inspect(self.key)
+        self.now += 10**10
+        self.assertEqual(self.inspect(self.key)["state"], "QUARANTINED")
