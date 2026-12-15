@@ -4,6 +4,7 @@ import json
 from autopilot.bootstrap import _VERSION
 
 _STATUSES = ("unknown", "ok", "failed")
+_NATIVE_STATUSES = _STATUSES + ("ok_unversioned",)
 
 
 def startup_receipt(*, catalog=None, native_read="unknown", native_version=None,
@@ -15,27 +16,27 @@ def startup_receipt(*, catalog=None, native_read="unknown", native_version=None,
     """
     if catalog is not None and type(catalog) is not bool:
         raise ValueError("Catalog observation must be boolean or unknown")
-    if native_read not in _STATUSES or github_read not in _STATUSES:
+    if native_read not in _NATIVE_STATUSES or github_read not in _STATUSES:
         raise ValueError("Invalid read observation")
     for value in (native_version, package_version):
         if value is not None and (not isinstance(value, str) or not _VERSION.fullmatch(value)):
             raise ValueError("Expected observed semantic version")
     if (native_read == "ok") != (native_version is not None):
-        raise ValueError("Native version requires a successful native read")
+        raise ValueError("Native version requires a versioned successful native read")
     comparison = "unknown"
     if native_version is not None and package_version is not None:
         comparison = "match" if native_version == package_version else "mismatch"
     return {"catalog": catalog, "nativeRead": native_read,
             "nativeVersion": native_version, "packageVersion": package_version,
             "githubRead": github_read, "versionComparison": comparison,
-            "nativeReadVerified": native_read == "ok",
+            "nativeReadVerified": native_read in ("ok", "ok_unversioned"),
             "nativeActivationVerified": False, "executionVerified": False}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", choices=("unknown", "yes", "no"), default="unknown")
-    parser.add_argument("--native-read", choices=_STATUSES, default="unknown")
+    parser.add_argument("--native-read", choices=_NATIVE_STATUSES, default="unknown")
     parser.add_argument("--native-version")
     parser.add_argument("--package-version")
     parser.add_argument("--github-read", choices=_STATUSES, default="unknown")
