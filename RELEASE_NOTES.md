@@ -1,3 +1,8 @@
+# GitHub AutoPilot 0.43.3-6.19 — naprawa metadanych startowych
+
+- Skrócono opis i polecenia startowe w obu manifestach, zachowując pełny historyczny profil i opis w referencjach.
+- Migracja #515 i #516 przeszła CI; działanie uruchamiania na hoście oraz prywatna publikacja wymagają oddzielnej weryfikacji.
+
 # GitHub AutoPilot 0.43.3-6.14
 
 Przy przekazaniu zadania z identyfikatorem sesji między Chat i Work sprawdź niezależnie bieżący zakres. Uzgodnij brak lub rozbieżność przed uruchomieniem pracy i przed przyjęciem potwierdzenia.
