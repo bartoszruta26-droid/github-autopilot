@@ -3,13 +3,13 @@ import unittest
 from autopilot.host_routing import route_operation
 
 def route(**kw):
-    return route_operation(**{"host":"WORK","host_observed":True,"operation":"repo.write",
+    return route_operation(**{"host":"CHAT","host_observed":True,"operation":"repo.write",
         "authorized":True,"direct_available":True,"direct_sufficient":True,
         "work_available":True,"work_authorized":False,"direct_provider":"GitHub",**kw})
 
 class HostRoutingTests(unittest.TestCase):
-    def test_work_prefers_direct(self):
-        self.assertEqual(route()["action"],"DIRECT")
+    def test_work_is_blocked_even_with_direct_provider(self):
+        self.assertEqual(route(host="WORK")["reason"],"CHAT_ONLY_POLICY")
     def test_chat_prefers_direct(self):
         self.assertEqual(route(host="CHAT")["action"],"DIRECT")
     def test_no_assumed_host(self):
@@ -27,8 +27,8 @@ class HostRoutingTests(unittest.TestCase):
     def test_plugin_update_requires_creator(self):
         self.assertEqual(route(operation="plugin.update")["action"],"BLOCKED")
         self.assertEqual(route(operation="plugin.update",direct_provider="Plugin Creator")["action"],"DIRECT")
-    def test_work_for_required_nonrepo_operation(self):
-        self.assertEqual(route(operation="ui.test",direct_sufficient=False,work_authorized=True)["action"],"WORK_NATIVE")
+    def test_work_for_required_nonrepo_operation_is_blocked(self):
+        self.assertEqual(route(host="WORK",operation="ui.test",direct_sufficient=False,work_authorized=True)["action"],"BLOCKED")
     def test_work_must_be_authorized(self):
         self.assertEqual(route(operation="ui.test",direct_sufficient=False)["action"],"BLOCKED")
     def test_chat_does_not_start_work(self):

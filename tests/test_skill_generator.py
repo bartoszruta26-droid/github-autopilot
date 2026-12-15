@@ -1,5 +1,6 @@
 import unittest
-from autopilot.skill_generator import plan_skill
+from pathlib import Path
+from autopilot.skill_generator import plan_skill, CHAT_ONLY_POLICY
 
 
 class SkillGeneratorTests(unittest.TestCase):
@@ -81,3 +82,25 @@ class SkillGeneratorTests(unittest.TestCase):
         result = plan_skill("new-profile", "Focused profile", "Evidence.", existing)
         self.assertEqual(list(result), ["skills/new-profile/SKILL.md"])
         self.assertEqual(len(existing), 3)
+
+    def test_new_skill_gets_exact_chat_only_policy(self):
+        value = next(iter(plan_skill("new-profile", "Focused profile", "Verify evidence.", {}).values()))
+        self.assertEqual(value.count("## CHAT-ONLY-EXECUTION-V1"), 1)
+        self.assertIn(CHAT_ONLY_POLICY, value)
+
+    def test_explicit_external_host_dependency_rejected(self):
+        for body in ("Delegate to Work.", "Use WORK_NATIVE.", "Start Computer Use.", "Use Codex.", "Start a separate agent session.", CHAT_ONLY_POLICY):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                plan_skill("new-profile", "Focused profile", body, {})
+        with self.assertRaises(ValueError):
+            plan_skill("new-profile", "Requires Work", "Verify evidence.", {})
+
+    def test_every_packaged_skill_has_canonical_policy(self):
+        root = Path(__file__).resolve().parents[1] / "chatgpt-plugin" / "skills"
+        paths = sorted(root.glob("*/SKILL.md"))
+        self.assertGreaterEqual(len(paths), 27)
+        for path in paths:
+            with self.subTest(path=path):
+                text = path.read_text(encoding="utf-8")
+                self.assertEqual(text.count("## CHAT-ONLY-EXECUTION-V1"), 1)
+                self.assertIn(CHAT_ONLY_POLICY, text)

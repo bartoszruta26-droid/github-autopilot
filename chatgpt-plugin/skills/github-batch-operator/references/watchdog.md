@@ -1,5 +1,8 @@
 # Watchdog, Monitor i Recovery — 0.39.5-4
 
+**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+
+
 ## Zakres
 Watchdog jest kontrolą kooperacyjną przy kolejnych rzeczywistych odczytach, nie usługą działającą w tle. Nie tworzy harmonogramu, nie wymusza aktywacji wtyczki, nie gwarantuje następnej sesji ani automatycznego restartu. Do rzeczywistego harmonogramu potrzebny jest odrębny autoryzowany mechanizm hosta. Stosuj razem z recovery.md, ci-diagnostics.md, continuity.md, time-budget.md, portfolio-budget.md i julia-work-orchestration.md.
 
