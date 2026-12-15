@@ -97,6 +97,38 @@ def _event_step_valid(previous, current):
             and delta == (1 if old == "READY" else 0))
 
 
+def _stored_dependencies(row):
+    """Reject malformed persisted edges before interpreting an empty queue."""
+    raw = row["dependencies"]
+    if raw == "[]":
+        return []
+    try:
+        if not isinstance(raw, str):
+            raise ValueError
+        deps = json.loads(raw)
+        if not isinstance(deps, list):
+            raise ValueError
+        for dep in deps:
+            _key(dep)
+        if len(set(deps)) != len(deps):
+            raise ValueError
+    except (ValueError, RecursionError) as exc:
+        raise CoordinatorConflict("Invalid stored dependencies") from exc
+    return deps
+
+
+def _require_scoped_tasks(db, scope, keys):
+    """Check deduplicated keys in bounded groups without fetching full tasks."""
+    for offset in range(0, len(keys), 128):
+        batch = keys[offset:offset+128]
+        marks = ",".join("?" for _ in batch)
+        count = db.execute(
+            "SELECT COUNT(*) FROM tasks WHERE repository=? AND branch=? "
+            f"AND key IN ({marks})", (*scope, *batch)).fetchone()[0]
+        if count != len(batch):
+            raise KeyError("Unknown task in authorized scope")
+
+
 def _wait_cycles(edges):
     """Return strongly connected cyclic components, using iterative DFS."""
     nodes = set(edges)
@@ -405,9 +437,16 @@ class LocalCoordinator:
 
     @staticmethod
     def _view(row):
+        try:
+            dependencies = _stored_dependencies(row)
+        except CoordinatorConflict:
+            # An unreadable edge must not roll back expiry or quarantine.
+            if row["state"] != "QUARANTINED":
+                raise
+            dependencies = None
         return {"taskKey": row["key"], "repository": row["repository"],
                 "branch": row["branch"], "head": row["head"],
-                "dependencies": json.loads(row["dependencies"]),
+                "dependencies": dependencies,
                 "state": row["state"], "revision": row["revision"],
                 "attempts": row["attempts"], "owner": row["owner"]}
 
@@ -431,8 +470,7 @@ class LocalCoordinator:
             key = _digest("task-v1", repo, branch, task_id)
             if key in deps:
                 raise ValueError("Task cannot depend on itself")
-            for dep in deps:
-                self._task(db, dep, session)
+            _require_scoped_tasks(db, (repo, branch), deps)
             prior = db.execute("SELECT * FROM tasks WHERE key=? OR operation=?",
                                (key, operation)).fetchall()
             if prior:
@@ -504,7 +542,7 @@ class LocalCoordinator:
             if (row["revision"] != expected_revision or row["state"] != "READY"
                     or row["head"] != observed_head or row["attempts"] >= 3):
                 raise CoordinatorConflict("Task revision, state, HEAD or attempt limit changed")
-            deps = json.loads(row["dependencies"])
+            deps = _stored_dependencies(row)
             scope = (row["repository"], row["branch"])
             if deps and len(self._verified_keys(db, scope, deps)) != len(deps):
                 raise CoordinatorConflict("Dependency not verified")
@@ -868,7 +906,7 @@ class LocalCoordinator:
             occupied = next((row["key"] for row in rows
                              if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
             edges = {}
-            ready = {row["key"]: json.loads(row["dependencies"]) for row in rows
+            ready = {row["key"]: _stored_dependencies(row) for row in rows
                      if row["state"] == "READY"}
             needed = {dep for deps in ready.values() for dep in deps}
             if not needed <= by_key.keys():
@@ -1018,9 +1056,10 @@ class LocalCoordinator:
             if occupied is not None:
                 # A busy branch needs only the supplied policy identities.
                 if policy_keys:
-                    known = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=?", scope)
-                    if not policy_keys <= {item[0] for item in known}:
-                        raise ValueError("Priority or estimate outside authorized scope")
+                    try:
+                        _require_scoped_tasks(db, scope, list(policy_keys))
+                    except KeyError as exc:
+                        raise ValueError("Priority or estimate outside authorized scope") from exc
                 return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
                                    "QUARANTINED":"RECONCILE"}[occupied["state"]],
                         "task": self._view(occupied), "excluded": {}}
@@ -1039,20 +1078,29 @@ class LocalCoordinator:
                 remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
                 remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
                 reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
-            ready = {row["key"]: json.loads(row["dependencies"]) for row in rows
-                     if row["state"] == "READY"}
+            ready, excluded = {}, {}
+            for row in rows:
+                if row["state"] != "READY":
+                    continue
+                key = row["key"]
+                try:
+                    deps = _stored_dependencies(row)
+                except CoordinatorConflict:
+                    excluded[key] = "INVALID_DEPENDENCIES"
+                    continue
+                if key in deps or any(dep not in by_key for dep in deps):
+                    excluded[key] = "INVALID_DEPENDENCIES"
+                    continue
+                ready[key] = deps
             complete = bool(rows) and all(row["state"] == "DONE" for row in rows)
             needed = by_key.keys() if complete else {
                 dep for key, deps in ready.items() if by_key[key]["head"] == observed_head
                 for dep in deps if dep in by_key and by_key[dep]["state"] == "DONE"}
             verified = self._verified_keys(db, scope, needed)
 
-            excluded, candidates = {}, []
-            for row in rows:
-                if row["state"] != "READY":
-                    continue
-                key = row["key"]
-                deps = ready[key]
+            candidates = []
+            for key, deps in ready.items():
+                row = by_key[key]
                 if row["attempts"] >= 3:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:

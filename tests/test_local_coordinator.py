@@ -1497,3 +1497,102 @@ class BatchReceiptTests(unittest.TestCase):
             for suffix in ("\n", "Ａ", "F", " ", "０"):
                 with self.subTest(suffix=suffix), self.assertRaises(ValueError):
                     validator("a"*(size-1)+suffix)
+
+
+class StoredDependencyTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.session = self.register()
+        self.key = self.task_record()["taskKey"]
+        self.auth = dict(worker_id="worker-a", authorized=True)
+
+    def damage(self, raw):
+        with self.store._transaction() as db:
+            db.execute("UPDATE tasks SET dependencies=? WHERE key=?", (raw, self.key))
+
+    def plan(self, **kw):
+        return self.store.plan_next(self.session, observed_head="a"*40, **self.auth, **kw)
+
+    def test_falsey_json_never_unlocks_claim(self):
+        for raw in ("{}", "null", "false", "0", '""'):
+            self.damage(raw)
+            with self.subTest(raw=raw), self.assertRaises(CoordinatorConflict):
+                self.claim(self.key)
+
+    def test_malformed_row_does_not_starve_valid_work(self):
+        other = self.task_record(task_id="next", operation_key="next")
+        self.damage("[")
+        plan = self.plan(priorities={self.key: 100})
+        self.assertEqual(plan["task"]["taskKey"], other["taskKey"])
+        self.assertEqual(plan["excluded"][self.key], "INVALID_DEPENDENCIES")
+
+    def test_nested_or_invalid_keys_do_not_break_planner(self):
+        for raw in ("[[]]", "[{}]", "[true]", '["bad"]', "["*2000 + "]"*2000):
+            self.damage(raw)
+            with self.subTest(raw=raw[:12]):
+                self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_blob_not_accepted_as_empty_list(self):
+        self.damage(b"[]")
+        with self.assertRaises(CoordinatorConflict):
+            self.store.task(self.session, self.key, **self.auth)
+
+    def test_duplicate_links_do_not_collapse_in_graph(self):
+        import json
+        other = self.task_record(task_id="next", operation_key="next")
+        self.damage(json.dumps([other["taskKey"]]*2))
+        with self.assertRaises(CoordinatorConflict):
+            self.store.wait_graph(self.session, **self.auth)
+
+    def test_self_loop_remains_diagnosable(self):
+        import json
+        self.damage(json.dumps([self.key]))
+        self.assertEqual(self.plan()["excluded"][self.key], "INVALID_DEPENDENCIES")
+        graph = self.store.wait_graph(self.session, **self.auth)
+        self.assertEqual(graph["cycles"], [[self.key]])
+
+    def test_missing_dependency_is_not_a_pending_predecessor(self):
+        import json
+        self.damage(json.dumps(["b"*64]))
+        self.assertEqual(self.plan()["excluded"][self.key], "INVALID_DEPENDENCIES")
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(self.key)
+
+    def test_damaged_edges_do_not_roll_back_quarantine(self):
+        self.claim(self.key)
+        self.damage("null")
+        result = self.store.quarantine(self.session, self.key, expected_revision=1, **self.auth)
+        self.assertIsNone(result["dependencies"])
+        self.assertEqual(self.plan()["action"], "RECONCILE")
+
+    def test_registration_batches_scope_checks(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        keys = [self.task_record(task_id=f"t-{n}", operation_key=f"op-{n}")["taskKey"]
+                for n in range(129)]
+        statements = []
+        transaction = self.store._transaction
+
+        @contextmanager
+        def observed(**kwargs):
+            with transaction(**kwargs) as db:
+                db.set_trace_callback(statements.append)
+                yield db
+
+        with patch.object(self.store, "_transaction", observed):
+            task = self.task_record(task_id="last", operation_key="last", dependencies=keys)
+        self.assertEqual(task["dependencies"], sorted(keys))
+        self.assertEqual(sum("AND key IN (" in query for query in statements), 2)
+        with self.assertRaises(KeyError):
+            self.task_record(task_id="missing", operation_key="missing", dependencies=keys+["f"*64])
+
+    def test_busy_policy_uses_union_of_scope_keys(self):
+        self.claim(self.key)
+        self.assertEqual(self.plan(priorities={self.key: 10}, estimates={self.key: 1})["action"],
+                         "INSPECT_CLAIM")
+        with self.assertRaises(ValueError):
+            self.plan(priorities={self.key: 10}, estimates={"f"*64: 1})
