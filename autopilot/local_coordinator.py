@@ -926,8 +926,8 @@ class LocalCoordinator:
             managed = self._active_admission(db, session)
             window_view = None
             if managed is not None:
-                self._check_admission_charges(db, managed)
                 window_view = self._admission_view(managed, self._now(db))
+                self._check_admission_charges(db, managed)
                 stored_time = window_view["remainingSeconds"]
                 stored_starts = window_view["remainingStarts"]
                 remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
@@ -1079,7 +1079,14 @@ class LocalCoordinator:
     def _admission_view(row, now):
         if row is None:
             return None
-        if not (0 <= row["starts"] <= row["start_limit"] <= 1000
+        fields = ("opened_ns", "deadline_ns", "starts", "start_limit", "reserve_seconds")
+        if any(type(row[field]) is not int for field in fields):
+            raise CoordinatorConflict("Non-integer admission policy")
+        duration = row["deadline_ns"] - row["opened_ns"]
+        if not (1 <= row["start_limit"] <= 1000
+                and 0 <= row["starts"] <= row["start_limit"]
+                and 0 < duration <= 3600 * 10**9 and duration % 10**9 == 0
+                and row["opened_ns"] <= now
                 and 0 <= row["reserve_seconds"]*10**9 < row["deadline_ns"]-row["opened_ns"]):
             raise CoordinatorConflict("Invalid persisted admission window")
         remaining = max(0,(row["deadline_ns"]-now)//10**9)
@@ -1093,9 +1100,10 @@ class LocalCoordinator:
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             window = self._active_admission(db, session)
+            view = self._admission_view(window, self._now(db))
             if window is not None:
                 self._check_admission_charges(db, window)
-            return self._admission_view(window, self._now(db))
+            return view
 
     def _charge_admission(self, db, row, window_key, estimated_seconds):
         """Apply configured branch policy in the same transaction as claim."""
@@ -1122,7 +1130,28 @@ class LocalCoordinator:
 
     @staticmethod
     def _check_admission_charges(db, window):
-        count = db.execute("SELECT COUNT(*) FROM admission_charges WHERE window=?",
-                           (window["key"],)).fetchone()[0]
+        # A matching count alone cannot establish that these starts belong
+        # to this branch or that they fit the original admission policy.
+        charges = db.execute(
+            "SELECT c.*, t.repository, t.branch, t.attempts FROM admission_charges c "
+            "LEFT JOIN tasks t ON t.key=c.task WHERE c.window=? LIMIT 1001",
+            (window["key"],))
+        count = 0
+        for charge in charges:
+            count += 1
+            if (charge["repository"] != window["repository"]
+                    or charge["branch"] != window["branch"]):
+                raise CoordinatorConflict("Charge outside admission scope")
+            attempt = charge["attempt"]
+            if (type(attempt) is not int or type(charge["attempts"]) is not int
+                    or not 1 <= attempt <= charge["attempts"] <= 3):
+                raise CoordinatorConflict("Invalid charged attempt")
+            estimate = charge["estimate_seconds"]
+            instant = charge["charged_ns"]
+            if (type(estimate) is not int or not 1 <= estimate <= 3600
+                    or type(instant) is not int or instant < window["opened_ns"]
+                    or instant + (estimate + window["reserve_seconds"]) * 10**9
+                    > window["deadline_ns"]):
+                raise CoordinatorConflict("Charge outside admission budget")
         if count != window["starts"]:
             raise CoordinatorConflict("Admission charge ledger mismatch")
