@@ -39,6 +39,32 @@ class StartupDiagnosticsTests(unittest.TestCase):
         self.assertFalse(receipt["nativeReadVerified"])
         self.assertEqual(receipt["githubRead"], "ok")
 
+    def test_native_read_without_version_preserves_uncertainty(self):
+        r = startup_receipt(catalog=True, native_read="ok_unversioned",
+                            package_version="0.43.3-6.27", github_read="ok")
+        self.assertTrue(r["nativeReadVerified"])
+        self.assertIsNone(r["nativeVersion"])
+        self.assertEqual(r["versionComparison"], "unknown")
+        self.assertFalse(r["nativeActivationVerified"])
+        self.assertFalse(r["executionVerified"])
+
+    def test_unversioned_status_is_native_only(self):
+        with self.assertRaises(ValueError):
+            startup_receipt(native_read="ok_unversioned", native_version="1.2.3")
+        with self.assertRaises(ValueError):
+            startup_receipt(github_read="ok_unversioned")
+
+    def test_cli_accepts_unversioned_native_read(self):
+        import json
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, "-m", "autopilot.startup_diagnostics",
+                                 "--native-read", "ok_unversioned", "--package-version", "1.2.3"],
+                                check=True, capture_output=True, text=True)
+        receipt = json.loads(result.stdout)
+        self.assertTrue(receipt["nativeReadVerified"])
+        self.assertIsNone(receipt["nativeVersion"])
+
     def test_differing_versions_are_preserved(self):
         r = startup_receipt(catalog=True, native_read="ok",
                             native_version="0.43.3-6.24",
