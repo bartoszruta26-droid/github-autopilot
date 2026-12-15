@@ -2,6 +2,11 @@
 name: github-batch-operator
 description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
+
+## CHAT-ONLY-EXECUTION-V1
+
+Operate only in the current ordinary Chat conversation. Do not start, switch to, delegate to, resume or require Work, Computer Use, Codex or a separate agent session. A product policy of CHAT does not by itself prove that the current execution mode is ordinary Chat; if the host explicitly identifies another mode, stop this skill and ask the user to return to Chat. Use only directly exposed, authorized tools in this conversation. DIRECT_GITHUB is available only through the actual GitHub connector, and every write requires scoped authorization and independent readback. A missing tool is BLOCKED for dependent work, not permission to move to another mode. Continue only independent authorized tasks. Preserve the canonical queue, checkpoints, review gates, user-specified limits and telemetry; report observed progress only, with no background execution, fabricated parallelism, or implied wall-clock guarantee. Work/local-worker/browser-only sections below or in references are retained for documentation and are inactive under this profile. Package inspection is not proof of native skill activation; distinguish READ_OK from SKILL_READ_FAILED. This profile governs execution mode, without weakening authorization or acceptance criteria.
+
 # AutoPilot 0.43.3-6.19
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
@@ -63,9 +68,9 @@ Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.m
 ## Ponowne rozpoznanie integracji
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
 
-## Chat i Work — hands-free w uzgodnionym zakresie
-Stosuj references/host-routing.md i references/work-handoff.md. W obu hostach preferuj wystarczające bezpośrednie integracje; w Work ograniczaj zbędne delegowanie. Nie ponawiaj zgody na zwykłe czynności już autoryzowane, ale respektuj wymagane potwierdzenia platformy. W istniejącym Work wykonaj tylko konieczną operację, utrwal pakiet przekazania, zweryfikuj wynik i wróć do kolejki AutoPilot. Nie uruchamiaj nowych sesji ani nie deklaruj oszczędności limitów bez pomiaru. HANDOFF_READY nie oznacza uruchomienia Work.
+## Routing wyłącznie w Chat
 
+Stosuj references/host-routing.md. Używaj wyłącznie bezpośrednich autoryzowanych narzędzi bieżącego czatu. Work i delegowanie są niedozwolone; brak możliwości oznacza BLOCKED dla zależnego zadania. Zachowaj dowody, checkpoint i uzgodnij nieznane skutki.
 ## Dynamiczne odkrywanie wszystkich wtyczek
 LEAN-HOST-DISCOVERY-V1: stosuj references/dynamic-discovery.md według potrzeb. Na zwykłym starcie użyj dostępnych metadanych wymaganych akcji; pełny katalog tylko przy jawnym audycie lub gdy celowane rozpoznanie nie wystarcza do niezbędnej operacji. Dla każdej jednostki kolejki dobieraj konkretne akcje i umiejętności według aktualnych potrzeb i autoryzacji per czynność. Nowa wtyczka nie wymaga zmiany listy nazw. Rozróżniaj instrukcję, wpis katalogowy i rzeczywiście dostępne narzędzie; odczytaj wybrane instrukcje, wykonaj adekwatne działania i zweryfikuj wyniki. Odśwież obserwacje przy zmianie zadania, zakresu lub dostępności. Nie wywołuj wszystkich usług tylko dla raportu; nie instaluj ani nie łącz ich automatycznie. Nie ujawniaj prywatnych danych w repozytorium.
  
@@ -148,14 +153,14 @@ Brak transakcyjnej blokady między sesjami nie daje gwarancji exactly-once; najp
 ## Profil Hi-Res
 Przy eksporcie narracji stosuj references/audio-export.md. Domyślny format wyjściowy to wyłącznie MP3 (320 kb/s CBR, 44,1 kHz, bez głębi PCM), SoXR VHQ precision=28. WAV/FLAC/AAC tylko na jawne żądanie; profil 24 bit / 96 kHz pozostaje dla żądanych formatów bezstratnych. Weryfikuj rzeczywisty format, głębię i częstotliwość, jawnie raportuj ograniczenia kodeka i źródłowe parametry. Nie nazywaj lokalnego TTS lektorem ChatGPT.
 
-## Browser TTS, Work i Piper
-Stosuj references/browser-audio.md oraz references/audio-export.md. Rozpoznaj Browser przy zadaniu narracji; odczyt kart nie jest sterowaniem, a brak originating browser context nie jest zalogowaną sesją. W dostępnym Work przekaż wyłącznie konieczne kliknięcie Read Aloud i pobranie z rzeczywiście dostępnego eksportu, zapisz WORK_PENDING przed działaniem. Po zgodnym receipt AutoPilot weryfikuje plik, konwertuje i kontynuuje kolejkę bez ponownego kliknięcia. Brak sterowania lub eksportu oznacza HANDOFF_READY/BLOCKED, nie fikcyjne uruchomienie. Piper z lokalnym modelem jest alternatywą, eSpeak wyłącznie jawnie. Domyślnie tylko MP3 320 kb/s CBR, 44,1 kHz, SoXR VHQ przed kodowaniem; zachowaj oryginał. Inne formaty wyłącznie na jawne żądanie.
+## Browser TTS i audio w Chat
 
+Stosuj references/browser-audio.md i references/audio-export.md tylko w zakresie rzeczywiście dostępnych bezpośrednich funkcji Chat. Nie uruchamiaj Work, sterowania przeglądarką ani lokalnego wykonawcy. Brak autoryzowanego eksportu oznacza BLOCKED; zachowaj dotychczasowe wymagania formatu audio.
 Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_browser_provider według references/browser-audio.md: wybierz tylko rzeczywiście dostępny, autoryzowany interfejs właściwej sesji z kontrolą, eksportem i dostępem do pobranego pliku. Brak narzędzia nie jest aktywacją. Nie rozszerzaj zakresu danych między dostawcami. Dla istniejącego, rzeczywiście utworzonego zadania BrowserAct Cloud v3 stosuj sekwencję z references/browser-audio.md: utrwal WORK_PENDING i binding konkretnej odpowiedzi/GUID; po autoryzacji hosta i budżetu wykonaj fetch_bound_transfer wyłącznie w pustym katalogu, zapisz minimalny wynik; complete_bound_transfer tworzy zweryfikowany receipt, resume_browser_audio konwertuje. Przy niejednoznacznym wyniku najpierw recover_bound_transfer lub recover_browser_audio, nigdy automatyczny ponowny transfer. Moduły Python wymagają dostępnego lokalnego wykonawcy; sam skill nie wykonuje API ani nie uruchamia BrowserAct. Jeżeli nie ma dowodu gotowego zadania, zatwierdzonego hosta lub korelacji, raportuj blokadę zależnego etapu.
 
-## AI Development Center V2 — Julia i Work
-Przy autoryzowanym zleceniu Julii stosuj references/julia-work-orchestration.md. Julia ustala cele i deleguje do AutoPilot; AutoPilot przekazuje zadania Work tylko przez rzeczywiście udostępniony i autoryzowany adapter. Zachowaj dynamiczne odkrywanie integracji, izolację sesji i gałęzi, trwały zamiar dispatch, ponowną kontrolę HEAD i uprawnień, korelację potwierdzeń oraz niezależną weryfikację. Brak adaptera oznacza HANDOFF_READY, nie fikcyjne uruchomienie. Nie uruchamiaj samoczynnie nowych sesji ani harmonogramów. Lokalne moduły Python są referencyjne; w hoście stosuj faktyczne dostępne narzędzia. Kontynuuj niezależne zadania w autoryzowanym zakresie.
+## AI Development Center — bez delegowania
 
+Przy autoryzowanym poleceniu kontynuuj w bieżącym Chat, bez delegowania do Julii, Work lub innej sesji. Zachowaj izolację zakresu, świeże HEAD, uprawnienia, potwierdzenia, checkpoint i niezależną weryfikację. Brak narzędzia oznacza BLOCKED.
 ## Budżet i priorytety portfela — 0.39.5-3
 Stosuj references/portfolio-budget.md wraz z multi-repo.md i time-budget.md przy jawnym budżecie czasu i rozpoczęć. Odróżniaj zweryfikowane cele od rozpoczęć i ponowień. Wybieraj gotowe zadania mieszczące się w pozostałym czasie, z rezerwą na zapis; zachowaj bazowe priorytety, opcjonalne uzgodnione starzenie i rotację. Rezerwuj przed operacją, utrwal cały stan przez CAS i nie resetuj limitów. Uzgodnij nieznany skutek przed ponowieniem lub kolejną mutacją tej samej gałęzi. Dla kursów Moodle kwalifikuj zadania identyfikatorem kursu, rozdziału i etapu we wspólnej kolejce repozytorium. Zachowuj standard redakcyjny, dowody źródłowe, GIFT, walidację, rzeczywiste commity i checkpoint. Nie deklaruj automatycznego timera, wykonania Work, importu Moodle ani pomiarów bez dowodu.
 
@@ -200,7 +205,7 @@ PAUSE-HEARTBEAT-10-V1: [WAIT_INTENT] przed pauzą, [WAIT] co 10 s rzeczywistej o
 
 
 ## CLOCK-SOURCE-V3 / DURABLE-WATCHDOG-TICK-V2
-CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Odczyt istniejącego Work tylko po jawnej autoryzacji i świeżej bramce budżetu; brak postępu nie dowodzi awarii i nie uprawnia do ponownego launch. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
+CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Odczyt istniejącego Work i launch są nieaktywne w Chat-only; brak postępu nie dowodzi awarii i nie uprawnia do uruchamiania innych sesji. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
 Stosuj aktualne references/host-execution-contract.md oraz references/watchdog.md.
 
 
