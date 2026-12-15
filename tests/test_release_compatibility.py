@@ -160,6 +160,29 @@ class ReleaseCompatibilityTests(unittest.TestCase):
             self.contents[path] = legacy[path]
         self.assertIn("STARTUP_METADATA_REGRESSION", self.audit())
 
+    def test_malformed_base_starters_are_reported_without_exception(self):
+        original = self.prior[MANIFEST]
+        for invalid in ([], "", "legacy", [None], [" "], ["legacy", 3]):
+            with self.subTest(invalid=invalid):
+                base = json.loads(original)
+                base["extensions"]["com.openai"]["interface"]["defaultPrompt"] = invalid
+                self.prior[MANIFEST] = json.dumps(base)
+                self.assertIn("INVALID_BASE_STARTUP_METADATA", self.audit())
+
+    def test_unicode_line_separators_are_rejected_in_compact_starters(self):
+        self.migrate_startup_metadata()
+        self.assertEqual(self.audit(), [])
+        original = self.contents.copy()
+        for separator in ("\u0085", "\u2028", "\u2029"):
+            with self.subTest(separator=repr(separator)):
+                self.contents = original.copy()
+                for path in (MANIFEST, COMPAT):
+                    def invalid(m):
+                        interface = m["extensions"]["com.openai"]["interface"] if "extensions" in m else m["interface"]
+                        interface["defaultPrompt"].append("Start" + separator + "Continue")
+                    self.rewrite(path, invalid)
+                self.assertIn("INVALID_STARTUP_METADATA", self.audit())
+
     def test_checked_out_compact_package_preserves_release(self):
         paths = P + (STARTUP_REFERENCE,)
         actual = {p: (ROOT / p).read_text(encoding="utf-8") for p in paths}
