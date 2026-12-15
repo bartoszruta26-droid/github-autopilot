@@ -16,6 +16,19 @@ class PluginPackageTests(unittest.TestCase):
         self.assertEqual(a["extensions"]["com.openai"]["interface"], b["interface"])
         self.assertRegex(a["version"], r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*)?$")
 
+    def test_compact_startup_metadata_and_preserved_profile(self):
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        interface = manifest["extensions"]["com.openai"]["interface"]
+        prompts = interface["defaultPrompt"]
+        self.assertEqual(prompts[0], "Uruchom AutoPilot według profilu domyślnego.")
+        self.assertEqual(len(prompts), 3)
+        self.assertEqual(len(set(prompts)), len(prompts))
+        self.assertTrue(all(0 < len(p) <= 128 and "@" not in p and
+                            all(ord(c) >= 32 and ord(c) != 127 for c in p)
+                            for p in prompts))
+        self.assertLessEqual(len(interface["longDescription"]), 4000)
+        self.assertIn("DEFAULT-TIME-45-V2", (REFS / "manifest-startup-profile.md").read_text(encoding="utf-8"))
+
     def test_repository_readme_consistent_with_chatgpt_plugin(self):
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
         version = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))["version"]
@@ -28,7 +41,7 @@ class PluginPackageTests(unittest.TestCase):
         skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
         readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
         manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
-        prompts = " ".join(manifest["extensions"]["com.openai"]["interface"]["defaultPrompt"])
+        prompts = (REFS / "manifest-startup-profile.md").read_text(encoding="utf-8")
         for content in (skill, readme, prompts):
             self.assertNotRegex(content, r"(?i)(?:cel\s+|celuj w\s+|cel adaptacyjny to\s+)(?:9|12|16)\b")
         self.assertNotIn("wieloprzebiegowy", prompts)
@@ -626,7 +639,7 @@ class InteractiveLivenessContractTests(unittest.TestCase):
         b=json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
         for interface in (a["extensions"]["com.openai"]["interface"], b["interface"]):
             for token in ("INTERACTIVE-LIVENESS-V1","PAUSE-HEARTBEAT-10-V1","WAIT_INTENT","[WAIT]","10 s","TIME_UNKNOWN"):
-                self.assertIn(token, interface["defaultPrompt"][0])
+                self.assertIn(token, (REFS / "manifest-startup-profile.md").read_text(encoding="utf-8"))
         for path in (ROOT / "skills/github-batch-operator/SKILL.md", REFS / "host-execution-contract.md", REFS / "default-profile.md", REFS / "reporting.md", REFS / "scheduled-bootstrap.md", REFS / "automation.md"):
             self.assertIn("INTERACTIVE-LIVENESS-V1",path.read_text(encoding="utf-8"))
 
@@ -637,7 +650,7 @@ class TwoLinePolicyTests(unittest.TestCase):
         b=json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
         for i in (a["extensions"]["com.openai"]["interface"],b["interface"]):
             for token in ("TWO-LINE-TELEMETRY-V1","VERBOSE wyłącznie","DEBUG wyłącznie","[WAIT_INTENT]"):
-                self.assertIn(token,i["defaultPrompt"][0])
+                self.assertIn(token,(REFS / "manifest-startup-profile.md").read_text(encoding="utf-8"))
         for path in (ROOT / "skills/github-batch-operator/SKILL.md",REFS/"host-execution-contract.md",REFS/"reporting.md",REFS/"default-profile.md",REFS/"automation.md"):
             self.assertIn("TWO-LINE-TELEMETRY-V1",path.read_text(encoding="utf-8"))
 
