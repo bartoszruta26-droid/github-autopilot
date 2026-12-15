@@ -1,5 +1,8 @@
 # HOST-EXECUTION-CONTRACT-V6 — jednolity kontrakt Chat, Work i harmonogramów
 
+**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+
+
 ## Inicjalizacja
 FAST-BOOT-V1 / LAZY-LOADING-V1: emituj krótki VERBOSE [PLAN] przed potencjalnie blokującym wywołaniem, z rzeczywistym czasem lub TIME_UNKNOWN. Odczytaj kanoniczny kontrakt raz z potwierdzonego źródła, sprawdź GitHub i zakres, odczytaj HEAD, reguły projektu, checkpoint i pierwszy konkretny cel. Dodatkowe profile, schematy i integracje rozpoznawaj dopiero dla zależnej operacji; UNKNOWN opcjonalnej integracji nie zatrzymuje niezależnej pracy. Jawny pełny audyt pozostaje pełny. Nie pomijaj zgód, świeżego HEAD przed zapisem, CI ani uzgodnienia nieznanego zapisu. Cel pierwszej emisji ≤5 s i kolejnych ≤20 s przy dostępnym sterowaniu, bez gwarancji timera hosta. Przed finalem rozstrzygnij nextAction/reportAllowed.
 
