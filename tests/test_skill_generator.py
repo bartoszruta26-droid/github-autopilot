@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from autopilot.skill_generator import plan_skill, CHAT_ONLY_POLICY
+from autopilot.skill_generator import plan_skill, plan_skill_package, CHAT_ONLY_POLICY
 
 
 class SkillGeneratorTests(unittest.TestCase):
@@ -104,3 +104,30 @@ class SkillGeneratorTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 self.assertEqual(text.count("## CHAT-ONLY-EXECUTION-V1"), 1)
                 self.assertIn(CHAT_ONLY_POLICY, text)
+
+    def test_complete_scaffold_has_chat_product_metadata(self):
+        existing = {"skills/old/SKILL.md": "old"}
+        result = plan_skill_package("new-profile", "Focused profile", "Verify evidence.", existing)
+        prefix = "skills/new-profile/"
+        self.assertEqual(set(result), {prefix + "SKILL.md", prefix + "agents/openai.yaml",
+                                      prefix + "references/chat-only-operation.md"})
+        self.assertEqual(result[prefix + "agents/openai.yaml"], "policy:\n  products:\n  - CHAT\n")
+        self.assertEqual(result[prefix + "references/chat-only-operation.md"], CHAT_ONLY_POLICY + "\n")
+        self.assertIn("references/chat-only-operation.md", result[prefix + "SKILL.md"])
+        self.assertEqual(existing, {"skills/old/SKILL.md": "old"})
+
+    def test_complete_scaffold_rejects_external_host_instructions(self):
+        with self.assertRaises(ValueError):
+            plan_skill_package("new-profile", "Focused profile", "Use Codex.", {})
+
+    def test_all_packaged_skills_have_chat_product_metadata_and_reference(self):
+        root = Path(__file__).resolve().parents[1] / "chatgpt-plugin" / "skills"
+        paths = sorted(root.glob("*/SKILL.md"))
+        self.assertGreaterEqual(len(paths), 27)
+        for path in paths:
+            with self.subTest(path=path):
+                meta = (path.parent / "agents" / "openai.yaml").read_text(encoding="utf-8")
+                self.assertEqual(meta.count("policy:"), 1)
+                self.assertEqual(meta.split("policy:", 1)[1].strip(), "products:\n  - CHAT")
+                ref = path.parent / "references" / "chat-only-operation.md"
+                self.assertEqual(ref.read_text(encoding="utf-8").strip(), CHAT_ONLY_POLICY)
