@@ -15,6 +15,16 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         self.base = {p: ("100644", "a" * 40) for p in P}
         self.head = self.base.copy()
         self.contents = {p: (ROOT / p).read_text(encoding="utf-8") for p in P}
+        # Legacy fixture keeps the original startup profile so that older
+        # compatibility tests continue exercising the exact previous contract.
+        archived = (ROOT / STARTUP_REFERENCE).read_text(encoding="utf-8")
+        self.assertTrue(archived.startswith(STARTUP_HEADER))
+        old_prompt = archived[len(STARTUP_HEADER):-1]
+        for path in (MANIFEST, COMPAT):
+            def restore(m):
+                interface = m["extensions"]["com.openai"]["interface"] if "extensions" in m else m["interface"]
+                interface["defaultPrompt"][0] = old_prompt
+            self.rewrite(path, restore)
         self.prior = self.contents.copy()
 
     def audit(self):
@@ -149,3 +159,9 @@ class ReleaseCompatibilityTests(unittest.TestCase):
         for path in (MANIFEST, COMPAT):
             self.contents[path] = legacy[path]
         self.assertIn("STARTUP_METADATA_REGRESSION", self.audit())
+
+    def test_checked_out_compact_package_preserves_release(self):
+        paths = P + (STARTUP_REFERENCE,)
+        actual = {p: (ROOT / p).read_text(encoding="utf-8") for p in paths}
+        tree = {p: ("100644", "a" * 40) for p in paths}
+        self.assertEqual(evaluate(tree, tree, lambda rev, path: actual[path], "base", "head"), [])
