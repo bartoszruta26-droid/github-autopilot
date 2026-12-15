@@ -85,7 +85,12 @@ def evaluate(base_tree, head_tree, read, base, head):
             issues.append("MANIFEST_VERSION_MISMATCH")
         ia, ib = _interface(a), _interface(b)
         pa, pb = ia["defaultPrompt"], ib["defaultPrompt"]
-        prior_prompt = _interface(prior)["defaultPrompt"][0]
+        prior_prompts = _interface(prior)["defaultPrompt"]
+        if (not isinstance(prior_prompts, list) or not prior_prompts
+                or any(not isinstance(p, str) or not p.strip() for p in prior_prompts)):
+            issues.append("INVALID_BASE_STARTUP_METADATA")
+            return issues
+        prior_prompt = prior_prompts[0]
         if (not isinstance(pa, list) or not pa or pa != pb
                 or any(not isinstance(p, str) or not p.strip() for p in pa)):
             issues.append("DEFAULT_PROMPT_MISMATCH")
@@ -99,7 +104,8 @@ def evaluate(base_tree, head_tree, read, base, head):
                 issues.append("STARTUP_METADATA_REGRESSION")
         if pa[0] == STARTER:
             if (ia != ib or not 1 <= len(pa) <= 3 or len(set(pa)) != len(pa)
-                    or any(len(p) > 128 or "@" in p or any(ord(ch) < 32 or ord(ch) == 127 for ch in p)
+                    or any(len(p) > 128 or "@" in p or p.splitlines() != [p]
+                           or any(ord(ch) < 32 or ord(ch) == 127 for ch in p)
                            for p in pa)
                     or not isinstance(ia.get("longDescription"), str)
                     or not 1 <= len(ia["longDescription"].strip()) <= 4000
