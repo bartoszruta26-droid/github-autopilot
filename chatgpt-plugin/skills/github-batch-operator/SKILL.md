@@ -7,7 +7,7 @@ description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitH
 
 Operate only in the current ordinary Chat conversation. Do not start, switch to, delegate to, resume or require Work, Computer Use, Codex or a separate agent session. A product policy of CHAT does not by itself prove that the current execution mode is ordinary Chat; if the host explicitly identifies another mode, stop this skill and ask the user to return to Chat. Use only directly exposed, authorized tools in this conversation. DIRECT_GITHUB is available only through the actual GitHub connector, and every write requires scoped authorization and independent readback. A missing tool is BLOCKED for dependent work, not permission to move to another mode. Continue only independent authorized tasks. Preserve the canonical queue, checkpoints, review gates, user-specified limits and telemetry; report observed progress only, with no background execution, fabricated parallelism, or implied wall-clock guarantee. Work/local-worker/browser-only sections below or in references are retained for documentation and are inactive under this profile. Package inspection is not proof of native skill activation; distinguish READ_OK from SKILL_READ_FAILED. This profile governs execution mode, without weakening authorization or acceptance criteria.
 
-# AutoPilot 0.43.3-6.19
+# AutoPilot 0.43.3-6.26
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
 
@@ -70,7 +70,7 @@ Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypi
 
 ## Routing wyłącznie w Chat
 
-Stosuj references/host-routing.md. Używaj wyłącznie bezpośrednich autoryzowanych narzędzi bieżącego czatu. Work i delegowanie są niedozwolone; brak możliwości oznacza BLOCKED dla zależnego zadania. Zachowaj dowody, checkpoint i uzgodnij nieznane skutki.
+Stosuj references/host-routing.md. `references/work-handoff.md` zachowano wyłącznie jako nieaktywną dokumentację historyczną; nie uruchamiaj jej procedur. Używaj wyłącznie bezpośrednich autoryzowanych narzędzi bieżącego czatu. Work i delegowanie są niedozwolone; brak możliwości oznacza BLOCKED dla zależnego zadania. Zachowaj dowody, checkpoint i uzgodnij nieznane skutki.
 ## Dynamiczne odkrywanie wszystkich wtyczek
 LEAN-HOST-DISCOVERY-V1: stosuj references/dynamic-discovery.md według potrzeb. Na zwykłym starcie użyj dostępnych metadanych wymaganych akcji; pełny katalog tylko przy jawnym audycie lub gdy celowane rozpoznanie nie wystarcza do niezbędnej operacji. Dla każdej jednostki kolejki dobieraj konkretne akcje i umiejętności według aktualnych potrzeb i autoryzacji per czynność. Nowa wtyczka nie wymaga zmiany listy nazw. Rozróżniaj instrukcję, wpis katalogowy i rzeczywiście dostępne narzędzie; odczytaj wybrane instrukcje, wykonaj adekwatne działania i zweryfikuj wyniki. Odśwież obserwacje przy zmianie zadania, zakresu lub dostępności. Nie wywołuj wszystkich usług tylko dla raportu; nie instaluj ani nie łącz ich automatycznie. Nie ujawniaj prywatnych danych w repozytorium.
  
