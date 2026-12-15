@@ -23,7 +23,7 @@ description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitH
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
 
-**STARTUP-PROFILE-ARCHIVE-V1:** pełny dotychczasowy profil polecenia startowego zachowano w `references/manifest-startup-profile.md`. To materiał referencyjny; nie zastępuje kanonicznego kontraktu, jawnego polecenia, uprawnień ani checkpointu.
+**STARTUP-PROFILE-ARCHIVE-V1:** pełny dotychczasowy profil polecenia startowego zachowano w `references/manifest-startup-profile.md`. To materiał referencyjny; nie zastępuje kanonicznego kontraktu, jawnego polecenia, uprawnień ani checkpointu. Poprzedni opis prezentacyjny zachowano w `references/manifest-description-history.md` wyłącznie jako dokumentację historyczną.
 
 ## DEFAULT-PROFILE-V2
 DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, potem jedna najwcześniejsza niedokończona wersja roadmapy × 12 prac × 12 zadań × do 12 merytorycznych commitów na zadanie (144 zadania, do 1728 commitów w przebiegu jako plan). Jeden deadline, 45 min, do 480 s na commit; po każdym commicie raportuj SHA, readback i CI. Szczegóły i jawne wyjątki: references/host-execution-contract.md.
