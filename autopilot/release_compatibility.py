@@ -17,6 +17,9 @@ COMPAT = "chatgpt-plugin/.codex-plugin/plugin.json"
 CONTRACT = "chatgpt-plugin/skills/github-batch-operator/references/host-execution-contract.md"
 PROFILE = "chatgpt-plugin/skills/github-batch-operator/references/default-profile.md"
 SKILL = "chatgpt-plugin/skills/github-batch-operator/SKILL.md"
+STARTUP_REFERENCE = "chatgpt-plugin/skills/github-batch-operator/references/manifest-startup-profile.md"
+STARTUP_HEADER = "# STARTUP-PROFILE-ARCHIVE-V1\n\n"
+STARTER = "Uruchom AutoPilot według profilu domyślnego."
 ROOT_FILES = {"AGENTS.md", "BOOTSTRAP.md", "CUSTOM_INSTRUCTIONS.md",
               "README.md", "RELEASE_NOTES.md"}
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*))?")
@@ -80,23 +83,48 @@ def evaluate(base_tree, head_tree, read, base, head):
             issues.append("PACKAGE_VERSION_DOWNGRADE")
         if a["version"] != b["version"]:
             issues.append("MANIFEST_VERSION_MISMATCH")
-        pa, pb = _interface(a)["defaultPrompt"], _interface(b)["defaultPrompt"]
-        if not isinstance(pa, list) or not pa or pa != pb or not isinstance(pa[0], str):
+        ia, ib = _interface(a), _interface(b)
+        pa, pb = ia["defaultPrompt"], ib["defaultPrompt"]
+        prior_prompt = _interface(prior)["defaultPrompt"][0]
+        if (not isinstance(pa, list) or not pa or pa != pb
+                or any(not isinstance(p, str) or not p.strip() for p in pa)):
             issues.append("DEFAULT_PROMPT_MISMATCH")
-        elif any(term not in pa[0].casefold() for term in PROMPT_TERMS):
-            issues.append("DEFAULT_PROFILE_REGRESSION")
+            return issues
         texts = {p: read(head, p) for p in (CONTRACT, PROFILE, SKILL)}
+        profile_text = pa[0]
+        prior_profile = prior_prompt
+        if prior_prompt == STARTER:
+            prior_profile = read(base, STARTUP_REFERENCE)
+            if pa[0] != STARTER:
+                issues.append("STARTUP_METADATA_REGRESSION")
+        if pa[0] == STARTER:
+            if (ia != ib or not 1 <= len(pa) <= 3 or len(set(pa)) != len(pa)
+                    or any(len(p) > 128 or "@" in p or any(ord(ch) < 32 or ord(ch) == 127 for ch in p)
+                           for p in pa)
+                    or not isinstance(ia.get("longDescription"), str)
+                    or not 1 <= len(ia["longDescription"].strip()) <= 4000
+                    or len(ia["longDescription"]) > 4000):
+                issues.append("INVALID_STARTUP_METADATA")
+            if (head_tree.get(STARTUP_REFERENCE, (None,))[0] not in REGULAR
+                    or "references/manifest-startup-profile.md" not in texts[SKILL]):
+                issues.append("MISSING_STARTUP_PROFILE")
+                return issues
+            profile_text = read(head, STARTUP_REFERENCE)
+            expected = prior_profile if prior_prompt == STARTER else STARTUP_HEADER + prior_prompt + "\n"
+            if profile_text != expected:
+                issues.append("STARTUP_PROFILE_CONTENT_CHANGED")
+        if any(term not in profile_text.casefold() for term in PROMPT_TERMS):
+            issues.append("DEFAULT_PROFILE_REGRESSION")
         combined = "\n".join(texts.values())
         if any(term.casefold() not in combined.casefold() for term in CONTRACT_TERMS):
             issues.append("HOST_CONTRACT_REGRESSION")
-        prior_prompt = _interface(prior)["defaultPrompt"][0]
-        if "DEFAULT-TIME-45-V2" in prior_prompt or "DEFAULT-TIME-45-V2" in pa[0]:
-            if any(term.casefold() not in pa[0].casefold() for term in CURRENT_PROFILE_TERMS):
+        if "DEFAULT-TIME-45-V2" in prior_profile or "DEFAULT-TIME-45-V2" in profile_text:
+            if any(term.casefold() not in profile_text.casefold() for term in CURRENT_PROFILE_TERMS):
                 issues.append("CURRENT_PROFILE_REGRESSION")
             if any(term not in texts[CONTRACT] for term in CURRENT_CONTRACT_TERMS):
                 issues.append("CURRENT_CONTRACT_REGRESSION")
-        if "SINGLE-VERSION-V1" in prior_prompt or "SINGLE-VERSION-V1" in pa[0]:
-            if any(term.casefold() not in pa[0].casefold() for term in SINGLE_PROFILE_TERMS):
+        if "SINGLE-VERSION-V1" in prior_profile or "SINGLE-VERSION-V1" in profile_text:
+            if any(term.casefold() not in profile_text.casefold() for term in SINGLE_PROFILE_TERMS):
                 issues.append("SINGLE_VERSION_PROFILE_REGRESSION")
             if any(marker not in texts[CONTRACT] for marker in ("SINGLE-VERSION-V1", "COMMIT-12-V1")):
                 issues.append("SINGLE_VERSION_CONTRACT_REGRESSION")
