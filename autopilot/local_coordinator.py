@@ -932,23 +932,82 @@ class LocalCoordinator:
                     for r in db.execute("SELECT * FROM task_replans WHERE task=? ORDER BY revision",
                                         (row["key"],))]
 
-    def events(self, session_key, *, worker_id, authorized, after=0, limit=100):
-        """Return a bounded ordered event page for exactly one repository/ref."""
-        _authorized(authorized)
+    @staticmethod
+    def _page_bounds(after, limit):
         _revision(after)
+        if after >= 2**63:
+            raise ValueError("Event cursor exceeds SQLite sequence range")
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValueError("Expected event page size 1–500")
+
+    @staticmethod
+    def _event_page(db, scope, after, limit, through):
+        rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
+                          "WHERE t.repository=? AND t.branch=? AND e.seq>? AND e.seq<=? "
+                          "ORDER BY e.seq LIMIT ?",
+                          (*scope, after, through, limit+1)).fetchall()
+        page = [dict(sequence=x["seq"], taskKey=x["task"], revision=x["revision"],
+                     state=x["state"], attempts=x["attempts"], head=x["head"], kind=x["kind"])
+                for x in rows[:limit]]
+        return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
+                "hasMore": len(rows)>limit}
+
+    def events(self, session_key, *, worker_id, authorized, after=0, limit=100):
+        """Return a live ordered event page for exactly one repository/ref."""
+        _authorized(authorized)
+        self._page_bounds(after, limit)
         with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
-            rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
-                              "WHERE t.repository=? AND t.branch=? AND e.seq>? "
-                              "ORDER BY e.seq LIMIT ?",
-                              (session["repository"], session["branch"], after, limit+1)).fetchall()
-            page = [dict(sequence=x["seq"], taskKey=x["task"], revision=x["revision"],
-                         state=x["state"], attempts=x["attempts"], head=x["head"], kind=x["kind"])
-                    for x in rows[:limit]]
-            return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
-                    "hasMore": len(rows)>limit}
+            scope = (session["repository"], session["branch"])
+            return self._event_page(db, scope, after, limit, 2**63-1)
+
+    def event_batch(self, session_key, *, worker_id, authorized, after=0, limit=100,
+                    cursor=None):
+        """Drain a finite append-only event range across restarts.
+
+        Pass nextCursor unchanged to resume. After the last page use nextAfter
+        as the starting point of a new batch. Checkpoints detect accidental
+        scope changes and missing rows, not malicious edits or replacement.
+        A checkpoint grants no access. Each page rechecks the caller.
+        """
+        _authorized(authorized)
+        self._page_bounds(after, limit)
+        with self._transaction(read_only=True) as db:
+            session = self._session(db, session_key, worker_id)
+            scope = (session["repository"], session["branch"])
+            scope_id = _digest("event-batch-v1", *scope)
+            if cursor is None:
+                through, remaining = db.execute(
+                    "SELECT MAX(e.seq), COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                    "WHERE t.repository=? AND t.branch=? AND e.seq>?", (*scope, after)).fetchone()
+                if through is None:
+                    through = after
+            else:
+                if (after or type(cursor) is not dict
+                        or set(cursor) != {"scope", "after", "through", "remaining"}):
+                    raise ValueError("Expected one event batch cursor")
+                if cursor["scope"] != scope_id:
+                    raise CoordinatorConflict("Event cursor scope changed")
+                after, through, remaining = (cursor[k] for k in ("after", "through", "remaining"))
+                self._page_bounds(after, limit)
+                self._page_bounds(through, limit)
+                if (type(remaining) is not int or not 0 < after < through
+                        or not 0 < remaining <= through-after):
+                    raise ValueError("Invalid event batch range")
+                anchors = db.execute(
+                    "SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                    "WHERE t.repository=? AND t.branch=? AND e.seq IN (?,?)",
+                    (*scope, after, through)).fetchone()[0]
+                if anchors != 2:
+                    raise CoordinatorConflict("Event batch boundary missing")
+            page = self._event_page(db, scope, after, limit, through)
+            left = remaining - len(page["events"])
+            if (left < 0 or page["hasMore"] != (left > 0)
+                    or (not left and page["nextAfter"] != through)):
+                raise CoordinatorConflict("Event batch count changed")
+            page["nextCursor"] = ({"scope": scope_id, "after": page["nextAfter"],
+                                   "through": through, "remaining": left} if left else None)
+            return page
 
     def audit_event_history(self, session_key, task_key, *, worker_id, authorized):
         """Check retained event continuity and agreement with current state.

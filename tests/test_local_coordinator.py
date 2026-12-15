@@ -1596,3 +1596,81 @@ class StoredDependencyTests(unittest.TestCase):
                          "INSPECT_CLAIM")
         with self.assertRaises(ValueError):
             self.plan(priorities={self.key: 10}, estimates={"f"*64: 1})
+
+
+class EventBatchTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.session = self.register()
+        self.auth = dict(worker_id="worker-a", authorized=True)
+        for i in range(4):
+            self.task_record(task_id=f"task-{i}", operation_key=f"op-{i}")
+
+    def batch(self, **kw):
+        return self.store.event_batch(self.session, **{**self.auth, "limit": 1, **kw})
+
+    def test_resume_after_restart_excludes_new_appends(self):
+        import json
+        first = self.batch()
+        cursor = json.loads(json.dumps(first["nextCursor"]))
+        self.task_record()
+        self.store = LocalCoordinator(self.path)
+        rest = self.batch(cursor=cursor, limit=4)
+        self.assertEqual(len(rest["events"]), 3)
+        self.assertIsNone(rest["nextCursor"])
+        self.assertEqual(len(self.batch(after=rest["nextAfter"])["events"]), 1)
+
+    def test_foreign_sequence_gaps_are_valid(self):
+        other = self.register(branch="other")
+        self.store.register_task(other, task_id="other", operation_key="other", head="b"*40, **self.auth)
+        self.task_record()
+        first = self.batch(limit=4)
+        self.assertEqual(self.batch(cursor=first["nextCursor"])["nextAfter"], first["nextAfter"]+2)
+
+    def test_empty_batch_preserves_cursor(self):
+        self.assertEqual(self.batch(after=99), dict(events=[], hasMore=False, nextAfter=99, nextCursor=None))
+
+    def test_wrong_scope_rejected(self):
+        cursor = self.batch()["nextCursor"]
+        self.session = self.register(branch="other")
+        with self.assertRaises(CoordinatorConflict):
+            self.batch(cursor=cursor)
+
+    def test_reauthorize_each_page(self):
+        cursor = self.batch()["nextCursor"]
+        with self.assertRaises(PermissionError):
+            self.batch(cursor=cursor, authorized=False)
+
+    def test_sequence_overflow_is_validation_error(self):
+        for method in (self.store.events, self.store.event_batch):
+            with self.assertRaises(ValueError):
+                method(self.session, after=2**63, **self.auth)
+
+    def test_invalid_cursor_types_and_ranges(self):
+        cursor = self.batch()["nextCursor"]
+        for changes in ({"after": True}, {"through": 0}, {"remaining": 99},
+                        {"remaining": False}, {"extra": 0}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.batch(cursor={**cursor, **changes})
+
+    def test_ambiguous_start_rejected(self):
+        cursor = self.batch()["nextCursor"]
+        with self.assertRaises(ValueError):
+            self.batch(cursor=cursor, after=1)
+
+    def test_missing_anchor(self):
+        cursor = self.batch()["nextCursor"]
+        with self.store._transaction() as db:
+            db.execute("DELETE FROM task_events WHERE seq=?", (cursor["after"],))
+        with self.assertRaisesRegex(CoordinatorConflict, "boundary"):
+            self.batch(cursor=cursor)
+
+    def test_loss_inside_window_detected_at_completion(self):
+        cursor = self.batch()["nextCursor"]
+        with self.store._transaction() as db:
+            db.execute("DELETE FROM task_events WHERE seq=?", (cursor["after"]+1,))
+        with self.assertRaisesRegex(CoordinatorConflict, "count"):
+            self.batch(cursor=cursor, limit=10)
