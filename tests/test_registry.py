@@ -67,6 +67,25 @@ class RegistryTests(unittest.TestCase):
                 self.assertEqual(self.route([capability], [candidate("GitHub", [capability])], creator_requested=True)["missing"], [capability])
                 self.assertEqual(self.route([capability], [candidate("Plugin Creator", [capability])], creator_requested=True)["selected"], ["Plugin Creator"])
 
+    def test_unrelated_claims_do_not_inflate_integration_coverage(self):
+        items = [
+            candidate("Context7", ["docs.read", "repo.read", "ci.read", "plugin.update"], cost=0),
+            candidate("Replit", ["test.fixture", "repo.read"], cost=1),
+            candidate("GitHub", ["repo.read", "ci.read"], cost=2),
+            candidate("Plugin Creator", ["plugin.update"], status="INSTALLED", cost=0),
+        ]
+        needs = ["repo.read", "ci.read", "docs.read", "test.fixture", "plugin.update"]
+        result = self.route(needs, items, creator_requested=True)
+        self.assertEqual(result, self.route(needs[::-1], items[::-1], creator_requested=True))
+        self.assertEqual(result["selected"], ["GitHub", "Context7", "Replit"])
+        self.assertEqual(result["coverage"], {
+            "GitHub": ["ci.read", "repo.read"],
+            "Context7": ["docs.read"],
+            "Replit": ["test.fixture"],
+        })
+        self.assertEqual(result["missing"], ["plugin.update"])
+        self.assertEqual(result["excluded"], [{"name": "Plugin Creator", "reason": "INSTALLED"}])
+
     def test_noncanonical_capability_names_rejected(self):
         for capability in ("Repo.write", "repo..write", "repo/write", "repo.write\n", "repo. write"):
             with self.subTest(capability=capability):
