@@ -10,6 +10,10 @@ REQUIRED = {"pair", "group", "head", "model", "pluginVersion", "termination", *M
 OPTIONAL = {*IDENTITY, "observation"}
 TERMINATIONS = {"COMPLETE", "BATCH_END", "BLOCKED", "HOST_LIMIT", "USER_STOP", "UNKNOWN"}
 
+# Build invariant sets once, not for each synthetic benchmark record.
+_ALLOWED_FIELDS = REQUIRED | OPTIONAL
+_TERMINATION_OPTIONS = frozenset(TERMINATIONS)
+
 
 def _label(value):
     return (isinstance(value, str) and bool(value.strip()) and
@@ -24,13 +28,13 @@ def _finite(value):
 
 
 def _validate(row):
-    if not isinstance(row, dict) or not REQUIRED <= set(row) <= REQUIRED | OPTIONAL:
+    if not isinstance(row, dict) or not REQUIRED <= set(row) <= _ALLOWED_FIELDS:
         raise ValueError("Invalid benchmark fields")
     if not all(_label(row[k]) for k in ("pair", "model")):
         raise ValueError("Invalid benchmark identity")
     if not isinstance(row["head"], str) or not re.fullmatch(r"[a-f0-9]{40}", row["head"]):
         raise ValueError("Invalid source SHA")
-    if row["group"] not in ("A", "B") or row["termination"] not in tuple(TERMINATIONS):
+    if row["group"] not in ("A", "B") or row["termination"] not in _TERMINATION_OPTIONS:
         raise ValueError("Invalid group or termination")
     version = row["pluginVersion"]
     if ((row["group"] == "A" and version is not None) or
