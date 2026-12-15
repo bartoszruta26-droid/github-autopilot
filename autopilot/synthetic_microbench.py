@@ -59,13 +59,22 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
         cpu_values.append(cpu_elapsed)
         # Caller-supplied result checks are outside the measured operation.
         check(result)
+    rank = (95 * len(wall_values) + 99) // 100 - 1
+    sorted_wall = sorted(wall_values)
+    sorted_cpu = sorted(cpu_values)
+    wall_median = median(wall_values)
+    cpu_median = median(cpu_values)
     return {
         "observation": "SYNTHETIC",
         "sourceHead": head_sha,
         "warmups": warmups,
         "repeats": repeats,
-        "medianWallNs": median(wall_values),
-        "medianCpuNs": median(cpu_values),
+        "medianWallNs": wall_median,
+        "medianCpuNs": cpu_median,
+        "p95WallNs": sorted_wall[rank],
+        "p95CpuNs": sorted_cpu[rank],
+        "medianAbsoluteDeviationWallNs": median(abs(x - wall_median) for x in wall_values),
+        "medianAbsoluteDeviationCpuNs": median(abs(x - cpu_median) for x in cpu_values),
         "minWallNs": min(wall_values),
         "maxWallNs": max(wall_values),
         "wallSamplesNs": tuple(wall_values),
