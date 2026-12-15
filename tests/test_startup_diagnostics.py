@@ -23,8 +23,21 @@ class StartupDiagnosticsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             startup_receipt(catalog=True, native_read="ok")
         r = startup_receipt(catalog=True, native_read="ok", native_version="1.2.3")
-        self.assertTrue(r["nativeActivationVerified"])
+        self.assertTrue(r["nativeReadVerified"])
+        self.assertFalse(r["nativeActivationVerified"])
         self.assertFalse(r["executionVerified"])
+
+    def test_cli_is_independent_of_skill_files(self):
+        import json
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, "-m", "autopilot.startup_diagnostics",
+                                 "--catalog", "yes", "--native-read", "failed",
+                                 "--package-version", "0.43.3-6.27", "--github-read", "ok"],
+                                check=True, capture_output=True, text=True)
+        receipt = json.loads(result.stdout)
+        self.assertFalse(receipt["nativeReadVerified"])
+        self.assertEqual(receipt["githubRead"], "ok")
 
     def test_differing_versions_are_preserved(self):
         r = startup_receipt(catalog=True, native_read="ok",
