@@ -7,7 +7,7 @@ description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitH
 
 Operate only in the current ordinary Chat conversation. Do not start, switch to, delegate to, resume or require Work, Computer Use, Codex or a separate agent session. A product policy of CHAT does not by itself prove that the current execution mode is ordinary Chat; if the host explicitly identifies another mode, stop this skill and ask the user to return to Chat. Use only directly exposed, authorized tools in this conversation. DIRECT_GITHUB is available only through the actual GitHub connector, and every write requires scoped authorization and independent readback. A missing tool is BLOCKED for dependent work, not permission to move to another mode. Continue only independent authorized tasks. Preserve the canonical queue, checkpoints, review gates, user-specified limits and telemetry; report observed progress only, with no background execution, fabricated parallelism, or implied wall-clock guarantee. Work/local-worker/browser-only sections below or in references are retained for documentation and are inactive under this profile. Package inspection is not proof of native skill activation; distinguish READ_OK from SKILL_READ_FAILED. This profile governs execution mode, without weakening authorization or acceptance criteria.
 
-# AutoPilot 0.43.3-6.19
+# AutoPilot 0.43.3-6.25
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
 

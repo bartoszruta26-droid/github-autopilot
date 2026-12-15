@@ -1,5 +1,11 @@
 # GitHub AutoPilot 0.43.3-6.19 — naprawa metadanych startowych
 
+## 0.43.3-6.25 — Chat-only candidate
+
+- All 27 repository skill entrypoints and product policies restrict execution to ordinary Chat; preserve the historical bodies and supporting files.
+- Native read acceptance defaults to Chat, without requiring Work. Cross-host historical comparison is explicit only.
+- Package changes do not establish native loader recovery; #541 remains open.
+
 - Skrócono opis i polecenia startowe w obu manifestach, zachowując pełny historyczny profil i opis w referencjach.
 - Migracja #515 i #516 przeszła CI; działanie uruchamiania na hoście oraz prywatna publikacja wymagają oddzielnej weryfikacji.
 
