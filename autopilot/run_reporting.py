@@ -91,9 +91,13 @@ def _observed_intervals(events, observed, total):
                   overlappingSeconds=None, observedRuns=observed, totalRuns=total)
     if not observed or observed != total:
         return result
+    if not events:
+        raise ValueError("Invalid observed interval events: missing")
     ordered = sorted(events)
     previous = ordered[0]
     active = events[previous]
+    if active < 0:
+        raise ValueError("Invalid observed interval events: negative active count")
     covered = overlap = timedelta()
     for instant in ordered[1:]:
         duration = instant - previous
@@ -102,7 +106,11 @@ def _observed_intervals(events, observed, total):
         if active > 1:
             overlap += duration
         active += events[instant]
+        if active < 0:
+            raise ValueError("Invalid observed interval events: negative active count")
         previous = instant
+    if active != 0:
+        raise ValueError("Invalid observed interval events: unbalanced counts")
     result.update(windowSeconds=(ordered[-1] - ordered[0]).total_seconds(),
                   coveredSeconds=covered.total_seconds(),
                   overlappingSeconds=overlap.total_seconds())
