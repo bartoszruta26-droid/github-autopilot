@@ -65,6 +65,40 @@ class StartupDiagnosticsTests(unittest.TestCase):
         self.assertTrue(receipt["nativeReadVerified"])
         self.assertIsNone(receipt["nativeVersion"])
 
+    def test_metadata_version_does_not_imply_package_file_read(self):
+        r = startup_receipt(package_version="1.2.3")
+        self.assertEqual(r["packageRead"], "unknown")
+        self.assertFalse(r["packageReadVerified"])
+
+    def test_failed_package_file_read_preserves_known_metadata(self):
+        r = startup_receipt(package_version="1.2.3", package_read="failed")
+        self.assertEqual(r["packageVersion"], "1.2.3")
+        self.assertEqual(r["packageRead"], "failed")
+        self.assertFalse(r["packageReadVerified"])
+
+    def test_successful_package_read_is_not_native_activation(self):
+        r = startup_receipt(package_read="ok", native_read="failed")
+        self.assertTrue(r["packageReadVerified"])
+        self.assertFalse(r["nativeReadVerified"])
+        self.assertFalse(r["nativeActivationVerified"])
+        self.assertFalse(r["executionVerified"])
+
+    def test_invalid_package_read_status_rejected(self):
+        for value in (True, None, "ok_unversioned"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                startup_receipt(package_read=value)
+
+    def test_cli_separates_metadata_and_package_file_read(self):
+        import json
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, "-m", "autopilot.startup_diagnostics",
+                                 "--package-version", "1.2.3", "--package-read", "failed"],
+                                check=True, capture_output=True, text=True)
+        receipt = json.loads(result.stdout)
+        self.assertEqual(receipt["packageVersion"], "1.2.3")
+        self.assertEqual(receipt["packageRead"], "failed")
+
     def test_differing_versions_are_preserved(self):
         r = startup_receipt(catalog=True, native_read="ok",
                             native_version="0.43.3-6.24",
