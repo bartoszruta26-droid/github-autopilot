@@ -8,10 +8,15 @@ Przykład klasyfikacji obserwacji z 15 grudnia 2026:
 
 ```bash
 python -m autopilot.startup_diagnostics --catalog yes --native-read failed \
-  --package-version 0.43.3-6.27 --github-read ok
+  --package-version 0.43.3-6.27 --package-read ok --github-read ok
 ```
 
 Wynik rozróżnia katalog, wersję paczki, natywny odczyt i odczyt GitHub.
+`--package-read ok` oznacza rzeczywisty odczyt wymaganych plików paczki,
+`failed` oznacza zaobserwowany błąd, a domyślne `unknown` brak wyniku.
+Sama wersja z metadanych nie potwierdza odczytu plików; znana wersja pozostaje
+ważną obserwacją nawet po błędzie odczytu treści. Żaden z tych stanów nie
+potwierdza aktywacji natywnej.
 Wersję natywną podawaj wyłącznie po udanym odczycie instrukcji.
 Jeżeli odczyt treści powiódł się, ale dokładna wersja natywna nie jest
 potwierdzona, użyj `--native-read ok_unversioned` bez `--native-version`.
