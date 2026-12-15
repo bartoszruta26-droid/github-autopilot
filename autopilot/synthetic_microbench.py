@@ -64,6 +64,8 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
     sorted_cpu = sorted(cpu_values)
     wall_median = median(wall_values)
     cpu_median = median(cpu_values)
+    min_cpu, max_cpu = sorted_cpu[0], sorted_cpu[-1]
+    min_wall, max_wall = sorted_wall[0], sorted_wall[-1]
     return {
         "observation": "SYNTHETIC",
         "sourceHead": head_sha,
@@ -75,8 +77,12 @@ def measure_synthetic(operation, *, head_sha, warmups=2, repeats=9,
         "p95CpuNs": sorted_cpu[rank],
         "medianAbsoluteDeviationWallNs": median(abs(x - wall_median) for x in wall_values),
         "medianAbsoluteDeviationCpuNs": median(abs(x - cpu_median) for x in cpu_values),
-        "minWallNs": min(wall_values),
-        "maxWallNs": max(wall_values),
+        "minWallNs": min_wall,
+        "maxWallNs": max_wall,
+        "minCpuNs": min_cpu,
+        "maxCpuNs": max_cpu,
+        "wallSpreadNs": max_wall - min_wall,
+        "cpuSpreadNs": max_cpu - min_cpu,
         "wallSamplesNs": tuple(wall_values),
         "cpuSamplesNs": tuple(cpu_values),
         "hostSpeedup": None,
