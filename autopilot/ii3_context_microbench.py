@@ -42,13 +42,19 @@ def benchmark_synthetic_context(repository, head, *, count=256, required_count=4
             raise ValueError("Invalid synthetic clock sample")
         verify(plan)
         samples.append(stop - start)
+    wall_median = median(samples)
+    ordered_samples = sorted(samples)
+    p95_rank = (95 * len(samples) + 99) // 100 - 1
     return {
         "observation": "SYNTHETIC", "sourceHead": head,
         "fixtureCount": count, "seed": seed, "budgetBytes": budget_bytes,
         "requiredCount": required_count, "warmups": warmups, "repeats": repeats,
         "ready": baseline["ready"], "selectedCount": len(baseline["selected"]),
         "omittedCount": len(baseline["omitted"]), "usedBytes": baseline["usedBytes"],
-        "wallSamplesNs": tuple(samples), "medianWallNs": median(samples),
-        "minWallNs": min(samples), "maxWallNs": max(samples),
+        "wallSamplesNs": tuple(samples), "medianWallNs": wall_median,
+        "p95WallNs": ordered_samples[p95_rank],
+        "medianAbsoluteDeviationWallNs": median(abs(x - wall_median) for x in samples),
+        "minWallNs": ordered_samples[0], "maxWallNs": ordered_samples[-1],
+        "wallSpreadNs": ordered_samples[-1] - ordered_samples[0],
         "hostSpeedup": None, "quotaSavings": None, "verifiedGitBlobs": False,
     }
