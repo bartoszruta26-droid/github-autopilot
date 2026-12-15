@@ -40,7 +40,7 @@ class ContextFixtureTests(unittest.TestCase):
         rows = build(count=2, required_count=0)["entries"]
         self.assertTrue(all(x["type"] == "blob" and x["mode"] == "100644"
                             and x["head"] == HEAD for x in rows))
-        self.assertTrue(all(len(x["blobSha"]) == 64 for x in rows))
+        self.assertTrue(all(len(x["blobSha"]) == 40 for x in rows))
 
     def test_context_selector_accepts_fixture_without_host_claim(self):
         fixture = build(count=15, required_count=3, seed=1)
