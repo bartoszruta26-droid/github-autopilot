@@ -53,7 +53,7 @@ VERBOSE 3 i 4: podaj pełny SHA, zakres i pokrycie, ID ustaleń źródłowych, i
 VERBOSE 3 i 4: raportuj PREPARE, MERGE, PACKAGE, PUBLISH i READBACK oddzielnie. Podaj PR, SHA głowy/bazy, wymagane przebiegi CI, commit scalający, tree SHA, wersję i release ID, zgodność plików oraz dalszy krok. Nie deklaruj publikacji po samym przygotowaniu pakietu.
 
 ## Chat/Work i pamięć 0.38
-VERBOSE 3 i 4: raportuj host CHAT/WORK/UNKNOWN, trasę DIRECT/WORK_NATIVE/BLOCKED, fazę przekazania, taskId, operationKey, revision, SHA i rzeczywiste dowody. quotaSavings = null bez pomiaru. Rozróżnij HANDOFF_READY od wykonania, powrót od potwierdzonego DONE. Raportuj użyte i odłożone rekordy bez ujawniania prywatnej treści.
+VERBOSE 3 i 4: raportuj zaobserwowany host i wyłącznie faktycznie dostępną trasę. W bieżącym profilu Chat dozwolona jest trasa DIRECT albo BLOCKED; WORK_NATIVE może opisywać wyłącznie odczytane zdarzenie historyczne, nigdy nowy przebieg. HANDOFF_READY nie oznacza wykonania. Gdy host nie został zaobserwowany, zapisz UNKNOWN. Odróżnij wpis katalogowy, odczyt instrukcji, udostępniony schemat i wywołanie. Podaj tylko zaobserwowane przyczyny odmowy, bez surowych danych. quotaSavings = null bez pomiaru.
 
 ## Czas 0.39
 Raportuj rzeczywiste startedAt, deadlineAt, lastObservedAt, elapsedSeconds, remainingSeconds i overrunSeconds (null przy braku obserwacji), stan bramki i zadania do wznowienia. Nie szacuj czasu z liczby tokenów.
