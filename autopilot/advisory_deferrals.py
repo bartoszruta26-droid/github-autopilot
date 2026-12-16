@@ -36,3 +36,21 @@ def collect_deferrals(observations):
         "matched": sorted(matched, key=lambda row: (row["repository"], row["taskId"], row["observationId"])),
         "unresolved": sorted(unresolved, key=lambda row: (row["observationId"], row["taskId"])),
     }
+
+
+def summarize_deferrals(observations, *, authorized):
+    """Return counts of advisory rows without exposing their identities or reasons.
+
+    The caller must establish permission to see the aggregate. Counts describe
+    observed rows, so a task deferred in two waves may contribute twice.
+    This result is independent from any verified execution totals.
+    """
+    if authorized is not True:
+        raise PermissionError("Advisory report access not authorized")
+    result = collect_deferrals(observations)
+    return {
+        "observationType": "ADVISORY_ONLY",
+        "matchedRows": len(result["matched"]),
+        "unknownRows": sum(row["mapping"] == "UNKNOWN" for row in result["unresolved"]),
+        "ambiguousRows": sum(row["mapping"] == "AMBIGUOUS" for row in result["unresolved"]),
+    }
