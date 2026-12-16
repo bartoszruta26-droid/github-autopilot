@@ -58,6 +58,16 @@ jobs:
                        test_mobywatel_qwen_profile.py test_mobywatel_qwen_encoding.py; do
             python -m unittest discover -s tests -p "$suite" -v
           done
+      - name: Verify advisory deferral tests are collected
+        run: |
+          python - <<'PY'
+          import unittest
+          suite = unittest.defaultTestLoader.discover("tests", pattern="test_advisory_deferrals.py")
+          if not suite.countTestCases():
+              raise SystemExit("Required advisory deferral tests were not collected")
+          if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+              raise SystemExit(1)
+          PY
       - name: Measure synthetic immutable read planner (local only)
         env:
           EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
