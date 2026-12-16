@@ -2,7 +2,7 @@
 from copy import deepcopy
 import unittest
 
-from autopilot.advisory_deferrals import collect_deferrals
+from autopilot.advisory_deferrals import collect_deferrals, summarize_deferrals
 from autopilot.parallel_wave import plan_wave
 from autopilot.run_reporting import summarize_runs
 
@@ -78,3 +78,28 @@ class AdvisoryDeferralsTests(unittest.TestCase):
                 with self.subTest(kind=kind, source=row["observationId"]):
                     with self.assertRaisesRegex(ValueError, "Invalid run report fields"):
                         summarize_runs([row], **kwargs)
+
+    def test_summary_counts_rows_without_exposing_identity_or_reasons(self):
+        real = task("fixture/private", "SensitiveBranch", ident="PrivateTask")
+        other = task("fixture/other", "OtherBranch", ident="PrivateTask")
+        sample = [
+            record("private-one", [real], {"PrivateTask": "sensitive reason"}),
+            record("private-two", [real], {"PrivateTask": "another reason"}),
+            record("private-three", [real, other], {"PrivateTask": "START_LIMIT"}),
+            record("private-four", [], {"not present": "BRANCH_OCCUPIED"}),
+        ]
+        before = deepcopy(sample)
+        for data in (sample, list(reversed(sample))):
+            self.assertEqual(summarize_deferrals(data, authorized=True), {
+                "observationType": "ADVISORY_ONLY",
+                "matchedRows": 2, "unknownRows": 1, "ambiguousRows": 1,
+            })
+        self.assertEqual(sample, before)
+
+    def test_unauthorized_summary_does_not_read_inventory(self):
+        def do_not_read():
+            raise AssertionError("inventory was read while unauthorized")
+            yield
+        for approval in (False, None, 1):
+            with self.subTest(approval=approval), self.assertRaises(PermissionError):
+                summarize_deferrals(do_not_read(), authorized=approval)
