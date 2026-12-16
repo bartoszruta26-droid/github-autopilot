@@ -4,6 +4,7 @@ import unittest
 
 from autopilot.advisory_deferrals import collect_deferrals
 from autopilot.parallel_wave import plan_wave
+from autopilot.run_reporting import summarize_runs
 
 
 def task(repo, branch="Draft", ident="one"):
@@ -56,3 +57,24 @@ class AdvisoryDeferralsTests(unittest.TestCase):
         self.assertEqual([(x["repository"], x["branch"]) for x in result["matched"]],
                          [("owner/repo", "Draft"), ("owner/repo", "draft")])
         self.assertEqual(result["unresolved"][0]["mapping"], "AMBIGUOUS")
+
+    def test_deferral_rows_cannot_enter_verified_run_totals(self):
+        observations = [
+            record("match", [task("fixture/alpha")], {"one": "START_LIMIT"}),
+            record("miss", [], {"one": "DEPENDENCY_UNVERIFIED"}),
+            record("ambiguous", [task("fixture/alpha"), task("fixture/beta")],
+                   {"one": "BRANCH_OCCUPIED"}),
+        ]
+        rows = collect_deferrals(observations)
+        self.assertEqual(len(rows["matched"]), 1)
+        self.assertEqual({row["mapping"] for row in rows["unresolved"]},
+                         {"UNKNOWN", "AMBIGUOUS"})
+        for kind in ("HOST", "SYNTHETIC"):
+            kwargs = {"authorized": True, "observation": kind}
+            empty = summarize_runs([], **kwargs)
+            self.assertEqual((empty["runs"], empty["verifiedUnits"]), (0, 0))
+            self.assertIsNone(empty["unitsPerRunHour"])
+            for row in rows["matched"] + rows["unresolved"]:
+                with self.subTest(kind=kind, source=row["observationId"]):
+                    with self.assertRaisesRegex(ValueError, "Invalid run report fields"):
+                        summarize_runs([row], **kwargs)
