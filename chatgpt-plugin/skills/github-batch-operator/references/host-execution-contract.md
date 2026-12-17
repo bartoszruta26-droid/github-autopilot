@@ -1,6 +1,6 @@
 # HOST-EXECUTION-CONTRACT-V6 — jednolity kontrakt Chat, Work i harmonogramów
 
-**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
 
 
 ## Inicjalizacja

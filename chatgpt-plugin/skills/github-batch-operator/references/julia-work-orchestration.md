@@ -1,6 +1,6 @@
 # AI Development Center V2 — Julia → AutoPilot → Work
 
-**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
 
 
 Julia ustala priorytety i zleca AutoPilotowi pracę. AutoPilot planuje i nadzoruje pakiety Work. Work wykonuje zadania w autoryzowanym środowisku, korzystając z faktycznie dostępnych narzędzi, np. Codex. GitHub jest źródłem dowodów. Użytkownik zachowuje decyzje o zakresie, wydatkach, scalaniu i publikacji.

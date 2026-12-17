@@ -3,15 +3,15 @@ name: github-batch-operator
 description: AUTO ×3, trzy przebiegi. Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
 ---
 
-## CHAT-ONLY-EXECUTION-V1
+## CHAT-WORK-EXECUTION-V2
 
-Operate only in the current ordinary Chat conversation. Do not start, switch to, delegate to, resume or require Work, Computer Use, Codex or a separate agent session. A product policy of CHAT does not by itself prove that the current execution mode is ordinary Chat; if the host explicitly identifies another mode, stop this skill and ask the user to return to Chat. Use only directly exposed, authorized tools in this conversation. DIRECT_GITHUB is available only through the actual GitHub connector, and every write requires scoped authorization and independent readback. A missing tool is BLOCKED for dependent work, not permission to move to another mode. Continue only independent authorized tasks. Preserve the canonical queue, checkpoints, review gates, user-specified limits and telemetry; report observed progress only, with no background execution, fabricated parallelism, or implied wall-clock guarantee. Work/local-worker/browser-only sections below or in references are retained for documentation and are inactive under this profile. Package inspection is not proof of native skill activation; distinguish READ_OK from SKILL_READ_FAILED. This profile governs execution mode, without weakening authorization or acceptance criteria.
+Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-# AutoPilot 0.43.3-6.29
+# AutoPilot 0.43.5
 
 ## AUTO ×3 (AUTO_X3, AUTO x3, trzy przebiegi)
 
-Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil COUNT=3 łącznie, z pierwszeństwem przed domyślną liczebnością, cyklem pięciu, szczegółowością i pełnym ponownym rozpoznaniem. Zachowaj CHAT-ONLY-EXECUTION-V1, uprawnienia, dowody i bramki akceptacji. Po wykonaniu profilu nie uruchamiaj dodatkowej pętli.
+Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil COUNT=3 łącznie, z pierwszeństwem przed domyślną liczebnością, cyklem pięciu, szczegółowością i pełnym ponownym rozpoznaniem. Zachowaj CHAT-WORK-EXECUTION-V2, uprawnienia, dowody i bramki akceptacji. Po wykonaniu profilu nie uruchamiaj dodatkowej pętli.
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
 
@@ -72,9 +72,9 @@ Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.m
 ## Ponowne rozpoznanie integracji
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
 
-## Routing wyłącznie w Chat
+## Routing w Chat i Work
 
-Stosuj references/host-routing.md. `references/work-handoff.md` zachowano wyłącznie jako nieaktywną dokumentację historyczną; nie uruchamiaj jej procedur. Używaj wyłącznie bezpośrednich autoryzowanych narzędzi bieżącego czatu. Work i delegowanie są niedozwolone; brak możliwości oznacza BLOCKED dla zależnego zadania. Zachowaj dowody, checkpoint i uzgodnij nieznane skutki.
+Stosuj references/host-routing.md. `references/work-handoff.md` zachowano wyłącznie jako nieaktywną dokumentację historyczną; nie uruchamiaj jej procedur. Używaj wyłącznie bezpośrednich autoryzowanych narzędzi bieżącej sesji Chat lub Work. Nie przekazuj pracy do innej sesji; brak możliwości oznacza BLOCKED dla zależnego zadania. Zachowaj dowody, checkpoint i uzgodnij nieznane skutki.
 ## Dynamiczne odkrywanie wszystkich wtyczek
 LEAN-HOST-DISCOVERY-V1: stosuj references/dynamic-discovery.md według potrzeb. Na zwykłym starcie użyj dostępnych metadanych wymaganych akcji; pełny katalog tylko przy jawnym audycie lub gdy celowane rozpoznanie nie wystarcza do niezbędnej operacji. Dla każdej jednostki kolejki dobieraj konkretne akcje i umiejętności według aktualnych potrzeb i autoryzacji per czynność. Nowa wtyczka nie wymaga zmiany listy nazw. Rozróżniaj instrukcję, wpis katalogowy i rzeczywiście dostępne narzędzie; odczytaj wybrane instrukcje, wykonaj adekwatne działania i zweryfikuj wyniki. Odśwież obserwacje przy zmianie zadania, zakresu lub dostępności. Nie wywołuj wszystkich usług tylko dla raportu; nie instaluj ani nie łącz ich automatycznie. Nie ujawniaj prywatnych danych w repozytorium.
  
@@ -209,7 +209,7 @@ PAUSE-HEARTBEAT-10-V1: [WAIT_INTENT] przed pauzą, [WAIT] co 10 s rzeczywistej o
 
 
 ## CLOCK-SOURCE-V3 / DURABLE-WATCHDOG-TICK-V2
-CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Odczyt istniejącego Work i launch są nieaktywne w Chat-only; brak postępu nie dowodzi awarii i nie uprawnia do uruchamiania innych sesji. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
+CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Uruchamianie innej sesji jest nieaktywne w obu trybach; brak postępu nie dowodzi awarii i nie uprawnia do uruchamiania innych sesji. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
 Stosuj aktualne references/host-execution-contract.md oraz references/watchdog.md.
 
 

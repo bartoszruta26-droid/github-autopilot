@@ -1,6 +1,6 @@
 # Współpraca AutoPilot–Work bez zbędnych potwierdzeń 0.38
 
-**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
 
 
 AutoPilot koordynuje jedną autoryzowaną kolejkę. Work wykonuje konieczne operacje, których bezpośrednie integracje nie mogą wykonać. W istniejącym Work użyj AutoPilot do kolejnych zadań po zweryfikowaniu wyniku Work. Nie uruchamiaj nieograniczonej pętli wzajemnego delegowania.

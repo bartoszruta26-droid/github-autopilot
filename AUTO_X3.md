@@ -1,6 +1,6 @@
 # AUTO ×3
 
-W zwykłym czacie wybierz GitHub AutoPilot i wpisz „AUTO ×3 w repozytorium właściciel/projekt, w zakresie …”. Akceptacja etapu uruchamia kolejny w ramach tej samej sesji. Zakończenie sesji zatrzymuje pracę. Wznowienie wymaga dostępnego punktu kontrolnego i ponownego wywołania. Tryb nie uruchamia samodzielnie systemd.
+W Chat lub Work wybierz GitHub AutoPilot i wpisz „AUTO ×3 w repozytorium właściciel/projekt, w zakresie …”. Akceptacja etapu uruchamia kolejny w ramach tej samej sesji. Zakończenie sesji zatrzymuje pracę. Wznowienie wymaga dostępnego punktu kontrolnego i ponownego wywołania. Tryb nie uruchamia samodzielnie systemd.
 
 ## Opcjonalny wykonawca Linux na Raspberry Pi
 

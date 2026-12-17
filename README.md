@@ -1,14 +1,14 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.29 — kandydat rozwojowy Chat-only).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.5 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## AUTO ×3
 
-Polecenie „AUTO ×3 w repozytorium …” uruchamia naprawę, rozwój i optymalizację w jednym czacie. [Instrukcja i opcjonalny wykonawca Linux](AUTO_X3.md).
+Polecenie „AUTO ×3 w repozytorium …” uruchamia naprawę, rozwój i optymalizację w jednej sesji Chat lub Work. [Instrukcja i opcjonalny wykonawca Linux](AUTO_X3.md).
 
 ## Jak działa
 
-Profil CHAT-ONLY-EXECUTION-V1 obowiązuje wyłącznie w bieżącym zwykłym czacie. Procedury Work i lokalnych wykonawców zachowano jako dokumentację historyczną; nie stanowią aktywnej ścieżki wykonania.
+Profil CHAT-WORK-EXECUTION-V2 działa w bieżącej sesji Chat lub Work. W Work można także wykonać lokalne testy. Nie przełącza hosta ani nie uruchamia kolejnej sesji. Zachowano dawne nazwy plików chat-only-operation.md dla zgodności ścieżek.
 
 1. ChatGPT odczytuje instrukcje `chatgpt-plugin/skills/github-batch-operator/SKILL.md` oraz odpowiednie moduły `references/`.
 2. W trakcie **jednej sesji**, za pomocą osobno połączonej wtyczki GitHub, wykonuje kolejne rzeczywiste odczyty, zapisy i weryfikacje zmian.

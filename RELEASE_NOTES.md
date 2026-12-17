@@ -1,3 +1,7 @@
+# GitHub AutoPilot 0.43.5 — Chat and Work
+
+Enable AUTO ×3 in either current session. Preserve GitHub authorization, write verification and limits. No cross-session delegation.
+
 # GitHub AutoPilot 0.43.3-6.29 — AUTO ×3
 
 Three sequential Chat phases, incremental audit, bounded recovery and compact reporting. Separate Linux plan runner with durable state and isolated task scheduling. See AUTO_X3.md. Native activation requires host validation.
