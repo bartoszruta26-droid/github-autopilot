@@ -1,3 +1,7 @@
+# GitHub AutoPilot 0.43.3-6.29 — AUTO ×3
+
+Three sequential Chat phases, incremental audit, bounded recovery and compact reporting. Separate Linux plan runner with durable state and isolated task scheduling. See AUTO_X3.md. Native activation requires host validation.
+
 # GitHub AutoPilot 0.43.3-6.28 — complete scaffold audit
 
 - Validate complete Chat-only skill packages after adding their canonical policy reference and metadata; retain standalone document validation.

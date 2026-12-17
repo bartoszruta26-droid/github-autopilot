@@ -1,0 +1,32 @@
+# AUTO ×3
+
+W zwykłym czacie wybierz GitHub AutoPilot i wpisz „AUTO ×3 w repozytorium właściciel/projekt, w zakresie …”. Akceptacja etapu uruchamia kolejny w ramach tej samej sesji. Zakończenie sesji zatrzymuje pracę. Wznowienie wymaga dostępnego punktu kontrolnego i ponownego wywołania. Tryb nie uruchamia samodzielnie systemd.
+
+## Opcjonalny wykonawca Linux na Raspberry Pi
+
+Osobny program Python 3.10+ wykonuje zatwierdzone lokalne polecenia. Nie generuje kodu samodzielnie. Aby wykonywać prace programistyczne, podaj własny program wykonawczy w run i sprawdzian w verify. Plan jest wykonywalnym kodem z uprawnieniami użytkownika. Przechowuj go i stan poza repozytorium, w prywatnym katalogu. Nigdy nie uruchamiaj niezaufanych planów ani kodu PR z sekretami.
+
+Z katalogu zaufanej kopii repozytorium uruchom poniższy przykładowy plan diagnostyczny. Testuje trzy fazy bez modyfikacji projektu.
+
+```bash
+install -d -m 700 "$HOME/.local/state/auto-x3"
+cd_state="$HOME/.local/state/auto-x3"
+cat > "$cd_state/demo.json" <<'JSON'
+[
+ {"id":"status","phase":"repair","run":["git","status","--short"],"readonly":true},
+ {"id":"suite","phase":"develop","needs":["status"],"run":["python3","-m","unittest","discover","-s","tests","-p","test_auto_x3.py"],"readonly":true},
+ {"id":"check","phase":"optimize","needs":["suite"],"run":["git","diff","--check"],"readonly":true}
+]
+JSON
+systemd-run --user --unit=auto-x3 --working-directory="$PWD" \
+  --property=Restart=on-abnormal --property=RestartSec=10s \
+  /usr/bin/python3 -m autopilot.auto_x3 "$cd_state/demo.json" "$cd_state/demo.state"
+journalctl --user -u auto-x3
+```
+
+Usługa wymaga działającego menedżera użytkownika systemd. Po wylogowaniu zależy od konfiguracji linger. Po restarcie urządzenia uruchom ponownie to samo polecenie z tym samym stanem. Do pracy bez systemd użyj ostatniego polecenia python3 bez otoczki systemd-run. Nowy cykl wymaga nowej ścieżki stanu. Nie uruchamiaj dwóch cykli na tej samej kopii roboczej.
+
+- needs wskazuje wcześniejsze zadania. Domyślnie wykonanie jest szeregowe. Podaj resources jako listę wszystkich współdzielonych zasobów, aby dopuścić do trzech rozłącznych zadań jednocześnie. Wspólne repozytorium zapisuj pod jednym kluczem. Niezależne zadania mogą działać w trakcie verify.
+- verify musi być kontrolą tylko do odczytu. Do CI podaj sprawdzian oczekujący na właściwy SHA, np. gh run watch z konkretnym ID i --exit-status. Kod 0 oznacza sukces. 75 oznacza błąd przejściowy, 124 limit czasu. Do trzech ponowień dla verify, readonly lub idempotent. Inne błędy blokują zadanie. Limit polecenia 480 s, cyklu 2700 s.
+- audit_inputs podawaj tylko dla deterministycznych readonly razem ze wszystkimi plikami zależności i konfiguracji. Klucz zawiera polecenia i SHA-256 zawartości. Cache działa w obrębie cyklu. Nie używaj dla CI ani zmiennego stanu zewnętrznego.
+- Stan zawiera liczbę prób, czas pracy procesów, wynik i trafienia cache. Przy uncertain lub blocked sprawdź skutki, popraw przyczynę i przygotuj nowy plan wyłącznie dla pozostałej pracy. Nie usuwaj dowodów. Puste fazy zawierają zero zadań.

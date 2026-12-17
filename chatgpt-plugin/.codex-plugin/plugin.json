@@ -7,7 +7,7 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Uruchom AutoPilot według profilu domyślnego.",
+      "Uruchom AUTO ×3 w podanym repozytorium.",
       "Przeprowadź audyt kodu, napraw błędy i zweryfikuj wyniki.",
       "Kontynuuj przygotowanie kursu w repozytorium i raportuj zweryfikowane zmiany."
     ],
@@ -15,7 +15,7 @@
     "composerIcon": "./assets/logo.svg"
   },
   "name": "github-autopilot",
-  "version": "0.43.3-6.28",
+  "version": "0.43.3-6.29",
   "description": "Orkiestracja GitHub: harmonogramy, bezpośrednia praca i tryb zastępczy, czas, Piper TTS oraz BrowserAct.",
   "author": {
     "name": "Bartosz Ruta"
