@@ -695,6 +695,26 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["reason"],"TIMER_INCOMPLETE")
         self.assertEqual([e["status"] for e in events],["WAIT_INTENT"])
 
+    def test_persistence_callback_cannot_mutate_live_wait_state(self):
+        rows = [observation("in_progress", None)]
+        baseline, _, _ = self.execute(rows, sleep=None)
+        written = []
+
+        def persist(snapshot):
+            written.append((snapshot["checks"], snapshot["reason"]))
+            snapshot["checks"] = 0
+            snapshot["requirements"][0][1].clear()
+            snapshot["budget"]["deadlineAt"] = START
+            snapshot["workflows"].clear()
+            snapshot["nextCheckAt"] = None
+
+        result, clock, _ = self.execute(rows, sleep=None, persist=persist)
+        self.assertTrue(written)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(result, baseline)
+        self.assertEqual(result["checks"], 1)
+        self.assertIsNotNone(result["nextCheckAt"])
+
     def test_callback_cannot_reduce_original_required_workflow_scope(self):
         requirements={11:["unit"],12:["integration"]}
         def observe(timeout):
