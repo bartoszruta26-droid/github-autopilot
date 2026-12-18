@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.43.5 AUTO ×3: repair, develop, optimize with incremental audit and bounded recovery."
+    "release_notes": "0.43.6 Repeat N: sequential commands and verified progress in Chat and Work."
   }
 }

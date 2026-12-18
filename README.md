@@ -1,6 +1,10 @@
 # GitHub AutoPilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.5 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.6 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+
+## Powtarzanie komendy
+
+„Powtórz 15 razy: uruchom testy modułu”. Wykonanie jest sekwencyjne w ramach dostępnego czasu sesji. [Przykłady i wznowienie](AUTO_X3.md).
 
 ## AUTO ×3
 

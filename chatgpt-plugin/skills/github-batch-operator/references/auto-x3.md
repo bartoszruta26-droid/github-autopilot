@@ -1,4 +1,4 @@
-# AUTO_X3 · 0.43.5
+# AUTO_X3 · 0.43.6
 
 Po jednym poleceniu wykonaj kolejno repair, develop, optimize. Bez pytań pomiędzy etapami. Nie uruchamiaj nowej sesji. Użyj jednego limitu 2700 s lub jawnego limitu użytkownika. Przy wznowieniu nie zmieniaj terminu. VERBOSE 1, DEBUG 0. Pokaż zwięzły wynik etapu i raport końcowy. Zachowaj pełne dowody w punkcie kontrolnym.
 

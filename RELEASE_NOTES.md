@@ -1,3 +1,7 @@
+# GitHub AutoPilot 0.43.6 — Repeat N
+
+Explicit command count in Chat and Work. Linux --repeat with checkpoint, exact argument handling and stop on failure.
+
 # GitHub AutoPilot 0.43.5 — Chat and Work
 
 Enable AUTO ×3 in either current session. Preserve GitHub authorization, write verification and limits. No cross-session delegation.

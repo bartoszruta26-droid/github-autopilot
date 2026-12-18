@@ -72,6 +72,21 @@ def run(plan, state):
     raw = Path(plan).read_bytes()
     tasks = json.loads(raw)
     validate(tasks)
+    return _execute(tasks, raw, state, PHASES)
+
+
+def repeat(argv, count, state):
+    """Run one argv sequentially. Never silently retry a failed or uncertain write."""
+    if type(count) is not int or not 1 <= count <= 100:
+        raise ValueError("repeat count must be between 1 and 100")
+    validate([{"id": "command", "phase": "repair", "run": argv}])
+    phases = tuple(f"repeat-{i}" for i in range(1, count + 1))
+    tasks = [{"id": name, "phase": name, "run": argv} for name in phases]
+    raw = b"repeat-v1\0" + json.dumps([count, argv]).encode()
+    return _execute(tasks, raw, state, phases, count)
+
+
+def _execute(tasks, raw, state, phases, repetitions=None):
     path = Path(state)
     identity = digest(os.fsencode(os.getcwd()) + b'\0' + raw)
     with open(str(path) + ".lock", "a") as lock:
@@ -81,6 +96,8 @@ def run(plan, state):
             "jobs": {}, "passes": {}, "cache": {}}
         if data["plan"] != identity:
             raise ValueError("plan or working directory changed")
+        if repetitions is not None:
+            data["repetitions"] = repetitions
         jobs = data["jobs"]
 
         def save():
@@ -99,7 +116,7 @@ def run(plan, state):
             return digest(json.dumps([t["run"], t.get("verify"), files]).encode())
 
         with futures.ThreadPoolExecutor(3) as pool:
-            for phase in PHASES:
+            for phase in phases:
                 if phase in data["passes"]:
                     continue
                 batch = [t for t in tasks if t["phase"] == phase]
@@ -184,7 +201,10 @@ def run(plan, state):
                 data["passes"][phase] = dict(tasks=len(rows), cached=sum(bool(j.get("cached")) for j in rows),
                                               worker_seconds=sum(j["seconds"] for j in rows))
                 save()
-                print(phase, data["passes"][phase])
+                if repetitions is None:
+                    print(phase, data["passes"][phase])
+                else:
+                    print(f"Completed {len(data['passes'])}/{repetitions}", flush=True)
     return 0
 
 
@@ -192,12 +212,17 @@ def status(state):
     """Read one atomic snapshot without acquiring the executor lock or running jobs."""
     data = json.loads(Path(state).read_text())
     rows = data["jobs"]
-    complete = all(phase in data["passes"] for phase in PHASES)
+    total = data.get("repetitions")
+    phases = PHASES if total is None else tuple(f"repeat-{i}" for i in range(1, total + 1))
+    complete = all(phase in data["passes"] for phase in phases)
     remaining = max(0, int(data["deadline"] - time.time()))
     return {
         "complete": complete,
-        "completedPhases": [phase for phase in PHASES if phase in data["passes"]],
-        "nextPhase": next((p for p in PHASES if p not in data["passes"]), None),
+        "mode": "AUTO_X3" if total is None else "REPEAT",
+        "target": len(phases),
+        "completed": len(data["passes"]),
+        "completedPhases": [phase for phase in phases if phase in data["passes"]],
+        "nextPhase": next((p for p in phases if p not in data["passes"]), None),
         "remainingSeconds": remaining,
         "deadlineExpired": time.time() >= data["deadline"],
         "jobs": {key: {field: row[field] for field in
@@ -208,10 +233,17 @@ def status(state):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--status", metavar="STATE", help="Print checkpoint JSON without execution")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--repeat", type=int, metavar="N",
+                       help="Run STATE -- COMMAND [ARG ...] N times in sequence (1..100)")
+    modes.add_argument("--status", metavar="STATE", help="Print checkpoint JSON without execution")
     parser.add_argument("paths", nargs="*", metavar="PATH")
     args = parser.parse_args(argv)
     try:
+        if args.repeat is not None:
+            if len(args.paths) < 2:
+                parser.error("expected --repeat N STATE -- COMMAND [ARG ...]")
+            return repeat(args.paths[1:], args.repeat, args.paths[0])
         if args.status is not None:
             if args.paths:
                 parser.error("--status accepts only a state file")

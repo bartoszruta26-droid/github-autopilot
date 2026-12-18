@@ -2,6 +2,28 @@
 
 W Chat lub Work wybierz GitHub AutoPilot i wpisz „AUTO ×3 w repozytorium właściciel/projekt, w zakresie …”. Akceptacja etapu uruchamia kolejny w ramach tej samej sesji. Zakończenie sesji zatrzymuje pracę. Wznowienie wymaga dostępnego punktu kontrolnego i ponownego wywołania. Tryb nie uruchamia samodzielnie systemd.
 
+## POWTÓRZ N RAZY · AUTO ×N · REPEAT N
+
+Gdy użytkownik podaje liczbę i jedną komendę, np. „Powtórz 15 razy: uruchom testy modułu”, wykonuj tę samą komendę kolejno N razy łącznie w bieżącym Chat albo Work. Nie oczekuj „kontynuuj” między iteracjami. Jawna liczba ma pierwszeństwo przed domyślną pętlą czasową, cyklem pięciu i AUTO ×3. Samo AUTO ×3 bez żądania powtórzenia konkretnej komendy nadal oznacza naprawę, rozwój i optymalizację. Nie mnoż liczby przez trzy.
+
+1. Ustal komendę, liczbę, repozytorium i zakres. Przy „powtórz poprzednią” użyj ostatniej jednoznacznej komendy użytkownika. Przy braku komendy lub liczby doprecyzuj raz przed startem. Nie uruchamiaj rekurencyjnie polecenia powtarzania.
+2. Zachowaj identyfikator serii, komendę bez sekretów, pierwotny termin, licznik i wyniki. Przed iteracją sprawdź stop, budżet, uprawnienia i efekty poprzedniej operacji. Dla „kontynuuj rozwój” każda iteracja pobiera kolejne gotowe zadanie z aktualnej kolejki. Dla testów wykonaj faktycznie każde powtórzenie bez zastępowania go wynikiem z pamięci podręcznej.
+3. Po potwierdzeniu wyniku zapisz numer i dowód, następnie od razu wykonaj kolejną iterację. Raportuj zwięźle postęp i na końcu wynik K/N. Nie uznawaj samego planu ani ponowienia błędu za kolejną ukończoną iterację.
+4. Zatrzymaj serię przy pierwszym nieusuniętym błędzie, niepewnym skutku, wymaganej zgodzie, wyczerpaniu kolejki lub budżetu. Nie powtarzaj nieodwracalnego działania bez jednoznacznej autoryzacji każdego skutku. Nie obchodź zatwierdzeń hosta. Przy wznowieniu uzgodnij stan, pomiń potwierdzone wykonania i zachowaj pierwotny limit. Nie obiecuj pracy po zamknięciu sesji.
+
+### Linux — jedna komenda bez przygotowywania planu JSON
+
+Z katalogu repozytorium wykonaj serię 15 uruchomień testów.
+
+```bash
+install -d -m 700 "$HOME/.local/state/auto-x3"
+state="$HOME/.local/state/auto-x3/testy-01.json"
+python3 -m autopilot.auto_x3 --repeat 15 "$state" -- python3 -m unittest discover -s tests -p test_auto_x3.py
+python3 -m autopilot.auto_x3 --status "$state"
+```
+
+Wykonawca przyjmuje 1–100 powtórzeń. Argumenty po separatorze trafiają bezpośrednio do programu. Cała seria ma wspólny limit 45 minut i 480 sekund na pojedyncze wykonanie. Licznik rośnie tylko po kodzie 0. Błąd zatrzymuje serię bez automatycznej ponownej próby. Status pokazuje completed, target oraz nextPhase. Ta sama komenda z tą samą ścieżką stanu wznawia serię od potwierdzonej granicy. Po zakończeniu ponowne wywołanie niczego nie powtarza. Dla nowej serii wybierz nową nazwę pliku. Przy blocked lub uncertain najpierw sprawdź skutki operacji. Wykonawca Linux uruchamia programy lokalne, nie wysyła wiadomości do ChatGPT.
+
 ## Opcjonalny wykonawca Linux na Raspberry Pi
 
 Osobny program Python 3.10+ wykonuje zatwierdzone lokalne polecenia. Nie generuje kodu samodzielnie. Aby wykonywać prace programistyczne, podaj własny program wykonawczy w run i sprawdzian w verify. Plan jest wykonywalnym kodem z uprawnieniami użytkownika. Przechowuj go i stan poza repozytorium, w prywatnym katalogu. Nigdy nie uruchamiaj niezaufanych planów ani kodu PR z sekretami.

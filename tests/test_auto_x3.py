@@ -151,3 +151,67 @@ class AutoX3(unittest.TestCase):
         self.tasks[0]["needs"] = ["develop"]
         with self.assertRaises(ValueError):
             self.execute()
+
+
+class RepeatCommand(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = str(Path(tmp.name) / "series")
+
+    def invoke(self, count=15, *argv):
+        with redirect_stdout(io.StringIO()):
+            return main(["--repeat", str(count), self.state, "--", *argv])
+
+    def test_exact_count_argv_and_no_replay(self):
+        argv = ("tool", "--status", "a b", ";", "$HOME")
+        with patch("autopilot.auto_x3.command", return_value=(0, 0)) as cmd:
+            self.assertEqual(self.invoke(15, *argv), 0)
+            self.assertEqual(self.invoke(15, *argv), 0)
+            self.assertEqual(cmd.call_count, 15)
+            self.assertTrue(all(call.args[0] == list(argv) for call in cmd.call_args_list))
+
+    def test_stop_on_first_failure_no_automatic_retry(self):
+        with patch("autopilot.auto_x3.command", side_effect=[(0, 1), (75, 1)]) as cmd:
+            self.assertEqual(self.invoke(12, "tool"), 2)
+            self.assertEqual(self.invoke(12, "tool"), 2)
+            self.assertEqual(cmd.call_count, 2)
+            data = json.loads(Path(self.state).read_text())
+            self.assertEqual(list(data["passes"]), ["repeat-1"])
+            self.assertEqual(data["jobs"]["repeat-2"]["status"], "blocked")
+
+    def test_resume_from_verified_boundary(self):
+        from autopilot.auto_x3 import status
+        with patch("autopilot.auto_x3.command", return_value=(0, 0)) as cmd:
+            self.invoke(5, "tool")
+            data = json.loads(Path(self.state).read_text())
+            for i in (4, 5):
+                del data["passes"][f"repeat-{i}"]
+                del data["jobs"][f"repeat-{i}"]
+            Path(self.state).write_text(json.dumps(data))
+            self.assertEqual(status(self.state)["completed"], 3)
+            cmd.reset_mock()
+            self.assertEqual(self.invoke(5, "tool"), 0)
+            self.assertEqual(cmd.call_count, 2)
+            self.assertEqual(status(self.state)["completed"], 5)
+
+    def test_uncertain_operation_stops_series(self):
+        with patch("autopilot.auto_x3.command", side_effect=RuntimeError("interruption")) as cmd:
+            with self.assertRaises(RuntimeError):
+                self.invoke(3, "tool")
+            self.assertEqual(self.invoke(3, "tool"), 2)
+            self.assertEqual(cmd.call_count, 1)
+            data = json.loads(Path(self.state).read_text())
+            self.assertEqual(data["jobs"]["repeat-1"]["status"], "uncertain")
+
+    def test_bounds_and_command_binding(self):
+        from autopilot.auto_x3 import repeat
+        with patch("autopilot.auto_x3.command", return_value=(0, 0)) as cmd:
+            for count in (0, -1, 101, True):
+                with self.assertRaises(ValueError):
+                    repeat(["tool"], count, self.state)
+            self.invoke(1, "tool")
+            for argv, count in ((["other"], 1), (["tool"], 2)):
+                with self.assertRaises(ValueError):
+                    repeat(argv, count, self.state)
+            self.assertEqual(cmd.call_count, 1)
