@@ -1,9 +1,6 @@
 interface:
   display_name: Multimedia Production
   short_description: Prepare media artifacts
-  default_prompt: Use multimedia-production only in the current ordinary Chat conversation.
-    Read references/chat-only-operation.md before executing. Do not launch or delegate
-    to Work. Use only available authorized tools and report blocked capabilities honestly.
+  default_prompt: Use this skill in the current Chat or Work session. Read references/chat-only-operation.md before executing. Preserve authorization and verification.
 policy:
-  products:
-  - CHAT
+  allow_implicit_invocation: true

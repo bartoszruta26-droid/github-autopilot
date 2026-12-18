@@ -8,8 +8,13 @@ def route(**kw):
         "work_available":True,"work_authorized":False,"direct_provider":"GitHub",**kw})
 
 class HostRoutingTests(unittest.TestCase):
-    def test_work_is_blocked_even_with_direct_provider(self):
-        self.assertEqual(route(host="WORK")["reason"],"CHAT_ONLY_POLICY")
+    def test_work_uses_the_same_direct_authorization_gates(self):
+        self.assertEqual(route(host="WORK")["action"], "DIRECT")
+        for host in ("CHAT", "WORK"):
+            for missing in (dict(authorized=False), dict(direct_available=False),
+                            dict(direct_sufficient=False), dict(direct_provider="Other")):
+                with self.subTest(host=host, missing=missing):
+                    self.assertEqual(route(host=host, **missing)["action"], "BLOCKED")
     def test_chat_prefers_direct(self):
         self.assertEqual(route(host="CHAT")["action"],"DIRECT")
     def test_no_assumed_host(self):
