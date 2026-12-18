@@ -2,7 +2,7 @@
 
 > **Aktualny profil wykonawczy: CHAT-ONLY-EXECUTION-V1.** Wszystkie umiejętności pracują wyłącznie w zwykłym Chat. Historyczne opisy Work i wykonawców lokalnych zachowano jako dokumentację; nie są aktywną drogą wykonania. Natywny odczyt hosta pozostaje do weryfikacji (#541).
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.19 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.25 — kandydat rozwojowy).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Jak działa
 
