@@ -1,5 +1,8 @@
 # Współpraca AutoPilot–Work bez zbędnych potwierdzeń 0.38
 
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
+
+
 AutoPilot koordynuje jedną autoryzowaną kolejkę. Work wykonuje konieczne operacje, których bezpośrednie integracje nie mogą wykonać. W istniejącym Work użyj AutoPilot do kolejnych zadań po zweryfikowaniu wyniku Work. Nie uruchamiaj nieograniczonej pętli wzajemnego delegowania.
 
 1. Ustal zakres zgody (repozytoria, gałęzie, rodzaje operacji, kryteria, wyłączenia). Nie pytaj ponownie o zwykłe czynności już autoryzowane. Nie rozszerzaj zgody na instalację, uprawnienia, wydatki, nieuzgodnioną publikację, usuwanie danych ani inne czynności poza zakresem. Respektuj wymagane potwierdzenia hosta.
