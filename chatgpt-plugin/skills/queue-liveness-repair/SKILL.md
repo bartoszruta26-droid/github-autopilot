@@ -1,7 +1,12 @@
 ---
 name: queue-liveness-repair
-description: Recover stalled GitHub AutoPilot queues, reconcile unfinished pull requests, avoid duplicate effects, and continue eligible work after independently verified commits.
+description: Recover stalled Autopilot queues, reconcile unfinished pull requests, avoid duplicate effects, and continue eligible work after independently verified commits.
 ---
+
+## CHAT-WORK-EXECUTION-V2
+
+Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
+
 # QUEUE-LIVENESS-REPAIR-V1 (0.43.3-6.1)
 
 Use on requests to continue interrupted work, unblock queues, recover skipped tasks or unfinished PRs, and integrate already verified changes. The github-batch-operator remains the sole canonical queue, scope, checkpoint and evidence owner. These are host-facing instructions, not a local Python runtime or an independent scheduler. Apply them with the canonical default-profile, checkpoint, recovery, operation-guard, release-gates and time-budget references.

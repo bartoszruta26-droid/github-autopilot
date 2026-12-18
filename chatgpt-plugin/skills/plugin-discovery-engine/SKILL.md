@@ -2,6 +2,11 @@
 name: plugin-discovery-engine
 description: Match task requirements to actually exposed, authorized plugins, tools and skills; refresh capability observations and choose safe fallbacks.
 ---
+
+## CHAT-WORK-EXECUTION-V2
+
+Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
+
 # Capability discovery profile — AP-074
 
 Use when a task changes or a required integration appears unavailable. The canonical github-batch-operator owns the execution queue and authorization.

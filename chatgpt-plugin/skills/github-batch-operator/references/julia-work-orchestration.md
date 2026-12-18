@@ -1,5 +1,8 @@
 # AI Development Center V2 — Julia → AutoPilot → Work
 
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
+
+
 Julia ustala priorytety i zleca AutoPilotowi pracę. AutoPilot planuje i nadzoruje pakiety Work. Work wykonuje zadania w autoryzowanym środowisku, korzystając z faktycznie dostępnych narzędzi, np. Codex. GitHub jest źródłem dowodów. Użytkownik zachowuje decyzje o zakresie, wydatkach, scalaniu i publikacji.
 
 ## Protokół
