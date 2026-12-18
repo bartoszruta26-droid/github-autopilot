@@ -1,3 +1,7 @@
+# Autopilot 0.43.12
+
+Rebuild after merge with the current integration retry guidance and Chat diagnostics.
+
 # Autopilot 0.43.11 — Chat instruction loading
 
 Read-only startup check, ordered resource loading and markers for truncated instructions.

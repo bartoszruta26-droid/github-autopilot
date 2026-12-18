@@ -7,7 +7,7 @@ description: Autopilot w Chat i Work. Sprawdź instrukcje, test odczytu, kontynu
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-## CHAT-READ-V1 · Autopilot 0.43.11
+## CHAT-READ-V1 · Autopilot 0.43.12
 
 W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dostępnego w bieżącym środowisku. Nie wymagaj Work, terminala, Pythona ani dostępu do plików lokalnych. Wykryj CHAT, WORK lub UNKNOWN na podstawie informacji hosta. Nazwa wtyczki i deklaracja użytkownika nie potwierdzają hosta.
 
@@ -40,4 +40,4 @@ For an explicit command repeated N times (including 3), follow POWTÓRZ N RAZY i
 
 Route pause, status and resume for AUTO ×N to the same github-batch-operator queue. A status request must not execute a task. Preserve the verified iteration count and deadline.
 
-<!-- AP-END 0.43.11 0e4a80e2e833 -->
+<!-- AP-END 0.43.12 97214b42cb96 -->
