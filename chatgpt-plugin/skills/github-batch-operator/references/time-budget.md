@@ -11,7 +11,7 @@
 5. Nie czekaj bezczynnie tylko po to, aby zużyć czas. COMPLETE wcześniej, jeśli cały zakres wykonany, BLOCKED przy udokumentowanej blokadzie, USER_STOP na polecenie użytkownika. Nie gwarantuj pracy po zakończeniu sesji. Raportuj rzeczywiste czasy, ukończone jednostki, ostatni SHA i stan wznowienia.
 6. Pomocniki autopilot.time_budget.start_budget/observe_budget oraz continuity.decide_run oceniają przekazane obserwacje; nie odczytują zegara hosta automatycznie, nie uruchamiają timera ani nie anulują wywołań. Zewnętrzny wykonawca może dodatkowo stosować zegar monotoniczny i timeout per operacja; nie utożsamiaj tego z dostępnymi funkcjami ChatGPT.
 
-Przykład: „@GitHub AutoPilot pracuj przez 8 minut, zapisuj wyniki na bieżąco, VERBOSE 4, DEBUG 4”. Odczytaj rzeczywistą godzinę startu i oblicz termin, nie używaj przykładowej godziny jako obserwacji.
+Przykład: „@Autopilot pracuj przez 8 minut, zapisuj wyniki na bieżąco, VERBOSE 4, DEBUG 4”. Odczytaj rzeczywistą godzinę startu i oblicz termin, nie używaj przykładowej godziny jako obserwacji.
 
 **LIVE-CLOCK-0.39.3 — znaczniki czasu.** Każdy komunikat i raport opatruj rzeczywiście zaobserwowanym czasem ISO 8601 (UTC w danych, Europe/Warsaw w prezentacji, z przesunięciem UTC). Brak zegara oznacz jako nieznany, nie zgaduj. W TIME/HYBRID domyślnie co 1 minutę (jawny wybór 1–5 minut) przy najbliższej dostępnej obserwacji możesz wysłać znacznik 🤖 🕒 z godziną. Utrwal ostatni wyemitowany znacznik obok budżetu; nie resetuj deadlineAt, nie nadrabiaj fikcyjnych znaczników i nie licz ich jako zadań. Nie przerywaj prac, nie czekaj dla samej emisji, nie obiecuj emisji w trakcie blokującego wywołania. Po TIME_END nie rozpoczynaj nowych operacji. Szczegóły: references/time-budget.md i references/reporting.md.
 
