@@ -1,3 +1,7 @@
+# Autopilot 0.43.11 — Chat instruction loading
+
+Read-only startup check, ordered resource loading and markers for truncated instructions.
+
 # Autopilot 0.43.10 — release verification
 
 Check the candidate on pull_request and the exact merged commit on push to main. Run the compatibility guard only from the reviewed base.

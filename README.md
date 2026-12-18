@@ -1,6 +1,10 @@
 # Autopilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.10 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.11 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+
+## Sprawdzenie instrukcji w Chat
+
+Wybierz Autopilot i wpisz „Sprawdź instrukcje”. Diagnostyka sprawdza główną instrukcję i cztery wymagane dokumenty bez uruchamiania zadań. Wynik 5/5 dotyczy tylko rozpoznanego środowiska. Znaczniki końca pozwalają zauważyć ucięcie tekstu, nie stanowią podpisu ani dowodu autentyczności. Jeśli Chat nie udostępnił żadnej instrukcji wtyczki, sama wtyczka nie może zainicjować odczytu.
 
 ## Pauza i wznowienie
 
@@ -261,7 +265,7 @@ Lokalny `autopilot.profile_loop_cli --repeat-until-deadline` ponawia ograniczone
 
 ## DURABLE-RECOVERY-V4
 
-Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.10 mają nadal własne bramki akceptacji.
+Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.11 mają nadal własne bramki akceptacji.
 
 ## PAUSE-HEARTBEAT-10-V1 / COMMAND-REENTRY-RECEIPT-V2
 

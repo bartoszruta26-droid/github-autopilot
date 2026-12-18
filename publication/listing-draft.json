@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.43.10 Release checks on pull requests and main updates."
+    "release_notes": "0.43.11 Chat instruction diagnostics and ordered loading with bounded retry."
   }
 }
