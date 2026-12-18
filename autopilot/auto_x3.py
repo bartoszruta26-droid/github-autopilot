@@ -1,4 +1,5 @@
 """Linux standalone executor for trusted local plans. Run with python3 -m autopilot.auto_x3 PLAN STATE."""
+import argparse
 import concurrent.futures as futures
 import fcntl
 import hashlib
@@ -17,6 +18,14 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def file_digest(path):
+    checksum = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(256 * 1024), b""):
+            checksum.update(chunk)
+    return checksum.hexdigest()
+
+
 def command(argv, timeout):
     start = time.monotonic()
     with subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL) as proc:
@@ -30,16 +39,26 @@ def command(argv, timeout):
 
 
 def validate(tasks):
+    if not isinstance(tasks, list):
+        raise ValueError("expected a list of tasks")
     seen = {}
     for task in tasks:
+        if not isinstance(task, dict) or not {"id", "phase", "run"} <= task.keys():
+            raise ValueError("expected task with id, phase and run")
+        for flag in ("readonly", "idempotent"):
+            if flag in task and type(task[flag]) is not bool:
+                raise ValueError(f"{flag} must be a JSON boolean")
+        needs = task.get("needs", [])
+        if not isinstance(needs, list) or not all(isinstance(dep, str) for dep in needs):
+            raise ValueError("needs must be a list of task ids")
         key, phase = task["id"], PHASES.index(task["phase"])
         if not isinstance(key, str) or not key or key in seen:
             raise ValueError("invalid or duplicate id")
-        if any(dep not in seen or seen[dep] > phase for dep in task.get("needs", [])):
+        if any(dep not in seen or seen[dep] > phase for dep in needs):
             raise ValueError("dependencies must precede task")
         seen[key] = phase
         for argv in [task["run"]] + ([task["verify"]] if "verify" in task else []):
-            if not isinstance(argv, list) or not argv or not all(isinstance(s, str) for s in argv):
+            if not isinstance(argv, list) or not argv or not all(isinstance(s, str) and "\x00" not in s for s in argv) or not argv[0]:
                 raise ValueError("expected argv")
         for field in ("resources", "audit_inputs"):
             items = task.get(field, [])
@@ -76,7 +95,7 @@ def run(plan, state):
             inputs = t.get("audit_inputs")
             if not inputs:
                 return None
-            files = [(p, digest(Path(p).read_bytes())) for p in inputs]
+            files = [(p, file_digest(p)) for p in inputs]
             return digest(json.dumps([t["run"], t.get("verify"), files]).encode())
 
         with futures.ThreadPoolExecutor(3) as pool:
@@ -107,7 +126,12 @@ def run(plan, state):
                         if remaining <= 0 or len(active) >= 3:
                             break
                         if mode == "run":
-                            j["fingerprint"] = fingerprint(t)
+                            try:
+                                j["fingerprint"] = fingerprint(t)
+                            except OSError as exc:
+                                j.update(status="blocked", error=str(exc))
+                                save()
+                                continue
                             if j["fingerprint"] in data["cache"]:
                                 j.update(status="done", cached=True)
                                 save()
@@ -141,8 +165,14 @@ def run(plan, state):
                         j["code"] = code
                         if code == 0:
                             j["status"] = "verify" if mode == "run" and "verify" in t else "done"
-                            if j["status"] == "done" and j["fingerprint"] and fingerprint(t) == j["fingerprint"]:
-                                data["cache"][j["fingerprint"]] = k
+                            if j["status"] == "done" and j["fingerprint"]:
+                                try:
+                                    if fingerprint(t) == j["fingerprint"]:
+                                        data["cache"][j["fingerprint"]] = k
+                                    else:
+                                        j.update(status="blocked", error="audit inputs changed")
+                                except OSError as exc:
+                                    j.update(status="blocked", error=str(exc))
                         elif code in (75, 124) and (mode == "verify" or t.get("readonly") or t.get("idempotent")) and j[mode] < 4:
                             j["status"] = mode
                         else:
@@ -158,5 +188,41 @@ def run(plan, state):
     return 0
 
 
+def status(state):
+    """Read one atomic snapshot without acquiring the executor lock or running jobs."""
+    data = json.loads(Path(state).read_text())
+    rows = data["jobs"]
+    complete = all(phase in data["passes"] for phase in PHASES)
+    remaining = max(0, int(data["deadline"] - time.time()))
+    return {
+        "complete": complete,
+        "completedPhases": [phase for phase in PHASES if phase in data["passes"]],
+        "nextPhase": next((p for p in PHASES if p not in data["passes"]), None),
+        "remainingSeconds": remaining,
+        "deadlineExpired": time.time() >= data["deadline"],
+        "jobs": {key: {field: row[field] for field in
+                       ("status", "run", "verify", "seconds", "cached", "code") if field in row}
+                 for key, row in rows.items()},
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--status", metavar="STATE", help="Print checkpoint JSON without execution")
+    parser.add_argument("paths", nargs="*", metavar="PATH")
+    args = parser.parse_args(argv)
+    try:
+        if args.status is not None:
+            if args.paths:
+                parser.error("--status accepts only a state file")
+            print(json.dumps(status(args.status), sort_keys=True))
+            return 0
+        if len(args.paths) != 2:
+            parser.error("expected PLAN STATE")
+        return run(*args.paths)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+
+
 if __name__ == "__main__":
-    sys.exit(run(*sys.argv[1:]))
+    sys.exit(main())

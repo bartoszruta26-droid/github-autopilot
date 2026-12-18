@@ -30,3 +30,15 @@ Usługa wymaga działającego menedżera użytkownika systemd. Po wylogowaniu za
 - verify musi być kontrolą tylko do odczytu. Do CI podaj sprawdzian oczekujący na właściwy SHA, np. gh run watch z konkretnym ID i --exit-status. Kod 0 oznacza sukces. 75 oznacza błąd przejściowy, 124 limit czasu. Do trzech ponowień dla verify, readonly lub idempotent. Inne błędy blokują zadanie. Limit polecenia 480 s, cyklu 2700 s.
 - audit_inputs podawaj tylko dla deterministycznych readonly razem ze wszystkimi plikami zależności i konfiguracji. Klucz zawiera polecenia i SHA-256 zawartości. Cache działa w obrębie cyklu. Nie używaj dla CI ani zmiennego stanu zewnętrznego.
 - Stan zawiera liczbę prób, czas pracy procesów, wynik i trafienia cache. Przy uncertain lub blocked sprawdź skutki, popraw przyczynę i przygotuj nowy plan wyłącznie dla pozostałej pracy. Nie usuwaj dowodów. Puste fazy zawierają zero zadań.
+
+## Podgląd postępu bez uruchamiania poleceń
+
+W drugim terminalu można odczytać ostatni zapis stanu, również w trakcie pracy wykonawcy.
+
+```bash
+python3 -m autopilot.auto_x3 --status "$HOME/.local/state/auto-x3/demo.state"
+```
+
+Wynik JSON zawiera ukończone etapy (`completedPhases`), pierwszy nieukończony etap (`nextPhase`), pozostały czas oraz stany i liczniki prób zadań już wpisanych do dziennika. Kod wyjścia 0 potwierdza odczyt. Zakończenie wszystkich etapów potwierdza `complete: true`. Stan `running` opisuje ostatni zapis i sam nie potwierdza działania procesu.
+
+Pola `readonly` i `idempotent` przyjmują wyłącznie wartości logiczne JSON. Tekst `"false"` powoduje odrzucenie całego planu przed pierwszym poleceniem. Pliki audytu są haszowane blokami po 256 KiB. Brak pliku lub zmiana jego zawartości wykryta pomiędzy początkiem a końcem audytu blokuje to zadanie. Niezależne zadania w tym samym etapie mogą się zakończyć.
