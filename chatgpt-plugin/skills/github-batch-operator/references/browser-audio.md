@@ -1,5 +1,8 @@
 # Browser TTS — współpraca z Work 0.39.1
 
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
+
+
 1. Rozpoznaj rzeczywiście dostępne rozszerzenie Browser i jego narzędzia. Odczyt kart (list_tabs, get_tab_context) służy wyłącznie identyfikacji kontekstu; nie jest sterowaniem. Przy błędzie wymagającym originating browser context oznacz BROWSER_CONTEXT_MISSING, nie deklaruj odczytu ani kliknięcia. Sprawdź dostępne sterowanie w już działającym Work, bez uruchamiania nieautoryzowanych nowych sesji. Zalogowanie do lokalnego Chrome/Brave nie dowodzi zalogowania w Work.
 2. Ustal wskazaną rozmowę, odpowiedź, responseId, unikalny jobId, katalog odbioru i wynikowy profil. Sprawdź autoryzację, pozostały budżet czasu i rzeczywiste możliwości sterowania oraz eksportu. Nie zakładaj, że odtworzenie Read Aloud zapewnia plik audio. Nie przechwytuj cookies, tokenów ani nie wywołuj nieudokumentowanych endpointów. Jeżeli nie ma właściwej funkcji eksportu, nie uruchamiaj bezcelowo odczytu; zapisz HANDOFF_READY lub BLOCKED i kontynuuj inne zadania.
 3. Zastosuj work-handoff.md i autopilot.browser_work.browser_work_decision. Pakiet zawiera taskId, operationKey, revision, head, scope, phase, escalations, jobId i responseId. USE_EXISTING_WORK oznacza upoważnioną konieczną operację w bieżącym Work: zapisz WORK_PENDING (escalations=1) przed kliknięciem widocznej funkcji Read Aloud oraz dostępnej funkcji eksportu, zgodnie z rzeczywistym interfejsem. Nie pytaj ponownie o zwykłe czynności objęte zgodą; respektuj wymagane potwierdzenia hosta. Nie klikaj ponownie przy VERIFY_WORK.

@@ -1,3 +1,14 @@
+# Routing w Chat i Work — CHAT-WORK-EXECUTION-V2
+
+1. Rozpoznaj rzeczywisty host niezależnie od polityki produktu. W Chat i Work kontynuuj w bieżącej sesji; nie przełączaj ani nie przekazuj zadań. Nie deklaruj potwierdzonego Chat przy nieznanym hoście.
+2. W bieżącej sesji Chat lub Work używaj wystarczających, rzeczywiście dostępnych autoryzowanych narzędzi. GitHub dla repozytorium i CI, Plugin Creator dla autoryzowanej aktualizacji. Nie zastępuj brakującej autoryzacji terminalem ani delegowaniem.
+3. Brak narzędzia to BLOCKED dla zależnego zadania. Uzgadniaj nieznany skutek przed ponowieniem. Zachowaj wspólny checkpoint, budżet, zakres, HEAD i niezależną weryfikację.
+4. Raportuj DIRECT albo BLOCKED, zaobserwowany host oraz dowody. Brak pomiaru oznacza quotaSavings = null. Pomocnik autopilot.host_routing.route_operation jest klasyfikatorem, nie wykonawcą.
+
+## Archiwum historyczne — nieaktywne instrukcje
+
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
+
 # Routing Chat i Work 0.38
 
 Rozpoznaj rzeczywisty host CHAT/WORK/UNKNOWN niezależnie od Bootstrap i trybu wykonawczego. Prośba użytkownika nie zmienia hosta. Brak dowodu oznacz UNKNOWN.

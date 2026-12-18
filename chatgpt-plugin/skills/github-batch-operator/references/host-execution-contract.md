@@ -1,5 +1,8 @@
 # HOST-EXECUTION-CONTRACT-V6 — jednolity kontrakt Chat, Work i harmonogramów
 
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
+
+
 ## Inicjalizacja
 FAST-BOOT-V1 / LAZY-LOADING-V1: emituj krótki VERBOSE [PLAN] przed potencjalnie blokującym wywołaniem, z rzeczywistym czasem lub TIME_UNKNOWN. Odczytaj kanoniczny kontrakt raz z potwierdzonego źródła, sprawdź GitHub i zakres, odczytaj HEAD, reguły projektu, checkpoint i pierwszy konkretny cel. Dodatkowe profile, schematy i integracje rozpoznawaj dopiero dla zależnej operacji; UNKNOWN opcjonalnej integracji nie zatrzymuje niezależnej pracy. Jawny pełny audyt pozostaje pełny. Nie pomijaj zgód, świeżego HEAD przed zapisem, CI ani uzgodnienia nieznanego zapisu. Cel pierwszej emisji ≤5 s i kolejnych ≤20 s przy dostępnym sterowaniu, bez gwarancji timera hosta. Przed finalem rozstrzygnij nextAction/reportAllowed.
 
@@ -93,3 +96,5 @@ Pomocnik `autopilot.repository_bridge.plan_repository_bootstrap` rozdziela obser
 
 
 CROSS-CHAT-ACCEPTANCE-V1: w rozwoju AutoPilot priorytet P0 stanowi skuteczna praca w innych czatach i repozytoriach. W każdym wejściu rozpoznaj cel z bieżącego zakresu, nie z tożsamości centralnego źródła. Nie wymagaj instalacji adaptera ani lokalnego runnera w projekcie. Nie przenoś checkpointu między sesjami bez zgodności repo/branch/sessionId i aktualnego HEAD; zachowaj pierwotny deadline. Własne CI silnika nie zastępuje testu hosta: niezależny Chat nad projektem A i nad projektem B, odczyt rzeczywistego zakresu, konkretna autoryzowana operacja, niezależny readback, brak mutacji obcego projektu, bezpieczne wznowienie. Brak dowodu = NOT_RUN lub BLOCKED; nie deklaruj automatycznej aktywacji ani rzeczywistej pracy w innym czacie.
+
+<!-- AP-END 0.43.11 ba48f72adbf8 -->
