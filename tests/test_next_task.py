@@ -63,6 +63,21 @@ class NextTaskTests(unittest.TestCase):
     def test_confirmed_operation_requires_verification(self):
         self.assertEqual(self.pick([task("a",operationKey="k")],confirmed_operations=["k"])["action"],"VERIFY_EXISTING")
 
+    def test_confirmed_operation_waits_for_local_prerequisite_then_verifies(self):
+        for state in ("READY", "BLOCKED"):
+            target = task("known", state=state, deps=["prerequisite"],
+                          operationKey="observed-operation", attempts=3, priority=100)
+            independent = task("independent", priority=90)
+            waiting = task("prerequisite", priority=5)
+            with self.subTest(state=state):
+                self.assertEqual(self.pick([target, waiting, independent],
+                                           confirmed_operations=["observed-operation"]),
+                                 {"action": "EXECUTE", "taskId": "independent"})
+                done = task("prerequisite", state="DONE", priority=5)
+                for rows in ([target, done, independent], [independent, done, target]):
+                    self.assertEqual(self.pick(rows, confirmed_operations=["observed-operation"]),
+                                     {"action": "VERIFY_EXISTING", "taskId": "known"})
+
     def test_confirmed_low_priority_before_new_mutation(self):
         p=self.pick([task("a",priority=1,operationKey="k"),task("b",priority=100)],confirmed_operations=["k"])
         self.assertEqual((p["action"],p["taskId"]),("VERIFY_EXISTING","a"))
