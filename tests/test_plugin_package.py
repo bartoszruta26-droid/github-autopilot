@@ -20,7 +20,14 @@ class PluginPackageTests(unittest.TestCase):
         manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         interface = manifest["extensions"]["com.openai"]["interface"]
         prompts = interface["defaultPrompt"]
-        self.assertEqual(prompts[0], "Uruchom AutoPilot według profilu domyślnego.")
+        self.assertEqual(prompts[0], "Uruchom AUTO ×3 w podanym repozytorium.")
+        native = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(native["interface"]["defaultPrompt"], prompts)
+        skill = (ROOT / "skills/github-batch-operator/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("DEFAULT-PROFILE-V2", skill)
+        self.assertIn("references/auto-x3.md", skill)
+        self.assertIn("COUNT=3", skill)
+        self.assertIn("repair, develop, optimize", (REFS / "auto-x3.md").read_text(encoding="utf-8"))
         self.assertEqual(len(prompts), 3)
         self.assertEqual(len(set(prompts)), len(prompts))
         self.assertTrue(all(0 < len(p) <= 128 and "@" not in p and

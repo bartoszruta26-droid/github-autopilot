@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "github-autopilot",
-  "version": "0.43.3-6.28",
+  "version": "0.43.11",
   "description": "Orkiestracja GitHub: harmonogramy, bezpośrednia praca i tryb zastępczy, czas, Piper TTS oraz BrowserAct.",
   "author": {
     "name": "Bartosz Ruta"
@@ -9,16 +9,16 @@
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "GitHub AutoPilot",
+        "displayName": "Autopilot",
         "shortDescription": "Inteligentna orkiestracja Git",
-        "longDescription": "GitHub AutoPilot wspiera kontrolowany rozwój repozytoriów: planuje prace, sprawdza zależności, analizuje kod i wyniki testów, pomaga naprawiać regresje i raportować zmiany. GitHub-first i FAST-BOOT-V1: rozpoczyna od potwierdzenia repozytorium, zakresu i potrzebnych narzędzi. Zachowuje checkpoint, pierwotny budżet czasu i dowody weryfikacji. Obsługuje VERBOSE 0, VERBOSE 1, VERBOSE 2, VERBOSE 3, VERBOSE 4 oraz DEBUG 3 i DEBUG 4. Raporty mogą używać znacznika 🤖 [AP]. Wymaga rzeczywiście dostępnych narzędzi i odpowiednich uprawnień; nie gwarantuje natywnego wykonania, równoległości, czasu pracy ani dostępu do zewnętrznych usług. Pełny profil wykonawczy znajduje się w umiejętnościach wtyczki. Jawny zakres i ustawienia użytkownika pozostają nadrzędne. Profil wykonawczy: wyłącznie zwykły Chat, bez przełączania do Work. Funkcje niedostępne bezpośrednio w Chat są oznaczane jako zablokowane.",
+        "longDescription": "Autopilot wspiera kontrolowany rozwój repozytoriów: planuje prace, sprawdza zależności, analizuje kod i wyniki testów, pomaga naprawiać regresje i raportować zmiany. GitHub-first i FAST-BOOT-V1: rozpoczyna od potwierdzenia repozytorium, zakresu i potrzebnych narzędzi. Zachowuje checkpoint, pierwotny budżet czasu i dowody weryfikacji. Obsługuje VERBOSE 0, VERBOSE 1, VERBOSE 2, VERBOSE 3, VERBOSE 4 oraz DEBUG 3 i DEBUG 4. Raporty mogą używać znacznika 🤖 [AP]. Wymaga rzeczywiście dostępnych narzędzi i odpowiednich uprawnień; nie gwarantuje natywnego wykonania, równoległości, czasu pracy ani dostępu do zewnętrznych usług. Pełny profil wykonawczy znajduje się w umiejętnościach wtyczki. Jawny zakres i ustawienia użytkownika pozostają nadrzędne. Obsługuje Chat i Work w bieżącej sesji, w tym AUTO ×3. W Work może korzystać z dostępnych plików i testów lokalnych.",
         "developerName": "Bartosz Ruta",
         "category": "Productivity",
         "capabilities": [],
         "defaultPrompt": [
-          "Uruchom AutoPilot według profilu domyślnego.",
+          "Uruchom AUTO ×3 w podanym repozytorium.",
           "Przeprowadź audyt kodu, napraw błędy i zweryfikuj wyniki.",
-          "Kontynuuj przygotowanie kursu w repozytorium i raportuj zweryfikowane zmiany."
+          "Sprawdź instrukcje Autopilota w tym czacie bez uruchamiania zadań."
         ],
         "logo": "./assets/logo.svg",
         "composerIcon": "./assets/logo.svg"

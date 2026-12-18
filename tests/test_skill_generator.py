@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from autopilot.skill_generator import plan_skill, plan_skill_package, CHAT_ONLY_POLICY
+from autopilot.skill_generator import plan_skill, plan_skill_package, SESSION_POLICY
 
 
 class SkillGeneratorTests(unittest.TestCase):
@@ -85,11 +85,11 @@ class SkillGeneratorTests(unittest.TestCase):
 
     def test_new_skill_gets_exact_chat_only_policy(self):
         value = next(iter(plan_skill("new-profile", "Focused profile", "Verify evidence.", {}).values()))
-        self.assertEqual(value.count("## CHAT-ONLY-EXECUTION-V1"), 1)
-        self.assertIn(CHAT_ONLY_POLICY, value)
+        self.assertEqual(value.count("## CHAT-WORK-EXECUTION-V2"), 1)
+        self.assertIn(SESSION_POLICY, value)
 
     def test_explicit_external_host_dependency_rejected(self):
-        for body in ("Delegate to Work.", "Use WORK_NATIVE.", "Start Computer Use.", "Use Codex.", "Start a separate agent session.", CHAT_ONLY_POLICY):
+        for body in ("Delegate to Work.", "Use WORK_NATIVE.", "Start Computer Use.", "Use Codex.", "Start a separate agent session.", SESSION_POLICY):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 plan_skill("new-profile", "Focused profile", body, {})
         with self.assertRaises(ValueError):
@@ -102,17 +102,17 @@ class SkillGeneratorTests(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path):
                 text = path.read_text(encoding="utf-8")
-                self.assertEqual(text.count("## CHAT-ONLY-EXECUTION-V1"), 1)
-                self.assertIn(CHAT_ONLY_POLICY, text)
+                self.assertEqual(text.count("## CHAT-WORK-EXECUTION-V2"), 1)
+                self.assertIn(SESSION_POLICY, text)
 
-    def test_complete_scaffold_has_chat_product_metadata(self):
+    def test_complete_scaffold_has_dual_product_metadata(self):
         existing = {"skills/old/SKILL.md": "old"}
         result = plan_skill_package("new-profile", "Focused profile", "Verify evidence.", existing)
         prefix = "skills/new-profile/"
         self.assertEqual(set(result), {prefix + "SKILL.md", prefix + "agents/openai.yaml",
                                       prefix + "references/chat-only-operation.md"})
-        self.assertEqual(result[prefix + "agents/openai.yaml"], "policy:\n  products:\n  - CHAT\n")
-        self.assertEqual(result[prefix + "references/chat-only-operation.md"], CHAT_ONLY_POLICY + "\n")
+        self.assertEqual(result[prefix + "agents/openai.yaml"], "policy:\n  allow_implicit_invocation: true\n")
+        self.assertEqual(result[prefix + "references/chat-only-operation.md"], SESSION_POLICY + "\n")
         self.assertIn("references/chat-only-operation.md", result[prefix + "SKILL.md"])
         self.assertEqual(existing, {"skills/old/SKILL.md": "old"})
 
@@ -120,7 +120,7 @@ class SkillGeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_skill_package("new-profile", "Focused profile", "Use Codex.", {})
 
-    def test_all_packaged_skills_have_chat_product_metadata_and_reference(self):
+    def test_all_packaged_skills_have_dual_product_metadata_and_reference(self):
         root = Path(__file__).resolve().parents[1] / "chatgpt-plugin" / "skills"
         paths = sorted(root.glob("*/SKILL.md"))
         self.assertGreaterEqual(len(paths), 27)
@@ -128,9 +128,9 @@ class SkillGeneratorTests(unittest.TestCase):
             with self.subTest(path=path):
                 meta = (path.parent / "agents" / "openai.yaml").read_text(encoding="utf-8")
                 self.assertEqual(meta.count("policy:"), 1)
-                self.assertEqual(meta.split("policy:", 1)[1].strip(), "products:\n  - CHAT")
+                self.assertEqual(meta.split("policy:", 1)[1].strip(), "allow_implicit_invocation: true")
                 ref = path.parent / "references" / "chat-only-operation.md"
-                self.assertEqual(ref.read_text(encoding="utf-8").strip(), CHAT_ONLY_POLICY)
+                self.assertEqual(ref.read_text(encoding="utf-8").strip(), SESSION_POLICY)
 
     def test_package_accepts_its_own_policy_reference(self):
         body = "Read references/chat-only-operation.md before proceeding."
