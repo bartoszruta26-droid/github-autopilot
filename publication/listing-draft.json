@@ -1,6 +1,6 @@
 {
   "interface": {
-    "displayName": "GitHub AutoPilot",
+    "displayName": "Autopilot",
     "shortDescription": "Verified GitHub workflows",
     "longDescription": "A skills-only assistant for sequential work in user-authorized GitHub repositories. It discovers available integrations, maintains task queues and checkpoints, verifies commits and CI, and reports blocked operations honestly. It can use an authorized, pinned instruction source when its native skill is unavailable. GitHub must be connected separately. It does not install plugins, grant permissions, create schedules, or guarantee continuous execution. Maximum VERBOSE 4 and DEBUG 4 are the defaults. Every AutoPilot message begins with 🤖 (ASCII fallback [AP]). Scheduled startup distinguishes native, verified fallback, direct GitHub and blocked modes. The active execution profile is the current Chat or Work session; external host handoffs are disabled.",
     "category": "Developer Tools",
@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.43.5 AUTO ×3: repair, develop, optimize with incremental audit and bounded recovery."
+    "release_notes": "0.43.7 Repeat N: sequential commands and verified progress in Chat and Work."
   }
 }

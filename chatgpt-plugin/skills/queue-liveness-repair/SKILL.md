@@ -1,6 +1,6 @@
 ---
 name: queue-liveness-repair
-description: Recover stalled GitHub AutoPilot queues, reconcile unfinished pull requests, avoid duplicate effects, and continue eligible work after independently verified commits.
+description: Recover stalled Autopilot queues, reconcile unfinished pull requests, avoid duplicate effects, and continue eligible work after independently verified commits.
 ---
 
 ## CHAT-WORK-EXECUTION-V2
