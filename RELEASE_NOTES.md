@@ -1,3 +1,13 @@
+# Autopilot 0.43.10 — release verification
+
+Check the candidate on pull_request and the exact merged commit on push to main. Run the compatibility guard only from the reviewed base.
+
+# Autopilot 0.43.9 — restore early host contract discovery
+
+# Autopilot 0.43.8 — pause and resume
+
+Pause between verified repetitions on request or after K results. Preserve deadline, command binding and completed work. Status reports pending and acknowledged pauses.
+
 # Autopilot 0.43.7
 
 Restore the Autopilot display name and preserve the existing plugin identity and repeat commands.

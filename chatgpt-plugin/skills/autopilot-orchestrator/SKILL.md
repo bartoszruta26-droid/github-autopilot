@@ -27,3 +27,5 @@ A catalog entry is discovery evidence only, not a successful instruction read. R
 
 
 For an explicit command repeated N times (including 3), follow POWTÓRZ N RAZY in github-batch-operator. Count N total verified executions, without nested loops or intermediate prompts. For standalone AUTO ×3, AUTO x3 or AUTO_X3 use github-batch-operator and follow that skill’s AUTO_X3 profile in this Chat or Work session. Preserve its three-phase limit and original deadline. Do not start a second loop.
+
+Route pause, status and resume for AUTO ×N to the same github-batch-operator queue. A status request must not execute a task. Preserve the verified iteration count and deadline.

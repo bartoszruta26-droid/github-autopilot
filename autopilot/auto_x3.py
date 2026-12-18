@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+import tempfile
 
 PHASES = ("repair", "develop", "optimize")
 
@@ -75,18 +76,40 @@ def run(plan, state):
     return _execute(tasks, raw, state, PHASES)
 
 
-def repeat(argv, count, state):
+def repeat(argv, count, state, *, pause_after=None, resume=False):
     """Run one argv sequentially. Never silently retry a failed or uncertain write."""
     if type(count) is not int or not 1 <= count <= 100:
         raise ValueError("repeat count must be between 1 and 100")
+    if pause_after is not None and (type(pause_after) is not int or not 1 <= pause_after < count):
+        raise ValueError("pause-after must be between 1 and N-1")
     validate([{"id": "command", "phase": "repair", "run": argv}])
     phases = tuple(f"repeat-{i}" for i in range(1, count + 1))
     tasks = [{"id": name, "phase": name, "run": argv} for name in phases]
     raw = b"repeat-v1\0" + json.dumps([count, argv]).encode()
-    return _execute(tasks, raw, state, phases, count)
+    return _execute(tasks, raw, state, phases, count, pause_after, resume)
 
 
-def _execute(tasks, raw, state, phases, repetitions=None):
+def request_pause(state):
+    """Request a stop at the next verified boundary without interrupting a child."""
+    path = Path(state)
+    data = json.loads(path.read_text())
+    if not data.get("repetitions") or len(data["passes"]) >= data["repetitions"]:
+        raise ValueError("expected an unfinished repeat series")
+    if data.get("paused"):
+        return
+    marker = Path(str(path) + ".pause")
+    # Publish a fully written request without replacing an existing file.
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent) as tmp:
+        tmp.write(data["plan"])
+        tmp.flush()
+        try:
+            os.link(tmp.name, marker)
+        except FileExistsError:
+            if marker.read_text() != data["plan"]:
+                raise ValueError("pause marker belongs to another series")
+
+
+def _execute(tasks, raw, state, phases, repetitions=None, pause_after=None, resume=False):
     path = Path(state)
     identity = digest(os.fsencode(os.getcwd()) + b'\0' + raw)
     with open(str(path) + ".lock", "a") as lock:
@@ -98,6 +121,19 @@ def _execute(tasks, raw, state, phases, repetitions=None):
             raise ValueError("plan or working directory changed")
         if repetitions is not None:
             data["repetitions"] = repetitions
+            marker = Path(str(path) + ".pause")
+            if resume:
+                if not data.get("paused"):
+                    raise ValueError("series is not paused")
+                if time.time() >= data["deadline"]:
+                    raise ValueError("original deadline expired")
+                data["paused"] = False
+            elif data.get("paused"):
+                return 3
+            if pause_after is not None:
+                if pause_after <= len(data["passes"]):
+                    raise ValueError("pause-after must exceed completed count")
+                data["pauseAfter"] = pause_after
         jobs = data["jobs"]
 
         def save():
@@ -119,6 +155,19 @@ def _execute(tasks, raw, state, phases, repetitions=None):
             for phase in phases:
                 if phase in data["passes"]:
                     continue
+                if repetitions is not None:
+                    requested = marker.exists() and marker.read_text() == identity
+                    scheduled = data.get("pauseAfter") == len(data["passes"])
+                    # Reconcile a previously started action before considering a pause.
+                    if (requested or scheduled) and phase not in jobs:
+                        if scheduled:
+                            data.pop("pauseAfter")
+                        data["paused"] = True
+                        save()
+                        if requested:
+                            marker.unlink(missing_ok=True)
+                        print(f"Paused {len(data['passes'])}/{repetitions}", flush=True)
+                        return 3
                 batch = [t for t in tasks if t["phase"] == phase]
                 active = {}
                 for t in batch:
@@ -204,6 +253,8 @@ def _execute(tasks, raw, state, phases, repetitions=None):
                 if repetitions is None:
                     print(phase, data["passes"][phase])
                 else:
+                    if len(data["passes"]) == repetitions and marker.exists() and marker.read_text() == identity:
+                        marker.unlink(missing_ok=True)
                     print(f"Completed {len(data['passes'])}/{repetitions}", flush=True)
     return 0
 
@@ -215,7 +266,15 @@ def status(state):
     total = data.get("repetitions")
     phases = PHASES if total is None else tuple(f"repeat-{i}" for i in range(1, total + 1))
     complete = all(phase in data["passes"] for phase in phases)
-    remaining = max(0, int(data["deadline"] - time.time()))
+    now = time.time()
+    remaining = max(0, int(data["deadline"] - now))
+    marker = Path(str(state) + ".pause")
+    pending = False
+    if total is not None and not complete and not data.get("paused"):
+        try:
+            pending = marker.read_text() == data["plan"]
+        except FileNotFoundError:
+            pass
     return {
         "complete": complete,
         "mode": "AUTO_X3" if total is None else "REPEAT",
@@ -224,7 +283,10 @@ def status(state):
         "completedPhases": [phase for phase in phases if phase in data["passes"]],
         "nextPhase": next((p for p in phases if p not in data["passes"]), None),
         "remainingSeconds": remaining,
-        "deadlineExpired": time.time() >= data["deadline"],
+        "deadlineExpired": now >= data["deadline"],
+        "paused": bool(data.get("paused")),
+        "pauseRequested": pending,
+        "pauseAfter": data.get("pauseAfter"),
         "jobs": {key: {field: row[field] for field in
                        ("status", "run", "verify", "seconds", "cached", "code") if field in row}
                  for key, row in rows.items()},
@@ -237,13 +299,24 @@ def main(argv=None):
     modes.add_argument("--repeat", type=int, metavar="N",
                        help="Run STATE -- COMMAND [ARG ...] N times in sequence (1..100)")
     modes.add_argument("--status", metavar="STATE", help="Print checkpoint JSON without execution")
+    modes.add_argument("--pause", metavar="STATE", help="Request a pause between repetitions")
+    parser.add_argument("--pause-after", type=int, metavar="K", help="Pause at K total completions")
+    parser.add_argument("--resume", action="store_true", help="Resume a paused --repeat series")
     parser.add_argument("paths", nargs="*", metavar="PATH")
     args = parser.parse_args(argv)
     try:
         if args.repeat is not None:
             if len(args.paths) < 2:
                 parser.error("expected --repeat N STATE -- COMMAND [ARG ...]")
-            return repeat(args.paths[1:], args.repeat, args.paths[0])
+            return repeat(args.paths[1:], args.repeat, args.paths[0],
+                          pause_after=args.pause_after, resume=args.resume)
+        if args.resume or args.pause_after is not None:
+            parser.error("--resume and --pause-after require --repeat")
+        if args.pause is not None:
+            if args.paths:
+                parser.error("--pause accepts only a state file")
+            request_pause(args.pause)
+            return 0
         if args.status is not None:
             if args.paths:
                 parser.error("--status accepts only a state file")

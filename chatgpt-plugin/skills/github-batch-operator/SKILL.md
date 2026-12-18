@@ -7,7 +7,9 @@ description: Powtórz N razy, AUTO ×N, AUTO ×3, trzy przebiegi. Ciągła sekwe
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-# AutoPilot 0.43.7
+# AutoPilot 0.43.10
+
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 ## POWTÓRZ N RAZY · AUTO ×N · REPEAT N
 
@@ -17,6 +19,10 @@ Gdy użytkownik podaje liczbę i jedną komendę, np. „Powtórz 15 razy: uruch
 2. Zachowaj identyfikator serii, komendę bez sekretów, pierwotny termin, licznik i wyniki. Przed iteracją sprawdź stop, budżet, uprawnienia i efekty poprzedniej operacji. Dla „kontynuuj rozwój” każda iteracja pobiera kolejne gotowe zadanie z aktualnej kolejki. Dla testów wykonaj faktycznie każde powtórzenie bez zastępowania go wynikiem z pamięci podręcznej.
 3. Po potwierdzeniu wyniku zapisz numer i dowód, następnie od razu wykonaj kolejną iterację. Raportuj zwięźle postęp i na końcu wynik K/N. Nie uznawaj samego planu ani ponowienia błędu za kolejną ukończoną iterację.
 4. Zatrzymaj serię przy pierwszym nieusuniętym błędzie, niepewnym skutku, wymaganej zgodzie, wyczerpaniu kolejki lub budżetu. Nie powtarzaj nieodwracalnego działania bez jednoznacznej autoryzacji każdego skutku. Nie obchodź zatwierdzeń hosta. Przy wznowieniu uzgodnij stan, pomiń potwierdzone wykonania i zachowaj pierwotny limit. Nie obiecuj pracy po zamknięciu sesji.
+
+## Pauza i wznowienie AUTO ×N
+
+Domyślnie wykonuj serię bez przerw na potwierdzenie. „Pauza po K” oznacza K ukończonych iteracji łącznie. Przy „pauza” nie rozpoczynaj następnej operacji. Po uzgodnieniu skutku trwającej operacji zapisz PAUSED, identyfikator serii, K/N, pierwotny termin, ostatni potwierdzony wynik i następne zadanie. Potwierdź, czy stan zapisano trwale, czy jest dostępny tylko w rozmowie. „Status” zwraca postęp bez wykonywania pracy. „Wznów” kontynuuje tę samą serię od K+1 po weryfikacji celu, uprawnień, czasu i aktualnego stanu repozytorium. Nie powtarzaj potwierdzonych zapisów. Jeśli minął termin, zgłoś TIME_END. Jeśli nie można ustalić skutku operacji, zatrzymaj serię do uzgodnienia wyniku. Nie zakładaj, że wiadomość dotrze podczas trwającego wywołania narzędzia.
 
 ## AUTO ×3 (AUTO_X3, AUTO x3, trzy przebiegi)
 
@@ -36,7 +42,6 @@ Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil 
 
 **FAST-BOOT-V1 / LAZY-LOADING-V1:** nie blokuj pierwszego konkretnego zadania pełnym katalogiem. Sprawdź GitHub i autoryzowany zakres, odczytaj HEAD oraz niezbędne źródła, wykonuj kolejkę. Pozostałe integracje odczytuj według potrzeby; nieudostępnione pozostają UNKNOWN. Zachowaj pełny audyt na jawne polecenie i wszystkie bramki kanonicznego kontraktu.
 
-**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 

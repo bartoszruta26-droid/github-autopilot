@@ -215,3 +215,53 @@ class RepeatCommand(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     repeat(argv, count, self.state)
             self.assertEqual(cmd.call_count, 1)
+
+    def test_scheduled_pause_resume_and_deadline(self):
+        from autopilot.auto_x3 import repeat, status
+        with patch("autopilot.auto_x3.command", return_value=(0, 0)) as cmd:
+            self.assertEqual(repeat(["tool"], 15, self.state, pause_after=5), 3)
+            deadline = json.loads(Path(self.state).read_text())["deadline"]
+            self.assertTrue(status(self.state)["paused"])
+            self.assertEqual(status(self.state)["completed"], 5)
+            self.assertEqual(repeat(["tool"], 15, self.state), 3)
+            with self.assertRaises(ValueError):
+                repeat(["other"], 15, self.state, resume=True)
+            self.assertEqual(cmd.call_count, 5)
+            self.assertEqual(repeat(["tool"], 15, self.state, resume=True), 0)
+            self.assertEqual(cmd.call_count, 15)
+            self.assertEqual(deadline, json.loads(Path(self.state).read_text())["deadline"])
+            self.assertFalse(status(self.state)["paused"])
+
+    def test_requested_pause_during_execution(self):
+        from autopilot.auto_x3 import request_pause, status, repeat
+        def worker(*args):
+            request_pause(self.state)
+            request_pause(self.state)
+            self.assertTrue(status(self.state)["pauseRequested"])
+            return 0, 1
+        with patch("autopilot.auto_x3.command", side_effect=worker) as cmd:
+            self.assertEqual(repeat(["tool"], 3, self.state), 3)
+            self.assertEqual(cmd.call_count, 1)
+        self.assertTrue(status(self.state)["paused"])
+        self.assertEqual(status(self.state)["completed"], 1)
+        with patch("autopilot.auto_x3.command", return_value=(0, 1)) as cmd:
+            self.assertEqual(repeat(["tool"], 3, self.state, resume=True), 0)
+            self.assertEqual(cmd.call_count, 2)
+
+    def test_refuse_expired_resume(self):
+        from autopilot.auto_x3 import repeat
+        with patch("autopilot.auto_x3.command", return_value=(0, 0)) as cmd:
+            repeat(["tool"], 2, self.state, pause_after=1)
+            with patch("autopilot.auto_x3.time.time", return_value=10**12), self.assertRaises(ValueError):
+                repeat(["tool"], 2, self.state, resume=True)
+            self.assertEqual(cmd.call_count, 1)
+
+    def test_invalid_pause_options_never_launch(self):
+        from autopilot.auto_x3 import repeat
+        with patch("autopilot.auto_x3.command") as cmd:
+            for n in (0, 3, -1, True):
+                with self.assertRaises(ValueError):
+                    repeat(["tool"], 3, self.state, pause_after=n)
+            with self.assertRaises(ValueError):
+                repeat(["tool"], 3, self.state, resume=True)
+            cmd.assert_not_called()

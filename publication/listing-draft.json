@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.43.7 Repeat N: sequential commands and verified progress in Chat and Work."
+    "release_notes": "0.43.10 Release checks on pull requests and main updates."
   }
 }
