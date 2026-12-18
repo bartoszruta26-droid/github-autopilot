@@ -81,3 +81,15 @@ class IntegrationRetryTests(unittest.TestCase):
         p=self.plan({"PluginCreator":"AVAILABLE"},required_suggested=["Plugin Creator"],creator_requested=True)
         self.assertEqual(p["retryNames"],[])
         self.assertEqual(p["unresolved"],[])
+
+    def test_exhausted_discovery_does_not_hide_unrelated_connection_action(self):
+        plan = self.plan(
+            {"Context7": "UNAVAILABLE", "Replit": "NOT_CONNECTED"},
+            attempted=[" @Context7 "],
+        )
+        self.assertEqual(plan["retryNames"], [])
+        self.assertEqual(plan["retryInvocation"], "")
+        self.assertEqual(plan["manualActions"], [{"name": "Replit", "action": "CONNECT"}])
+        self.assertEqual(plan["unresolved"], ["Replit", "Context7"])
+        self.assertTrue(plan["repositoryReady"])
+        self.assertFalse(plan["coreAvailable"])
