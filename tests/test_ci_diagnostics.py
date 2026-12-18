@@ -152,6 +152,19 @@ class RequiredWorkflowsTests(unittest.TestCase):
         self.assertTrue(self.aggregate({11: self.observation(),
             12: self.observation(12, 102)})["allRequiredPassed"])
 
+    def test_required_workflow_report_is_stable_when_inputs_are_reordered(self):
+        required = {20: ["unit"], 3: ["unit"], 11: ["unit"]}
+        observed = {20: self.observation(20, 120), 3: self.observation(3, 103)}
+        reference = self.aggregate(observed, required)
+        reordered = self.aggregate(dict(reversed(observed.items())),
+                                   dict(reversed(required.items())))
+        self.assertEqual(reordered, reference)
+        self.assertFalse(reference["allRequiredPassed"])
+        self.assertEqual([(row["workflowId"], row["state"]) for row in reference["workflows"]],
+                         [(3, "PASS"), (11, "MISSING"), (20, "PASS")])
+        self.assertEqual([row["requiredJobIds"] for row in reference["workflows"]],
+                         [[203], [], [220]])
+
     def test_wrong_workflow_identity_is_not_success(self):
         result = self.aggregate({11: self.observation(12)}, {11: ["unit"]})
         self.assertFalse(result["allRequiredPassed"])
