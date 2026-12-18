@@ -10,3 +10,13 @@ Pomocnik autopilot.initialization.retry_plan planuje ponowienie na podstawie św
 
 ## 0.39.5 — aliasy integracji
 Normalizuj jawnie znane aliasy BrowserAct/Browser Act/browser-act/browser_act oraz PluginCreator/Plugin Creator. Nie obchodź bramki Plugin Creator przez alternatywną pisownię. Próba ponowienia dotyczy jednej znormalizowanej integracji, nie każdej jej nazwy. Nie utożsamiaj aliasu z potwierdzeniem tożsamości dostawcy.
+
+## Gdy narzędzie jest widoczne, ale nie daje potrzebnego wyniku
+
+| Zaobserwowany wynik | Dalszy krok w tym samym czacie | Czego nie deklarować |
+| --- | --- | --- |
+| Context7 działa, ale nie znalazł biblioteki lub zwrócił dokumentację innej wersji | Jeśli dostępna, odczytaj oficjalną dokumentację właściwej wersji i zapisz źródło. Gdy wersji nie potwierdzono, odłóż tylko czynności zależne od tej informacji. | Braku instalacji, zgodności wersji ani weryfikacji przez Context7. |
+| Replit nie jest dostępny dla autoryzowanego projektu | Jeśli test nie zależy od środowiska Replit, uruchom go w dozwolonym izolowanym środowisku na danych syntetycznych. Nazwij faktyczne środowisko i ograniczenia. | Testu w Replit, walidacji wdrożenia ani potwierdzenia działania usługi. |
+| Host zgłosił limit wykonania | Zapisz ograniczenie i odłóż pracę, której dotyczy. Nie przełączaj na Work ani inną sesję w celu obejścia limitu. | Nowego przebiegu, wykonania testu ani zużycia kredytów bez danych rozliczeniowych. |
+
+Przykład wpisu: „Context7 udostępniony, brak dokumentacji wymaganej wersji. Odczytano oficjalną dokumentację wersji X; test lokalny, nie Replit”. Samo rozpoznanie narzędzia nie jest zweryfikowanym zadaniem.
