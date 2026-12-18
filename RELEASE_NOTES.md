@@ -1,3 +1,38 @@
+# Autopilot 0.43.11 — Chat instruction loading
+
+Read-only startup check, ordered resource loading and markers for truncated instructions.
+
+# Autopilot 0.43.10 — release verification
+
+Check the candidate on pull_request and the exact merged commit on push to main. Run the compatibility guard only from the reviewed base.
+
+# Autopilot 0.43.9 — restore early host contract discovery
+
+# Autopilot 0.43.8 — pause and resume
+
+Pause between verified repetitions on request or after K results. Preserve deadline, command binding and completed work. Status reports pending and acknowledged pauses.
+
+# Autopilot 0.43.7
+
+Restore the Autopilot display name and preserve the existing plugin identity and repeat commands.
+
+# GitHub AutoPilot 0.43.6 — Repeat N
+
+Explicit command count in Chat and Work. Linux --repeat with checkpoint, exact argument handling and stop on failure.
+
+# GitHub AutoPilot 0.43.5 — Chat and Work
+
+Enable AUTO ×3 in either current session. Preserve GitHub authorization, write verification and limits. No cross-session delegation.
+
+# GitHub AutoPilot 0.43.3-6.29 — AUTO ×3
+
+Three sequential Chat phases, incremental audit, bounded recovery and compact reporting. Separate Linux plan runner with durable state and isolated task scheduling. See AUTO_X3.md. Native activation requires host validation.
+
+# GitHub AutoPilot 0.43.3-6.28 — complete scaffold audit
+
+- Validate complete Chat-only skill packages after adding their canonical policy reference and metadata; retain standalone document validation.
+- Regression tests cover canonical and missing references. Native host activation requires separate evidence.
+
 # GitHub AutoPilot 0.43.3-6.19 — naprawa metadanych startowych
 
 - Skrócono opis i polecenia startowe w obu manifestach, zachowując pełny historyczny profil i opis w referencjach.

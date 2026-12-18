@@ -27,6 +27,7 @@ SHA = re.compile(r"[a-f0-9]{40}")
 PROMPT_TERMS = ("w pierwszym przebiegu", "4 kolejne wersje", "12 prac",
                 "12 zadań", "8 merytorycznych commitów", "180 sekund",
                 "32 minut", "po każdym commicie verbose")
+COMPACT_STARTERS = (STARTER, "Uruchom AUTO ×3 w podanym repozytorium.")
 CURRENT_PROFILE_TERMS = ("45 minut", "480 sekund", "do 12 w kolejnych", "REPEAT-UNTIL-DEADLINE-V2")
 SINGLE_PROFILE_TERMS = ("jedna aktywna wersja", "12 merytorycznych commitów na zadanie", "SINGLE-VERSION-V1", "COMMIT-12-V1")
 CURRENT_CONTRACT_TERMS = ("DEFAULT-TIME-45-V2", "COMMIT-480-V1", "REPEAT-UNTIL-DEADLINE-V2", "45 min", "480 s")
@@ -98,11 +99,13 @@ def evaluate(base_tree, head_tree, read, base, head):
         texts = {p: read(head, p) for p in (CONTRACT, PROFILE, SKILL)}
         profile_text = pa[0]
         prior_profile = prior_prompt
-        if prior_prompt == STARTER:
+        if prior_prompt in COMPACT_STARTERS:
             prior_profile = read(base, STARTUP_REFERENCE)
-            if pa[0] != STARTER:
+            if pa[0] not in COMPACT_STARTERS:
                 issues.append("STARTUP_METADATA_REGRESSION")
-        if pa[0] == STARTER:
+        if pa[0] == COMPACT_STARTERS[1] and "references/auto-x3.md" not in texts[SKILL]:
+            issues.append("MISSING_AUTO_X3_PROFILE")
+        if pa[0] in COMPACT_STARTERS:
             if (ia != ib or not 1 <= len(pa) <= 3 or len(set(pa)) != len(pa)
                     or any(len(p) > 128 or "@" in p or p.splitlines() != [p]
                            or any(ord(ch) < 32 or ord(ch) == 127 for ch in p)
@@ -116,7 +119,7 @@ def evaluate(base_tree, head_tree, read, base, head):
                 issues.append("MISSING_STARTUP_PROFILE")
                 return issues
             profile_text = read(head, STARTUP_REFERENCE)
-            expected = prior_profile if prior_prompt == STARTER else STARTUP_HEADER + prior_prompt + "\n"
+            expected = prior_profile if prior_prompt in COMPACT_STARTERS else STARTUP_HEADER + prior_prompt + "\n"
             if profile_text != expected:
                 issues.append("STARTUP_PROFILE_CONTENT_CHANGED")
         if any(term not in profile_text.casefold() for term in PROMPT_TERMS):

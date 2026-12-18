@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<title>GitHub AutoPilot — orchestration</title><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102849"/><stop offset="1" stop-color="#07101e"/></linearGradient><linearGradient id="a" x2="1" y2="1"><stop stop-color="#60a5fa"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
+<title>Autopilot — orchestration</title><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102849"/><stop offset="1" stop-color="#07101e"/></linearGradient><linearGradient id="a" x2="1" y2="1"><stop stop-color="#60a5fa"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
 <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)" stroke="#29496a" stroke-width="8"/>
 <circle cx="256" cy="256" r="172" fill="none" stroke="#29496a" stroke-width="2" stroke-dasharray="5 13"/>
 <path d="M102 250 A154 154 0 0 1 373 155 L402 187 M402 187 L401 126 M402 187 L342 186" fill="none" stroke="url(#a)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
