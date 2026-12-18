@@ -39,3 +39,21 @@ class TestSelectionTests(unittest.TestCase):
         self.assertEqual(audit({"core":"PASS","a":"PASS","b":"FAIL"},observed_head="b"*40)["decision"],"PARTIAL")
         self.assertEqual(audit({"core":"PASS","a":"PASS","b":"FAIL"},evidence_verified=False)["decision"],"PARTIAL")
         self.assertTrue(audit({"core":"PASS","a":"PASS","b":"FAIL"})["fullCIRequired"])
+
+    def test_overlapping_changes_keep_each_suite_once_in_inventory_order(self):
+        suites = ["core", "audit", "parser", "slow"]
+        mapping = {"a.py": ["parser", "audit"], "b.py": ["parser", "core"]}
+        for paths in (["a.py", "b.py", "a.py"], ["b.py", "a.py", "b.py"]):
+            with self.subTest(paths=paths):
+                result = self.plan({"action": "ADVISORY_IMPACT", "paths": paths},
+                                   suites=suites, path_to_suites=mapping)
+                self.assertEqual(result["suites"], ["core", "audit", "parser"])
+                self.assertTrue(result["fullCIRequired"])
+        self.assertEqual(mapping, {"a.py": ["parser", "audit"], "b.py": ["parser", "core"]})
+
+    def test_one_unmapped_change_prevents_partially_selected_preflight(self):
+        result = self.plan({"action": "ADVISORY_IMPACT", "paths": ["a.py", "new.py"]})
+        self.assertEqual(result["action"], "FULL_PREFLIGHT")
+        self.assertEqual(result["reason"], "UNMAPPED_CHANGE")
+        self.assertEqual(result["suites"], ["core", "a", "b"])
+        self.assertTrue(result["fullCIRequired"])
