@@ -499,10 +499,14 @@ def validate_budget_history(previous, current):
 
 
 def save_checkpoint_file(checkpoint, path, expected_revision=None):
-    """Serialize cooperating local writers around revision check and replace."""
+    """Persist and return a detached snapshot under the local writer lock.
+
+    Callers sharing mutable inputs should synchronize changes while the initial
+    copy is made. Later edits cannot alter the values validated and written.
+    """
     path = Path(path)
     with exclusive_file_lock(path):
-        return _save_checkpoint_locked(checkpoint, path, expected_revision)
+        return _save_checkpoint_locked(deepcopy(checkpoint), path, expected_revision)
 
 
 def _save_checkpoint_locked(checkpoint, path, expected_revision):
