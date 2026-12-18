@@ -7,10 +7,12 @@ instances or GitHub clients.
 """
 from bisect import bisect_right
 from contextlib import contextmanager
+from itertools import groupby
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import stat
 import time
@@ -40,16 +42,19 @@ def _worker(worker_id):
     return _digest("worker-v1", worker_id)
 
 
+_HEX = re.compile(r"[0-9a-f]+")
+
+
 def _key(value):
     if (not isinstance(value, str) or len(value) != 64
-            or any(ch not in "0123456789abcdef" for ch in value)):
+            or not _HEX.fullmatch(value)):
         raise ValueError("Expected opaque coordinator key")
     return value
 
 
 def _sha(value):
     if (not isinstance(value, str) or len(value) != 40
-            or any(ch not in "0123456789abcdef" for ch in value)):
+            or not _HEX.fullmatch(value)):
         raise ValueError("Expected full observed Git SHA")
     return value
 
@@ -90,6 +95,38 @@ def _event_step_valid(previous, current):
                ("VERIFY","DONE")}
     return (kind == "TRANSITION" and (old,new) in allowed
             and delta == (1 if old == "READY" else 0))
+
+
+def _stored_dependencies(row):
+    """Reject malformed persisted edges before interpreting an empty queue."""
+    raw = row["dependencies"]
+    if raw == "[]":
+        return []
+    try:
+        if not isinstance(raw, str):
+            raise ValueError
+        deps = json.loads(raw)
+        if not isinstance(deps, list):
+            raise ValueError
+        for dep in deps:
+            _key(dep)
+        if len(set(deps)) != len(deps):
+            raise ValueError
+    except (ValueError, RecursionError) as exc:
+        raise CoordinatorConflict("Invalid stored dependencies") from exc
+    return deps
+
+
+def _require_scoped_tasks(db, scope, keys):
+    """Check deduplicated keys in bounded groups without fetching full tasks."""
+    for offset in range(0, len(keys), 128):
+        batch = keys[offset:offset+128]
+        marks = ",".join("?" for _ in batch)
+        count = db.execute(
+            "SELECT COUNT(*) FROM tasks WHERE repository=? AND branch=? "
+            f"AND key IN ({marks})", (*scope, *batch)).fetchone()[0]
+        if count != len(batch):
+            raise KeyError("Unknown task in authorized scope")
 
 
 def _wait_cycles(edges):
@@ -236,6 +273,12 @@ class LocalCoordinator:
                        "(seq INTEGER PRIMARY KEY AUTOINCREMENT, task TEXT NOT NULL REFERENCES tasks(key), "
                        "revision INTEGER NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL, "
                        "head TEXT NOT NULL, kind TEXT NOT NULL, UNIQUE(task,revision))")
+            # Keep branch-local work proportional to the selected scope.
+            # The task index retains rowid order for FIFO within a branch.
+            db.execute("CREATE INDEX IF NOT EXISTS task_scope ON tasks(repository,branch)")
+            db.execute("CREATE INDEX IF NOT EXISTS session_scope ON sessions(repository,branch)")
+            db.execute("CREATE INDEX IF NOT EXISTS event_task_seq ON task_events(task,seq)")
+            db.execute("CREATE INDEX IF NOT EXISTS charge_window ON admission_charges(window)")
             # Only a genuinely pre-ledger database receives a baseline.
             # Missing history in an already initialized ledger is not repaired.
             if event_version is None:
@@ -267,13 +310,17 @@ class LocalCoordinator:
         return identity
 
     @contextmanager
-    def _transaction(self):
+    def _transaction(self, *, read_only=False):
         self._check_file()
         db = sqlite3.connect(str(self.path), timeout=5)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
-            db.execute("BEGIN IMMEDIATE")
+            if read_only:
+                db.execute("PRAGMA query_only=ON")
+                db.execute("BEGIN")
+            else:
+                db.execute("BEGIN IMMEDIATE")
             self._check_file()
             yield db
             self._check_file()
@@ -289,7 +336,10 @@ class LocalCoordinator:
         now = self._clock_ns()
         if type(now) is not int or not 0 < now < 2**63 - 3600*10**9:
             raise ValueError("Invalid coordinator clock")
-        last = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()[0]
+        watermark = db.execute("SELECT last_ns FROM coordinator_clock WHERE singleton=1").fetchone()
+        if watermark is None:
+            raise CoordinatorConflict("Coordinator clock watermark missing")
+        last = watermark[0]
         if type(last) is not int or last < 0:
             raise CoordinatorConflict("Invalid persisted clock watermark")
         if now < last:
@@ -302,7 +352,10 @@ class LocalCoordinator:
         row = db.execute("SELECT * FROM task_leases WHERE task=?", (task_key,)).fetchone()
         if row is None:
             return None
-        _fence(row["generation"])
+        try:
+            _fence(row["generation"])
+        except ValueError as exc:
+            raise CoordinatorConflict("Invalid persisted lease generation") from exc
         if (type(row["attempt"]) is not int or not 1 <= row["attempt"] <= 3
                 or any(type(row[k]) is not int for k in ("issued_ns","heartbeat_ns","expires_ns"))
                 or not 0 < row["issued_ns"] <= row["heartbeat_ns"] < row["expires_ns"]
@@ -369,7 +422,7 @@ class LocalCoordinator:
     def session(self, session_key, *, worker_id, authorized):
         """Return only the authorized session's scope, not raw worker identity."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             row = self._session(db, session_key, worker_id)
             return {"sessionKey": row["key"], "repository": row["repository"],
                     "branch": row["branch"]}
@@ -384,9 +437,16 @@ class LocalCoordinator:
 
     @staticmethod
     def _view(row):
+        try:
+            dependencies = _stored_dependencies(row)
+        except CoordinatorConflict:
+            # An unreadable edge must not roll back expiry or quarantine.
+            if row["state"] != "QUARANTINED":
+                raise
+            dependencies = None
         return {"taskKey": row["key"], "repository": row["repository"],
                 "branch": row["branch"], "head": row["head"],
-                "dependencies": json.loads(row["dependencies"]),
+                "dependencies": dependencies,
                 "state": row["state"], "revision": row["revision"],
                 "attempts": row["attempts"], "owner": row["owner"]}
 
@@ -410,8 +470,7 @@ class LocalCoordinator:
             key = _digest("task-v1", repo, branch, task_id)
             if key in deps:
                 raise ValueError("Task cannot depend on itself")
-            for dep in deps:
-                self._task(db, dep, session)
+            _require_scoped_tasks(db, (repo, branch), deps)
             prior = db.execute("SELECT * FROM tasks WHERE key=? OR operation=?",
                                (key, operation)).fetchall()
             if prior:
@@ -427,33 +486,47 @@ class LocalCoordinator:
     def task(self, session_key, task_key, *, worker_id, authorized):
         """Read a task in the authenticated caller's repository/ref scope."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             return {**self._view(row), "lease": self._lease(db, row["key"])}
 
     @staticmethod
-    def _dependency_verified(db, row):
-        if row["state"] != "DONE":
-            return False
-        result = db.execute("SELECT result_head,evidence,verifier FROM task_results WHERE task=?",
-                            (row["key"],)).fetchone()
-        if result is None or result["evidence"] is None or result["verifier"] is None:
-            return False
-        try:
-            _sha(result["result_head"])
-            _key(result["evidence"])
-        except ValueError:
-            return False
-        owner = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
-                           (row["owner"],)).fetchone()
-        verifier = db.execute("SELECT repository,branch,worker FROM sessions WHERE key=?",
-                              (result["verifier"],)).fetchone()
-        scope = (row["repository"],row["branch"])
-        return bool(result["result_head"] != row["head"] and owner is not None
-                    and verifier is not None and (owner["repository"],owner["branch"]) == scope
-                    and (verifier["repository"],verifier["branch"]) == scope
-                    and owner["worker"] != verifier["worker"])
+    def _verified_keys(db, scope, keys):
+        """Verify scoped receipts in bounded batches in the current snapshot."""
+        verified = set()
+        keys = list(dict.fromkeys(keys))
+        for start in range(0, len(keys), 128):
+            batch = keys[start:start+128]
+            marks = ",".join("?" for _ in batch)
+            receipts = db.execute(
+                "SELECT t.key,t.revision,t.head,t.state,t.attempts,r.result_head,r.evidence,"
+                "o.worker AS producer,v.worker AS reviewer FROM tasks t "
+                "JOIN task_results r ON r.task=t.key "
+                "JOIN sessions o ON o.key=t.owner AND o.repository=t.repository AND o.branch=t.branch "
+                "JOIN sessions v ON v.key=r.verifier AND v.repository=t.repository AND v.branch=t.branch "
+                "WHERE t.repository=? AND t.branch=? AND t.state='DONE' "
+                "AND o.worker<>v.worker AND r.result_head<>t.head "
+                f"AND t.key IN ({marks})", (*scope, *batch))
+            valid = {}
+            for task in receipts:
+                try:
+                    _sha(task["result_head"])
+                    for name in ("producer", "reviewer", "evidence"):
+                        _key(task[name])
+                except ValueError:
+                    continue
+                valid[task["key"]] = task
+            if not valid:
+                continue
+            marks = ",".join("?" for _ in valid)
+            events = db.execute(
+                f"SELECT * FROM task_events WHERE task IN ({marks}) ORDER BY task,seq",
+                tuple(valid))
+            for key, history in groupby(events, key=lambda event: event["task"]):
+                if LocalCoordinator._audit_rows(valid[key], list(history))["consistent"]:
+                    verified.add(key)
+        return verified
 
     def claim(self, session_key, task_key, *, worker_id, expected_revision,
               observed_head, authorized, lease_seconds=300, window_key=None,
@@ -469,9 +542,10 @@ class LocalCoordinator:
             if (row["revision"] != expected_revision or row["state"] != "READY"
                     or row["head"] != observed_head or row["attempts"] >= 3):
                 raise CoordinatorConflict("Task revision, state, HEAD or attempt limit changed")
-            for dep in json.loads(row["dependencies"]):
-                if not self._dependency_verified(db, self._task(db, dep, session)):
-                    raise CoordinatorConflict("Dependency not verified")
+            deps = _stored_dependencies(row)
+            scope = (row["repository"], row["branch"])
+            if deps and len(self._verified_keys(db, scope, deps)) != len(deps):
+                raise CoordinatorConflict("Dependency not verified")
             occupied = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
                 "AND state IN ('CLAIMED','VERIFY','QUARANTINED')",
                 (row["repository"], row["branch"])).fetchone()
@@ -484,7 +558,7 @@ class LocalCoordinator:
             if changed.rowcount != 1:
                 raise CoordinatorConflict("Task revision changed")
             lease = self._issue_lease(db, row, lease_seconds)
-            return {**self._view(self._task(db, task_key, session)), "lease": lease}
+            return {**self._view(self._checked_checkpoint(db, task_key, session)), "lease": lease}
 
     @staticmethod
     def _require_owner(row, session, revision, states):
@@ -517,16 +591,18 @@ class LocalCoordinator:
             row = self._task(db, task_key, session)
             self._require_owner(row, session, expected_revision, ("CLAIMED",))
             lease = self._assert_fence(db, row, generation)
-            if self._now(db) >= lease["expiresNs"]:
+            now = self._now(db)
+            if now >= lease["expiresNs"]:
                 self._expire(db, row)
                 return self._view(self._task(db, task_key, session))
+            self._live_lease_cap(db, row, lease, now)
             if result_head == row["head"]:
                 raise CoordinatorConflict("No new commit; reconcile rather than report success")
             db.execute("INSERT INTO task_results VALUES (?,?,NULL,NULL)",
                        (row["key"], result_head))
             db.execute("UPDATE tasks SET state='VERIFY', revision=revision+1 WHERE key=?",
                        (row["key"],))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     def verify_result(self, session_key, task_key, *, worker_id,
                       expected_revision, observed_commit, observed_head,
@@ -578,7 +654,7 @@ class LocalCoordinator:
                        (receipt, session["key"], row["key"]))
             db.execute("UPDATE tasks SET state='DONE', revision=revision+1 WHERE key=?",
                        (row["key"],))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     def quarantine(self, session_key, task_key, *, worker_id,
                    expected_revision, authorized):
@@ -624,7 +700,7 @@ class LocalCoordinator:
             state = "BLOCKED" if row["attempts"] >= 3 else "READY"
             db.execute("UPDATE tasks SET state=?, owner=NULL, revision=revision+1 WHERE key=?",
                        (state, row["key"]))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     @staticmethod
     def _assert_fence(db, row, generation):
@@ -636,6 +712,33 @@ class LocalCoordinator:
                 or lease["generation"] != generation or latest[0] != generation):
             raise CoordinatorConflict("Stale or missing fencing generation")
         return lease
+
+    def _live_lease_cap(self, db, row, lease, now):
+        """Recheck the original admission before accepting live worker activity.
+
+        Expiry and independent recovery stay available even when the ledger
+        cannot substantiate a live renewal.
+        """
+        if now < lease["heartbeatNs"]:
+            raise CoordinatorConflict("Lease heartbeat is in the future")
+        window = self._active_admission(db, row)
+        charge = db.execute("SELECT window, charged_ns FROM admission_charges "
+                            "WHERE task=? AND attempt=?",
+                            (row["key"], lease["attempt"])).fetchone()
+        if window is None:
+            if charge is not None:
+                raise CoordinatorConflict("Missing lease admission window")
+            return None
+        if charge is None or charge["window"] != window["key"]:
+            raise CoordinatorConflict("Missing or stale lease charge")
+        self._admission_view(window, now)
+        self._check_admission_charges(db, window)
+        if charge["charged_ns"] > lease["issuedNs"]:
+            raise CoordinatorConflict("Lease issued before admission")
+        cap = window["deadline_ns"] - window["reserve_seconds"] * 10**9
+        if lease["expiresNs"] > cap:
+            raise CoordinatorConflict("Lease exceeds admission deadline")
+        return cap
 
     @staticmethod
     def _expire(db, row):
@@ -664,14 +767,13 @@ class LocalCoordinator:
             else:
                 deadline = min(lease["issuedNs"]+3600*10**9,
                                max(lease["expiresNs"], now+lease_seconds*10**9))
-                cap = db.execute("SELECT w.deadline_ns-w.reserve_seconds*1000000000 "
-                                 "FROM admission_charges a JOIN admission_windows w ON a.window=w.key "
-                                 "WHERE a.task=? AND a.attempt=?", (row["key"],row["attempts"])).fetchone()
+                cap = self._live_lease_cap(db, row, lease, now)
                 if cap is not None:
-                    deadline = min(deadline,cap[0])
+                    deadline = min(deadline, cap)
                 db.execute("UPDATE task_leases SET heartbeat_ns=?, expires_ns=? WHERE task=?",
                            (now, deadline, row["key"]))
                 db.execute("UPDATE tasks SET revision=revision+1 WHERE key=?", (row["key"],))
+                self._checked_checkpoint(db, task_key, session)
             return {**self._view(self._task(db, task_key, session)),
                     "lease": self._lease(db, row["key"])}
 
@@ -696,6 +798,7 @@ class LocalCoordinator:
                     self._expire(db, row)
                 else:
                     self._assert_fence(db, row, lease["generation"])
+                    self._live_lease_cap(db, row, lease, now)
             return {**self._view(self._task(db, task_key, session)),
                     "lease": lease, "observedNs": now}
 
@@ -720,6 +823,7 @@ class LocalCoordinator:
                 self._expire(db, row)
                 return {"allowedLocally": False, "reason": "LEASE_EXPIRED",
                         "revision": expected_revision+1}
+            self._live_lease_cap(db, row, lease, now)
             return {"allowedLocally": observed_head == row["head"],
                     "reason": "LOCAL_CHECK_ONLY" if observed_head == row["head"] else "HEAD_CHANGED",
                     "revision": expected_revision}
@@ -789,12 +893,12 @@ class LocalCoordinator:
                         receipt, session["key"]))
             db.execute("UPDATE tasks SET head=?, revision=revision+1 WHERE key=?",
                        (observed_head, row["key"]))
-            return self._view(self._task(db, task_key, session))
+            return self._view(self._checked_checkpoint(db, task_key, session))
 
     def wait_graph(self, session_key, *, worker_id, authorized):
         """Scoped wait graph of existing tasks; diagnostic only, never cancels."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY key",
                               (session["repository"], session["branch"])).fetchall()
@@ -802,24 +906,25 @@ class LocalCoordinator:
             occupied = next((row["key"] for row in rows
                              if row["state"] in ("CLAIMED", "VERIFY", "QUARANTINED")), None)
             edges = {}
-            verified = {row["key"] for row in rows if self._dependency_verified(db, row)}
-            for row in rows:
-                if row["state"] != "READY":
-                    continue
-                deps = json.loads(row["dependencies"])
-                if any(dep not in by_key for dep in deps):
-                    raise CoordinatorConflict("Missing dependency in stored graph")
-                waits = {dep for dep in deps if dep not in verified}
+            ready = {row["key"]: _stored_dependencies(row) for row in rows
+                     if row["state"] == "READY"}
+            needed = {dep for deps in ready.values() for dep in deps}
+            if not needed <= by_key.keys():
+                raise CoordinatorConflict("Missing dependency in stored graph")
+            scope = (session["repository"], session["branch"])
+            verified = self._verified_keys(db, scope, needed) if needed else set()
+            for key, deps in ready.items():
+                waits = set(deps) - verified
                 if occupied is not None:
                     waits.add(occupied)
-                edges[row["key"]] = sorted(waits)
+                edges[key] = sorted(waits)
             return {"edges": edges, "occupiedBy": occupied,
                     "cycles": _wait_cycles(edges)}
 
     def replan_history(self, session_key, task_key, *, worker_id, authorized):
         """Read retained plan revisions without exposing raw receipt or actor IDs."""
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             row = self._task(db, task_key, session)
             return [dict(revision=r["revision"], oldHead=r["old_head"],
@@ -827,23 +932,82 @@ class LocalCoordinator:
                     for r in db.execute("SELECT * FROM task_replans WHERE task=? ORDER BY revision",
                                         (row["key"],))]
 
-    def events(self, session_key, *, worker_id, authorized, after=0, limit=100):
-        """Return a bounded ordered event page for exactly one repository/ref."""
-        _authorized(authorized)
+    @staticmethod
+    def _page_bounds(after, limit):
         _revision(after)
+        if after >= 2**63:
+            raise ValueError("Event cursor exceeds SQLite sequence range")
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValueError("Expected event page size 1–500")
-        with self._transaction() as db:
+
+    @staticmethod
+    def _event_page(db, scope, after, limit, through):
+        rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
+                          "WHERE t.repository=? AND t.branch=? AND e.seq>? AND e.seq<=? "
+                          "ORDER BY e.seq LIMIT ?",
+                          (*scope, after, through, limit+1)).fetchall()
+        page = [dict(sequence=x["seq"], taskKey=x["task"], revision=x["revision"],
+                     state=x["state"], attempts=x["attempts"], head=x["head"], kind=x["kind"])
+                for x in rows[:limit]]
+        return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
+                "hasMore": len(rows)>limit}
+
+    def events(self, session_key, *, worker_id, authorized, after=0, limit=100):
+        """Return a live ordered event page for exactly one repository/ref."""
+        _authorized(authorized)
+        self._page_bounds(after, limit)
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
-            rows = db.execute("SELECT e.* FROM task_events e JOIN tasks t ON e.task=t.key "
-                              "WHERE t.repository=? AND t.branch=? AND e.seq>? "
-                              "ORDER BY e.seq LIMIT ?",
-                              (session["repository"], session["branch"], after, limit+1)).fetchall()
-            page = [dict(sequence=x["seq"], taskKey=x["task"], revision=x["revision"],
-                         state=x["state"], attempts=x["attempts"], head=x["head"], kind=x["kind"])
-                    for x in rows[:limit]]
-            return {"events": page, "nextAfter": page[-1]["sequence"] if page else after,
-                    "hasMore": len(rows)>limit}
+            scope = (session["repository"], session["branch"])
+            return self._event_page(db, scope, after, limit, 2**63-1)
+
+    def event_batch(self, session_key, *, worker_id, authorized, after=0, limit=100,
+                    cursor=None):
+        """Drain a finite append-only event range across restarts.
+
+        Pass nextCursor unchanged to resume. After the last page use nextAfter
+        as the starting point of a new batch. Checkpoints detect accidental
+        scope changes and missing rows, not malicious edits or replacement.
+        A checkpoint grants no access. Each page rechecks the caller.
+        """
+        _authorized(authorized)
+        self._page_bounds(after, limit)
+        with self._transaction(read_only=True) as db:
+            session = self._session(db, session_key, worker_id)
+            scope = (session["repository"], session["branch"])
+            scope_id = _digest("event-batch-v1", *scope)
+            if cursor is None:
+                through, remaining = db.execute(
+                    "SELECT MAX(e.seq), COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                    "WHERE t.repository=? AND t.branch=? AND e.seq>?", (*scope, after)).fetchone()
+                if through is None:
+                    through = after
+            else:
+                if (after or type(cursor) is not dict
+                        or set(cursor) != {"scope", "after", "through", "remaining"}):
+                    raise ValueError("Expected one event batch cursor")
+                if cursor["scope"] != scope_id:
+                    raise CoordinatorConflict("Event cursor scope changed")
+                after, through, remaining = (cursor[k] for k in ("after", "through", "remaining"))
+                self._page_bounds(after, limit)
+                self._page_bounds(through, limit)
+                if (type(remaining) is not int or not 0 < after < through
+                        or not 0 < remaining <= through-after):
+                    raise ValueError("Invalid event batch range")
+                anchors = db.execute(
+                    "SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
+                    "WHERE t.repository=? AND t.branch=? AND e.seq IN (?,?)",
+                    (*scope, after, through)).fetchone()[0]
+                if anchors != 2:
+                    raise CoordinatorConflict("Event batch boundary missing")
+            page = self._event_page(db, scope, after, limit, through)
+            left = remaining - len(page["events"])
+            if (left < 0 or page["hasMore"] != (left > 0)
+                    or (not left and page["nextAfter"] != through)):
+                raise CoordinatorConflict("Event batch count changed")
+            page["nextCursor"] = ({"scope": scope_id, "after": page["nextAfter"],
+                                   "through": through, "remaining": left} if left else None)
+            return page
 
     def audit_event_history(self, session_key, task_key, *, worker_id, authorized):
         """Check retained event continuity and agreement with current state.
@@ -852,29 +1016,60 @@ class LocalCoordinator:
         A BASELINE can describe only the retained suffix of an older database.
         """
         _authorized(authorized)
-        with self._transaction() as db:
+        with self._transaction(read_only=True) as db:
             session = self._session(db, session_key, worker_id)
             task = self._task(db, task_key, session)
-            rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
-                              (task["key"],)).fetchall()
-            reasons = []
-            if not rows:
-                reasons.append("MISSING_HISTORY")
+            return self._history_status(db, task)
+
+    @staticmethod
+    def _history_status(db, task):
+        rows = db.execute("SELECT * FROM task_events WHERE task=? ORDER BY seq",
+                          (task["key"],)).fetchall()
+        return LocalCoordinator._audit_rows(task, rows)
+
+    @staticmethod
+    def _audit_rows(task, rows):
+        reasons = []
+        if not rows:
+            reasons.append("MISSING_HISTORY")
+        else:
+            first, last = rows[0], rows[-1]
+            if (first["kind"] not in ("REGISTER", "BASELINE")
+                    or (first["kind"] == "REGISTER" and
+                        (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
+                reasons.append("INVALID_ORIGIN")
+            for event in rows:
+                try:
+                    _sha(event["head"])
+                    _revision(event["revision"])
+                except ValueError:
+                    reasons.append("INVALID_EVENT_IDENTITY")
+                    break
+                attempts = event["attempts"]
+                if (type(attempts) is not int or not 0 <= attempts <= 3
+                        or attempts > event["revision"]
+                        or (event["state"] == "BLOCKED" and attempts != 3)
+                        or (event["state"] == "READY" and attempts == 3)
+                        or (attempts == 0 and event["state"] != "READY")):
+                    reasons.append("INVALID_ATTEMPT_HISTORY")
+                    break
             else:
-                first, last = rows[0], rows[-1]
-                if (first["kind"] not in ("REGISTER", "BASELINE")
-                        or (first["kind"] == "REGISTER" and
-                            (first["revision"], first["state"], first["attempts"]) != (0,"READY",0))):
-                    reasons.append("INVALID_ORIGIN")
                 for previous, current in zip(rows, rows[1:]):
                     if not _event_step_valid(previous, current):
                         reasons.append("DISCONTINUOUS_HISTORY")
                         break
-                if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
-                        task[k] for k in ("revision","state","attempts","head")):
-                    reasons.append("CURRENT_STATE_MISMATCH")
-            return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
-                    "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
+            if tuple(last[k] for k in ("revision","state","attempts","head")) != tuple(
+                    task[k] for k in ("revision","state","attempts","head")):
+                reasons.append("CURRENT_STATE_MISMATCH")
+        return {"consistent": not reasons, "reasons": reasons, "events": len(rows),
+                "historyComplete": bool(rows and not reasons and rows[0]["kind"] == "REGISTER")}
+
+    def _checked_checkpoint(self, db, task_key, session):
+        """Read back before commit so a lost event rolls back all side effects."""
+        task = self._task(db, task_key, session)
+        if not self._history_status(db, task)["consistent"]:
+            raise CoordinatorConflict("Inconsistent task checkpoint")
+        return task
 
     def plan_next(self, session_key, *, worker_id, observed_head, authorized,
                   priorities=None, remaining_seconds=None, estimates=None,
@@ -912,48 +1107,64 @@ class LocalCoordinator:
                 raise ValueError("Expected integer priority 0–100")
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
-            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
-                              (session["repository"], session["branch"])).fetchall()
-            by_key = {row["key"]: row for row in rows}
-            if not (set(priorities) | set(estimates)) <= set(by_key):
-                raise ValueError("Priority or estimate outside authorized scope")
-            occupied = next((row for row in rows if row["state"] in
-                             ("CLAIMED","VERIFY","QUARANTINED")), None)
+            scope = (session["repository"], session["branch"])
+            occupied = db.execute(
+                "SELECT * FROM tasks WHERE repository=? AND branch=? "
+                "AND state IN ('CLAIMED','VERIFY','QUARANTINED')", scope).fetchone()
+            policy_keys = set(priorities) | set(estimates)
             if occupied is not None:
+                # A busy branch needs only the supplied policy identities.
+                if policy_keys:
+                    try:
+                        _require_scoped_tasks(db, scope, list(policy_keys))
+                    except KeyError as exc:
+                        raise ValueError("Priority or estimate outside authorized scope") from exc
                 return {"action": {"CLAIMED":"INSPECT_CLAIM","VERIFY":"VERIFY",
                                    "QUARANTINED":"RECONCILE"}[occupied["state"]],
                         "task": self._view(occupied), "excluded": {}}
+            rows = db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? ORDER BY rowid",
+                              scope).fetchall()
+            by_key = {row["key"]: row for row in rows}
+            if not policy_keys <= by_key.keys():
+                raise ValueError("Priority or estimate outside authorized scope")
             managed = self._active_admission(db, session)
             window_view = None
             if managed is not None:
-                self._check_admission_charges(db, managed)
                 window_view = self._admission_view(managed, self._now(db))
+                self._check_admission_charges(db, managed)
                 stored_time = window_view["remainingSeconds"]
                 stored_starts = window_view["remainingStarts"]
                 remaining_seconds = stored_time if remaining_seconds is None else min(remaining_seconds, stored_time)
                 remaining_starts = stored_starts if remaining_starts is None else min(remaining_starts, stored_starts)
                 reserve_seconds = max(reserve_seconds, window_view["reserveSeconds"])
-            # The transaction prevents concurrent evidence changes. Memoize only
-            # within this planner observation; claim still verifies afresh.
-            verified_dependencies = {}
-
-            def dependency_verified(key):
-                if key not in verified_dependencies:
-                    verified_dependencies[key] = (key in by_key and
-                        self._dependency_verified(db, by_key[key]))
-                return verified_dependencies[key]
-
-            excluded, candidates = {}, []
+            ready, excluded = {}, {}
             for row in rows:
                 if row["state"] != "READY":
                     continue
                 key = row["key"]
-                deps = json.loads(row["dependencies"])
+                try:
+                    deps = _stored_dependencies(row)
+                except CoordinatorConflict:
+                    excluded[key] = "INVALID_DEPENDENCIES"
+                    continue
+                if key in deps or any(dep not in by_key for dep in deps):
+                    excluded[key] = "INVALID_DEPENDENCIES"
+                    continue
+                ready[key] = deps
+            complete = bool(rows) and all(row["state"] == "DONE" for row in rows)
+            needed = by_key.keys() if complete else {
+                dep for key, deps in ready.items() if by_key[key]["head"] == observed_head
+                for dep in deps if dep in by_key and by_key[dep]["state"] == "DONE"}
+            verified = self._verified_keys(db, scope, needed)
+
+            candidates = []
+            for key, deps in ready.items():
+                row = by_key[key]
                 if row["attempts"] >= 3:
                     excluded[key] = "ATTEMPTS_EXHAUSTED"
                 elif row["head"] != observed_head:
                     excluded[key] = "HEAD_CHANGED"
-                elif any(not dependency_verified(dep) for dep in deps):
+                elif any(dep not in verified for dep in deps):
                     excluded[key] = "DEPENDENCY_UNVERIFIED"
                 elif remaining_starts == 0:
                     excluded[key] = "START_LIMIT"
@@ -988,8 +1199,11 @@ class LocalCoordinator:
                 return min(100, base+waited//aging_every_starts)
             chosen = max(candidates, key=effective_priority, default=None)
             if chosen is None:
-                return {"action": "COMPLETE" if rows and all(dependency_verified(r["key"]) for r in rows)
+                return {"action": "COMPLETE" if complete and len(verified) == len(rows)
                         else "NO_ADMISSIBLE_TASK", "task": None, "excluded": excluded}
+            if not self._history_status(db, chosen)["consistent"]:
+                excluded[chosen["key"]] = "INCONSISTENT_CHECKPOINT"
+                return {"action": "RECONCILE", "task": self._view(chosen), "excluded": excluded}
             plan = {"action": "CLAIM_CANDIDATE", "task": self._view(chosen), "excluded": excluded}
             if window_view is not None:
                 plan["admission"] = {"windowKey":window_view["windowKey"],
@@ -1003,22 +1217,22 @@ class LocalCoordinator:
             session = self._session(db, session_key, worker_id)
             scope = (session["repository"], session["branch"])
             counts = dict.fromkeys(("READY","CLAIMED","VERIFY","QUARANTINED","DONE","BLOCKED"),0)
-            for state, count in db.execute("SELECT state,COUNT(*) FROM tasks WHERE "
+            attempts = 0
+            for state, count, starts in db.execute("SELECT state,COUNT(*),SUM(attempts) FROM tasks WHERE "
                                            "repository=? AND branch=? GROUP BY state", scope):
                 if state not in counts:
                     raise CoordinatorConflict("Unknown stored task state")
                 counts[state] = count
+                attempts += starts
             sessions = db.execute("SELECT COUNT(*) FROM sessions WHERE repository=? AND branch=?",
-                                  scope).fetchone()[0]
-            attempts = db.execute("SELECT COALESCE(SUM(attempts),0) FROM tasks WHERE repository=? AND branch=?",
                                   scope).fetchone()[0]
             events = db.execute("SELECT COUNT(*) FROM task_events e JOIN tasks t ON e.task=t.key "
                                 "WHERE t.repository=? AND t.branch=?", scope).fetchone()[0]
             # A DONE label and nonnull fields are not proof of a valid
             # independent receipt. Use the same predicate as admission.
-            verified = sum(self._dependency_verified(db, row) for row in
-                           db.execute("SELECT * FROM tasks WHERE repository=? AND branch=? "
-                                      "AND state='DONE'", scope).fetchall())
+            done = db.execute("SELECT key FROM tasks WHERE repository=? AND branch=? "
+                              "AND state='DONE'", scope)
+            verified = len(self._verified_keys(db, scope, (item[0] for item in done)))
             window = self._active_admission(db, session)
             budget = None
             if window is not None:
@@ -1079,7 +1293,14 @@ class LocalCoordinator:
     def _admission_view(row, now):
         if row is None:
             return None
-        if not (0 <= row["starts"] <= row["start_limit"] <= 1000
+        fields = ("opened_ns", "deadline_ns", "starts", "start_limit", "reserve_seconds")
+        if any(type(row[field]) is not int for field in fields):
+            raise CoordinatorConflict("Non-integer admission policy")
+        duration = row["deadline_ns"] - row["opened_ns"]
+        if not (1 <= row["start_limit"] <= 1000
+                and 0 <= row["starts"] <= row["start_limit"]
+                and 0 < duration <= 3600 * 10**9 and duration % 10**9 == 0
+                and row["opened_ns"] <= now
                 and 0 <= row["reserve_seconds"]*10**9 < row["deadline_ns"]-row["opened_ns"]):
             raise CoordinatorConflict("Invalid persisted admission window")
         remaining = max(0,(row["deadline_ns"]-now)//10**9)
@@ -1093,9 +1314,10 @@ class LocalCoordinator:
         with self._transaction() as db:
             session = self._session(db, session_key, worker_id)
             window = self._active_admission(db, session)
+            view = self._admission_view(window, self._now(db))
             if window is not None:
                 self._check_admission_charges(db, window)
-            return self._admission_view(window, self._now(db))
+            return view
 
     def _charge_admission(self, db, row, window_key, estimated_seconds):
         """Apply configured branch policy in the same transaction as claim."""
@@ -1122,7 +1344,28 @@ class LocalCoordinator:
 
     @staticmethod
     def _check_admission_charges(db, window):
-        count = db.execute("SELECT COUNT(*) FROM admission_charges WHERE window=?",
-                           (window["key"],)).fetchone()[0]
+        # A matching count alone cannot establish that these starts belong
+        # to this branch or that they fit the original admission policy.
+        charges = db.execute(
+            "SELECT c.*, t.repository, t.branch, t.attempts FROM admission_charges c "
+            "LEFT JOIN tasks t ON t.key=c.task WHERE c.window=? LIMIT 1001",
+            (window["key"],))
+        count = 0
+        for charge in charges:
+            count += 1
+            if (charge["repository"] != window["repository"]
+                    or charge["branch"] != window["branch"]):
+                raise CoordinatorConflict("Charge outside admission scope")
+            attempt = charge["attempt"]
+            if (type(attempt) is not int or type(charge["attempts"]) is not int
+                    or not 1 <= attempt <= charge["attempts"] <= 3):
+                raise CoordinatorConflict("Invalid charged attempt")
+            estimate = charge["estimate_seconds"]
+            instant = charge["charged_ns"]
+            if (type(estimate) is not int or not 1 <= estimate <= 3600
+                    or type(instant) is not int or instant < window["opened_ns"]
+                    or instant + (estimate + window["reserve_seconds"]) * 10**9
+                    > window["deadline_ns"]):
+                raise CoordinatorConflict("Charge outside admission budget")
         if count != window["starts"]:
             raise CoordinatorConflict("Admission charge ledger mismatch")

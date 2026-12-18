@@ -30,15 +30,27 @@ class SerialDependencyCacheTests(unittest.TestCase):
             keys = [store.register_task(owner, worker_id="owner", task_id=f"step-{i}",
                 operation_key=f"op-{i}", head=result, dependencies=[root],
                 authorized=True)["taskKey"] for i in range(10)]
-            with patch.object(store, "_dependency_verified", wraps=store._dependency_verified) as check:
+            with patch.object(store, "_verified_keys", wraps=store._verified_keys) as check:
                 decision = store.plan_next(owner, worker_id="owner", observed_head=result,
                     authorized=True, priorities={keys[-1]: 100})
                 self.assertEqual(decision["action"], "CLAIM_CANDIDATE")
                 self.assertEqual(decision["task"]["taskKey"], keys[-1])
                 self.assertEqual(check.call_count, 1)
+                self.assertEqual(check.call_args.args[1], ("owner/repo", "dev"))
+                self.assertEqual(set(check.call_args.args[2]), {root})
                 # Reuse must never escape the current read transaction.
                 store.plan_next(owner, worker_id="owner", observed_head=result, authorized=True)
                 self.assertEqual(check.call_count, 2)
+                self.assertEqual(set(check.call_args.args[2]), {root})
+                # Evidence must be read again; incomplete history cannot unlock children.
+                with store._transaction() as db:
+                    db.execute("DELETE FROM task_events WHERE task=? AND revision=1", (root,))
+                blocked = store.plan_next(owner, worker_id="owner", observed_head=result,
+                    authorized=True)
+                self.assertEqual(check.call_count, 3)
+                self.assertEqual(blocked["action"], "NO_ADMISSIBLE_TASK")
+                self.assertEqual(blocked["excluded"],
+                                 {key: "DEPENDENCY_UNVERIFIED" for key in keys})
 
 
 if __name__ == "__main__":

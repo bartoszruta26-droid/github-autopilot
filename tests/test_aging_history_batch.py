@@ -12,8 +12,8 @@ class TraceCoordinator(LocalCoordinator):
         super().__init__(path)
 
     @contextmanager
-    def _transaction(self):
-        with super()._transaction() as db:
+    def _transaction(self, **kwargs):
+        with super()._transaction(**kwargs) as db:
             db.set_trace_callback(self.statements.append)
             yield db
 
@@ -41,10 +41,24 @@ class AgingHistoryBatchTests(unittest.TestCase):
             args = dict(worker_id="owner", observed_head=head, authorized=True,
                         priorities=priorities)
             self.assertEqual(store.plan_next(owner, **args)["task"]["taskKey"], newest)
-            store.statements.clear()
-            choice = store.plan_next(owner, aging_every_starts=1, **args)
-            self.assertEqual(choice["task"]["taskKey"], keys[0])
-            history_reads = [s for s in store.statements
-                             if s.lstrip().upper().startswith("SELECT")
-                             and "task_events" in s.lower()]
-            self.assertLessEqual(len(history_reads), 2, history_reads)
+            def assert_bounded_history():
+                store.statements.clear()
+                choice = store.plan_next(owner, aging_every_starts=1, **args)
+                self.assertEqual(choice["action"], "CLAIM_CANDIDATE")
+                self.assertEqual(choice["task"]["taskKey"], keys[0])
+                history_reads = [s for s in store.statements
+                                 if s.lstrip().upper().startswith("SELECT")
+                                 and "task_events" in s.lower()]
+                scoped_reads = [s for s in history_reads if "JOIN tasks" in s]
+                audit_reads = [s for s in history_reads if "WHERE task=" in s]
+                self.assertEqual(len(scoped_reads), 2, history_reads)
+                self.assertEqual(len(audit_reads), 1, history_reads)
+                self.assertIn(keys[0], audit_reads[0])
+                self.assertEqual(len(history_reads), 3, history_reads)
+
+            assert_bounded_history()
+            # Growing the queue must not add per-candidate history reads.
+            for i in range(100):
+                store.register_task(owner, worker_id="owner", task_id=f"extra-{i}",
+                    operation_key=f"extra-op-{i}", head=head, authorized=True)
+            assert_bounded_history()

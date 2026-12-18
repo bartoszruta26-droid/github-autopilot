@@ -1125,3 +1125,552 @@ class DependencyEvidenceTests(unittest.TestCase):
         self.assertNotIn(key,str(state))
         other = self.register(branch="other")
         self.assertIsNone(self.store.dashboard(other,worker_id="worker-a",authorized=True)["admission"])
+
+class CheckpointGateTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+    replan = ConflictPlanningTests.replan
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.key = self.task_record()["taskKey"]
+        self.auth = dict(worker_id="worker-a", authorized=True)
+
+    def change(self, statement):
+        import sqlite3
+        from contextlib import closing
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(statement)
+
+    def audit(self):
+        return self.store.audit_event_history(self.register(), self.key, **self.auth)
+
+    def test_invalid_head_in_retained_history(self):
+        self.change("UPDATE task_events SET head='short'")
+        self.assertIn("INVALID_EVENT_IDENTITY", self.audit()["reasons"])
+
+    def test_negative_baseline_revision(self):
+        self.change("UPDATE task_events SET kind='BASELINE', revision=-1")
+        self.assertIn("INVALID_EVENT_IDENTITY", self.audit()["reasons"])
+
+    def test_nonnumeric_attempts_do_not_crash_audit(self):
+        self.claim(self.key)
+        self.change("UPDATE task_events SET attempts='bad' WHERE revision=1")
+        self.assertIn("INVALID_ATTEMPT_HISTORY", self.audit()["reasons"])
+
+    def test_exhausted_ready_baseline(self):
+        self.change("UPDATE task_events SET kind='BASELINE', attempts=3, revision=6")
+        self.assertIn("INVALID_ATTEMPT_HISTORY", self.audit()["reasons"])
+
+    def test_missing_origin_after_restart_redirects_plan(self):
+        self.change("DELETE FROM task_events")
+        self.store = LocalCoordinator(self.path)
+        plan = self.store.plan_next(self.register(), observed_head="a"*40, **self.auth)
+        self.assertEqual(plan["action"], "RECONCILE")
+        self.assertEqual(plan["excluded"][self.key], "INCONSISTENT_CHECKPOINT")
+
+    def test_lost_claim_event_rolls_back_charge_and_lease(self):
+        window = self.store.open_admission(self.register(), run_id="run-a",
+            duration_seconds=60, start_limit=1, **self.auth)
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.claim(self.key, window_key=window, estimated_seconds=10)
+        self.assertEqual(self.store.admission(self.register(), **self.auth)["remainingStarts"], 1)
+        self.store = LocalCoordinator(self.path)
+        result = self.claim(self.key, window_key=window, estimated_seconds=10)
+        self.assertEqual(result["lease"]["generation"], 1)
+
+    def test_lost_replan_event_rolls_back_receipt(self):
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.replan(self.key)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.replan(self.key)["revision"], 1)
+
+    def test_lost_recovery_event_preserves_retry_history(self):
+        self.claim(self.key)
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.absence(self.key)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.absence(self.key)["attempts"], 1)
+
+    def test_lost_done_event_preserves_verification(self):
+        self.claim(self.key)
+        self.submit(self.key)
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.verify(self.key)
+        self.store = LocalCoordinator(self.path)
+        self.assertEqual(self.verify(self.key)["state"], "DONE")
+
+    def test_interrupted_dependency_does_not_unlock_next_claim(self):
+        self.claim(self.key)
+        self.submit(self.key)
+        self.verify(self.key)
+        self.change("DELETE FROM task_events WHERE revision=1")
+        child = self.task_record(task_id="next", operation_key="next",
+                                 head="b"*40, dependencies=[self.key])
+        with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
+            self.claim(child["taskKey"], observed_head="b"*40)
+
+
+class LiveLeaseBudgetTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    submit = ClaimLifecycleTests.submit
+    heartbeat = LeaseTests.heartbeat
+    inspect = LeaseTests.inspect
+    change = CheckpointGateTests.change
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        AdmissionWindowTests.fake_clock(self)
+        window = AdmissionWindowTests.open(self)
+        self.key = self.task_record()["taskKey"]
+        self.claim(self.key, lease_seconds=10, window_key=window, estimated_seconds=5)
+
+    def test_missing_clock_while_open(self):
+        self.change("DELETE FROM coordinator_clock")
+        with self.assertRaisesRegex(CoordinatorConflict, "watermark missing"):
+            self.inspect(self.key)
+
+    def test_bad_persisted_generation_is_a_conflict(self):
+        self.change("UPDATE task_leases SET generation=0")
+        with self.assertRaisesRegex(CoordinatorConflict, "lease generation"):
+            self.inspect(self.key)
+
+    def test_renewal_cannot_rewind_heartbeat(self):
+        self.change("UPDATE task_leases SET heartbeat_ns=heartbeat_ns+1")
+        with self.assertRaisesRegex(CoordinatorConflict, "future"):
+            self.heartbeat(self.key)
+
+    def test_orphan_charge_does_not_make_lease_unmanaged(self):
+        self.change("DELETE FROM admission_windows")
+        with self.assertRaisesRegex(CoordinatorConflict, "admission window"):
+            self.heartbeat(self.key)
+
+    def test_missing_charge_cannot_lift_cap(self):
+        self.change("DELETE FROM admission_charges")
+        with self.assertRaisesRegex(CoordinatorConflict, "lease charge"):
+            self.heartbeat(self.key, lease_seconds=3600)
+
+    def test_late_charge_cannot_authorize_submission(self):
+        self.now += 1
+        self.change("UPDATE admission_charges SET charged_ns=charged_ns+1")
+        with self.assertRaisesRegex(CoordinatorConflict, "before admission"):
+            self.submit(self.key)
+
+    def test_fence_rejects_extended_expiry(self):
+        self.change("UPDATE task_leases SET expires_ns=issued_ns+56000000000")
+        with self.assertRaisesRegex(CoordinatorConflict, "admission deadline"):
+            self.store.check_fence(self.register(), self.key, worker_id="worker-a",
+                expected_revision=1, generation=1, observed_head="a"*40, authorized=True)
+
+    def test_unrecorded_renewal_rolls_back_expiry(self):
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.heartbeat(self.key, lease_seconds=45)
+        self.assertEqual(self.inspect(self.key)["lease"]["expiresNs"], self.now+10**10)
+
+    def test_lost_submission_event_allows_retry_after_restart(self):
+        self.change("DROP TRIGGER task_event_update")
+        with self.assertRaisesRegex(CoordinatorConflict, "checkpoint"):
+            self.submit(self.key)
+        self.store = LocalCoordinator(self.path, clock_ns=lambda: self.now)
+        self.assertEqual(self.submit(self.key)["state"], "VERIFY")
+
+    def test_budget_damage_blocks_live_inspection_but_not_expiry(self):
+        self.change("UPDATE admission_windows SET starts=0")
+        with self.assertRaisesRegex(CoordinatorConflict, "ledger mismatch"):
+            self.inspect(self.key)
+        self.now += 10**10
+        self.assertEqual(self.inspect(self.key)["state"], "QUARANTINED")
+
+
+class ScopedThroughputTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+    verifier = ClaimLifecycleTests.verifier
+    absence = ClaimLifecycleTests.absence
+    submit = ClaimLifecycleTests.submit
+    verify = ClaimLifecycleTests.verify
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.key = self.task_record()["taskKey"]
+        self.session = self.register()
+        self.auth = dict(worker_id="worker-a", authorized=True)
+
+    def plan(self, **kw):
+        return self.store.plan_next(self.session, observed_head="a"*40, **self.auth, **kw)
+
+    def test_snapshot_does_not_observe_uncommitted_state(self):
+        with self.store._transaction() as db:
+            db.execute("UPDATE tasks SET revision=1 WHERE key=?", (self.key,))
+            self.assertEqual(self.store.task(self.session, self.key, **self.auth)["revision"], 0)
+            self.assertEqual(len(self.store.events(self.session, **self.auth)["events"]), 1)
+
+    def test_diagnostics_allow_concurrent_reserved_writer(self):
+        with self.store._transaction():
+            self.assertTrue(self.store.audit_event_history(self.session, self.key, **self.auth)["consistent"])
+            self.assertEqual(self.store.wait_graph(self.session, **self.auth)["edges"], {self.key: []})
+            self.assertEqual(self.store.replan_history(self.session, self.key, **self.auth), [])
+            self.assertEqual(self.store.session(self.session, **self.auth)["branch"], "dev")
+
+    def test_snapshot_is_read_only(self):
+        import sqlite3
+        with self.store._transaction(read_only=True) as db:
+            with self.assertRaises(sqlite3.OperationalError):
+                db.execute("DELETE FROM task_events")
+
+    def test_migration_restores_scope_indexes_without_replacing_history(self):
+        indexes = {"task_scope", "session_scope", "charge_window", "event_task_seq"}
+        with self.store._transaction() as db:
+            for index in indexes:
+                db.execute("DROP INDEX " + index)
+        reopened = LocalCoordinator(self.path)
+        with reopened._transaction(read_only=True) as db:
+            self.assertTrue(indexes <= {r[0] for r in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='index'")})
+        self.assertTrue(reopened.audit_event_history(self.session, self.key, **self.auth)["historyComplete"])
+
+    def test_busy_branch_does_not_load_fifo(self):
+        from unittest.mock import patch
+        from contextlib import contextmanager
+        self.claim(self.key)
+        statements = []
+        transaction = self.store._transaction
+
+        @contextmanager
+        def observed(**kwargs):
+            with transaction(**kwargs) as db:
+                db.set_trace_callback(statements.append)
+                yield db
+
+        with patch.object(self.store, "_transaction", observed):
+            self.assertEqual(self.plan()["action"], "INSPECT_CLAIM")
+        self.assertFalse(any("ORDER BY rowid" in sql for sql in statements))
+
+    def test_busy_branch_rejects_foreign_policy(self):
+        self.claim(self.key)
+        for option in ("priorities", "estimates"):
+            with self.subTest(option=option), self.assertRaises(ValueError):
+                self.plan(**{option: {"b"*64: 1}})
+
+    def test_busy_branch_accepts_known_estimates(self):
+        self.claim(self.key)
+        self.assertEqual(self.plan(estimates={self.key: 10})["action"], "INSPECT_CLAIM")
+
+    def test_index_preserves_registration_order(self):
+        for i in range(12):
+            self.task_record(task_id=f"extra-{i}", operation_key=f"extra-{i}")
+        self.assertEqual(self.plan()["task"]["taskKey"], self.key)
+
+    def test_graph_ignores_unreferenced_results(self):
+        from unittest.mock import patch
+        self.claim(self.key)
+        self.submit(self.key)
+        self.verify(self.key)
+        self.task_record(task_id="next", operation_key="next")
+        with patch.object(self.store, "_verified_keys", wraps=self.store._verified_keys) as check:
+            self.store.wait_graph(self.session, **self.auth)
+            check.assert_not_called()
+
+    def test_scoped_attempt_totals_after_retry(self):
+        self.claim(self.key)
+        self.absence(self.key)
+        self.claim(self.key, expected_revision=2)
+        self.task_record(task_id="next", operation_key="next")
+        data = self.store.dashboard(self.session, **self.auth)
+        self.assertEqual((data["reservedAttempts"], data["states"]["READY"]), (2, 1))
+
+
+class BatchReceiptTests(unittest.TestCase):
+    change = CheckpointGateTests.change
+
+    @staticmethod
+    def populate(store, n):
+        auth = dict(worker_id="worker-a", authorized=True)
+        check = dict(worker_id="worker-b", authorized=True)
+        scope = dict(repository="owner/repo", branch="dev")
+        session = store.register_session(session_id="first", **scope, **auth)
+        verifier = store.register_session(session_id="second", **scope, **check)
+        keys = []
+        for i in range(1, n+1):
+            head = f"{i:040x}"
+            result = f"{i+1:040x}"
+            key = store.register_task(session, task_id=f"task-{i}", operation_key=f"op-{i}",
+                                      head=head, **auth)["taskKey"]
+            store.claim(session, key, observed_head=head, expected_revision=0, **auth)
+            store.submit_result(session, key, generation=i, expected_revision=1, result_head=result, **auth)
+            store.verify_result(verifier, key, expected_revision=2, observed_commit=result,
+                observed_head=result, content_match=True, diff_in_scope=True, ci_head=result,
+                ci_status="success", executor_stopped=True, evidence_id=f"proof-{i}",
+                authenticated=True, **check)
+            keys.append(key)
+        return session, keys, auth
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.session, self.keys, self.auth = self.populate(self.store, 2)
+
+    def plan(self):
+        return self.store.plan_next(self.session, observed_head="a"*40, **self.auth)
+
+    def child(self):
+        return self.store.register_task(self.session, task_id="child", operation_key="child",
+            dependencies=self.keys, head="a"*40, **self.auth)["taskKey"]
+
+    def test_batch_boundary_and_query_count(self):
+        from unittest.mock import patch
+        from contextlib import contextmanager
+        self.path = self.path.with_name("many.sqlite")
+        self.store = LocalCoordinator(self.path)
+        self.session, self.keys, self.auth = self.populate(self.store, 130)
+        statements = []
+        transaction = self.store._transaction
+
+        @contextmanager
+        def observed(**kwargs):
+            with transaction(**kwargs) as db:
+                db.set_trace_callback(statements.append)
+                yield db
+
+        with patch.object(self.store, "_transaction", observed):
+            self.assertEqual(self.plan()["action"], "COMPLETE")
+        self.assertEqual(sum("JOIN task_results" in sql for sql in statements), 2)
+        self.assertEqual(sum("FROM task_events WHERE" in sql for sql in statements), 2)
+        self.change("DELETE FROM task_events WHERE task=(SELECT key FROM tasks ORDER BY rowid DESC LIMIT 1)")
+        self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_dashboard_omits_only_missing_receipt(self):
+        self.change("DELETE FROM task_results WHERE task=(SELECT key FROM tasks ORDER BY rowid LIMIT 1)")
+        self.assertEqual(self.store.dashboard(self.session, **self.auth)["verifiedResults"], 1)
+
+    def test_graph_omits_only_verified_edges(self):
+        child = self.child()
+        self.change("UPDATE task_results SET evidence='short' WHERE result_head=printf('%040x',2)")
+        graph = self.store.wait_graph(self.session, **self.auth)
+        self.assertEqual(graph["edges"][child], [self.keys[0]])
+
+    def test_claim_rechecks_after_plan(self):
+        child = self.child()
+        self.assertEqual(self.plan()["action"], "CLAIM_CANDIDATE")
+        self.change("UPDATE task_results SET verifier=(SELECT owner FROM tasks LIMIT 1)")
+        with self.assertRaisesRegex(CoordinatorConflict, "Dependency"):
+            self.store.claim(self.session, child, expected_revision=0, observed_head="a"*40, **self.auth)
+
+    def test_valid_dependency_fan_in(self):
+        child = self.child()
+        self.assertEqual(self.store.claim(self.session, child, expected_revision=0,
+            observed_head="a"*40, **self.auth)["state"], "CLAIMED")
+
+    def test_corrupt_worker_hash_blocks_completion(self):
+        self.change("UPDATE sessions SET worker='bad' WHERE key=(SELECT verifier FROM task_results LIMIT 1)")
+        self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_wrong_reviewer_branch_blocks_dependency(self):
+        child = self.child()
+        self.change("UPDATE sessions SET branch='other' WHERE key=(SELECT verifier FROM task_results LIMIT 1)")
+        self.assertEqual(self.plan()["excluded"][child], "DEPENDENCY_UNVERIFIED")
+
+    def test_invalid_result_head_cannot_complete(self):
+        self.change("UPDATE task_results SET result_head=upper(printf('%040x', 255))")
+        self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_unchanged_result_not_counted(self):
+        self.change("UPDATE task_results SET result_head=(SELECT head FROM tasks WHERE key=task_results.task)")
+        self.assertEqual(self.store.dashboard(self.session, **self.auth)["verifiedResults"], 0)
+
+    def test_hex_validation_requires_full_ascii_identity(self):
+        from autopilot.local_coordinator import _key, _sha
+        for validator, size in ((_key, 64), (_sha, 40)):
+            for suffix in ("\n", "Ａ", "F", " ", "０"):
+                with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                    validator("a"*(size-1)+suffix)
+
+
+class StoredDependencyTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+    claim = TaskRegistryTests.claim
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.session = self.register()
+        self.key = self.task_record()["taskKey"]
+        self.auth = dict(worker_id="worker-a", authorized=True)
+
+    def damage(self, raw):
+        with self.store._transaction() as db:
+            db.execute("UPDATE tasks SET dependencies=? WHERE key=?", (raw, self.key))
+
+    def plan(self, **kw):
+        return self.store.plan_next(self.session, observed_head="a"*40, **self.auth, **kw)
+
+    def test_falsey_json_never_unlocks_claim(self):
+        for raw in ("{}", "null", "false", "0", '""'):
+            self.damage(raw)
+            with self.subTest(raw=raw), self.assertRaises(CoordinatorConflict):
+                self.claim(self.key)
+
+    def test_malformed_row_does_not_starve_valid_work(self):
+        other = self.task_record(task_id="next", operation_key="next")
+        self.damage("[")
+        plan = self.plan(priorities={self.key: 100})
+        self.assertEqual(plan["task"]["taskKey"], other["taskKey"])
+        self.assertEqual(plan["excluded"][self.key], "INVALID_DEPENDENCIES")
+
+    def test_nested_or_invalid_keys_do_not_break_planner(self):
+        for raw in ("[[]]", "[{}]", "[true]", '["bad"]', "["*2000 + "]"*2000):
+            self.damage(raw)
+            with self.subTest(raw=raw[:12]):
+                self.assertEqual(self.plan()["action"], "NO_ADMISSIBLE_TASK")
+
+    def test_blob_not_accepted_as_empty_list(self):
+        self.damage(b"[]")
+        with self.assertRaises(CoordinatorConflict):
+            self.store.task(self.session, self.key, **self.auth)
+
+    def test_duplicate_links_do_not_collapse_in_graph(self):
+        import json
+        other = self.task_record(task_id="next", operation_key="next")
+        self.damage(json.dumps([other["taskKey"]]*2))
+        with self.assertRaises(CoordinatorConflict):
+            self.store.wait_graph(self.session, **self.auth)
+
+    def test_self_loop_remains_diagnosable(self):
+        import json
+        self.damage(json.dumps([self.key]))
+        self.assertEqual(self.plan()["excluded"][self.key], "INVALID_DEPENDENCIES")
+        graph = self.store.wait_graph(self.session, **self.auth)
+        self.assertEqual(graph["cycles"], [[self.key]])
+
+    def test_missing_dependency_is_not_a_pending_predecessor(self):
+        import json
+        self.damage(json.dumps(["b"*64]))
+        self.assertEqual(self.plan()["excluded"][self.key], "INVALID_DEPENDENCIES")
+        with self.assertRaises(CoordinatorConflict):
+            self.claim(self.key)
+
+    def test_damaged_edges_do_not_roll_back_quarantine(self):
+        self.claim(self.key)
+        self.damage("null")
+        result = self.store.quarantine(self.session, self.key, expected_revision=1, **self.auth)
+        self.assertIsNone(result["dependencies"])
+        self.assertEqual(self.plan()["action"], "RECONCILE")
+
+    def test_registration_batches_scope_checks(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        keys = [self.task_record(task_id=f"t-{n}", operation_key=f"op-{n}")["taskKey"]
+                for n in range(129)]
+        statements = []
+        transaction = self.store._transaction
+
+        @contextmanager
+        def observed(**kwargs):
+            with transaction(**kwargs) as db:
+                db.set_trace_callback(statements.append)
+                yield db
+
+        with patch.object(self.store, "_transaction", observed):
+            task = self.task_record(task_id="last", operation_key="last", dependencies=keys)
+        self.assertEqual(task["dependencies"], sorted(keys))
+        self.assertEqual(sum("AND key IN (" in query for query in statements), 2)
+        with self.assertRaises(KeyError):
+            self.task_record(task_id="missing", operation_key="missing", dependencies=keys+["f"*64])
+
+    def test_busy_policy_uses_union_of_scope_keys(self):
+        self.claim(self.key)
+        self.assertEqual(self.plan(priorities={self.key: 10}, estimates={self.key: 1})["action"],
+                         "INSPECT_CLAIM")
+        with self.assertRaises(ValueError):
+            self.plan(priorities={self.key: 10}, estimates={"f"*64: 1})
+
+
+class EventBatchTests(unittest.TestCase):
+    register = SessionRegistryTests.register
+    task_record = TaskRegistryTests.task_record
+
+    def setUp(self):
+        SessionRegistryTests.setUp(self)
+        self.session = self.register()
+        self.auth = dict(worker_id="worker-a", authorized=True)
+        for i in range(4):
+            self.task_record(task_id=f"task-{i}", operation_key=f"op-{i}")
+
+    def batch(self, **kw):
+        return self.store.event_batch(self.session, **{**self.auth, "limit": 1, **kw})
+
+    def test_resume_after_restart_excludes_new_appends(self):
+        import json
+        first = self.batch()
+        cursor = json.loads(json.dumps(first["nextCursor"]))
+        self.task_record()
+        self.store = LocalCoordinator(self.path)
+        rest = self.batch(cursor=cursor, limit=4)
+        self.assertEqual(len(rest["events"]), 3)
+        self.assertIsNone(rest["nextCursor"])
+        self.assertEqual(len(self.batch(after=rest["nextAfter"])["events"]), 1)
+
+    def test_foreign_sequence_gaps_are_valid(self):
+        other = self.register(branch="other")
+        self.store.register_task(other, task_id="other", operation_key="other", head="b"*40, **self.auth)
+        self.task_record()
+        first = self.batch(limit=4)
+        self.assertEqual(self.batch(cursor=first["nextCursor"])["nextAfter"], first["nextAfter"]+2)
+
+    def test_empty_batch_preserves_cursor(self):
+        self.assertEqual(self.batch(after=99), dict(events=[], hasMore=False, nextAfter=99, nextCursor=None))
+
+    def test_wrong_scope_rejected(self):
+        cursor = self.batch()["nextCursor"]
+        self.session = self.register(branch="other")
+        with self.assertRaises(CoordinatorConflict):
+            self.batch(cursor=cursor)
+
+    def test_reauthorize_each_page(self):
+        cursor = self.batch()["nextCursor"]
+        with self.assertRaises(PermissionError):
+            self.batch(cursor=cursor, authorized=False)
+
+    def test_sequence_overflow_is_validation_error(self):
+        for method in (self.store.events, self.store.event_batch):
+            with self.assertRaises(ValueError):
+                method(self.session, after=2**63, **self.auth)
+
+    def test_invalid_cursor_types_and_ranges(self):
+        cursor = self.batch()["nextCursor"]
+        for changes in ({"after": True}, {"through": 0}, {"remaining": 99},
+                        {"remaining": False}, {"extra": 0}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.batch(cursor={**cursor, **changes})
+
+    def test_ambiguous_start_rejected(self):
+        cursor = self.batch()["nextCursor"]
+        with self.assertRaises(ValueError):
+            self.batch(cursor=cursor, after=1)
+
+    def test_missing_anchor(self):
+        cursor = self.batch()["nextCursor"]
+        with self.store._transaction() as db:
+            db.execute("DELETE FROM task_events WHERE seq=?", (cursor["after"],))
+        with self.assertRaisesRegex(CoordinatorConflict, "boundary"):
+            self.batch(cursor=cursor)
+
+    def test_loss_inside_window_detected_at_completion(self):
+        cursor = self.batch()["nextCursor"]
+        with self.store._transaction() as db:
+            db.execute("DELETE FROM task_events WHERE seq=?", (cursor["after"]+1,))
+        with self.assertRaisesRegex(CoordinatorConflict, "count"):
+            self.batch(cursor=cursor, limit=10)
