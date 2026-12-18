@@ -2,6 +2,11 @@
 name: application-bridge
 description: Route scoped application commands through an observed authorized transport with typed capabilities and independently verified receipts.
 ---
+
+## CHAT-WORK-EXECUTION-V2
+
+Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
+
 # Application bridge — AP-089
 
 The github-batch-operator remains the canonical queue, scope and evidence owner. This profile does not install an application, authorize a device, or create a running gateway.

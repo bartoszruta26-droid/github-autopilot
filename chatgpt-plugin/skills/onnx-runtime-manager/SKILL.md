@@ -2,6 +2,11 @@
 name: onnx-runtime-manager
 description: Select and validate authorized ONNX models and actual execution providers with reproducible compatibility and performance evidence.
 ---
+
+## CHAT-WORK-EXECUTION-V2
+
+Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
+
 # ONNX runtime management — AP-093
 
 The github-batch-operator owns the task, scope and evidence. This profile does not install a runtime or grant access to device hardware.

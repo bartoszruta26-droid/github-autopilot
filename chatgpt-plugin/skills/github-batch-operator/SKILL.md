@@ -1,10 +1,44 @@
 ---
 name: github-batch-operator
-description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
+description: Autopilot GitHub w Chat i Work. Sprawdź instrukcje, kontynuuj rozwój repozytorium, powtórz N razy, AUTO ×N i AUTO ×3.
 ---
-# AutoPilot 0.43.3-6.19
+
+## CHAT-WORK-EXECUTION-V2
+
+Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
+
+## CHAT-READ-V1 · Autopilot 0.43.11
+
+W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dostępnego w bieżącym środowisku. Nie wymagaj Work, terminala, Pythona ani dostępu do plików lokalnych. Wykryj CHAT, WORK lub UNKNOWN na podstawie informacji hosta. Nazwa wtyczki i deklaracja użytkownika nie potwierdzają hosta.
+
+„Sprawdź instrukcje”, „test odczytu” i „sprawdź Autopilot” to diagnostyka tylko do odczytu. Nie uruchamiaj kolejki, harmonogramu ani operacji GitHub. Sprawdź najpierw własny koniec pliku, potem odczytaj github-batch-operator z katalogu tej instalacji, jeśli jeszcze go nie wczytano. Wczytaj jego zasoby w kolejności START-ORDER poniżej. Zakończ po raporcie. Podaj host, wersję, liczbę pełnych odczytów, nazwy plików i ich faktyczne końcowe znaczniki AP-END albo pierwszy błąd. Brak pliku, strony lub znacznika oznacza PARTIAL. Rozbieżne wersje oznacz VERSION_MISMATCH. Nie odgaduj znaczników. Odczyt ZIP, repozytorium lub panelu wydawcy nie jest odczytem natywnym. Nie potwierdzaj działania innego hosta.
+
+Dla każdej operacji odczytaj wszystkie dostępne strony wymaganego pliku do końca. Przy błędzie przejściowym odśwież katalog i ponów tylko ten odczyt jeden raz. Po trwałej porażce podaj SKILL_READ_FAILED oraz etap. Nie wykonuj operacji zależnych od brakujących instrukcji. Pamiętaj pełne odczyty tylko w tej sesji dla tej samej instalacji, wersji i zasobu. Nie uruchamiaj ponownie wcześniejszego etapu przez odsyłacz zwrotny.
+
+START-ORDER: github-batch-operator → references/host-execution-contract.md → references/default-profile.md → references/bootstrap.md → references/initialization.md. Każdy tylko raz. Przy AUTO ×3 dodatkowo references/auto-x3.md. Przed weryfikacją zmian użyj references/verification.md. Pozostałe moduły dobieraj na żądanie. Przy samym teście zakończ po pięciu podstawowych odczytach, nie wykonując procedur operacyjnych z tych dokumentów.
+
+# AutoPilot 0.43.11
+
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
+
+## POWTÓRZ N RAZY · AUTO ×N · REPEAT N
+
+Gdy użytkownik podaje liczbę i jedną komendę, np. „Powtórz 15 razy: uruchom testy modułu”, wykonuj tę samą komendę kolejno N razy łącznie w bieżącym Chat albo Work. Nie oczekuj „kontynuuj” między iteracjami. Jawna liczba ma pierwszeństwo przed domyślną pętlą czasową, cyklem pięciu i AUTO ×3. Samo AUTO ×3 bez żądania powtórzenia konkretnej komendy nadal oznacza naprawę, rozwój i optymalizację. Nie mnoż liczby przez trzy.
+
+1. Ustal komendę, liczbę, repozytorium i zakres. Przy „powtórz poprzednią” użyj ostatniej jednoznacznej komendy użytkownika. Przy braku komendy lub liczby doprecyzuj raz przed startem. Nie uruchamiaj rekurencyjnie polecenia powtarzania.
+2. Zachowaj identyfikator serii, komendę bez sekretów, pierwotny termin, licznik i wyniki. Przed iteracją sprawdź stop, budżet, uprawnienia i efekty poprzedniej operacji. Dla „kontynuuj rozwój” każda iteracja pobiera kolejne gotowe zadanie z aktualnej kolejki. Dla testów wykonaj faktycznie każde powtórzenie bez zastępowania go wynikiem z pamięci podręcznej.
+3. Po potwierdzeniu wyniku zapisz numer i dowód, następnie od razu wykonaj kolejną iterację. Raportuj zwięźle postęp i na końcu wynik K/N. Nie uznawaj samego planu ani ponowienia błędu za kolejną ukończoną iterację.
+4. Zatrzymaj serię przy pierwszym nieusuniętym błędzie, niepewnym skutku, wymaganej zgodzie, wyczerpaniu kolejki lub budżetu. Nie powtarzaj nieodwracalnego działania bez jednoznacznej autoryzacji każdego skutku. Nie obchodź zatwierdzeń hosta. Przy wznowieniu uzgodnij stan, pomiń potwierdzone wykonania i zachowaj pierwotny limit. Nie obiecuj pracy po zamknięciu sesji.
+
+## Pauza i wznowienie AUTO ×N
+
+Domyślnie wykonuj serię bez przerw na potwierdzenie. „Pauza po K” oznacza K ukończonych iteracji łącznie. Przy „pauza” nie rozpoczynaj następnej operacji. Po uzgodnieniu skutku trwającej operacji zapisz PAUSED, identyfikator serii, K/N, pierwotny termin, ostatni potwierdzony wynik i następne zadanie. Potwierdź, czy stan zapisano trwale, czy jest dostępny tylko w rozmowie. „Status” zwraca postęp bez wykonywania pracy. „Wznów” kontynuuje tę samą serię od K+1 po weryfikacji celu, uprawnień, czasu i aktualnego stanu repozytorium. Nie powtarzaj potwierdzonych zapisów. Jeśli minął termin, zgłoś TIME_END. Jeśli nie można ustalić skutku operacji, zatrzymaj serię do uzgodnienia wyniku. Nie zakładaj, że wiadomość dotrze podczas trwającego wywołania narzędzia.
+
+## AUTO ×3 (AUTO_X3, AUTO x3, trzy przebiegi)
+
+Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil COUNT=3 łącznie, z pierwszeństwem przed domyślną liczebnością, cyklem pięciu, szczegółowością i pełnym ponownym rozpoznaniem. Zachowaj CHAT-WORK-EXECUTION-V2, uprawnienia, dowody i bramki akceptacji. Po wykonaniu profilu nie uruchamiaj dodatkowej pętli.
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
@@ -18,7 +52,6 @@ description: Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitH
 
 **FAST-BOOT-V1 / LAZY-LOADING-V1:** nie blokuj pierwszego konkretnego zadania pełnym katalogiem. Sprawdź GitHub i autoryzowany zakres, odczytaj HEAD oraz niezbędne źródła, wykonuj kolejkę. Pozostałe integracje odczytuj według potrzeby; nieudostępnione pozostają UNKNOWN. Zachowaj pełny audyt na jawne polecenie i wszystkie bramki kanonicznego kontraktu.
 
-**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
@@ -63,9 +96,9 @@ Każde jawne wywołanie AutoPilot rozpoczyna bramkę references/initialization.m
 ## Ponowne rozpoznanie integracji
 Jeżeli niezbędna integracja ma status UNKNOWN, INSTALLED lub UNAVAILABLE, wypisz ponownie jej nazwę z @ i wykonaj jeden świeży odczyt dostępnych narzędzi/umiejętności w danym zakresie. Nie uznawaj wzmianki za aktywację. Jeżeli nadal brak dostępu, odnotuj dowód i kontynuuj niezależne zadania. NOT_INSTALLED oraz NOT_CONNECTED wymagają działania użytkownika. Nie wysyłaj nowego polecenia w imieniu użytkownika i nie twórz dodatkowej sesji. Stosuj references/integration-retry.md także po zmianie potrzeb lub uprawnień, bez nieskończonych ponowień.
 
-## Chat i Work — hands-free w uzgodnionym zakresie
-Stosuj references/host-routing.md i references/work-handoff.md. W obu hostach preferuj wystarczające bezpośrednie integracje; w Work ograniczaj zbędne delegowanie. Nie ponawiaj zgody na zwykłe czynności już autoryzowane, ale respektuj wymagane potwierdzenia platformy. W istniejącym Work wykonaj tylko konieczną operację, utrwal pakiet przekazania, zweryfikuj wynik i wróć do kolejki AutoPilot. Nie uruchamiaj nowych sesji ani nie deklaruj oszczędności limitów bez pomiaru. HANDOFF_READY nie oznacza uruchomienia Work.
+## Routing w Chat i Work
 
+Stosuj references/host-routing.md. `references/work-handoff.md` zachowano wyłącznie jako nieaktywną dokumentację historyczną; nie uruchamiaj jej procedur. Używaj wyłącznie bezpośrednich autoryzowanych narzędzi bieżącej sesji Chat lub Work. Nie przekazuj pracy do innej sesji; brak możliwości oznacza BLOCKED dla zależnego zadania. Zachowaj dowody, checkpoint i uzgodnij nieznane skutki.
 ## Dynamiczne odkrywanie wszystkich wtyczek
 LEAN-HOST-DISCOVERY-V1: stosuj references/dynamic-discovery.md według potrzeb. Na zwykłym starcie użyj dostępnych metadanych wymaganych akcji; pełny katalog tylko przy jawnym audycie lub gdy celowane rozpoznanie nie wystarcza do niezbędnej operacji. Dla każdej jednostki kolejki dobieraj konkretne akcje i umiejętności według aktualnych potrzeb i autoryzacji per czynność. Nowa wtyczka nie wymaga zmiany listy nazw. Rozróżniaj instrukcję, wpis katalogowy i rzeczywiście dostępne narzędzie; odczytaj wybrane instrukcje, wykonaj adekwatne działania i zweryfikuj wyniki. Odśwież obserwacje przy zmianie zadania, zakresu lub dostępności. Nie wywołuj wszystkich usług tylko dla raportu; nie instaluj ani nie łącz ich automatycznie. Nie ujawniaj prywatnych danych w repozytorium.
  
@@ -148,14 +181,14 @@ Brak transakcyjnej blokady między sesjami nie daje gwarancji exactly-once; najp
 ## Profil Hi-Res
 Przy eksporcie narracji stosuj references/audio-export.md. Domyślny format wyjściowy to wyłącznie MP3 (320 kb/s CBR, 44,1 kHz, bez głębi PCM), SoXR VHQ precision=28. WAV/FLAC/AAC tylko na jawne żądanie; profil 24 bit / 96 kHz pozostaje dla żądanych formatów bezstratnych. Weryfikuj rzeczywisty format, głębię i częstotliwość, jawnie raportuj ograniczenia kodeka i źródłowe parametry. Nie nazywaj lokalnego TTS lektorem ChatGPT.
 
-## Browser TTS, Work i Piper
-Stosuj references/browser-audio.md oraz references/audio-export.md. Rozpoznaj Browser przy zadaniu narracji; odczyt kart nie jest sterowaniem, a brak originating browser context nie jest zalogowaną sesją. W dostępnym Work przekaż wyłącznie konieczne kliknięcie Read Aloud i pobranie z rzeczywiście dostępnego eksportu, zapisz WORK_PENDING przed działaniem. Po zgodnym receipt AutoPilot weryfikuje plik, konwertuje i kontynuuje kolejkę bez ponownego kliknięcia. Brak sterowania lub eksportu oznacza HANDOFF_READY/BLOCKED, nie fikcyjne uruchomienie. Piper z lokalnym modelem jest alternatywą, eSpeak wyłącznie jawnie. Domyślnie tylko MP3 320 kb/s CBR, 44,1 kHz, SoXR VHQ przed kodowaniem; zachowaj oryginał. Inne formaty wyłącznie na jawne żądanie.
+## Browser TTS i audio w Chat
 
+Stosuj references/browser-audio.md i references/audio-export.md tylko w zakresie rzeczywiście dostępnych bezpośrednich funkcji Chat. Nie uruchamiaj Work, sterowania przeglądarką ani lokalnego wykonawcy. Brak autoryzowanego eksportu oznacza BLOCKED; zachowaj dotychczasowe wymagania formatu audio.
 Przy Browser TTS rozpoznaj również BrowserAct (@BrowserAct). Stosuj select_browser_provider według references/browser-audio.md: wybierz tylko rzeczywiście dostępny, autoryzowany interfejs właściwej sesji z kontrolą, eksportem i dostępem do pobranego pliku. Brak narzędzia nie jest aktywacją. Nie rozszerzaj zakresu danych między dostawcami. Dla istniejącego, rzeczywiście utworzonego zadania BrowserAct Cloud v3 stosuj sekwencję z references/browser-audio.md: utrwal WORK_PENDING i binding konkretnej odpowiedzi/GUID; po autoryzacji hosta i budżetu wykonaj fetch_bound_transfer wyłącznie w pustym katalogu, zapisz minimalny wynik; complete_bound_transfer tworzy zweryfikowany receipt, resume_browser_audio konwertuje. Przy niejednoznacznym wyniku najpierw recover_bound_transfer lub recover_browser_audio, nigdy automatyczny ponowny transfer. Moduły Python wymagają dostępnego lokalnego wykonawcy; sam skill nie wykonuje API ani nie uruchamia BrowserAct. Jeżeli nie ma dowodu gotowego zadania, zatwierdzonego hosta lub korelacji, raportuj blokadę zależnego etapu.
 
-## AI Development Center V2 — Julia i Work
-Przy autoryzowanym zleceniu Julii stosuj references/julia-work-orchestration.md. Julia ustala cele i deleguje do AutoPilot; AutoPilot przekazuje zadania Work tylko przez rzeczywiście udostępniony i autoryzowany adapter. Zachowaj dynamiczne odkrywanie integracji, izolację sesji i gałęzi, trwały zamiar dispatch, ponowną kontrolę HEAD i uprawnień, korelację potwierdzeń oraz niezależną weryfikację. Brak adaptera oznacza HANDOFF_READY, nie fikcyjne uruchomienie. Nie uruchamiaj samoczynnie nowych sesji ani harmonogramów. Lokalne moduły Python są referencyjne; w hoście stosuj faktyczne dostępne narzędzia. Kontynuuj niezależne zadania w autoryzowanym zakresie.
+## AI Development Center — bez delegowania
 
+Przy autoryzowanym poleceniu kontynuuj w bieżącym Chat, bez delegowania do Julii, Work lub innej sesji. Zachowaj izolację zakresu, świeże HEAD, uprawnienia, potwierdzenia, checkpoint i niezależną weryfikację. Brak narzędzia oznacza BLOCKED.
 ## Budżet i priorytety portfela — 0.39.5-3
 Stosuj references/portfolio-budget.md wraz z multi-repo.md i time-budget.md przy jawnym budżecie czasu i rozpoczęć. Odróżniaj zweryfikowane cele od rozpoczęć i ponowień. Wybieraj gotowe zadania mieszczące się w pozostałym czasie, z rezerwą na zapis; zachowaj bazowe priorytety, opcjonalne uzgodnione starzenie i rotację. Rezerwuj przed operacją, utrwal cały stan przez CAS i nie resetuj limitów. Uzgodnij nieznany skutek przed ponowieniem lub kolejną mutacją tej samej gałęzi. Dla kursów Moodle kwalifikuj zadania identyfikatorem kursu, rozdziału i etapu we wspólnej kolejce repozytorium. Zachowuj standard redakcyjny, dowody źródłowe, GIFT, walidację, rzeczywiste commity i checkpoint. Nie deklaruj automatycznego timera, wykonania Work, importu Moodle ani pomiarów bez dowodu.
 
@@ -200,7 +233,7 @@ PAUSE-HEARTBEAT-10-V1: [WAIT_INTENT] przed pauzą, [WAIT] co 10 s rzeczywistej o
 
 
 ## CLOCK-SOURCE-V3 / DURABLE-WATCHDOG-TICK-V2
-CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Odczyt istniejącego Work tylko po jawnej autoryzacji i świeżej bramce budżetu; brak postępu nie dowodzi awarii i nie uprawnia do ponownego launch. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
+CLOCK-SOURCE-V3: użyj rzeczywiście dostępnego bieżącego zegara hosta; przy niedostępnej strefie wyświetl zaobserwowany UTC. TIME_UNKNOWN tylko bez wiarygodnej obserwacji. LOCAL-WATCHDOG-ACTION-V1 i DURABLE-WATCHDOG-TICK-V2: lokalny wykonawca raportuje rzeczywisty czas, aktywność I/O, fazę, budżet i następną akcję; zapisuj diagnozę, pierwotny deadline i embargo. Uruchamianie innej sesji jest nieaktywne w obu trybach; brak postępu nie dowodzi awarii i nie uprawnia do uruchamiania innych sesji. COMMAND-REENTRY-RECEIPT-V3: potwierdź dokładny zbiór nowych DONE; COMPLETE wyłącznie po domknięciu zakresu. Brak timera hosta nie pozwala obiecać niezależnej kontroli ChatGPT.
 Stosuj aktualne references/host-execution-contract.md oraz references/watchdog.md.
 
 
@@ -214,3 +247,5 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
+
+<!-- AP-END 0.43.11 c3f5bff7ddb5 -->
