@@ -111,7 +111,13 @@ def inspect_breaker(*, session_id, provider, scope_id, observed_at,
             # prior rate limit opened it before the three-failure threshold.
             if event == "RATE_LIMIT" or row["failures"] == 3 or state == "OPEN":
                 delay = retry_after_seconds if event == "RATE_LIMIT" else 60
-                row.update(state="OPEN",retryAt=(now+timedelta(seconds=delay)).isoformat())
+                try:
+                    retry_at = now + timedelta(seconds=delay)
+                except OverflowError:
+                    # An unrepresentable retry must not lose the embargo.
+                    row.update(state="EMBARGO_UNKNOWN", retryAt=None)
+                    return output("OBSERVE_RETRY_AFTER", row)
+                row.update(state="OPEN", retryAt=retry_at.isoformat())
                 return output("WAIT_RETRY_AFTER" if event == "RATE_LIMIT" else "ISOLATE_PROVIDER",row)
     if row["state"] == "OPEN":
         return output("SAFE_READ_PROBE",row)

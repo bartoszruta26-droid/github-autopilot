@@ -106,3 +106,25 @@ class CircuitBreakerTests(unittest.TestCase):
                 self.assertEqual(self.call(70,snapshot=row,event="SUCCESS",
                                            event_id="success",probe=True)["snapshot"]["state"],
                                  "CLOSED")
+
+    def test_unrepresentable_retry_instant_keeps_provider_embargoed(self):
+        for event, previous_failures, delay in (
+            ("RATE_LIMIT", 0, 60),
+            ("TIMEOUT", 2, None),
+        ):
+            with self.subTest(event=event):
+                snapshot = None
+                for index in range(previous_failures):
+                    snapshot = self.call(index, snapshot=snapshot, event="TIMEOUT",
+                                         event_id=f"previous-{index}")["snapshot"]
+                result = self.call(
+                    snapshot=snapshot, observed_at="9999-12-31T23:59:50Z",
+                    event=event, event_id="boundary", retry_after_seconds=delay,
+                )
+                self.assertEqual(result["action"], "OBSERVE_RETRY_AFTER")
+                self.assertEqual(result["snapshot"]["state"], "EMBARGO_UNKNOWN")
+                self.assertIsNone(result["snapshot"]["retryAt"])
+                self.assertEqual(result["snapshot"]["seenEventIds"][-1], "boundary")
+                later = self.call(snapshot=result["snapshot"],
+                                  observed_at="9999-12-31T23:59:59Z")
+                self.assertEqual(later["action"], "OBSERVE_RETRY_AFTER")
