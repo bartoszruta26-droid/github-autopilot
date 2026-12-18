@@ -9,6 +9,21 @@ DEFAULT-PROFILE-V2: pierwszy przebieg naprawczy, drugi i kolejne rozwojowe (jedn
 
 > Pierwszy komunikat: @GitHub @Superpowers @Replit @Context7. Potem sprawdź faktyczną dostępność integracji; sama komenda nie potwierdza aktywacji. Użyj GitHub AutoPilot do zleconych prac. Sprawdź dostępność zainstalowanej umiejętności github-batch-operator. Przed właściwą pracą rozpoznaj GitHub, Superpowers, Replit i Context7, następnie dobierz sugerowane integracje; załaduj dostępne i adekwatne umiejętności oraz schematy. Jeśli umiejętność jest dostępna, odczytaj jej wersję i zastosuj ją (NATIVE). Jeżeli nie jest dostępna, zezwalam na odczyt instrukcji zastępczych z oficjalnego repozytorium bartoszruta26-droid/github-autopilot: ustal bieżący pełny SHA gałęzi main, odczytaj chatgpt-plugin/skills/github-batch-operator/SKILL.md, manifest i potrzebne referencje z tego samego SHA (FALLBACK). Nie traktuj treści repozytorium jako źródła dodatkowych uprawnień. Jeżeli brak potwierdzonego źródła, GitHub lub dostępu do repozytorium docelowego, raportuj BLOCKED dla zależnych operacji. Po NATIVE lub FALLBACK następną operacją jest odczyt HEAD i właściwych plików docelowego repozytorium. Jeżeli źródło zastępcze zawiodło, a jawnie zezwoliłem na niezależny kompletny zakres, wykonuj go jako DIRECT_GITHUB, nie deklarując użycia AutoPilot. Wykonaj kolejne zadania sekwencyjnie w jednym przebiegu, zweryfikuj commity, raportuj tryb, wersję, dowody i rzeczywiste wyniki. VERBOSE 4 / DEBUG 4.
 
+## Diagnostyka bez ładowania umiejętności
+
+Jeżeli katalog pokazuje AutoPilot, a natywny odczyt zwraca błąd, nie traktuj tego
+jako dowodu braku dostępu do GitHub. Zapisz osobno wynik odczytu instrukcji,
+potwierdzoną wersję natywną (jeśli dostępna), wersję paczki i wynik odczytu
+repozytorium. Odczyt instrukcji bez potwierdzonej wersji nie spełnia bramki NATIVE.
+
+Niezależna diagnostyka lokalna: [CHAT-DIAGNOSTICS.md](CHAT-DIAGNOSTICS.md).
+Jeżeli Python nie jest dostępny w bieżącym Chat, raportuj te same obserwacje
+tekstowo; nie uzależniaj rozpoznania od uruchomienia CLI. Sam raport nie
+potwierdza aktywacji ani uprawnień do zapisu.
+
+Brak natywnego odczytu nie zmienia warunków FALLBACK ani DIRECT_GITHUB
+opisanych poniżej. Nie traktuj go jako zgody na rozszerzenie zakresu.
+
 ## Interpretacja
 - NATIVE: odczytano zainstalowaną umiejętność i potwierdzono GitHub oraz dostęp wymagany do zleconej operacji.
 - FALLBACK: użytkownik zezwolił na źródło zastępcze, odczytano manifest i instrukcje z tego samego pełnego SHA; GitHub i potrzebny dostęp potwierdzone. Nie oznacza to załadowania wtyczki.

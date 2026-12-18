@@ -1,9 +1,6 @@
 interface:
   display_name: Github Batch Operator
   short_description: GitHub repository operations
-  default_prompt: Use github-batch-operator only in the current ordinary Chat conversation.
-    Read references/chat-only-operation.md before executing. Do not launch or delegate
-    to Work. Use only available authorized tools and report blocked capabilities honestly.
+  default_prompt: Uruchom Autopilot w bieżącym Chat lub Work. Na polecenie sprawdź instrukcje wykonaj tylko test odczytu CHAT-READ-V1.
 policy:
-  products:
-  - CHAT
+  allow_implicit_invocation: true

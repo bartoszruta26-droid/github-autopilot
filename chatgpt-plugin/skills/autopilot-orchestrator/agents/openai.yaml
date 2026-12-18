@@ -1,9 +1,6 @@
 interface:
   display_name: Autopilot Orchestrator
   short_description: Coordinate repository tasks
-  default_prompt: Use autopilot-orchestrator only in the current ordinary Chat conversation.
-    Read references/chat-only-operation.md before executing. Do not launch or delegate
-    to Work. Use only available authorized tools and report blocked capabilities honestly.
+  default_prompt: Uruchom Autopilot w bieżącym Chat lub Work. Na polecenie sprawdź instrukcje wykonaj tylko test odczytu CHAT-READ-V1.
 policy:
-  products:
-  - CHAT
+  allow_implicit_invocation: true

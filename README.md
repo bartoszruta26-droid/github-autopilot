@@ -1,10 +1,26 @@
-# GitHub AutoPilot — wtyczka ChatGPT
+# Autopilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.3-6.27 — kandydat rozwojowy Chat-only).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.11 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+
+## Sprawdzenie instrukcji w Chat
+
+Wybierz Autopilot i wpisz „Sprawdź instrukcje”. Diagnostyka sprawdza główną instrukcję i cztery wymagane dokumenty bez uruchamiania zadań. Wynik 5/5 dotyczy tylko rozpoznanego środowiska. Znaczniki końca pozwalają zauważyć ucięcie tekstu, nie stanowią podpisu ani dowodu autentyczności. Jeśli Chat nie udostępnił żadnej instrukcji wtyczki, sama wtyczka nie może zainicjować odczytu.
+
+## Pauza i wznowienie
+
+„AUTO ×15, pauza po 5” zatrzymuje serię po piątym wyniku. „Status” odczytuje licznik, a „wznów” kontynuuje w pozostałym czasie. [Instrukcja](AUTO_X3.md).
+
+## Powtarzanie komendy
+
+„Powtórz 15 razy: uruchom testy modułu”. Wykonanie jest sekwencyjne w ramach dostępnego czasu sesji. [Przykłady i wznowienie](AUTO_X3.md).
+
+## AUTO ×3
+
+Polecenie „AUTO ×3 w repozytorium …” uruchamia naprawę, rozwój i optymalizację w jednej sesji Chat lub Work. [Instrukcja i opcjonalny wykonawca Linux](AUTO_X3.md).
 
 ## Jak działa
 
-Profil CHAT-ONLY-EXECUTION-V1 obowiązuje wyłącznie w bieżącym zwykłym czacie. Procedury Work i lokalnych wykonawców zachowano jako dokumentację historyczną; nie stanowią aktywnej ścieżki wykonania.
+Profil CHAT-WORK-EXECUTION-V2 działa w bieżącej sesji Chat lub Work. W Work można także wykonać lokalne testy. Nie przełącza hosta ani nie uruchamia kolejnej sesji. Zachowano dawne nazwy plików chat-only-operation.md dla zgodności ścieżek.
 
 1. ChatGPT odczytuje instrukcje `chatgpt-plugin/skills/github-batch-operator/SKILL.md` oraz odpowiednie moduły `references/`.
 2. W trakcie **jednej sesji**, za pomocą osobno połączonej wtyczki GitHub, wykonuje kolejne rzeczywiste odczyty, zapisy i weryfikacje zmian.
@@ -60,7 +76,7 @@ Rozpoznanie dostępności raz na sesję, ponawiane po zmianie warunków. UNKNOWN
 | `VERBOSE 3` | Każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
 | `VERBOSE 4` | Domyślny: osobny komunikat przed i po każdej operacji i na każdej bramce; maksymalna obserwowalność |
 
-Przykład: `@GitHub AutoPilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 4. DEBUG 4.`
+Przykład: `@Autopilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 4. DEBUG 4.`
 Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 4; MOBILE-VERBOSE oznacza poziom 1. Każdy komunikat zaczyna się od 🤖 (ASCII: [AP]). Przy VERBOSE 4 dąż do aktualizacji co 5–10 sekund, wyłącznie na podstawie rzeczywistych obserwacji i jeśli host pozwala; nie jest to gwarantowany timer. Aktualizacje na żywo zależą od hosta.
 
 ## Trwała kolejka 0.23
@@ -119,9 +135,9 @@ Wspólna procedura obu hostów: references/host-routing.md, project-memory.md i 
 
 ## Praca przez określony czas (0.39)
 
-- `@GitHub AutoPilot pracuj przez 5 minut, zapisuj i weryfikuj wyniki.`
-- `@GitHub AutoPilot pracuj do 18:30 czasu Europe/Warsaw.`
-- `@GitHub AutoPilot pracuj przez 8 minut, maksymalnie 12 zadań.`
+- `@Autopilot pracuj przez 5 minut, zapisuj i weryfikuj wyniki.`
+- `@Autopilot pracuj do 18:30 czasu Europe/Warsaw.`
+- `@Autopilot pracuj przez 8 minut, maksymalnie 12 zadań.`
 
 TIME zastępuje liczbowy warunek wykonania, HYBRID stosuje oba jawne ograniczenia; COUNT nadal ma adaptacyjny cel 24, nie limit. Odczytaj faktyczny zegar, zapisz niezmienny termin w checkpoint.timeBudget, odczytuj zegar przed operacjami, zapisuj wyniki na bieżąco. Po upływie terminu zachowaj rozpoczęty stan i nie rozpoczynaj nowych prac. Nie resetuj budżetu przy wznowieniu. Brak zegara blokuje deklarowaną pracę czasową. Host może zakończyć sesję wcześniej lub zwrócić wynik wywołania po terminie; skill nie zapewnia twardego timeoutu. Szczegóły: references/time-budget.md.
 
@@ -249,7 +265,7 @@ Lokalny `autopilot.profile_loop_cli --repeat-until-deadline` ponawia ograniczone
 
 ## DURABLE-RECOVERY-V4
 
-Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.7 mają nadal własne bramki akceptacji.
+Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.11 mają nadal własne bramki akceptacji.
 
 ## PAUSE-HEARTBEAT-10-V1 / COMMAND-REENTRY-RECEIPT-V2
 

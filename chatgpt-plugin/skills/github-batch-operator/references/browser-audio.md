@@ -1,6 +1,6 @@
 # Browser TTS — współpraca z Work 0.39.1
 
-**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
 
 
 1. Rozpoznaj rzeczywiście dostępne rozszerzenie Browser i jego narzędzia. Odczyt kart (list_tabs, get_tab_context) służy wyłącznie identyfikacji kontekstu; nie jest sterowaniem. Przy błędzie wymagającym originating browser context oznacz BROWSER_CONTEXT_MISSING, nie deklaruj odczytu ani kliknięcia. Sprawdź dostępne sterowanie w już działającym Work, bez uruchamiania nieautoryzowanych nowych sesji. Zalogowanie do lokalnego Chrome/Brave nie dowodzi zalogowania w Work.
