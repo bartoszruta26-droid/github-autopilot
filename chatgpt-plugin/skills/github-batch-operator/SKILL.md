@@ -7,7 +7,9 @@ description: Powtórz N razy, AUTO ×N, AUTO ×3, trzy przebiegi. Ciągła sekwe
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-# AutoPilot 0.43.8
+# AutoPilot 0.43.9
+
+**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 ## POWTÓRZ N RAZY · AUTO ×N · REPEAT N
 
@@ -40,7 +42,6 @@ Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil 
 
 **FAST-BOOT-V1 / LAZY-LOADING-V1:** nie blokuj pierwszego konkretnego zadania pełnym katalogiem. Sprawdź GitHub i autoryzowany zakres, odczytaj HEAD oraz niezbędne źródła, wykonuj kolejkę. Pozostałe integracje odczytuj według potrzeby; nieudostępnione pozostają UNKNOWN. Zachowaj pełny audyt na jawne polecenie i wszystkie bramki kanonicznego kontraktu.
 
-**HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 ChatGPT wykonuje pracę; GitHub jest jedynym narzędziem operacji repozytoryjnych. Actions służy testom i kompilacji, nie autonomicznej pracy AI.
 
