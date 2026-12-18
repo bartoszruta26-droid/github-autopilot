@@ -140,6 +140,19 @@ class ExactCheckoutContractTests(unittest.TestCase):
         self.assertIn("> .autopilot-state/private-package.json",verify)
         self.assertIn("path: .autopilot-state/",verify)
 
+    def test_evidence_upload_keeps_partial_reports_and_rejects_empty_artifacts(self):
+        verify = self.jobs[0]
+        upload, separator, after = verify.partition("      - name: Upload evidence\n")
+        self.assertTrue(separator)
+        self.assertLess(upload.index("source-provenance.json"),
+                        upload.index("- name: Install audio test dependencies"))
+        block = after.split("\n      - name:", 1)[0]
+        for marker in ("if: always()", "uses: actions/upload-artifact@v4",
+                       "path: .autopilot-state/", "include-hidden-files: true",
+                       "if-no-files-found: error"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, block)
+
 
 class AudioDependencyResilienceTests(unittest.TestCase):
     def setUp(self):
