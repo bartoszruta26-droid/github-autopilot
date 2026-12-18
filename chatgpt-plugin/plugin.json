@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "github-autopilot",
-  "version": "0.43.10",
+  "version": "0.43.11",
   "description": "Orkiestracja GitHub: harmonogramy, bezpośrednia praca i tryb zastępczy, czas, Piper TTS oraz BrowserAct.",
   "author": {
     "name": "Bartosz Ruta"
@@ -18,7 +18,7 @@
         "defaultPrompt": [
           "Uruchom AUTO ×3 w podanym repozytorium.",
           "Przeprowadź audyt kodu, napraw błędy i zweryfikuj wyniki.",
-          "Kontynuuj przygotowanie kursu w repozytorium i raportuj zweryfikowane zmiany."
+          "Sprawdź instrukcje Autopilota w tym czacie bez uruchamiania zadań."
         ],
         "logo": "./assets/logo.svg",
         "composerIcon": "./assets/logo.svg"

@@ -1,15 +1,27 @@
 ---
 name: github-batch-operator
-description: Powtórz N razy, AUTO ×N, AUTO ×3, trzy przebiegi. Ciągła sekwencyjna praca ChatGPT przez połączoną wtyczkę GitHub, z weryfikacją i odzyskiwaniem stanu.
+description: Autopilot GitHub w Chat i Work. Sprawdź instrukcje, kontynuuj rozwój repozytorium, powtórz N razy, AUTO ×N i AUTO ×3.
 ---
 
 ## CHAT-WORK-EXECUTION-V2
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-# AutoPilot 0.43.10
+## CHAT-READ-V1 · Autopilot 0.43.11
+
+W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dostępnego w bieżącym środowisku. Nie wymagaj Work, terminala, Pythona ani dostępu do plików lokalnych. Wykryj CHAT, WORK lub UNKNOWN na podstawie informacji hosta. Nazwa wtyczki i deklaracja użytkownika nie potwierdzają hosta.
+
+„Sprawdź instrukcje”, „test odczytu” i „sprawdź Autopilot” to diagnostyka tylko do odczytu. Nie uruchamiaj kolejki, harmonogramu ani operacji GitHub. Sprawdź najpierw własny koniec pliku, potem odczytaj github-batch-operator z katalogu tej instalacji, jeśli jeszcze go nie wczytano. Wczytaj jego zasoby w kolejności START-ORDER poniżej. Zakończ po raporcie. Podaj host, wersję, liczbę pełnych odczytów, nazwy plików i ich faktyczne końcowe znaczniki AP-END albo pierwszy błąd. Brak pliku, strony lub znacznika oznacza PARTIAL. Rozbieżne wersje oznacz VERSION_MISMATCH. Nie odgaduj znaczników. Odczyt ZIP, repozytorium lub panelu wydawcy nie jest odczytem natywnym. Nie potwierdzaj działania innego hosta.
+
+Dla każdej operacji odczytaj wszystkie dostępne strony wymaganego pliku do końca. Przy błędzie przejściowym odśwież katalog i ponów tylko ten odczyt jeden raz. Po trwałej porażce podaj SKILL_READ_FAILED oraz etap. Nie wykonuj operacji zależnych od brakujących instrukcji. Pamiętaj pełne odczyty tylko w tej sesji dla tej samej instalacji, wersji i zasobu. Nie uruchamiaj ponownie wcześniejszego etapu przez odsyłacz zwrotny.
+
+START-ORDER: github-batch-operator → references/host-execution-contract.md → references/default-profile.md → references/bootstrap.md → references/initialization.md. Każdy tylko raz. Przy AUTO ×3 dodatkowo references/auto-x3.md. Przed weryfikacją zmian użyj references/verification.md. Pozostałe moduły dobieraj na żądanie. Przy samym teście zakończ po pięciu podstawowych odczytach, nie wykonując procedur operacyjnych z tych dokumentów.
+
+# AutoPilot 0.43.11
 
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
+
+**VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
 
 ## POWTÓRZ N RAZY · AUTO ×N · REPEAT N
 
@@ -27,8 +39,6 @@ Domyślnie wykonuj serię bez przerw na potwierdzenie. „Pauza po K” oznacza 
 ## AUTO ×3 (AUTO_X3, AUTO x3, trzy przebiegi)
 
 Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil COUNT=3 łącznie, z pierwszeństwem przed domyślną liczebnością, cyklem pięciu, szczegółowością i pełnym ponownym rozpoznaniem. Zachowaj CHAT-WORK-EXECUTION-V2, uprawnienia, dowody i bramki akceptacji. Po wykonaniu profilu nie uruchamiaj dodatkowej pętli.
-
-**VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
@@ -237,3 +247,5 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
+
+<!-- AP-END 0.43.11 c3f5bff7ddb5 -->

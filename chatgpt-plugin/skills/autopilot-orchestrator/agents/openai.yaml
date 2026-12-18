@@ -1,6 +1,6 @@
 interface:
   display_name: Autopilot Orchestrator
   short_description: Coordinate repository tasks
-  default_prompt: Use this skill in the current Chat or Work session. Read references/chat-only-operation.md before executing. Preserve authorization and verification.
+  default_prompt: Uruchom Autopilot w bieżącym Chat lub Work. Na polecenie sprawdź instrukcje wykonaj tylko test odczytu CHAT-READ-V1.
 policy:
   allow_implicit_invocation: true

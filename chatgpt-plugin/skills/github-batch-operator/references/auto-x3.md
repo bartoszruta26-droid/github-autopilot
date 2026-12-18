@@ -1,4 +1,4 @@
-# AUTO_X3 · 0.43.10
+# AUTO_X3 · 0.43.11
 
 Po jednym poleceniu wykonaj kolejno repair, develop, optimize. Bez pytań pomiędzy etapami. Nie uruchamiaj nowej sesji. Użyj jednego limitu 2700 s lub jawnego limitu użytkownika. Przy wznowieniu nie zmieniaj terminu. VERBOSE 1, DEBUG 0. Pokaż zwięzły wynik etapu i raport końcowy. Zachowaj pełne dowody w punkcie kontrolnym.
 
@@ -8,3 +8,5 @@ Po jednym poleceniu wykonaj kolejno repair, develop, optimize. Bez pytań pomię
 4. Pamiętaj ścieżkę, blob SHA, wynik, wersję reguł i skrót zależności. Pomijaj audyt wyłącznie przy pełnej zgodności klucza. Unieważnij wyniki zależne od zmian konfiguracji, testów i bibliotek. Nigdy nie pomijaj kontroli zapisu ani wymaganego CI.
 5. Po każdej operacji aktualizuj runId, repo, ref, HEAD, deadline, fazę, kolejkę, próby, dowody, cache i następny krok. Jeśli masz autoryzowany magazyn, zapisz i odczytaj stan. Po dwóch obserwacjach bez postępu poza planowym oczekiwaniem sprawdź blokadę i ostatni wynik. Ponów wyłącznie bezpieczne operacje przejściowe do trzech razy. Przy trwałym błędzie oznacz BLOCKED, kontynuuj niezależną pracę.
 6. Zapisz czas, wykonane i zablokowane zadania, trafienia cache, próby, SHA i CI dla etapu. Po akceptacji lub EMPTY natychmiast przejdź dalej. Zakończ po trzecim etapie albo przy wyczerpaniu czasu, braku bezpiecznej pracy, utracie uprawnień, stop lub ograniczeniu hosta. Podaj faktyczny stan i krok wznowienia.
+
+<!-- AP-END 0.43.11 b0943486fcab -->
