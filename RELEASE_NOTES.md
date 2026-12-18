@@ -1,3 +1,7 @@
+# Autopilot 0.43.13
+
+Adaptive continuation in Chat and Work, bounded CI waits and duplicate-safe progress updates in the active turn.
+
 # Autopilot 0.43.12
 
 Rebuild after merge with the current integration retry guidance and Chat diagnostics.

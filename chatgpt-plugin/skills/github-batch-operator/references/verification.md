@@ -27,4 +27,4 @@ Stosuj aktualny kanoniczny profil github-batch-operator. Pierwszy przebieg napra
 
 LIVENESS-CONTINUITY-V3: stosuj kanoniczny kontrakt host-execution-contract.md. Lokalna pętla wymaga niezależnego weryfikatora; nieznany efekt, niezweryfikowane CI lub niespełnione kryteria pozostają ACTIVE/VERIFY. Pomiary lokalne nie są pomiarami hosta. Nie kończ na samym odczycie, jeżeli istnieje autoryzowana gotowa jednostka.
 
-<!-- AP-END 0.43.12 66aa240ef466 -->
+<!-- AP-END 0.43.13 66aa240ef466 -->

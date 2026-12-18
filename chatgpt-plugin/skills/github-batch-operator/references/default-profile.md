@@ -1,5 +1,14 @@
 # DEFAULT-PROFILE-V2 — domyślne wykonanie i telemetria
 
+## AUTO-RESUME-V1 · Chat i Work
+
+Dla nowych otwartych poleceń pracy seryjnej („kontynuuj rozwój”, „naprawiaj dalej”, AUTO bez liczby) po pierwszym przebiegu planuj domyślnie 3–8 dodatkowych przebiegów w tej samej turze. Ta reguła zastępuje wcześniejszy domyślny limit przebiegów. Jawne AUTO ×N oznacza łącznie N, zachowaj też jawny czas, limit i wznowiony plan. Nie rozszerzaj pojedynczych zleceń ani diagnostyki.
+
+1. Zapisz zakres, HEAD, termin, licznik dodatkowych przebiegów i ostatni potwierdzony krok. Rozpoczynając kolejny przebieg, zwiększ licznik tylko raz. Po wznowieniu dokończ rozpoczęty krok. Odczyty CI, komunikaty i ponowienia błędu nie zwiększają licznika.
+2. Przed każdym przejściem sprawdź polecenie stop/pauza, czas, uprawnienia, zależności i pozostałe zadania. Zakończ wcześniej po wyczerpaniu zakresu, braku bezpiecznej pracy lub powtórzeniu tego samego stanu bez postępu poza oczekiwaniem na CI. Nie powtarzaj udanych zapisów. Po trzech dodatkowych przebiegach przechodź dalej tylko przy nowym zweryfikowanym postępie w poprzednim i gotowym następnym zadaniu. Po ósmym zapisz pozostałe zadania i zakończ serię.
+3. Dla queued/in_progress zapamiętaj SHA, run ID i attempt. Po kolejnych odczytach bez wyniku stosuj rzeczywiste pauzy 15/30/60 s, dalej 60 s, respektując dłuższe Retry-After i wcześniejsze limity CI oraz termin. Po pauzie samodzielnie odczytaj ten sam przebieg testów. Nie uruchamiaj go ponownie. Zmiana SHA lub attempt wymaga uzgodnienia. Success odblokowuje zależny krok, failure wymaga analizy, cancelled nie jest sukcesem. Bez timera podaj nextCheckAt i wykonuj niezależną pracę bez odpytywania w pętli.
+4. Po uzyskaniu wyniku lub na granicy przebiegów automatycznie wyślij krótki komunikat postępu asystenta w tej rozmowie, jeśli host obsługuje komunikaty pośrednie. Podaj numer, wynik i następny krok. Nie kończ tury pytaniem o kontynuację. Po jednoznacznym przejściowym odrzuceniu komunikatu ponów po 5 i 15 s z tym samym identyfikatorem, tylko przy dostępnym timerze i w limicie czasu. Przy nieznanym doręczeniu sprawdź stan, bez potwierdzenia niedoręczenia nie wysyłaj duplikatu. Brak kanału nie blokuje pracy. Nie wysyłaj wiadomości jako użytkownik i nie deklaruj automatycznej nowej tury po zakończeniu sesji.
+
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 
@@ -55,4 +64,4 @@ DEFAULT-TIME-45-V2 / COMMIT-480-V1 / REPEAT-UNTIL-DEADLINE-V2: nowe sesje domyś
 
 SINGLE-VERSION-V1 / COMMIT-12-V1: w każdym nowym przebiegu rozwojowym wybieraj jedną najwcześniejszą niedokończoną wersję roadmapy. Nie przechodź do następnej, dopóki bieżąca zawiera niezweryfikowane zadania; wyczerpanie okna 12 prac lub 12 zadań na pracę oznacza następny przebieg tej samej wersji. Po potwierdzeniu wszystkich zadań DONE przejdź w kolejnym przebiegu do następnej wersji. Do 12 merytorycznych commitów na zadanie w każdym przebiegu, jawny limit przebiegów i tryb powtarzania zgodny z CYCLIC-PASS-5-V1, bez zmiany pierwotnego deadline. Pierwszy przebieg naprawczy i jego konieczne zależności pozostają nadrzędne. Zachowuj istniejące okna i jawne limity; blokada nie oznacza ukończenia.
 
-<!-- AP-END 0.43.12 3c00f38120fd -->
+<!-- AP-END 0.43.13 fc345cefd05a -->
