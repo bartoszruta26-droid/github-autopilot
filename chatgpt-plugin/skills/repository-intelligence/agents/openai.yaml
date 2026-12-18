@@ -1,9 +1,6 @@
 interface:
   display_name: Repository Intelligence
   short_description: Inspect repository structure
-  default_prompt: Use repository-intelligence only in the current ordinary Chat conversation.
-    Read references/chat-only-operation.md before executing. Do not launch or delegate
-    to Work. Use only available authorized tools and report blocked capabilities honestly.
+  default_prompt: Use this skill in the current Chat or Work session. Read references/chat-only-operation.md before executing. Preserve authorization and verification.
 policy:
-  products:
-  - CHAT
+  allow_implicit_invocation: true

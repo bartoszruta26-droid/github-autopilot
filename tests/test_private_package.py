@@ -28,6 +28,32 @@ class PrivatePackageTests(unittest.TestCase):
                 self.assertIsNone(z.testzip())
                 for name in z.namelist():
                     self.assertEqual(z.read(name),(source/name).read_bytes())
+    def test_receipt_tracks_rebuilt_archive_and_exact_member_bytes(self):
+        from hashlib import sha256
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = self.fixture(root)
+            output = root / "private.zip"
+            member = "skills/example/SKILL.md"
+            original = prepare_private(source, output)
+            self.assertEqual(original["sha256"], sha256(output.read_bytes()).hexdigest())
+
+            # Only the skill changes; the receipt must not retain old hashes.
+            (source / member).write_bytes("Zmieniona treść\n".encode("utf-8"))
+            rebuilt = prepare_private(source, output)
+            self.assertEqual(rebuilt["status"], "PACKAGE_VERIFIED")
+            self.assertEqual(rebuilt["version"], original["version"])
+            self.assertEqual(rebuilt["sha256"], sha256(output.read_bytes()).hexdigest())
+            self.assertNotEqual(rebuilt["sha256"], original["sha256"])
+            with zipfile.ZipFile(output) as archive:
+                members = {name: sha256(archive.read(name)).hexdigest()
+                           for name in archive.namelist()}
+            self.assertEqual(rebuilt["files"], len(members))
+            self.assertEqual(rebuilt["fileSha256"], members)
+            self.assertNotEqual(members[member], original["fileSha256"][member])
+            for manifest in ("plugin.json", ".codex-plugin/plugin.json"):
+                self.assertEqual(members[manifest], original["fileSha256"][manifest])
+
     def test_manifest_mismatch(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);source=self.fixture(root)
