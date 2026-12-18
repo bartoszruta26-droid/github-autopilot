@@ -68,6 +68,51 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
         worker_ids.add(wid)
         if worker["available"] and worker["authorized"]:
             eligible.append(wid)
+    limit = min(max_parallel, len(eligible))
+    capacity = limit if remaining_starts is None else min(limit, remaining_starts)
+
+    # For small inventories, Python's stable sort avoids bucket overhead.
+    # Large inventories use bounded integer priorities and preserve FIFO ties.
+    use_buckets = len(tasks) >= 256
+    rows = [[] for _ in range(101)] if use_buckets else []
+    task_ids=set()
+    needed = set()
+    time_budget = None if remaining_seconds is None else remaining_seconds - reserve_seconds
+
+    def time_failure(tid):
+        if time_budget is None:
+            return None
+        estimate = estimates.get(tid)
+        if estimate is None:
+            return "ESTIMATE_MISSING"
+        if estimate > time_budget:
+            return "TIME_FIT"
+        return None
+
+    for item in tasks:
+        if not isinstance(item,dict) or set(item)!=_TASK:
+            raise ValueError("Invalid task observation")
+        tid=item["taskId"]
+        validate_session_id(tid)
+        if tid in task_ids:
+            raise ValueError("Duplicate task identity")
+        task_ids.add(tid)
+        resource=normalize(item["repository"],item["branch"])
+        for field in ("head","observedHead"):
+            immutable_read_key(resource[0],item[field],"README.md")
+        if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
+            raise ValueError("Invalid dependency or priority observation")
+        if (worker_scopes is not None and capacity and resource not in used
+                and item["dependenciesVerified"] and item["head"] == item["observedHead"]
+                and time_failure(tid) is None):
+            needed.add(resource)
+        if use_buckets:
+            rows[item["priority"]].append((item,resource))
+        else:
+            rows.append((item,resource))
+    if not estimates.keys() <= task_ids:
+        raise ValueError("Estimate outside task inventory")
+    del task_ids
     scoped_workers = {}
     if worker_scopes is not None:
         if not isinstance(worker_scopes, dict) or set(worker_scopes) != worker_ids:
@@ -81,10 +126,16 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
             active = worker["available"] and worker["authorized"]
             for pair in resources:
                 resource = resource_pair(pair)
-                if active and resource not in used:
+                if active and resource in needed:
                     candidates = scoped_workers.setdefault(resource, [])
                     if not candidates or candidates[-1] != wid:
                         candidates.append(wid)
+                        # Before any search, including recursive reassignment,
+                        # at most capacity - 1 workers are in use. The first
+                        # capacity distinct candidates thus include a free one.
+                        if len(candidates) == capacity:
+                            needed.remove(resource)
+    del needed, worker_ids
 
     used_workers = {}
     saturated = set()
@@ -108,32 +159,7 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
                 return wid
         return None
 
-    # For small inventories, Python's stable sort avoids bucket overhead.
-    # Large inventories use bounded integer priorities and preserve FIFO ties.
-    use_buckets = len(tasks) >= 256
-    rows = [[] for _ in range(101)] if use_buckets else []
-    task_ids=set()
-    for item in tasks:
-        if not isinstance(item,dict) or set(item)!=_TASK:
-            raise ValueError("Invalid task observation")
-        tid=item["taskId"]
-        validate_session_id(tid)
-        if tid in task_ids:
-            raise ValueError("Duplicate task identity")
-        task_ids.add(tid)
-        resource=normalize(item["repository"],item["branch"])
-        for field in ("head","observedHead"):
-            immutable_read_key(resource[0],item[field],"README.md")
-        if type(item["dependenciesVerified"]) is not bool or type(item["priority"]) is not int or not 0<=item["priority"]<=100:
-            raise ValueError("Invalid dependency or priority observation")
-        if use_buckets:
-            rows[item["priority"]].append((item,resource))
-        else:
-            rows.append((item,resource))
-    if not estimates.keys() <= task_ids:
-        raise ValueError("Estimate outside task inventory")
     assignments,deferred=[],{}
-    limit=min(max_parallel,len(eligible))
     if use_buckets:
         ordered = chain.from_iterable(reversed(rows))
     else:
@@ -149,10 +175,8 @@ def plan_wave(tasks, workers, *, occupied=(), max_parallel=1, authorized,
             deferred[tid]="BRANCH_OCCUPIED"
         elif remaining_starts is not None and len(assignments)>=remaining_starts:
             deferred[tid]="START_LIMIT"
-        elif remaining_seconds is not None and tid not in estimates:
-            deferred[tid]="ESTIMATE_MISSING"
-        elif remaining_seconds is not None and estimates[tid]+reserve_seconds>remaining_seconds:
-            deferred[tid]="TIME_FIT"
+        elif (failure := time_failure(tid)) is not None:
+            deferred[tid] = failure
         elif len(assignments)>=limit:
             deferred[tid]="NO_OBSERVED_SLOT"
         else:
