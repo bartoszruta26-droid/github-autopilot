@@ -21,6 +21,8 @@ START-ORDER: github-batch-operator → references/host-execution-contract.md →
 
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
+**VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
+
 ## POWTÓRZ N RAZY · AUTO ×N · REPEAT N
 
 Gdy użytkownik podaje liczbę i jedną komendę, np. „Powtórz 15 razy: uruchom testy modułu”, wykonuj tę samą komendę kolejno N razy łącznie w bieżącym Chat albo Work. Nie oczekuj „kontynuuj” między iteracjami. Jawna liczba ma pierwszeństwo przed domyślną pętlą czasową, cyklem pięciu i AUTO ×3. Samo AUTO ×3 bez żądania powtórzenia konkretnej komendy nadal oznacza naprawę, rozwój i optymalizację. Nie mnoż liczby przez trzy.
@@ -37,8 +39,6 @@ Domyślnie wykonuj serię bez przerw na potwierdzenie. „Pauza po K” oznacza 
 ## AUTO ×3 (AUTO_X3, AUTO x3, trzy przebiegi)
 
 Dla tego polecenia odczytaj od razu references/auto-x3.md. Jest to jawny profil COUNT=3 łącznie, z pierwszeństwem przed domyślną liczebnością, cyklem pięciu, szczegółowością i pełnym ponownym rozpoznaniem. Zachowaj CHAT-WORK-EXECUTION-V2, uprawnienia, dowody i bramki akceptacji. Po wykonaniu profilu nie uruchamiaj dodatkowej pętli.
-
-**VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
 
 **DURABLE-RECOVERY-V4:** utrwal zaobserwowany koniec budżetu; brak lokalnej strefy nie unieważnia zaobserwowanego UTC. Ogranicz naprawy kodu do trzech prób, uzgadniaj stare PR na pełnych przypiętych drzewach bez automatycznej zgody na merge. Szczegóły w kanonicznym kontrakcie i repository-intelligence; lokalny kod nie uruchamia się przez samą instalację skill.
 
@@ -248,4 +248,4 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
 
-<!-- AP-END 0.43.11 2ab6d148f456 -->
+<!-- AP-END 0.43.11 c3f5bff7ddb5 -->
