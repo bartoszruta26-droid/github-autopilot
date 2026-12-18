@@ -1,3 +1,7 @@
+# Autopilot 0.43.8 — pause and resume
+
+Pause between verified repetitions on request or after K results. Preserve deadline, command binding and completed work. Status reports pending and acknowledged pauses.
+
 # Autopilot 0.43.7
 
 Restore the Autopilot display name and preserve the existing plugin identity and repeat commands.

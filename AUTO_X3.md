@@ -64,3 +64,19 @@ python3 -m autopilot.auto_x3 --status "$HOME/.local/state/auto-x3/demo.state"
 Wynik JSON zawiera ukończone etapy (`completedPhases`), pierwszy nieukończony etap (`nextPhase`), pozostały czas oraz stany i liczniki prób zadań już wpisanych do dziennika. Kod wyjścia 0 potwierdza odczyt. Zakończenie wszystkich etapów potwierdza `complete: true`. Stan `running` opisuje ostatni zapis i sam nie potwierdza działania procesu.
 
 Pola `readonly` i `idempotent` przyjmują wyłącznie wartości logiczne JSON. Tekst `"false"` powoduje odrzucenie całego planu przed pierwszym poleceniem. Pliki audytu są haszowane blokami po 256 KiB. Brak pliku lub zmiana jego zawartości wykryta pomiędzy początkiem a końcem audytu blokuje to zadanie. Niezależne zadania w tym samym etapie mogą się zakończyć.
+
+## Pauza i wznowienie AUTO ×N
+
+Domyślnie wykonuj serię bez przerw na potwierdzenie. „Pauza po K” oznacza K ukończonych iteracji łącznie. Przy „pauza” nie rozpoczynaj następnej operacji. Po uzgodnieniu skutku trwającej operacji zapisz PAUSED, identyfikator serii, K/N, pierwotny termin, ostatni potwierdzony wynik i następne zadanie. Potwierdź, czy stan zapisano trwale, czy jest dostępny tylko w rozmowie. „Status” zwraca postęp bez wykonywania pracy. „Wznów” kontynuuje tę samą serię od K+1 po weryfikacji celu, uprawnień, czasu i aktualnego stanu repozytorium. Nie powtarzaj potwierdzonych zapisów. Jeśli minął termin, zgłoś TIME_END. Jeśli nie można ustalić skutku operacji, zatrzymaj serię do uzgodnienia wyniku. Nie zakładaj, że wiadomość dotrze podczas trwającego wywołania narzędzia.
+
+### Linux
+
+```bash
+state="$HOME/.local/state/auto-x3/seria-02.json"
+mkdir -p "$(dirname "$state")"
+python3 -m autopilot.auto_x3 --repeat 15 --pause-after 5 "$state" -- python3 --version
+python3 -m autopilot.auto_x3 --status "$state"
+python3 -m autopilot.auto_x3 --repeat 15 --resume "$state" -- python3 --version
+```
+
+W drugim terminalu można też wykonać `python3 -m autopilot.auto_x3 --pause "$state"` dla istniejącej serii. Żądanie obowiązuje na najbliższej granicy iteracji. Jeśli ostatnie wykonanie już trwa, seria może się zakończyć. `pauseRequested` oznacza oczekiwanie, a `paused` potwierdzoną przerwę. Kod wyjścia 3 oznacza pauzę. Przy wznowieniu zachowaj katalog, argumenty, licznik docelowy i ścieżkę stanu. Czas pauzy wlicza się do wspólnego limitu. Flagi pauzy dotyczą tylko trybu --repeat.
