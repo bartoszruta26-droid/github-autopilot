@@ -7,11 +7,12 @@ _FIELDS = {"traceId", "sourceSha", "environment", "workload", "observation",
            "wallNs", "spans", "evidenceRef"}
 _SPAN = {"phase", "startNs", "endNs", "evidenceRef"}
 MAX_NS = 2**63-1
+_CONTROL_BYTE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _label(value):
     return (isinstance(value, str) and 0 < len(value) <= 1024
-            and bool(value.strip()) and not any(ord(ch)<32 or ord(ch)==127 for ch in value))
+            and bool(value.strip()) and _CONTROL_BYTE.search(value) is None)
 
 
 def _ns(value):

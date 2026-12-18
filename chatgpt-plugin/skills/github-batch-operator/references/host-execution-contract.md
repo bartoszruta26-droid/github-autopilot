@@ -1,6 +1,6 @@
 # HOST-EXECUTION-CONTRACT-V6 — jednolity kontrakt Chat, Work i harmonogramów
 
-**CHAT-ONLY-EXECUTION-V1 — status:** opisy Work, Computer Use, Codex, lokalnych wykonawców i przekazywania między sesjami są archiwalne i nieaktywne. Nie uruchamiaj ani nie wznawiaj tych procedur. W bieżącym zwykłym Chat używaj tylko dostępnych autoryzowanych narzędzi; przy braku możliwości oznacz zależne zadanie BLOCKED. Zachowaj istniejące dowody oraz punkty kontrolne; nie ponawiaj nieznanego zapisu.
+**CHAT-WORK-EXECUTION-V2 — status:** Poniższe procedury przekazywania pracy są historyczne. W aktywnej sesji Chat lub Work korzystaj z autoryzowanych narzędzi i zachowaj punkty kontrolne.
 
 
 ## Inicjalizacja
@@ -96,3 +96,5 @@ Pomocnik `autopilot.repository_bridge.plan_repository_bootstrap` rozdziela obser
 
 
 CROSS-CHAT-ACCEPTANCE-V1: w rozwoju AutoPilot priorytet P0 stanowi skuteczna praca w innych czatach i repozytoriach. W każdym wejściu rozpoznaj cel z bieżącego zakresu, nie z tożsamości centralnego źródła. Nie wymagaj instalacji adaptera ani lokalnego runnera w projekcie. Nie przenoś checkpointu między sesjami bez zgodności repo/branch/sessionId i aktualnego HEAD; zachowaj pierwotny deadline. Własne CI silnika nie zastępuje testu hosta: niezależny Chat nad projektem A i nad projektem B, odczyt rzeczywistego zakresu, konkretna autoryzowana operacja, niezależny readback, brak mutacji obcego projektu, bezpieczne wznowienie. Brak dowodu = NOT_RUN lub BLOCKED; nie deklaruj automatycznej aktywacji ani rzeczywistej pracy w innym czacie.
+
+<!-- AP-END 0.43.11 ba48f72adbf8 -->
