@@ -36,4 +36,4 @@ PORTABLE-ADAPTER-READ-V1: `load_repository_adapter` odczytuje opcjonalne `.autop
 - Przy wznowieniu porównaj repository (bez względu na wielkość liter), branch (dokładnie), sessionId (dokładnie) i pełny head. Brak lub konflikt tożsamości oznacza REVIEW_SCOPE; nie przepisuj checkpointu i nie twórz nowej sesji w celu ominięcia ACTIVE/VERIFY. Stary HEAD oznacza RECONCILE_HEAD, brak aktualnej obserwacji OBSERVE_HEAD. RESUME jest decyzją wyboru, nie uprawnieniem do zapisu. Zachowaj pierwotny deadline i bramki operacji.
 - W Chat stosuj rzeczywiste narzędzia GitHub i instrukcje wtyczki. Pomocnik autopilot.repository_bridge.bind_chat_scope jest opcjonalnym lokalnym modelem tych decyzji; nie zakładaj jego uruchomienia w hoście, nie wymuszaj instalacji kodu w repo docelowym. Po bezpiecznym rozpoznaniu zakresu przejdź do reguł i pierwszej gotowej pracy, nie kończ na raporcie inicjalizacji.
 
-<!-- AP-END 0.43.12 05797766236f -->
+<!-- AP-END 0.43.13 05797766236f -->
