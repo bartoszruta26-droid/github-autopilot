@@ -1,6 +1,6 @@
-# GitHub AutoPilot — wtyczka ChatGPT
+# Autopilot — wtyczka ChatGPT
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.6 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.7 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Powtarzanie komendy
 
@@ -68,7 +68,7 @@ Rozpoznanie dostępności raz na sesję, ponawiane po zmianie warunków. UNKNOWN
 | `VERBOSE 3` | Każde rzeczywiste wywołanie, odczyt, pominięcie i ponowienie |
 | `VERBOSE 4` | Domyślny: osobny komunikat przed i po każdej operacji i na każdej bramce; maksymalna obserwowalność |
 
-Przykład: `@GitHub AutoPilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 4. DEBUG 4.`
+Przykład: `@Autopilot kontynuuj prace w trybie maksymalnej wydajności. VERBOSE 4. DEBUG 4.`
 Poziom raportowania nie ogranicza liczby zadań, operacji ani czasu pracy. Samo VERBOSE oznacza poziom 4; MOBILE-VERBOSE oznacza poziom 1. Każdy komunikat zaczyna się od 🤖 (ASCII: [AP]). Przy VERBOSE 4 dąż do aktualizacji co 5–10 sekund, wyłącznie na podstawie rzeczywistych obserwacji i jeśli host pozwala; nie jest to gwarantowany timer. Aktualizacje na żywo zależą od hosta.
 
 ## Trwała kolejka 0.23
@@ -127,9 +127,9 @@ Wspólna procedura obu hostów: references/host-routing.md, project-memory.md i 
 
 ## Praca przez określony czas (0.39)
 
-- `@GitHub AutoPilot pracuj przez 5 minut, zapisuj i weryfikuj wyniki.`
-- `@GitHub AutoPilot pracuj do 18:30 czasu Europe/Warsaw.`
-- `@GitHub AutoPilot pracuj przez 8 minut, maksymalnie 12 zadań.`
+- `@Autopilot pracuj przez 5 minut, zapisuj i weryfikuj wyniki.`
+- `@Autopilot pracuj do 18:30 czasu Europe/Warsaw.`
+- `@Autopilot pracuj przez 8 minut, maksymalnie 12 zadań.`
 
 TIME zastępuje liczbowy warunek wykonania, HYBRID stosuje oba jawne ograniczenia; COUNT nadal ma adaptacyjny cel 24, nie limit. Odczytaj faktyczny zegar, zapisz niezmienny termin w checkpoint.timeBudget, odczytuj zegar przed operacjami, zapisuj wyniki na bieżąco. Po upływie terminu zachowaj rozpoczęty stan i nie rozpoczynaj nowych prac. Nie resetuj budżetu przy wznowieniu. Brak zegara blokuje deklarowaną pracę czasową. Host może zakończyć sesję wcześniej lub zwrócić wynik wywołania po terminie; skill nie zapewnia twardego timeoutu. Szczegóły: references/time-budget.md.
 
