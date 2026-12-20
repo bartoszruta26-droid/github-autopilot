@@ -195,6 +195,20 @@ class ReleaseCompatibilityTests(unittest.TestCase):
                 self.rewrite(COMPAT, lambda m: m["interface"].update({"fixtureType": right}))
                 self.assertIn("INVALID_STARTUP_METADATA", self.audit())
 
+    def test_nonfinite_numbers_are_rejected_in_both_manifest_shapes(self):
+        self.migrate_startup_metadata()
+        for path in (MANIFEST, COMPAT):
+            self.rewrite(path, lambda m: m.update(fixtureNumber={"nested": ["NUMBER_SENTINEL"]}))
+        original = self.contents.copy()
+        for value in ("NaN", "Infinity", "-Infinity", "1e309", "-1e309"):
+            with self.subTest(value=value):
+                self.contents = {k: v.replace('"NUMBER_SENTINEL"', value)
+                                 for k, v in original.items()}
+                self.assertIn("INVALID_RELEASE_METADATA:ValueError", self.audit())
+        self.contents = {k: v.replace('"NUMBER_SENTINEL"', "-1.25e2")
+                         for k, v in original.items()}
+        self.assertEqual(self.audit(), [])
+
     def test_checked_out_compact_package_preserves_release(self):
         paths = P + (STARTUP_REFERENCE,)
         actual = {p: (ROOT / p).read_text(encoding="utf-8") for p in paths}

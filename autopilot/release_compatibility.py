@@ -5,6 +5,7 @@ available. This is a CI diagnostic; GitHub rules must separately require it.
 """
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -53,8 +54,20 @@ def _pairs(items):
     return result
 
 
+def _reject_constant(_value):
+    raise ValueError("Non-finite manifest number")
+
+
+def _finite_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("Non-finite manifest number")
+    return parsed
+
+
 def _manifest(read, rev, path):
-    return json.loads(read(rev, path), object_pairs_hook=_pairs)
+    return json.loads(read(rev, path), object_pairs_hook=_pairs,
+                      parse_constant=_reject_constant, parse_float=_finite_float)
 
 
 def _interface(m):
