@@ -106,7 +106,8 @@ def evaluate(base_tree, head_tree, read, base, head):
         if pa[0] == COMPACT_STARTERS[1] and "references/auto-x3.md" not in texts[SKILL]:
             issues.append("MISSING_AUTO_X3_PROFILE")
         if pa[0] in COMPACT_STARTERS:
-            if (ia != ib or not 1 <= len(pa) <= 3 or len(set(pa)) != len(pa)
+            if (json.dumps(ia, sort_keys=True) != json.dumps(ib, sort_keys=True)
+                    or not 1 <= len(pa) <= 3 or len(set(pa)) != len(pa)
                     or any(len(p) > 128 or "@" in p or p.splitlines() != [p]
                            or any(ord(ch) < 32 or ord(ch) == 127 for ch in p)
                            for p in pa)

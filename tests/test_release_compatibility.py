@@ -183,6 +183,18 @@ class ReleaseCompatibilityTests(unittest.TestCase):
                     self.rewrite(path, invalid)
                 self.assertIn("INVALID_STARTUP_METADATA", self.audit())
 
+    def test_compact_manifest_boolean_and_number_are_not_equivalent(self):
+        self.migrate_startup_metadata()
+        self.assertEqual(self.audit(), [])
+        original = self.contents.copy()
+        for left, right in ((True, 1), (False, 0), (1, True), (0, False)):
+            with self.subTest(left=left, right=right):
+                self.contents = original.copy()
+                self.rewrite(MANIFEST, lambda m: m["extensions"]["com.openai"]["interface"].update(
+                    {"fixtureType": left}))
+                self.rewrite(COMPAT, lambda m: m["interface"].update({"fixtureType": right}))
+                self.assertIn("INVALID_STARTUP_METADATA", self.audit())
+
     def test_checked_out_compact_package_preserves_release(self):
         paths = P + (STARTUP_REFERENCE,)
         actual = {p: (ROOT / p).read_text(encoding="utf-8") for p in paths}
