@@ -735,3 +735,19 @@ class WaitTests(unittest.TestCase):
             observe=observe,max_checks=1)
         self.assertEqual(result["state"],"PENDING_CI")
         self.assertEqual(result["requirements"],[[11,["unit","integration"]]])
+
+    def test_terminal_cancel_and_failure_checkpoint_distinct_evidence_without_retry(self):
+        for conclusion, expected in (("cancelled", "INTERRUPTED"),
+                                     ("failure", "UNKNOWN_FAILURE")):
+            with self.subTest(conclusion=conclusion):
+                result, clock, saved = self.execute([observation(conclusion=conclusion)])
+                self.assertEqual((result["state"], result["reason"], result["nextAction"]),
+                                 ("CI_FAIL", "REQUIRED_CI_FAILED_OR_INTERRUPTED", "INSPECT_LOGS"))
+                self.assertEqual(len(result["workflows"]), 1)
+                self.assertEqual(result["workflows"][0]["state"], expected)
+                if conclusion == "cancelled":
+                    self.assertEqual(result["workflows"][0]["reason"], "RUN_INTERRUPTED")
+                self.assertEqual(result["checks"], 1)
+                self.assertEqual(clock.delays, [])
+                self.assertIsNone(result["nextCheckAt"])
+                self.assertEqual(saved[-1], result)
