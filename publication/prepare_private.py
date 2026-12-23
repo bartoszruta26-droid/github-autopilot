@@ -111,6 +111,9 @@ def _manifest_pair(files):
                     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*))*)?", version)
                 or not isinstance(interface, dict) or not isinstance(compat["interface"], dict)
                 or name != compat["name"] or version != compat["version"]
+                or any((key in manifest) != (key in compat)
+                       or json.dumps(manifest.get(key), sort_keys=True) != json.dumps(compat.get(key), sort_keys=True)
+                       for key in ("description", "author"))
                 # Python treats True == 1 and False == 0; JSON does not.
                 or json.dumps(interface, sort_keys=True) != json.dumps(compat["interface"], sort_keys=True)):
             raise ValueError("Invalid or mismatched manifest identity")
