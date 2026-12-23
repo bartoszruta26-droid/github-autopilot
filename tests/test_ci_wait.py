@@ -779,3 +779,27 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["budget"]["deadlineAt"], initial["budget"]["deadlineAt"])
         self.assertEqual(clock.delays, [15])
         self.assertEqual(saved[-1], result)
+
+    def test_complete_job_list_from_prior_attempt_does_not_pass_new_attempt(self):
+        partial = observation()
+        partial[11]["jobsComplete"] = False
+        initial, clock, saved = self.execute([partial], sleep=None)
+        self.assertEqual(initial["state"], "PENDING_CI")
+        self.assertEqual(initial["workflows"][0]["reason"], "JOB_LIST_INCOMPLETE")
+
+        newer_with_old_jobs = observation()
+        newer_with_old_jobs[11]["run"]["run_attempt"] = 2
+        newer_with_old_jobs[11]["runAfter"]["run_attempt"] = 2
+        latest = observation()
+        latest[11]["run"]["run_attempt"] = 2
+        latest[11]["runAfter"]["run_attempt"] = 2
+        latest[11]["jobs"][0]["run_attempt"] = 2
+        latest[11]["jobs"][0]["id"] = 202
+        result, clock, saved = self.execute([newer_with_old_jobs, latest], resume=initial)
+        reasons = [w["reason"] for snapshot in saved for w in snapshot["workflows"]]
+        self.assertIn("JOB_PROVENANCE_UNCONFIRMED", reasons)
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(result["workflows"][0]["runAttempt"], 2)
+        self.assertEqual(result["checks"], 3)
+        self.assertEqual(result["budget"]["deadlineAt"], initial["budget"]["deadlineAt"])
+        self.assertEqual(saved[-1], result)
