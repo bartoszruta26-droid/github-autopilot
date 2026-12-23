@@ -78,6 +78,30 @@ class PortfolioBudgetTests(unittest.TestCase):
         self.projects[0]["checkpoint"]["tasks"][0]["attempts"]=1
         q=self.reserve(s,confirmed_absences=[("o/a#a",1)])
         self.assertEqual([x["attempt"] for x in q["reservations"]],[1,2])
+    def test_consumed_first_absence_does_not_release_second_reservation(self):
+        first = self.reserve(self.start())
+        current = self.projects[0]["checkpoint"]["tasks"][0]
+        proof_one = [("o/a#a", 1)]
+        current["attempts"] = 1
+        second = self.reserve(first, confirmed_absences=proof_one)
+
+        # A restarted planner sees progress on attempt 2, but the only
+        # absence it can prove still belongs to attempt 1.
+        saved = deepcopy(second)
+        current["attempts"] = 2
+        choice = self.plan(saved, confirmed_absences=proof_one)
+        self.assertEqual(choice["repository"], "o/b")
+        self.assertEqual(choice["excluded"]["o/a#a"], "BRANCH_RESERVATION_UNRECONCILED")
+        self.assertEqual(choice["remainingStarts"], 1)
+        with self.assertRaisesRegex(ValueError, "no longer admissible"):
+            self.reserve(saved, confirmed_absences=proof_one)
+        self.assertEqual(saved, second)
+
+        proof_both = proof_one + [("o/a#a", 2)]
+        third = self.reserve(saved, confirmed_absences=proof_both)
+        self.assertEqual([row["attempt"] for row in third["reservations"]], [1, 2, 3])
+        self.assertEqual(saved, second)
+
     def test_unreconciled_reservation_blocks_other_task_on_branch(self):
         self.projects[0]["checkpoint"]["tasks"].append(task("second"))
         self.estimates["o/a#second"]=10
