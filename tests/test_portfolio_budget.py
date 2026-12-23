@@ -219,6 +219,22 @@ class PortfolioBudgetTests(unittest.TestCase):
                          [("o/a#a", 1), ("o/b#b", 1), ("o/a#a", 2)])
         self.assertEqual(saved, original)
 
+    def test_valid_absence_does_not_mask_proof_for_an_unrecorded_attempt(self):
+        saved = self.reserve(self.start())
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"] = 1
+        original = deepcopy(saved)
+        correct, unknown = ("o/a#a", 1), ("o/a#a", 2)
+        for claims in ((correct, unknown), (unknown, correct)):
+            with self.subTest(claims=claims):
+                with self.assertRaisesRegex(ValueError, "Unknown reservation absence"):
+                    self.plan(saved, confirmed_absences=claims)
+                with self.assertRaisesRegex(ValueError, "Unknown reservation absence"):
+                    self.reserve(saved, confirmed_absences=claims)
+                self.assertEqual(saved, original)
+        result = self.reserve(saved, confirmed_absences=[correct])
+        self.assertEqual([x["attempt"] for x in result["reservations"]], [1, 2])
+        self.assertEqual(saved, original)
+
     def test_interleaved_task_reservations_preserve_per_task_order(self):
         s = self.reserve(self.start())
         s = self.reserve(s, repo="o/b", task_id="b")
