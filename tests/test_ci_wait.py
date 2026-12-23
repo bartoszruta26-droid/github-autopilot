@@ -762,3 +762,20 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["checks"], 1)
         self.assertEqual(clock.delays, [])
         self.assertEqual(saved[-1], result)
+
+    def test_partial_job_inventory_requires_complete_new_observation(self):
+        partial = observation()
+        partial[11]["jobsComplete"] = False
+        initial, clock, saved = self.execute([partial], sleep=None)
+        self.assertEqual(initial["state"], "PENDING_CI")
+        self.assertEqual(initial["workflows"][0]["reason"], "JOB_LIST_INCOMPLETE")
+        self.assertEqual(initial["checks"], 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], initial)
+
+        result, clock, saved = self.execute([observation()], resume=initial)
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(result["checks"], 2)
+        self.assertEqual(result["budget"]["deadlineAt"], initial["budget"]["deadlineAt"])
+        self.assertEqual(clock.delays, [15])
+        self.assertEqual(saved[-1], result)
