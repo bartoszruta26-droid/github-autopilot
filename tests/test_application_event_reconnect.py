@@ -103,3 +103,24 @@ class ReconnectTests(unittest.TestCase):
         self.assertEqual(self.resume(revision=result["revision"])["action"],"POLL_RECONCILE")
         later=self.drop(revision=result["revision"],connection_closed=True)
         self.assertFalse(later["resumeEligible"])
+
+    def test_conflicting_same_sequence_remains_poll_only_after_restart(self):
+        original = self.running["state"]
+        # A second well-formed frame on the same sequence is not an exact replay.
+        clash = self.store.advance_event_cursor(self.command, self.frame(1, "SUCCESS"),
+                     expected_revision=self.running["revision"], **self.auth)
+        self.assertEqual(clash["action"], "POLL_RECONCILE")
+        self.assertEqual(clash["state"]["sequence"], original["sequence"])
+        self.assertEqual(clash["state"]["lastEventSha256"], original["lastEventSha256"])
+        self.assertFalse(clash["dispatchAuthorized"])
+
+        self.store = ApplicationLedger(self.path)
+        saved = self.store.event_cursor(self.command, **self.auth)
+        self.assertEqual(saved["revision"], clash["revision"])
+        self.assertEqual(saved["state"], clash["state"])
+        dropped = self.drop(revision=saved["revision"])
+        self.assertFalse(dropped["resumeEligible"])
+        result = self.resume(self.ack(original), revision=dropped["revision"])
+        self.assertEqual(result["action"], "POLL_RECONCILE")
+        self.assertFalse(result["dispatchAuthorized"])
+        self.assertEqual(self.store.reserve(self.command, **self.auth)["status"], "RECONCILE")
