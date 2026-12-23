@@ -242,3 +242,21 @@ class PortfolioBudgetTests(unittest.TestCase):
         q = self.reserve(s, confirmed_absences=[("o/a#a", 1)])
         self.assertEqual([(x["taskKey"], x["attempt"]) for x in q["reservations"]],
                          [("o/a#a", 1), ("o/b#b", 1), ("o/a#a", 2)])
+
+    def test_lagging_checkpoint_proof_is_not_the_same_as_no_proof_for_other_branch(self):
+        saved = self.reserve(self.start())
+        saved = self.reserve(saved, repo="o/b", task_id="b")
+        self.projects[0]["checkpoint"]["tasks"][0]["attempts"] = 1
+        original = deepcopy(saved)
+        correct, lagging = ("o/a#a", 1), ("o/b#b", 1)
+        for claims in ((correct, lagging), (lagging, correct)):
+            with self.subTest(claims=claims):
+                with self.assertRaisesRegex(ValueError, "Checkpoint does not reflect reconciled attempt"):
+                    self.plan(saved, confirmed_absences=claims)
+                with self.assertRaisesRegex(ValueError, "Checkpoint does not reflect reconciled attempt"):
+                    self.reserve(saved, confirmed_absences=claims)
+        decision = self.plan(saved, confirmed_absences=[correct])
+        self.assertEqual((decision["repository"], decision["attempt"]), ("o/a", 2))
+        self.assertEqual(decision["excluded"]["o/b#b"], "RESERVATION_UNRECONCILED")
+        self.assertEqual(self.reserve(saved, confirmed_absences=[correct])["reservations"][-1]["attempt"], 2)
+        self.assertEqual(saved, original)
