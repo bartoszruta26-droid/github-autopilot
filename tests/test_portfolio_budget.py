@@ -279,3 +279,22 @@ class PortfolioBudgetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Task no longer admissible"):
             self.reserve(saved, observed_at=later, confirmed_absences=proof)
         self.assertEqual((saved, self.projects), before)
+
+    def test_project_clock_regression_does_not_restore_reconciled_retry(self):
+        from autopilot.time_budget import start_budget, observe_budget
+        cp = self.projects[0]["checkpoint"]
+        cp["timeBudget"] = start_budget(START, minutes=2)
+        saved = self.reserve(self.start())
+        cp["tasks"][0]["attempts"] = 1
+        proof = [("o/a#a", 1)]
+        later = "2026-12-03T18:01:01Z"
+        cp["timeBudget"] = observe_budget(cp["timeBudget"], later)["budget"]
+        prior = deepcopy((saved, self.projects))
+        # NOW remains admissible for the portfolio clock, but is stale for A.
+        result = self.plan(saved, observed_at=NOW, confirmed_absences=proof)
+        self.assertEqual(result["time"]["state"], "RUNNING")
+        self.assertEqual(result["excluded"]["o/a#a"], "PROJECT_TIME_FIT")
+        self.assertEqual((result["action"], result["repository"]), ("EXECUTE", "o/b"))
+        with self.assertRaisesRegex(ValueError, "Task no longer admissible"):
+            self.reserve(saved, observed_at=NOW, confirmed_absences=proof)
+        self.assertEqual((saved, self.projects), prior)
