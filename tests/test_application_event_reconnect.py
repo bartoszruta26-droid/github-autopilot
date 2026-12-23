@@ -1,4 +1,8 @@
 """AP-038 reconnect only on exact authenticated resume acknowledgement."""
+import json
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 from autopilot.application_ledger import ApplicationLedger, LedgerConflict
 import test_application_event_cursor as cursor
@@ -113,6 +117,31 @@ class ReconnectTests(unittest.TestCase):
         self.assertEqual(clash["state"]["sequence"], original["sequence"])
         self.assertEqual(clash["state"]["lastEventSha256"], original["lastEventSha256"])
         self.assertFalse(clash["dispatchAuthorized"])
+
+        # Reopen the same SQLite file in a new interpreter without fixture state.
+        probe = """
+import json, sys
+from autopilot.application_ledger import ApplicationLedger
+fixture = json.load(sys.stdin)
+ledger = ApplicationLedger(fixture["path"])
+status = ledger.event_cursor(fixture["command"], **fixture["auth"])
+late = ledger.advance_event_cursor(fixture["command"], fixture["frame"].encode(),
+           expected_revision=status["revision"], **fixture["auth"])
+print(json.dumps({"status": status, "late": late}))
+"""
+        observed = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=Path(__file__).resolve().parents[1],
+            input=json.dumps({"path": str(self.path), "command": self.command,
+                              "auth": self.auth, "frame": self.frame(2, "RUNNING").decode()}),
+            text=True, capture_output=True, check=True, timeout=10,
+        )
+        child = json.loads(observed.stdout)
+        self.assertEqual(child["status"]["state"], clash["state"])
+        self.assertEqual(child["late"]["action"], "POLL_RECONCILE")
+        self.assertEqual(child["late"]["state"]["sequence"], original["sequence"])
+        self.assertEqual(child["late"]["revision"], clash["revision"])
+        self.assertFalse(child["late"]["dispatchAuthorized"])
 
         self.store = ApplicationLedger(self.path)
         saved = self.store.event_cursor(self.command, **self.auth)
