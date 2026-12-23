@@ -260,3 +260,22 @@ class PortfolioBudgetTests(unittest.TestCase):
         self.assertEqual(decision["excluded"]["o/b#b"], "RESERVATION_UNRECONCILED")
         self.assertEqual(self.reserve(saved, confirmed_absences=[correct])["reservations"][-1]["attempt"], 2)
         self.assertEqual(saved, original)
+
+    def test_confirmed_absence_cannot_restore_previous_project_time_fit(self):
+        from autopilot.time_budget import start_budget, observe_budget
+        cp = self.projects[0]["checkpoint"]
+        cp["timeBudget"] = start_budget(START, minutes=2)
+        saved = self.reserve(self.start())
+        cp["tasks"][0]["attempts"] = 1
+        proof = [("o/a#a", 1)]
+        at_boundary = self.plan(saved, confirmed_absences=proof)
+        self.assertEqual((at_boundary["repository"], at_boundary["attempt"]), ("o/a", 2))
+        later = "2026-12-03T18:01:01Z"
+        cp["timeBudget"] = observe_budget(cp["timeBudget"], later)["budget"]
+        before = deepcopy((saved, self.projects))
+        decision = self.plan(saved, observed_at=later, confirmed_absences=proof)
+        self.assertEqual(decision["repository"], "o/b")
+        self.assertEqual(decision["excluded"]["o/a#a"], "PROJECT_TIME_FIT")
+        with self.assertRaisesRegex(ValueError, "Task no longer admissible"):
+            self.reserve(saved, observed_at=later, confirmed_absences=proof)
+        self.assertEqual((saved, self.projects), before)
