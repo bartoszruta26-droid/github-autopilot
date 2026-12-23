@@ -803,3 +803,25 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(result["checks"], 3)
         self.assertEqual(result["budget"]["deadlineAt"], initial["budget"]["deadlineAt"])
         self.assertEqual(saved[-1], result)
+
+    def test_complete_job_list_from_other_run_does_not_pass_same_attempt(self):
+        partial = observation()
+        partial[11]["jobsComplete"] = False
+        initial, clock, saved = self.execute([partial], sleep=None)
+        self.assertEqual(initial["state"], "PENDING_CI")
+        other_run = observation()
+        other_run[11]["run"]["id"] = 102
+        other_run[11]["runAfter"]["id"] = 102
+        fresh = observation()
+        fresh[11]["run"]["id"] = 102
+        fresh[11]["runAfter"]["id"] = 102
+        fresh[11]["jobs"][0]["run_id"] = 102
+        fresh[11]["jobs"][0]["id"] = 203
+        result, clock, saved = self.execute([other_run, fresh], resume=initial)
+        reasons = [w["reason"] for snapshot in saved for w in snapshot["workflows"]]
+        self.assertIn("JOB_PROVENANCE_UNCONFIRMED", reasons)
+        self.assertEqual(result["state"], "CI_PASS")
+        self.assertEqual(result["workflows"][0]["runAttempt"], 1)
+        self.assertEqual(result["checks"], 3)
+        self.assertEqual(result["budget"]["deadlineAt"], initial["budget"]["deadlineAt"])
+        self.assertEqual(saved[-1], result)
