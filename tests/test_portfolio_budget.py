@@ -199,6 +199,26 @@ class PortfolioBudgetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.reserve(s, confirmed_absences=[("o/a#a", 1)])
 
+    def test_absence_order_and_repetition_do_not_change_next_reservation(self):
+        first = self.reserve(self.start())
+        saved = self.reserve(first, repo="o/b", task_id="b")
+        for project in self.projects:
+            project["checkpoint"]["tasks"][0]["attempts"] = 1
+        original = deepcopy(saved)
+        a, b = ("o/a#a", 1), ("o/b#b", 1)
+        expected = self.plan(saved, confirmed_absences=(a, b))
+        self.assertEqual(expected["repository"], "o/a")
+        expected_reserved = self.reserve(saved, confirmed_absences=(a, b))
+        for proofs in ((b, a), [a, b, a, b], {a, b}, frozenset((a, b))):
+            with self.subTest(proofs=proofs):
+                self.assertEqual(self.plan(saved, confirmed_absences=proofs), expected)
+                self.assertEqual(self.reserve(saved, confirmed_absences=proofs),
+                                 expected_reserved)
+        self.assertEqual(self.plan(saved, confirmed_absences=(b, b))["repository"], "o/b")
+        self.assertEqual([(r["taskKey"], r["attempt"]) for r in expected_reserved["reservations"]],
+                         [("o/a#a", 1), ("o/b#b", 1), ("o/a#a", 2)])
+        self.assertEqual(saved, original)
+
     def test_interleaved_task_reservations_preserve_per_task_order(self):
         s = self.reserve(self.start())
         s = self.reserve(s, repo="o/b", task_id="b")
