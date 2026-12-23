@@ -194,3 +194,25 @@ print(json.dumps({"status": status, "late": late}))
         self.assertEqual(self.store.status(self.command, **self.auth), saved)
         self.assertFalse(saved["remoteEffectVerified"])
         self.assertFalse(saved["dispatchAuthorized"])
+
+    def test_missing_independent_readback_cannot_revalidate_saved_verification(self):
+        conflict = self.store.advance_event_cursor(self.command, self.frame(1, "SUCCESS"),
+                        expected_revision=self.running["revision"], **self.auth)
+        self.assertEqual(conflict["action"], "POLL_RECONCILE")
+        receipt = cursor.integration.receipts.ApplicationCommandTests.receipt(self, self.command)
+        original = dict(independent_readback=True, readback_evidence="synthetic-first-read")
+        self.assertEqual(self.store.record_verified(self.command, receipt,
+                        **original, **self.auth)["status"], "VERIFIED")
+        saved = self.store.status(self.command, **self.auth)
+        self.store = ApplicationLedger(self.path)
+        for independent, evidence in ((False, "synthetic-first-read"),
+                                      (True, None), (True, receipt["evidenceId"])):
+            with self.subTest(independent=independent, evidence=evidence):
+                result = self.store.record_verified(self.command, receipt,
+                            independent_readback=independent, readback_evidence=evidence,
+                            **self.auth)
+                self.assertEqual(result["status"], "RECONCILE")
+                self.assertEqual(result["reason"], "INDEPENDENT_READBACK_REQUIRED")
+                self.assertEqual(self.store.status(self.command, **self.auth), saved)
+        self.assertFalse(saved["remoteEffectVerified"])
+        self.assertFalse(saved["dispatchAuthorized"])
