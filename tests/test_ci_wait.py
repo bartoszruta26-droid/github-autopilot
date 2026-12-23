@@ -751,3 +751,14 @@ class WaitTests(unittest.TestCase):
                 self.assertEqual(clock.delays, [])
                 self.assertIsNone(result["nextCheckAt"])
                 self.assertEqual(saved[-1], result)
+
+    def test_successful_run_with_failed_required_job_cannot_pass_acceptance(self):
+        contradictory = observation()
+        contradictory[11]["jobs"][0]["conclusion"] = "failure"
+        result, clock, saved = self.execute([contradictory], max_checks=1)
+        self.assertEqual(result["state"], "PENDING_CI")
+        self.assertEqual((result["workflows"][0]["state"], result["workflows"][0]["reason"]),
+                         ("INCOMPLETE", "REQUIRED_JOB_NOT_SUCCESSFUL"))
+        self.assertEqual(result["checks"], 1)
+        self.assertEqual(clock.delays, [])
+        self.assertEqual(saved[-1], result)
