@@ -153,3 +153,23 @@ print(json.dumps({"status": status, "late": late}))
         self.assertEqual(result["action"], "POLL_RECONCILE")
         self.assertFalse(result["dispatchAuthorized"])
         self.assertEqual(self.store.reserve(self.command, **self.auth)["status"], "RECONCILE")
+
+    def test_independent_readback_closes_conflict_without_reopening_stream(self):
+        conflict = self.store.advance_event_cursor(self.command, self.frame(1, "SUCCESS"),
+                        expected_revision=self.running["revision"], **self.auth)
+        self.assertEqual(conflict["action"], "POLL_RECONCILE")
+        self.assertEqual(self.store.reserve(self.command, **self.auth)["status"], "RECONCILE")
+        receipt = cursor.integration.receipts.ApplicationCommandTests.receipt(self, self.command)
+        verified = self.store.record_verified(self.command, receipt, independent_readback=True,
+                        readback_evidence="synthetic-independent-read", **self.auth)
+        self.assertEqual(verified["status"], "VERIFIED")
+
+        self.store = ApplicationLedger(self.path)
+        late = self.store.advance_event_cursor(self.command, self.frame(2, "RUNNING"),
+                        expected_revision=conflict["revision"], **self.auth)
+        self.assertEqual(late["action"], "VERIFY_EXISTING")
+        self.assertFalse(late["dispatchAuthorized"])
+        saved = self.store.status(self.command, **self.auth)
+        self.assertEqual(saved["localState"], "VERIFIED")
+        self.assertFalse(saved["remoteEffectVerified"])
+        self.assertFalse(saved["dispatchAuthorized"])
