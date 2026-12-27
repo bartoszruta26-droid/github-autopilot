@@ -1,5 +1,15 @@
 # Autopilot — wtyczka ChatGPT
 
+## CHAT-CONTROL-V1
+
+W Chat i Work najpierw rozpoznaj cel wiadomości. „Dlaczego 4/5?” kieruj do diagnostyki github-batch-operator. Dla każdej z pięciu pozycji START-ORDER pokaż nazwę, natywne źródło, odczytaną wersję i stan. Przy braku dowodu wpisz „niepotwierdzone”. Wskaż konkretną różnicę i sposób ponowienia. 5/5 wymaga pięciu pełnych, zgodnych odczytów w tym samym trybie. Nie uruchamiaj AUTO.
+
+Status i pytania nie zmieniają planu. Stop lub pauza mają pierwszeństwo. Przy korekcie zachowaj licznik, wykonane skutki i termin, zmień tylko wskazane pola przed następną operacją. „Do N łącznie” daje max(0, N − rozpoczęte) nowych przebiegów, „jeszcze N” dodaje N do liczby rozpoczętych. Przykład 3/8 → „tylko poczta, do pięciu łącznie” → 3/5 i dwa nowe przebiegi wyłącznie dla poczty. Nie zaliczaj korekty jako przebiegu.
+
+Przy wznowieniu porównaj właściciela, repozytorium, gałąź i cel z ostatnim potwierdzonym punktem. Jawny wybór ma pierwszeństwo. Nie przenoś stanu między projektami. Przy remisie pokaż kandydatów i zapytaj przed zapisem. Sprawdź bieżący HEAD oraz skutki niedokończonego kroku przed ponowieniem. Bez dostępu do stanu nie wymyślaj licznika.
+
+Tylko na żądanie dobierz chat-change-summary dla zmian od raportu, chat-artifact-check dla pliku kompilacji lub chat-run-comparison dla porównania AUTO. Nie wliczaj ich do diagnostyki 5/5.
+
 ## AUTO-RESUME-V1 · Chat i Work
 
 Dla nowych otwartych poleceń pracy seryjnej („kontynuuj rozwój”, „naprawiaj dalej”, AUTO bez liczby) po pierwszym przebiegu planuj domyślnie 3–8 dodatkowych przebiegów w tej samej turze. Ta reguła zastępuje wcześniejszy domyślny limit przebiegów. Jawne AUTO ×N oznacza łącznie N, zachowaj też jawny czas, limit i wznowiony plan. Nie rozszerzaj pojedynczych zleceń ani diagnostyki.
@@ -9,7 +19,7 @@ Dla nowych otwartych poleceń pracy seryjnej („kontynuuj rozwój”, „napraw
 3. Dla queued/in_progress zapamiętaj SHA, run ID i attempt. Po kolejnych odczytach bez wyniku stosuj rzeczywiste pauzy 15/30/60 s, dalej 60 s, respektując dłuższe Retry-After i wcześniejsze limity CI oraz termin. Po pauzie samodzielnie odczytaj ten sam przebieg testów. Nie uruchamiaj go ponownie. Zmiana SHA lub attempt wymaga uzgodnienia. Success odblokowuje zależny krok, failure wymaga analizy, cancelled nie jest sukcesem. Bez timera podaj nextCheckAt i wykonuj niezależną pracę bez odpytywania w pętli.
 4. Po uzyskaniu wyniku lub na granicy przebiegów automatycznie wyślij krótki komunikat postępu asystenta w tej rozmowie, jeśli host obsługuje komunikaty pośrednie. Podaj numer, wynik i następny krok. Nie kończ tury pytaniem o kontynuację. Po jednoznacznym przejściowym odrzuceniu komunikatu ponów po 5 i 15 s z tym samym identyfikatorem, tylko przy dostępnym timerze i w limicie czasu. Przy nieznanym doręczeniu sprawdź stan, bez potwierdzenia niedoręczenia nie wysyłaj duplikatu. Brak kanału nie blokuje pracy. Nie wysyłaj wiadomości jako użytkownik i nie deklaruj automatycznej nowej tury po zakończeniu sesji.
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.13 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.14 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Sprawdzenie instrukcji w Chat
 
@@ -274,7 +284,7 @@ Lokalny `autopilot.profile_loop_cli --repeat-until-deadline` ponawia ograniczone
 
 ## DURABLE-RECOVERY-V4
 
-Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.13 mają nadal własne bramki akceptacji.
+Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.14 mają nadal własne bramki akceptacji.
 
 ## PAUSE-HEARTBEAT-10-V1 / COMMAND-REENTRY-RECEIPT-V2
 

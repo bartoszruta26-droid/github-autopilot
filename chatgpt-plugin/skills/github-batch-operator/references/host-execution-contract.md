@@ -1,5 +1,9 @@
 # HOST-EXECUTION-CONTRACT-V6 — jednolity kontrakt Chat, Work i harmonogramów
 
+## CHAT-CONTROL-V1
+
+W Chat i Work stosuj korekty, wybór projektu i diagnostykę według CHAT-CONTROL-V1 w github-batch-operator. Pytanie o stan nie rozpoczyna przebiegu. Korekta limitu nie zeruje licznika. Raport zmian, kontrolę pliku i porównanie przebiegów dobieraj na żądanie.
+
 ## AUTO-RESUME-V1 · Chat i Work
 
 Dla nowych otwartych poleceń pracy seryjnej („kontynuuj rozwój”, „naprawiaj dalej”, AUTO bez liczby) po pierwszym przebiegu planuj domyślnie 3–8 dodatkowych przebiegów w tej samej turze. Ta reguła zastępuje wcześniejszy domyślny limit przebiegów. Jawne AUTO ×N oznacza łącznie N, zachowaj też jawny czas, limit i wznowiony plan. Nie rozszerzaj pojedynczych zleceń ani diagnostyki.
@@ -106,4 +110,4 @@ Pomocnik `autopilot.repository_bridge.plan_repository_bootstrap` rozdziela obser
 
 CROSS-CHAT-ACCEPTANCE-V1: w rozwoju AutoPilot priorytet P0 stanowi skuteczna praca w innych czatach i repozytoriach. W każdym wejściu rozpoznaj cel z bieżącego zakresu, nie z tożsamości centralnego źródła. Nie wymagaj instalacji adaptera ani lokalnego runnera w projekcie. Nie przenoś checkpointu między sesjami bez zgodności repo/branch/sessionId i aktualnego HEAD; zachowaj pierwotny deadline. Własne CI silnika nie zastępuje testu hosta: niezależny Chat nad projektem A i nad projektem B, odczyt rzeczywistego zakresu, konkretna autoryzowana operacja, niezależny readback, brak mutacji obcego projektu, bezpieczne wznowienie. Brak dowodu = NOT_RUN lub BLOCKED; nie deklaruj automatycznej aktywacji ani rzeczywistej pracy w innym czacie.
 
-<!-- AP-END 0.43.13 a977985cb02d -->
+<!-- AP-END 0.43.14 88fdf1d1d5ec -->
