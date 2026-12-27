@@ -3,16 +3,6 @@ name: github-batch-operator
 description: Diagnostyka 4/5 i korekty limitu AUTO. Autopilot GitHub w Chat i Work. Sprawdź instrukcje, kontynuuj rozwój repozytorium, powtórz N razy, AUTO ×N i AUTO ×3.
 ---
 
-## CHAT-CONTROL-V1
-
-W Chat i Work najpierw rozpoznaj cel wiadomości. „Dlaczego 4/5?” kieruj do diagnostyki github-batch-operator. Dla każdej z pięciu pozycji START-ORDER pokaż nazwę, natywne źródło, odczytaną wersję i stan. Przy braku dowodu wpisz „niepotwierdzone”. Wskaż konkretną różnicę i sposób ponowienia. 5/5 wymaga pięciu pełnych, zgodnych odczytów w tym samym trybie. Nie uruchamiaj AUTO.
-
-Status i pytania nie zmieniają planu. Stop lub pauza mają pierwszeństwo. Przy korekcie zachowaj licznik, wykonane skutki i termin, zmień tylko wskazane pola przed następną operacją. „Do N łącznie” daje max(0, N − rozpoczęte) nowych przebiegów, „jeszcze N” dodaje N do liczby rozpoczętych. Przykład 3/8 → „tylko poczta, do pięciu łącznie” → 3/5 i dwa nowe przebiegi wyłącznie dla poczty. Nie zaliczaj korekty jako przebiegu.
-
-Przy wznowieniu porównaj właściciela, repozytorium, gałąź i cel z ostatnim potwierdzonym punktem. Jawny wybór ma pierwszeństwo. Nie przenoś stanu między projektami. Przy remisie pokaż kandydatów i zapytaj przed zapisem. Sprawdź bieżący HEAD oraz skutki niedokończonego kroku przed ponowieniem. Bez dostępu do stanu nie wymyślaj licznika.
-
-Tylko na żądanie dobierz chat-change-summary dla zmian od raportu, chat-artifact-check dla pliku kompilacji lub chat-run-comparison dla porównania AUTO. Nie wliczaj ich do diagnostyki 5/5.
-
 ## CHAT-WORK-EXECUTION-V2
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
@@ -26,6 +16,16 @@ W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dost
 Dla każdej operacji odczytaj wszystkie dostępne strony wymaganego pliku do końca. Przy błędzie przejściowym odśwież katalog i ponów tylko ten odczyt jeden raz. Po trwałej porażce podaj SKILL_READ_FAILED oraz etap. Nie wykonuj operacji zależnych od brakujących instrukcji. Pamiętaj pełne odczyty tylko w tej sesji dla tej samej instalacji, wersji i zasobu. Nie uruchamiaj ponownie wcześniejszego etapu przez odsyłacz zwrotny.
 
 START-ORDER: github-batch-operator → references/host-execution-contract.md → references/default-profile.md → references/bootstrap.md → references/initialization.md. Każdy tylko raz. Przy AUTO ×3 dodatkowo references/auto-x3.md. Przed weryfikacją zmian użyj references/verification.md. Pozostałe moduły dobieraj na żądanie. Przy samym teście zakończ po pięciu podstawowych odczytach, nie wykonując procedur operacyjnych z tych dokumentów.
+
+## CHAT-CONTROL-V1
+
+W Chat i Work najpierw rozpoznaj cel wiadomości. „Dlaczego 4/5?” kieruj do diagnostyki github-batch-operator. Dla każdej z pięciu pozycji START-ORDER pokaż nazwę, natywne źródło, odczytaną wersję i stan. Przy braku dowodu wpisz „niepotwierdzone”. Wskaż konkretną różnicę i sposób ponowienia. 5/5 wymaga pięciu pełnych, zgodnych odczytów w tym samym trybie. Nie uruchamiaj AUTO.
+
+Status i pytania nie zmieniają planu. Stop lub pauza mają pierwszeństwo. Przy korekcie zachowaj licznik, wykonane skutki i termin, zmień tylko wskazane pola przed następną operacją. „Do N łącznie” daje max(0, N − rozpoczęte) nowych przebiegów, „jeszcze N” dodaje N do liczby rozpoczętych. Przykład 3/8 → „tylko poczta, do pięciu łącznie” → 3/5 i dwa nowe przebiegi wyłącznie dla poczty. Nie zaliczaj korekty jako przebiegu.
+
+Przy wznowieniu porównaj właściciela, repozytorium, gałąź i cel z ostatnim potwierdzonym punktem. Jawny wybór ma pierwszeństwo. Nie przenoś stanu między projektami. Przy remisie pokaż kandydatów i zapytaj przed zapisem. Sprawdź bieżący HEAD oraz skutki niedokończonego kroku przed ponowieniem. Bez dostępu do stanu nie wymyślaj licznika.
+
+Tylko na żądanie dobierz chat-change-summary dla zmian od raportu, chat-artifact-check dla pliku kompilacji lub chat-run-comparison dla porównania AUTO. Nie wliczaj ich do diagnostyki 5/5.
 
 # AutoPilot 0.43.14
 
@@ -267,4 +267,4 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
 
-<!-- AP-END 0.43.14 aded9d12094d -->
+<!-- AP-END 0.43.14 b95554b60bbb -->
