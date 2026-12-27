@@ -1,3 +1,7 @@
+# Autopilot 0.43.14
+
+Chat i Work obsługują diagnozę 4/5, korekty AUTO, wybór projektu, raport różnic, kontrolę APK i porównanie przebiegów.
+
 # Autopilot 0.43.13
 
 Adaptive continuation in Chat and Work, bounded CI waits and duplicate-safe progress updates in the active turn.
