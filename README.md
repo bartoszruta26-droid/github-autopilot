@@ -1,5 +1,15 @@
 # Autopilot — wtyczka ChatGPT
 
+## CATALOG-RECOVERY-V1
+
+1. Przy starcie i diagnostyce ustal host, identyfikator instalacji oraz wersję katalogu. Zestaw je z dostępnymi metadanymi aktywnego wydania tej samej instalacji. Brak danych oznacz UNKNOWN. Jeśli wersje się różnią, zgłoś VERSION_MISMATCH. Nie uznawaj samego błędu odczytu za dowód nieaktualności.
+2. Przy rozbieżności lub błędzie odczytu ponownie pobierz katalog umiejętności i metadane wydania jeden raz, bez reinstalacji. Użyj zwróconych identyfikatorów. Nie konstruuj adresu przez podmianę numeru wersji. Po zmianie wersji, instalacji lub wydania odrzuć poprzednie odczyty i rozpocznij START-ORDER od początku. Bez zmiany ponów tylko wadliwy odczyt. To jeden wspólny limit ponowienia. Jeśli katalog nadal wskazuje inną wersję niż potwierdzone aktywne wydanie, zgłoś STALE_CATALOG. Nie łącz wyników różnych wydań.
+3. Po niepowodzeniu natywnym zachowaj SKILL_READ_FAILED i etap. W Chat i UNKNOWN zakończ bez lokalnego odczytu. Tylko w Work, gdy dostępny jest zaufany katalog zainstalowanej wtyczki wskazany przez środowisko, zastosuj WORK_FALLBACK. W obrębie tej samej instalacji wybierz wyłącznie wersję potwierdzoną przez metadane wydania. Gdy ich brak, wymagaj jednej jednoznacznej instalacji. Odrzuć dowiązania, obce katalogi, archiwa, repozytoria i niejednoznaczne wersje. Nie wybieraj najwyższego numeru.
+4. Sprawdź plugin.json oraz .codex-plugin/plugin.json. Oba muszą wskazywać github-autopilot i tę samą oczekiwaną wersję. Odczytaj pełną treść pięciu plików z skills/github-batch-operator w kolejności START-ORDER. Dla każdego wymagaj jednego końcowego znacznika AP-END z tą wersją i pierwszymi 12 cyframi szesnastkowymi SHA-256 tekstu przed znacznikiem po rstrip() i dodaniu jednego LF w UTF-8. Sprawdź ponownie manifesty i dostępne metadane wydania po odczycie. Zmiana, brak lub niezgodność oznacza PARTIAL. Odrzuć cały niepełny zestaw i wstrzymaj zależne czynności.
+5. Raportuj osobno tryb, wersję przed i po ponowieniu, wydanie instalacji, natywny wynik N/5 oraz WORK_FALLBACK N/5 albo „nie użyto”. Nie sumuj liczników. Dopiero spójny lokalny komplet pozwala zastosować odczytane instrukcje w Work tam, gdzie nie jest wymagany natywny odczyt. WORK_FALLBACK 5/5 nie potwierdza READ_OK ani aktywacji w Chat. Diagnostyka kończy się raportem bez uruchamiania AUTO.
+
+Lokalne sprawdzenie pełnego zestawu w Work jest też dostępne w repozytorium przez `python -m autopilot.work_read_fallback --host work --root KATALOG_WERSJI --version 0.43.16`. Przekaż katalog aktywnej instalacji zweryfikowany przez host. Narzędzie nie odświeża katalogu platformy. Gdy host nie załaduje żadnej instrukcji wtyczki, sama wtyczka nie może rozpocząć odzyskiwania.
+
 ## ASTRA-SESSION-V1
 
 W Chat i Work automatycznie dobieraj możliwości do zadania po standardowym starcie. Gdy host jawnie wskazuje Astrę, użytkownik wybiera profil „Astra” lub zadanie wymaga połączenia kilku narzędzi, zastosuj procedurę z adaptive-reasoning. Nie dodawaj jej do pięciu odczytów START-ORDER. „Sprawdź instrukcje” kończy się po diagnostyce 5 plików. „Astra sprawdź możliwości” to odrębna diagnostyka tylko do odczytu, bez AUTO, zapisów ani uruchamiania CI. Profil nie przełącza modelu. Bez jawnego identyfikatora hosta podaj „model niepotwierdzony”. Jeśli procedura jest niedostępna, zachowaj zwykły tryb i zgłoś ograniczenie.
@@ -29,7 +39,7 @@ Dla nowych otwartych poleceń pracy seryjnej („kontynuuj rozwój”, „napraw
 3. Dla queued/in_progress zapamiętaj SHA, run ID i attempt. Po kolejnych odczytach bez wyniku stosuj rzeczywiste pauzy 15/30/60 s, dalej 60 s, respektując dłuższe Retry-After i wcześniejsze limity CI oraz termin. Po pauzie samodzielnie odczytaj ten sam przebieg testów. Nie uruchamiaj go ponownie. Zmiana SHA lub attempt wymaga uzgodnienia. Success odblokowuje zależny krok, failure wymaga analizy, cancelled nie jest sukcesem. Bez timera podaj nextCheckAt i wykonuj niezależną pracę bez odpytywania w pętli.
 4. Po uzyskaniu wyniku lub na granicy przebiegów automatycznie wyślij krótki komunikat postępu asystenta w tej rozmowie, jeśli host obsługuje komunikaty pośrednie. Podaj numer, wynik i następny krok. Nie kończ tury pytaniem o kontynuację. Po jednoznacznym przejściowym odrzuceniu komunikatu ponów po 5 i 15 s z tym samym identyfikatorem, tylko przy dostępnym timerze i w limicie czasu. Przy nieznanym doręczeniu sprawdź stan, bez potwierdzenia niedoręczenia nie wysyłaj duplikatu. Brak kanału nie blokuje pracy. Nie wysyłaj wiadomości jako użytkownik i nie deklaruj automatycznej nowej tury po zakończeniu sesji.
 
-**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.15 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
+**Aktualny kod źródłowy wtyczki: `chatgpt-plugin/` (wersja 0.43.16 — Chat i Work).** Wtyczka jest instruktażowym modułem ChatGPT (skill), a nie osobnym serwerem, procesem pracującym bez końca ani modyfikacją oficjalnej wtyczki GitHub.
 
 ## Sprawdzenie instrukcji w Chat
 
@@ -294,7 +304,7 @@ Lokalny `autopilot.profile_loop_cli --repeat-until-deadline` ponawia ograniczone
 
 ## DURABLE-RECOVERY-V4
 
-Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.15 mają nadal własne bramki akceptacji.
+Kandydat poprawkowy 0.43.3-6.4 zachowuje zaobserwowany UTC, trwały termin, prywatny zakres CI i ograniczenie prób naprawczych. Lokalny klasyfikator trzech drzew Git pomaga uzgadniać historyczne PR bez automatycznego scalenia; test na izolowanym rzeczywistym repozytorium Git potwierdza klasyfikację, nie pełne wykonanie hosta. Wersje roadmapy 0.43.4–0.43.16 mają nadal własne bramki akceptacji.
 
 ## PAUSE-HEARTBEAT-10-V1 / COMMAND-REENTRY-RECEIPT-V2
 

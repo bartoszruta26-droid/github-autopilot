@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.43.15 Astra session profile and evidence-based capability selection for Chat and Work."
+    "release_notes": "0.43.16 Catalog version diagnostics, bounded rediscovery and verified Work fallback."
   }
 }
