@@ -1,5 +1,9 @@
 # HOST-EXECUTION-CONTRACT-V6 — jednolity kontrakt Chat, Work i harmonogramów
 
+## ASTRA-SESSION-V1
+
+W Chat i Work automatycznie dobieraj możliwości do zadania po standardowym starcie. Gdy host jawnie wskazuje Astrę, użytkownik wybiera profil „Astra” lub zadanie wymaga połączenia kilku narzędzi, zastosuj procedurę z adaptive-reasoning. Nie dodawaj jej do pięciu odczytów START-ORDER. „Sprawdź instrukcje” kończy się po diagnostyce 5 plików. „Astra sprawdź możliwości” to odrębna diagnostyka tylko do odczytu, bez AUTO, zapisów ani uruchamiania CI. Profil nie przełącza modelu. Bez jawnego identyfikatora hosta podaj „model niepotwierdzony”. Jeśli procedura jest niedostępna, zachowaj zwykły tryb i zgłoś ograniczenie.
+
 ## CHAT-CONTROL-V1
 
 W Chat i Work stosuj korekty, wybór projektu i diagnostykę według CHAT-CONTROL-V1 w github-batch-operator. Pytanie o stan nie rozpoczyna przebiegu. Korekta limitu nie zeruje licznika. Raport zmian, kontrolę pliku i porównanie przebiegów dobieraj na żądanie.
@@ -110,4 +114,4 @@ Pomocnik `autopilot.repository_bridge.plan_repository_bootstrap` rozdziela obser
 
 CROSS-CHAT-ACCEPTANCE-V1: w rozwoju AutoPilot priorytet P0 stanowi skuteczna praca w innych czatach i repozytoriach. W każdym wejściu rozpoznaj cel z bieżącego zakresu, nie z tożsamości centralnego źródła. Nie wymagaj instalacji adaptera ani lokalnego runnera w projekcie. Nie przenoś checkpointu między sesjami bez zgodności repo/branch/sessionId i aktualnego HEAD; zachowaj pierwotny deadline. Własne CI silnika nie zastępuje testu hosta: niezależny Chat nad projektem A i nad projektem B, odczyt rzeczywistego zakresu, konkretna autoryzowana operacja, niezależny readback, brak mutacji obcego projektu, bezpieczne wznowienie. Brak dowodu = NOT_RUN lub BLOCKED; nie deklaruj automatycznej aktywacji ani rzeczywistej pracy w innym czacie.
 
-<!-- AP-END 0.43.14 88fdf1d1d5ec -->
+<!-- AP-END 0.43.15 0634de9b8172 -->

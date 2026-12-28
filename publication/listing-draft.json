@@ -20,6 +20,6 @@
     ]
   },
   "publication": {
-    "release_notes": "0.43.14 Chat and Work diagnostics, plan corrections, scoped resume, change reports, artifact checks and run comparisons."
+    "release_notes": "0.43.15 Astra session profile and evidence-based capability selection for Chat and Work."
   }
 }
