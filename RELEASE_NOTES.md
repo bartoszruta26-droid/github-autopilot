@@ -1,3 +1,7 @@
+# Autopilot 0.43.16
+
+Diagnostyka wersji katalogu, jedno ponowne wykrycie instalacji i osobny wynik WORK_FALLBACK.
+
 # Autopilot 0.43.15
 
 Profil Astra w Chat i Work, diagnostyka możliwości sesji oraz dobór narzędzi według zadania.

@@ -7,13 +7,13 @@ description: Profil Astra i diagnostyka możliwości sesji. Diagnostyka 4/5 i ko
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-## CHAT-READ-V1 · Autopilot 0.43.15
+## CHAT-READ-V1 · Autopilot 0.43.16
 
 W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dostępnego w bieżącym środowisku. Nie wymagaj Work, terminala, Pythona ani dostępu do plików lokalnych. Wykryj CHAT, WORK lub UNKNOWN na podstawie informacji hosta. Nazwa wtyczki i deklaracja użytkownika nie potwierdzają hosta.
 
 „Sprawdź instrukcje”, „test odczytu” i „sprawdź Autopilot” to diagnostyka tylko do odczytu. Nie uruchamiaj kolejki, harmonogramu ani operacji GitHub. Sprawdź najpierw własny koniec pliku, potem odczytaj github-batch-operator z katalogu tej instalacji, jeśli jeszcze go nie wczytano. Wczytaj jego zasoby w kolejności START-ORDER poniżej. Zakończ po raporcie. Podaj host, wersję, liczbę pełnych odczytów, nazwy plików i ich faktyczne końcowe znaczniki AP-END albo pierwszy błąd. Brak pliku, strony lub znacznika oznacza PARTIAL. Rozbieżne wersje oznacz VERSION_MISMATCH. Nie odgaduj znaczników. Odczyt ZIP, repozytorium lub panelu wydawcy nie jest odczytem natywnym. Nie potwierdzaj działania innego hosta.
 
-Dla każdej operacji odczytaj wszystkie dostępne strony wymaganego pliku do końca. Przy błędzie przejściowym odśwież katalog i ponów tylko ten odczyt jeden raz. Po trwałej porażce podaj SKILL_READ_FAILED oraz etap. Nie wykonuj operacji zależnych od brakujących instrukcji. Pamiętaj pełne odczyty tylko w tej sesji dla tej samej instalacji, wersji i zasobu. Nie uruchamiaj ponownie wcześniejszego etapu przez odsyłacz zwrotny.
+Odczytaj wszystkie strony do końca. Przy błędzie lub zmianie wersji stosuj CATALOG-RECOVERY-V1 poniżej przed końcowym raportem. Nie powtarzaj odczytów zwrotnych. Zachowuj wyniki tylko dla bieżącej sesji, instalacji, wydania i zasobu.
 
 START-ORDER: github-batch-operator → references/host-execution-contract.md → references/default-profile.md → references/bootstrap.md → references/initialization.md. Każdy tylko raz. Przy AUTO ×3 dodatkowo references/auto-x3.md. Przed weryfikacją zmian użyj references/verification.md. Pozostałe moduły dobieraj na żądanie. Przy samym teście zakończ po pięciu podstawowych odczytach, nie wykonując procedur operacyjnych z tych dokumentów.
 
@@ -27,7 +27,7 @@ Przy wznowieniu porównaj właściciela, repozytorium, gałąź i cel z ostatnim
 
 Tylko na żądanie dobierz chat-change-summary dla zmian od raportu, chat-artifact-check dla pliku kompilacji lub chat-run-comparison dla porównania AUTO. Nie wliczaj ich do diagnostyki 5/5.
 
-# AutoPilot 0.43.15
+# AutoPilot 0.43.16
 
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
@@ -271,4 +271,12 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
 
-<!-- AP-END 0.43.15 c2d0596f770d -->
+## CATALOG-RECOVERY-V1
+
+1. Przy starcie i diagnostyce ustal host, identyfikator instalacji oraz wersję katalogu. Zestaw je z dostępnymi metadanymi aktywnego wydania tej samej instalacji. Brak danych oznacz UNKNOWN. Jeśli wersje się różnią, zgłoś VERSION_MISMATCH. Nie uznawaj samego błędu odczytu za dowód nieaktualności.
+2. Przy rozbieżności lub błędzie odczytu ponownie pobierz katalog umiejętności i metadane wydania jeden raz, bez reinstalacji. Użyj zwróconych identyfikatorów. Nie konstruuj adresu przez podmianę numeru wersji. Po zmianie wersji, instalacji lub wydania odrzuć poprzednie odczyty i rozpocznij START-ORDER od początku. Bez zmiany ponów tylko wadliwy odczyt. To jeden wspólny limit ponowienia. Jeśli katalog nadal wskazuje inną wersję niż potwierdzone aktywne wydanie, zgłoś STALE_CATALOG. Nie łącz wyników różnych wydań.
+3. Po niepowodzeniu natywnym zachowaj SKILL_READ_FAILED i etap. W Chat i UNKNOWN zakończ bez lokalnego odczytu. Tylko w Work, gdy dostępny jest zaufany katalog zainstalowanej wtyczki wskazany przez środowisko, zastosuj WORK_FALLBACK. W obrębie tej samej instalacji wybierz wyłącznie wersję potwierdzoną przez metadane wydania. Gdy ich brak, wymagaj jednej jednoznacznej instalacji. Odrzuć dowiązania, obce katalogi, archiwa, repozytoria i niejednoznaczne wersje. Nie wybieraj najwyższego numeru.
+4. Sprawdź plugin.json oraz .codex-plugin/plugin.json. Oba muszą wskazywać github-autopilot i tę samą oczekiwaną wersję. Odczytaj pełną treść pięciu plików z skills/github-batch-operator w kolejności START-ORDER. Dla każdego wymagaj jednego końcowego znacznika AP-END z tą wersją i pierwszymi 12 cyframi szesnastkowymi SHA-256 tekstu przed znacznikiem po rstrip() i dodaniu jednego LF w UTF-8. Sprawdź ponownie manifesty i dostępne metadane wydania po odczycie. Zmiana, brak lub niezgodność oznacza PARTIAL. Odrzuć cały niepełny zestaw i wstrzymaj zależne czynności.
+5. Raportuj osobno tryb, wersję przed i po ponowieniu, wydanie instalacji, natywny wynik N/5 oraz WORK_FALLBACK N/5 albo „nie użyto”. Nie sumuj liczników. Dopiero spójny lokalny komplet pozwala zastosować odczytane instrukcje w Work tam, gdzie nie jest wymagany natywny odczyt. WORK_FALLBACK 5/5 nie potwierdza READ_OK ani aktywacji w Chat. Diagnostyka kończy się raportem bez uruchamiania AUTO.
+
+<!-- AP-END 0.43.16 d5e5d5ad2f39 -->
