@@ -6,6 +6,7 @@ batch = skills/'github-batch-operator'
 
 class AstraSession(unittest.TestCase):
     def test_routes_after_startup(self):
+        self.assertIn("VERIFY-WATCHDOG-V1", (batch/"SKILL.md").read_text()[:5000])
         for path in (batch/'SKILL.md', skills/'autopilot-orchestrator/SKILL.md'):
             body = path.read_text()
             self.assertLess(body.index('START-ORDER:'), body.index('## ASTRA-SESSION-V1'))

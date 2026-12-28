@@ -17,10 +17,6 @@ Dla każdej operacji odczytaj wszystkie dostępne strony wymaganego pliku do ko�
 
 START-ORDER: github-batch-operator → references/host-execution-contract.md → references/default-profile.md → references/bootstrap.md → references/initialization.md. Każdy tylko raz. Przy AUTO ×3 dodatkowo references/auto-x3.md. Przed weryfikacją zmian użyj references/verification.md. Pozostałe moduły dobieraj na żądanie. Przy samym teście zakończ po pięciu podstawowych odczytach, nie wykonując procedur operacyjnych z tych dokumentów.
 
-## ASTRA-SESSION-V1
-
-W Chat i Work automatycznie dobieraj możliwości do zadania po standardowym starcie. Gdy host jawnie wskazuje Astrę, użytkownik wybiera profil „Astra” lub zadanie wymaga połączenia kilku narzędzi, zastosuj procedurę z adaptive-reasoning. Nie dodawaj jej do pięciu odczytów START-ORDER. „Sprawdź instrukcje” kończy się po diagnostyce 5 plików. „Astra sprawdź możliwości” to odrębna diagnostyka tylko do odczytu, bez AUTO, zapisów ani uruchamiania CI. Profil nie przełącza modelu. Bez jawnego identyfikatora hosta podaj „model niepotwierdzony”. Jeśli procedura jest niedostępna, zachowaj zwykły tryb i zgłoś ograniczenie.
-
 ## CHAT-CONTROL-V1
 
 W Chat i Work najpierw rozpoznaj cel wiadomości. „Dlaczego 4/5?” kieruj do diagnostyki github-batch-operator. Dla każdej z pięciu pozycji START-ORDER pokaż nazwę, natywne źródło, odczytaną wersję i stan. Przy braku dowodu wpisz „niepotwierdzone”. Wskaż konkretną różnicę i sposób ponowienia. 5/5 wymaga pięciu pełnych, zgodnych odczytów w tym samym trybie. Nie uruchamiaj AUTO.
@@ -36,6 +32,10 @@ Tylko na żądanie dobierz chat-change-summary dla zmian od raportu, chat-artifa
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
+
+## ASTRA-SESSION-V1
+
+W Chat i Work automatycznie dobieraj możliwości do zadania po standardowym starcie. Gdy host jawnie wskazuje Astrę, użytkownik wybiera profil „Astra” lub zadanie wymaga połączenia kilku narzędzi, zastosuj procedurę z adaptive-reasoning. Nie dodawaj jej do pięciu odczytów START-ORDER. „Sprawdź instrukcje” kończy się po diagnostyce 5 plików. „Astra sprawdź możliwości” to odrębna diagnostyka tylko do odczytu, bez AUTO, zapisów ani uruchamiania CI. Profil nie przełącza modelu. Bez jawnego identyfikatora hosta podaj „model niepotwierdzony”. Jeśli procedura jest niedostępna, zachowaj zwykły tryb i zgłoś ograniczenie.
 
 ## AUTO-RESUME-V1 · Chat i Work
 
@@ -271,4 +271,4 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
 
-<!-- AP-END 0.43.15 062163dc1819 -->
+<!-- AP-END 0.43.15 c2d0596f770d -->
