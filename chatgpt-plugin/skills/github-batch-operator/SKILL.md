@@ -1,13 +1,13 @@
 ---
 name: github-batch-operator
-description: Diagnostyka 4/5 i korekty limitu AUTO. Autopilot GitHub w Chat i Work. Sprawdź instrukcje, kontynuuj rozwój repozytorium, powtórz N razy, AUTO ×N i AUTO ×3.
+description: Profil Astra i diagnostyka możliwości sesji. Diagnostyka 4/5 i korekty limitu AUTO. Autopilot GitHub w Chat i Work. Sprawdź instrukcje, kontynuuj rozwój repozytorium, powtórz N razy, AUTO ×N i AUTO ×3.
 ---
 
 ## CHAT-WORK-EXECUTION-V2
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-## CHAT-READ-V1 · Autopilot 0.43.14
+## CHAT-READ-V1 · Autopilot 0.43.15
 
 W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dostępnego w bieżącym środowisku. Nie wymagaj Work, terminala, Pythona ani dostępu do plików lokalnych. Wykryj CHAT, WORK lub UNKNOWN na podstawie informacji hosta. Nazwa wtyczki i deklaracja użytkownika nie potwierdzają hosta.
 
@@ -27,11 +27,15 @@ Przy wznowieniu porównaj właściciela, repozytorium, gałąź i cel z ostatnim
 
 Tylko na żądanie dobierz chat-change-summary dla zmian od raportu, chat-artifact-check dla pliku kompilacji lub chat-run-comparison dla porównania AUTO. Nie wliczaj ich do diagnostyki 5/5.
 
-# AutoPilot 0.43.14
+# AutoPilot 0.43.15
 
 **HOST-EXECUTION-CONTRACT-V6:** przed wykonaniem stosuj aktualny kanoniczny kontrakt `references/host-execution-contract.md` z tego samego źródła instrukcji. Ma pierwszeństwo przed historycznymi domyślnymi poziomami i limitami CI; jawne ustawienia użytkownika i zapisany termin pozostają nadrzędne. Domyślnie VERBOSE 4 / DEBUG 4, CLOCK-PREFIX-V2, 45 min (jawny inny czas ma pierwszeństwo), do 480 s na jednostkę, trzy próby błędu; CI do 40 odczytów w granicach wspólnego terminu. Brak timera nie pozwala deklarować rzeczywistej pauzy.
 
 **VERIFY-WATCHDOG-V1:** przed weryfikacją pokaż jej zakres, a przy następnym odczycie podaj zaobserwowany wynik lub stan oczekiwania. Stosuj procedurę z `references/host-execution-contract.md`.
+
+## ASTRA-SESSION-V1
+
+W Chat i Work automatycznie dobieraj możliwości do zadania po standardowym starcie. Gdy host jawnie wskazuje Astrę, użytkownik wybiera profil „Astra” lub zadanie wymaga połączenia kilku narzędzi, zastosuj procedurę z adaptive-reasoning. Nie dodawaj jej do pięciu odczytów START-ORDER. „Sprawdź instrukcje” kończy się po diagnostyce 5 plików. „Astra sprawdź możliwości” to odrębna diagnostyka tylko do odczytu, bez AUTO, zapisów ani uruchamiania CI. Profil nie przełącza modelu. Bez jawnego identyfikatora hosta podaj „model niepotwierdzony”. Jeśli procedura jest niedostępna, zachowaj zwykły tryb i zgłoś ograniczenie.
 
 ## AUTO-RESUME-V1 · Chat i Work
 
@@ -267,4 +271,4 @@ PORTABLE-REPO-BOOTSTRAP-V1 / PROFILE-SINGLE-AUTHORITY-V1 / CYCLIC-PASS-5-V1: sto
 
 COOPERATIVE-WAIT-10-V2 / OBSERVED-REPORT-GAP-V1 / CHECKPOINT-OBSERVATION-GAP-V1: zwykły znacznik 60 s, obserwowana pauza 10 s; przy odzyskaniu sterowania raportuj faktyczną przerwę ≥30 s z przyczyną UNKNOWN, bez twierdzenia o ukrytym namyśle lub potwierdzonej awarii. Przed zamierzoną pauzą CI odczytaj świeży czas po zapisie checkpointu; jeżeli termin odczytu już nadszedł, nie deklaruj nieodbytej pauzy. Zachowuj jeden deadline i uzgadniaj nieznane skutki zapisów przed powtórzeniem. Lokalny wykonawca ma własne ograniczenia Git i procesu, instrukcje wtyczki nie tworzą niezależnego timera hosta.
 
-<!-- AP-END 0.43.14 b95554b60bbb -->
+<!-- AP-END 0.43.15 c2d0596f770d -->

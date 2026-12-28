@@ -1,13 +1,13 @@
 ---
 name: autopilot-orchestrator
-description: Diagnostyka 4/5 i korekty limitu AUTO. Autopilot w Chat i Work. Sprawdź instrukcje, test odczytu, kontynuuj prace, status, pauza, wznów i AUTO ×N.
+description: Profil Astra i diagnostyka możliwości sesji. Diagnostyka 4/5 i korekty limitu AUTO. Autopilot w Chat i Work. Sprawdź instrukcje, test odczytu, kontynuuj prace, status, pauza, wznów i AUTO ×N.
 ---
 
 ## CHAT-WORK-EXECUTION-V2
 
 Run in the current Chat or Work session. Observe the actual host independently of product metadata. If unknown, report UNKNOWN and use only confirmed direct capabilities. Never launch, switch to or delegate to another session. In Chat use authorized conversation tools. In Work also use available workspace files and local tests within scope. For repository operations use the GitHub connector, verify each write independently and reconcile uncertain outcomes before retry. Missing capabilities block only dependent work. Preserve authorization, acceptance gates, queue, checkpoint, original deadline and AUTO ×3 phase count. Historical handoff and worker procedures remain inactive. Do not claim background execution, native activation or parallel work without evidence. Distinguish READ_OK from SKILL_READ_FAILED. This policy overrides older single-mode instructions.
 
-## CHAT-READ-V1 · Autopilot 0.43.14
+## CHAT-READ-V1 · Autopilot 0.43.15
 
 W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dostępnego w bieżącym środowisku. Nie wymagaj Work, terminala, Pythona ani dostępu do plików lokalnych. Wykryj CHAT, WORK lub UNKNOWN na podstawie informacji hosta. Nazwa wtyczki i deklaracja użytkownika nie potwierdzają hosta.
 
@@ -16,6 +16,10 @@ W zwykłym Chat pozostań w tym czacie. Użyj natywnego czytnika instrukcji dost
 Dla każdej operacji odczytaj wszystkie dostępne strony wymaganego pliku do końca. Przy błędzie przejściowym odśwież katalog i ponów tylko ten odczyt jeden raz. Po trwałej porażce podaj SKILL_READ_FAILED oraz etap. Nie wykonuj operacji zależnych od brakujących instrukcji. Pamiętaj pełne odczyty tylko w tej sesji dla tej samej instalacji, wersji i zasobu. Nie uruchamiaj ponownie wcześniejszego etapu przez odsyłacz zwrotny.
 
 START-ORDER: przejdź do github-batch-operator i skorzystaj z jego kolejności. Nie twórz drugiej kolejki. Własny odczyt koordynatora raportuj osobno poza wynikiem 5/5.
+
+## ASTRA-SESSION-V1
+
+W Chat i Work automatycznie dobieraj możliwości do zadania po standardowym starcie. Gdy host jawnie wskazuje Astrę, użytkownik wybiera profil „Astra” lub zadanie wymaga połączenia kilku narzędzi, zastosuj procedurę z adaptive-reasoning. Nie dodawaj jej do pięciu odczytów START-ORDER. „Sprawdź instrukcje” kończy się po diagnostyce 5 plików. „Astra sprawdź możliwości” to odrębna diagnostyka tylko do odczytu, bez AUTO, zapisów ani uruchamiania CI. Profil nie przełącza modelu. Bez jawnego identyfikatora hosta podaj „model niepotwierdzony”. Jeśli procedura jest niedostępna, zachowaj zwykły tryb i zgłoś ograniczenie.
 
 ## CHAT-CONTROL-V1
 
@@ -59,4 +63,4 @@ For an explicit command repeated N times (including 3), follow POWTÓRZ N RAZY i
 
 Route pause, status and resume for AUTO ×N to the same github-batch-operator queue. A status request must not execute a task. Preserve the verified iteration count and deadline.
 
-<!-- AP-END 0.43.14 4549bb08fd79 -->
+<!-- AP-END 0.43.15 971ecd203814 -->

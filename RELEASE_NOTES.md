@@ -1,3 +1,7 @@
+# Autopilot 0.43.15
+
+Profil Astra w Chat i Work, diagnostyka możliwości sesji oraz dobór narzędzi według zadania.
+
 # Autopilot 0.43.14
 
 Chat i Work obsługują diagnozę 4/5, korekty AUTO, wybór projektu, raport różnic, kontrolę APK i porównanie przebiegów.
